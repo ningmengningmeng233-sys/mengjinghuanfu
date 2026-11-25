@@ -1,0 +1,26 @@
+{
+  "app.root": {
+    "scope": "html:has(#root)",
+    "scopeBody": "body",
+    "selector": "#root",
+    "required": true
+  },
+  "app.sidebar": {
+    "selector": "aside, [class*=\"sidebar\"]"
+  },
+  "app.topbar": {
+    "selector": "header"
+  },
+  "app.content": {
+    "selector": "main"
+  },
+  "chat.composer": {
+    "selector": "form:has(textarea), [class*=\"composer\"]"
+  },
+  "code.block": {
+    "selector": "pre:has(> code)"
+  },
+  "overlay.panel": {
+    "selector": "[role=\"dialog\"], [role=\"menu\"]"
+  }
+}

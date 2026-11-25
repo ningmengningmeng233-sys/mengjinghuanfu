@@ -20,11 +20,20 @@
     "selector": "main[class*=\"_MainContentSurface_\"]",
     "required": true
   },
+  "chat.messages": {
+    "selector": "main[class*=\"_MainContentSurface_\"] [role=\"log\"], main[class*=\"_MainContentSurface_\"] [data-scroll-container]"
+  },
   "chat.composer": {
     "selector": "[class*=\"_ComposerLayoutRoot_\"]",
     "required": true
   },
   "chat.composer.input": {
     "selector": "[data-composer-input]"
+  },
+  "code.block": {
+    "selector": "pre:has(> code)"
+  },
+  "overlay.panel": {
+    "selector": "[role=\"dialog\"], [role=\"menu\"], [data-radix-popper-content-wrapper] > *"
   }
 }

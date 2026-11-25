@@ -2,29 +2,33 @@
   "app.root": {
     "scope": "html:has([data-testid=\"sidebar-base-card\"])",
     "scopeBody": "body:has([data-testid=\"sidebar-base-card\"])",
-    "selector": "body > div.h-screen, div.windows-app-content",
+    "selector": "#root",
     "required": true
   },
   "app.sidebar": {
-    "selector": "[data-testid=\"sidebar-base-card\"]",
-    "pane": "[data-testid=\"sidebar-base-card\"]",
+    "selector": "[data-testid=\"sidebar-base-card\"], aside",
     "required": true
   },
   "app.sidebar.item": {
-    "selector": "button.mavis-sidebar-item"
+    "selector": "[data-testid=\"sidebar-base-card\"] [role=\"button\"], aside a"
   },
   "app.topbar": {
-    "selector": "[data-testid=\"windows-titlebar\"], header.windows-titlebar"
+    "selector": "header"
   },
   "app.content": {
-    "selector": "[data-testid=\"mavis-home-content\"]",
+    "selector": "main",
     "required": true
+  },
+  "chat.messages": {
+    "selector": "main [class*=\"message\"], main [class*=\"chat\"]"
   },
   "chat.composer": {
-    "selector": "[data-testid=\"message-input\"]",
-    "required": true
+    "selector": "form:has(textarea), [class*=\"composer\"]"
   },
-  "chat.composer.input": {
-    "selector": "[data-testid=\"message-textarea\"]"
+  "code.block": {
+    "selector": "pre:has(> code)"
+  },
+  "overlay.panel": {
+    "selector": "[role=\"dialog\"], [role=\"menu\"]"
   }
 }
