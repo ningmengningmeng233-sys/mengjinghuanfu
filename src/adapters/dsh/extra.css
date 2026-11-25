@@ -1,1 +1,44 @@
-/* ===== DeepSeek Harness Dream Skin {{version}} · 额外层 ===== */
+/* ===== DeepSeek Harness (DSH NEXT) DreamSkin Prism {{version}} · 额外层 ===== */
+/* 深度桥接 DSH NEXT 原生 --dsw-alias-* 主题变量，确保第三方插件（如 dsh-quota-panel）与主界面视觉完全协调 */
+
+html[data-agy-prism-skin] {
+  --dsw-alias-bg-layer-1: var(--prism-surface-chat, #0e0e11);
+  --dsw-alias-bg-layer-2: var(--prism-surface-card, #141418);
+  --dsw-alias-bg-sidebar: var(--prism-surface-sidebar, #09090b);
+  --dsw-alias-label-primary: var(--prism-fg, #f2f2f5);
+  --dsw-alias-label-secondary: var(--prism-fg-muted, #8a8a98);
+  --dsw-alias-border-l1: var(--prism-border-card, rgba(255, 255, 255, 0.12));
+  --dsw-alias-brand-primary: var(--prism-accent, #669df6);
+}
+
+/* 纯黑曜光学模式：锐利实底切面与高对比层次 */
+html[data-agy-prism-skin][data-prism-skin-mode="optical"] [data-slot="sidebar"] {
+  background-color: var(--prism-surface-sidebar) !important;
+  border-right: 1px solid rgba(var(--prism-accent-rgb, 102, 157, 246), 0.18) !important;
+}
+html[data-agy-prism-skin][data-prism-skin-mode="optical"] [data-slot="main"] {
+  background-color: var(--prism-surface-chat) !important;
+}
+
+/* 自由混搭 / 纯壁纸模式下保证对话滚动顺畅、菜单不透字 */
+html[data-agy-prism-skin] [data-conversation-scroll] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-agy-prism-skin] [data-slot="conversation.composer"] {
+  background: transparent !important;
+}
+html[data-agy-prism-skin] ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+html[data-agy-prism-skin] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-agy-prism-skin] ::-webkit-scrollbar-thumb {
+  background: rgba(var(--prism-accent-rgb, 102, 157, 246), 0.30);
+  border-radius: 999px;
+}
+html[data-agy-prism-skin] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--prism-accent-rgb, 102, 157, 246), 0.56);
+}
