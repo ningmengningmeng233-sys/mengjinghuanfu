@@ -35,7 +35,7 @@ import {
   SCENE_PRESETS,
   SCENE_PRESET_IDS,
 } from './prism/shared/schema.mjs';
-import { dshPluginChannel } from './channels/dsh-plugin.mjs';
+import { createDshPluginChannel } from './channels/dsh-plugin.mjs';
 import { createWallpaperPrismEngine, resolveDefaultPrismDataDir } from './prism/engine/index.mjs';
 import {
   disableAppShortcutAutoLoad,
@@ -227,9 +227,18 @@ export async function startStudioDaemon(opts = {}) {
     return cachedLibItems.find((i) => i.id === wid) || engine.getActiveItem() || cachedLibItems[0] || null;
   };
 
+  const dshChannel = createDshPluginChannel({
+    dataDir: (id) => {
+      const d = join(legacyRoot, id);
+      mkdirSync(d, { recursive: true });
+      return d;
+    },
+  });
+
   const guardian = createMultiAppGuardian({
     dataDir,
     legacyRootDir: legacyRoot,
+    dshPlugin: dshChannel,
     getV4Store: () => v4Store,
     getActiveItemForApp,
     getMediaOrigin: () => engine.getMediaOrigin(),
@@ -473,7 +482,7 @@ export async function startStudioDaemon(opts = {}) {
         const action = dshPluginMatch[1];
         const profile = appRuntimeById('dsh');
         if (action === 'status' && method === 'GET') {
-          const st = await dshPluginChannel.status(profile);
+          const st = await dshChannel.status(profile);
           sendJson(res, 200, { ok: true, ...st });
           return;
         }
@@ -484,11 +493,11 @@ export async function startStudioDaemon(opts = {}) {
             return;
           }
           try {
-            const ins = await dshPluginChannel.install(profile, { consent: true });
+            const ins = await dshChannel.install(profile, { consent: true });
             if (body.enable !== false) {
-              await dshPluginChannel.setEnabled(profile, true);
+              await dshChannel.setEnabled(profile, true);
             }
-            const st = await dshPluginChannel.status(profile);
+            const st = await dshChannel.status(profile);
             sendJson(res, 200, { ok: true, ...ins, ...st });
           } catch (err) {
             sendJson(res, 400, { ok: false, error: err?.message || String(err) });
@@ -496,17 +505,17 @@ export async function startStudioDaemon(opts = {}) {
           return;
         }
         if (action === 'uninstall' && method === 'POST') {
-          const un = await dshPluginChannel.uninstall(profile);
-          const st = await dshPluginChannel.status(profile);
+          const un = await dshChannel.uninstall(profile);
+          const st = await dshChannel.status(profile);
           sendJson(res, 200, { ok: true, ...un, ...st });
           return;
         }
         if (action === 'toggle' && method === 'POST') {
           const body = await readJsonBody(req);
-          const cur = await dshPluginChannel.isEnabled(profile);
+          const cur = await dshChannel.isEnabled(profile);
           const nextOn = typeof body.enabled === 'boolean' ? body.enabled : !cur;
-          await dshPluginChannel.setEnabled(profile, nextOn);
-          const st = await dshPluginChannel.status(profile);
+          await dshChannel.setEnabled(profile, nextOn);
+          const st = await dshChannel.status(profile);
           sendJson(res, 200, { ok: true, ...st });
           return;
         }

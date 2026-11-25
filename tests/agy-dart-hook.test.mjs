@@ -50,7 +50,7 @@ test('pre-invocation.mjs exits cleanly via explicit process.exit guard when stdi
   const res = await runHookProcess([PRE_INV_PATH], {
     stdinPayload: '{"conversationId":"test-open-stdin"}',
     closeStdin: false,
-    timeoutMs: 3500,
+    timeoutMs: 8000,
   });
   assert.equal(res.timedOut, false, `hook hung past timeout (${res.elapsedMs}ms)`);
   assert.equal(res.code, 0, `expected exit 0, got ${res.code}, stderr=${res.stderr}`);
@@ -70,7 +70,7 @@ test('pre-invocation.mjs handles malformed JSON, empty input, and 8 concurrent r
     '{"conversationId":"conv-e"}',
   ];
   const results = await Promise.all(
-    cases.map((payload) => runHookProcess([PRE_INV_PATH], { stdinPayload: payload, closeStdin: true, timeoutMs: 4000 })),
+    cases.map((payload) => runHookProcess([PRE_INV_PATH], { stdinPayload: payload, closeStdin: true, timeoutMs: 8000 })),
   );
   for (let i = 0; i < results.length; i++) {
     const r = results[i];

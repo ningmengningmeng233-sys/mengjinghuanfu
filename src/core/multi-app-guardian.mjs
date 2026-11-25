@@ -10,7 +10,7 @@ import { evaluateHealth, partChecksOf, partsProbeExpr } from './health.mjs';
 import { writeCompatRecord } from '../store/compat.mjs';
 import { compileAdapterPrismCss } from '../theme/prism-bridge.mjs';
 import { buildClientSkinPayload, buildStaticCssSheet, getHostPanelScript, getHostSkinScript } from '../prism/host/index.mjs';
-import { dshPluginChannel } from '../channels/dsh-plugin.mjs';
+import { createDshPluginChannel, dshPluginChannel } from '../channels/dsh-plugin.mjs';
 import {
   defaultPortForApp,
   evaluateTargetEphemeral,
@@ -25,12 +25,24 @@ import { resolveAppEffectiveConfig, resolveSkinComposition } from '../prism/shar
 export function createMultiAppGuardian({
   dataDir,
   legacyRootDir = '',
+  dshPlugin = null,
   getV4Store,
   getActiveItemForApp,
   getMediaOrigin,
   focusArbiter,
   skipInitialScan = false,
 } = {}) {
+  const dshChannel =
+    dshPlugin ||
+    (legacyRootDir
+      ? createDshPluginChannel({
+          dataDir: (id) => {
+            const dir = join(legacyRootDir, id);
+            mkdirSync(dir, { recursive: true });
+            return dir;
+          },
+        })
+      : dshPluginChannel);
   const cacheFile = join(dataDir, 'apps-status-cache.json');
   const canary = createMultiAppCanary({ dataDir });
   const profiles = listRuntimeProfiles();
@@ -185,7 +197,7 @@ export function createMultiAppGuardian({
     let dshPluginComposition = null;
     if (appId === 'dsh') {
       try {
-        const pst = await dshPluginChannel.status(profile);
+        const pst = await dshChannel.status(profile);
         if (pst.installed && pst.enabled) {
           dshPluginComposition = resolveSkinComposition(effCfgPre, {
             appId: 'dsh',
@@ -210,7 +222,7 @@ export function createMultiAppGuardian({
             },
           });
           const varsCss = buildStaticCssSheet(pluginPayload);
-          await dshPluginChannel.launch(profile, {
+          await dshChannel.launch(profile, {
             layers: {
               vars: varsCss,
               parts: compiledForPlugin.adapterCss,
@@ -367,7 +379,7 @@ export function createMultiAppGuardian({
     let pluginStopped = false;
     if (appId === 'dsh') {
       try {
-        const res = await dshPluginChannel.stop(profile);
+        const res = await dshChannel.stop(profile);
         pluginStopped = Boolean(res?.stopped);
       } catch {}
     }
