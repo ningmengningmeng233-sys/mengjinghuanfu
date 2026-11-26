@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildStudioUi } from './build-studio-ui.mjs';
+import { buildOpticalBundle } from './build-optical-bundle.mjs';
 import { VERSION } from '../src/core/version.mjs';
 import { appRuntimeById } from '../src/core/app-runtime.mjs';
 import { dshPluginChannel, resolveDefaultDshPluginsDir } from '../src/channels/dsh-plugin.mjs';
@@ -41,7 +42,8 @@ const RUNTIME_ENTRIES = [
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
 
-  // 1. Rebuild Studio UI dist
+  // 1. Rebuild Obsidian Optical Suite bundle & Studio UI dist
+  const opticalBuild = buildOpticalBundle({ syncUpstream: false });
   const uiBuild = buildStudioUi();
 
   // 2. Sync runtime files to Antigravity plugin dir

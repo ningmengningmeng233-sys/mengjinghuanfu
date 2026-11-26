@@ -6,11 +6,14 @@
 //    绝不发外网、绝不读取会话内容/凭证/Cookie。
 import { existsSync, readFileSync, statSync, watch } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { applyLayers, removeLayers, parseSkinFile } from './overlay.js';
 
 export const name = 'dsh-plugin-dreamskin';
 export const VERSION = '{{version}}';
 const API_STATE_PATH = '/dsh-plugin-dreamskin/state';
+const API_OPTICAL_PATH = '/dsh-plugin-dreamskin/optical.js';
+const OPTICAL_BUNDLE_FILE = join(dirname(fileURLToPath(import.meta.url)), 'optical-bundle.js');
 
 export function skinFilePath(env = process.env) {
   return join(env.LOCALAPPDATA || '', 'DreamSkin', 'dsh', 'active-skin.css');
@@ -123,6 +126,21 @@ export function apply(ctx, config = {}) {
           sendJson(response, 200, readSkinState(env));
         });
         if (typeof off === 'function') disposers.push(off);
+        const offOpt = routeFn(API_OPTICAL_PATH, (request, response) => {
+          if (request && request.method && request.method !== 'GET') {
+            response.writeHead(405, { allow: 'GET' });
+            response.end();
+            return;
+          }
+          let src = '';
+          try { src = readFileSync(OPTICAL_BUNDLE_FILE, 'utf8'); } catch {}
+          response.writeHead(src ? 200 : 404, {
+            'content-type': 'application/javascript; charset=utf-8',
+            'cache-control': 'no-store',
+          });
+          response.end(src || '/* optical bundle unavailable */');
+        });
+        if (typeof offOpt === 'function') disposers.push(offOpt);
       });
     }
   } catch {}

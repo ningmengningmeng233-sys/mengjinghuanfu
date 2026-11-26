@@ -934,6 +934,10 @@
       modules: c.modules && typeof c.modules === 'object' ? c.modules : null,
       companionStyle: ['clawd', 'neko', 'crabs', 'orb'].indexOf(String(c.companionStyle || '')) >= 0 ? String(c.companionStyle) : 'clawd',
       companionPosition: ['bottom-right', 'bottom-left', 'top-right'].indexOf(String(c.companionPosition || '')) >= 0 ? String(c.companionPosition) : 'bottom-right',
+      mascotSpec: String(c.mascotSpec || 'minis'),
+      rimTone: ['follow', 'cobalt', 'iris', 'amber', 'mono'].indexOf(String(c.rimTone || '')) >= 0 ? String(c.rimTone) : 'follow',
+      motionTier: ['off', 'subtle', 'standard', 'ultra'].indexOf(String(c.motionTier || '')) >= 0 ? String(c.motionTier) : 'ultra',
+      ambientIntensity: clamp(num(c.ambientIntensity, 1), 0, 1),
     };
   }
 
@@ -949,6 +953,7 @@
         glassLayer: false,
         opticalPalette: m.opticalPalette !== false,
         opticalFacet: m.opticalFacet !== false,
+        rippleField: m.rippleField !== false,
         microMotion: m.microMotion !== false,
         pixelCompanion: m.pixelCompanion !== false,
       };
@@ -959,6 +964,7 @@
         glassLayer: m.glassLayer !== false && m.wallpaperLayer !== false,
         opticalPalette: m.opticalPalette !== false,
         opticalFacet: false,
+        rippleField: false,
         microMotion: false,
         pixelCompanion: false,
       };
@@ -969,6 +975,7 @@
       glassLayer: wl && m.glassLayer !== false,
       opticalPalette: m.opticalPalette !== false,
       opticalFacet: m.opticalFacet !== false,
+      rippleField: Boolean(m.rippleField),
       microMotion: m.microMotion !== false,
       pixelCompanion: m.pixelCompanion !== false,
     };
@@ -3215,50 +3222,29 @@
   function removePixelCompanion() {
     var old = doc.getElementById(COMPANION_ID);
     if (old && old.parentNode) old.parentNode.removeChild(old);
+    try {
+      if (W.__dreamSkinOptical && typeof W.__dreamSkinOptical.teardown === 'function') {
+        W.__dreamSkinOptical.teardown();
+      }
+    } catch (_) {}
   }
 
   function syncPixelCompanion(cfg, effMods) {
-    if (!state.skinEnabled || !effMods || !effMods.pixelCompanion || !doc.body) {
+    var old = doc.getElementById(COMPANION_ID);
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    if (!state.skinEnabled || !doc.body) {
       removePixelCompanion();
       return;
     }
-    var pos = cfg.companionPosition || 'bottom-right';
-    var styleKey = cfg.companionStyle || 'clawd';
-    var el = doc.getElementById(COMPANION_ID);
-    if (!el) {
-      el = doc.createElement('div');
-      el.id = COMPANION_ID;
-      var tip = doc.createElement('div');
-      tip.className = 'agy-prism-pet-tip';
-      tip.textContent = 'Prism 伙伴在线 ✦';
-      var btn = doc.createElement('div');
-      btn.className = 'agy-prism-pet-btn';
-      btn.title = 'DreamSkin 像素伙伴（点击互动，拖动移位）';
-      btn.addEventListener('click', function () {
-        btn.classList.remove('hop');
-        void btn.offsetWidth;
-        btn.classList.add('hop');
-        var msgs = ['棱镜能量满满 ✦', '保持专注，代码顺利！', '三模式随时可切换 ◆', '按 4 下 Esc 可秒还原'];
-        tip.textContent = msgs[Math.floor(Math.random() * msgs.length)];
-        tip.classList.add('show');
-        clearTimeout(el._tipTimer);
-        el._tipTimer = setTimeout(function () { tip.classList.remove('show'); }, 2200);
-      });
-      el.appendChild(tip);
-      el.appendChild(btn);
-      doc.body.appendChild(el);
-    }
-    var btnEl = el.querySelector('.agy-prism-pet-btn');
-    if (btnEl && el.getAttribute('data-style') !== styleKey) {
-      btnEl.innerHTML = buildCompanionSvg(styleKey);
-      el.setAttribute('data-style', styleKey);
-    }
-    if (el.getAttribute('data-pos') !== pos) {
-      el.style.top = pos === 'top-right' ? '56px' : '';
-      el.style.bottom = pos === 'top-right' ? '' : '20px';
-      el.style.left = pos === 'bottom-left' ? '20px' : '';
-      el.style.right = pos === 'bottom-left' ? '' : '20px';
-      el.setAttribute('data-pos', pos);
+    if (W.__dreamSkinOptical && typeof W.__dreamSkinOptical.apply === 'function') {
+      try {
+        W.__dreamSkinOptical.apply({
+          skinEnabled: state.skinEnabled,
+          config: cfg,
+          composition: state.composition || { skinMode: cfg.skinMode || 'wallpaper', effectiveModules: effMods },
+          adapterProfile: state.adapterProfile || null,
+        });
+      } catch (_) {}
     }
   }
 

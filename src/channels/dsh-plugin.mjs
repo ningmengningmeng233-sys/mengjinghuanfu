@@ -22,6 +22,7 @@ export const PLUGIN_FILES = [
   'lib/main.js',
   'lib/overlay.js',
   'lib/client.js',
+  'lib/optical-bundle.js',
   'README.md',
 ];
 const SWITCH_FILE = 'plugin-channel.json';

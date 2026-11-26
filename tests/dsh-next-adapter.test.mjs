@@ -166,6 +166,7 @@ test('dsh-plugin channel enforces consent, installs dual-half package with clien
     const dispose = applyDshPlugin(fakeCtx, { env: fakeEnv });
     assert.ok(injectedRows.length >= 2);
     assert.ok(routes.has('/dsh-plugin-dreamskin/state'));
+    assert.ok(routes.has('/dsh-plugin-dreamskin/optical.js'));
     dispose();
 
     // Disable removes skin + payload files

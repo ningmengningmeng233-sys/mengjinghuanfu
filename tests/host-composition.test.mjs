@@ -70,15 +70,17 @@ test('buildStaticCssSheet omits wallpaper ::before and keeps solid surfaces in o
   assert.match(css, /--prism-surface-sidebar/);
 });
 
-test('wallpaper-inject.js parses cleanly, exposes 4.1.0, and includes 3-mode + pixel companion runtime', () => {
+test('wallpaper-inject.js + optical-bundle.js parse cleanly, expose 4.1.0, and ship real Obsidian Prism optical & mascot rig', () => {
   const src = getHostSkinScript({ reload: true });
-  assert.doesNotThrow(() => new vm.Script(src, { filename: 'wallpaper-inject.js' }));
+  assert.doesNotThrow(() => new vm.Script(src, { filename: 'wallpaper-inject-with-optical.js' }));
   assert.match(src, /var VERSION = '4\.1\.0'/);
-  assert.match(src, /agy-prism-companion/);
+  assert.match(src, /__dreamSkinOptical/);
+  assert.match(src, /__agDualMascotRig/);
+  assert.match(src, /__agPrismRimCanvas/);
+  assert.match(src, /__agMotionEngine/);
   assert.match(src, /data-prism-skin-mode/);
   assert.match(src, /data-prism-optical-facet/);
   assert.match(src, /data-prism-motion/);
-  // Ensure clean original implementation with zero copied third-party identifiers
   const raw = readFileSync(new URL('../src/prism/host/wallpaper-inject.js', import.meta.url), 'utf8');
   assert.doesNotMatch(raw, /octopath-stage-webgl|tavern-atlas-data/);
 });

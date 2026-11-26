@@ -32,12 +32,16 @@ export const SKIN_MODE_DEFS = Object.freeze({
 
 export const COMPANION_STYLES = Object.freeze(['clawd', 'neko', 'crabs', 'orb']);
 export const COMPANION_POSITIONS = Object.freeze(['bottom-right', 'bottom-left', 'top-right']);
+export const MASCOT_PRESETS = Object.freeze(['minis', 'quad-minis', 'whale', 'clawd', 'dual', 'dragon', 'neko', 'crabs', 'off']);
+export const RIM_TONES = Object.freeze(['follow', 'cobalt', 'iris', 'amber', 'mono']);
+export const MOTION_TIERS = Object.freeze(['off', 'subtle', 'standard', 'ultra']);
 
 export const MODULE_KEYS = Object.freeze([
   'wallpaperLayer',
   'glassLayer',
   'opticalPalette',
   'opticalFacet',
+  'rippleField',
   'microMotion',
   'pixelCompanion',
 ]);
@@ -47,6 +51,7 @@ export const DEFAULT_SKIN_MODULES = Object.freeze({
   glassLayer: true,
   opticalPalette: true,
   opticalFacet: false,
+  rippleField: false,
   microMotion: false,
   pixelCompanion: false,
 });
@@ -57,6 +62,7 @@ export const MODE_PRESET_MODULES = Object.freeze({
     glassLayer: false,
     opticalPalette: true,
     opticalFacet: true,
+    rippleField: true,
     microMotion: true,
     pixelCompanion: true,
   }),
@@ -65,6 +71,7 @@ export const MODE_PRESET_MODULES = Object.freeze({
     glassLayer: true,
     opticalPalette: true,
     opticalFacet: false,
+    rippleField: false,
     microMotion: false,
     pixelCompanion: false,
   }),
@@ -73,6 +80,7 @@ export const MODE_PRESET_MODULES = Object.freeze({
     glassLayer: true,
     opticalPalette: true,
     opticalFacet: true,
+    rippleField: false,
     microMotion: true,
     pixelCompanion: true,
   }),
@@ -222,14 +230,15 @@ export function resolveSkinComposition(config = {}, context = {}) {
       });
     }
   } else if (skinMode === 'wallpaper') {
-    disable('opticalFacet', 'mode-wallpaper-no-facet', '纯梦境壁纸模式不叠加黑曜光学重切面边框，保持纯粹通透玻璃感');
+    disable('opticalFacet', 'mode-wallpaper-no-facet', '纯梦境壁纸模式不叠加黑曜棱镜光带，保持纯粹通透玻璃感');
+    disable('rippleField', 'mode-wallpaper-no-ripple', '纯梦境壁纸模式不叠加字符波纹地平线光场，避免与壁纸背景冲突');
     disable('microMotion', 'mode-wallpaper-no-motion', '纯梦境壁纸模式默认关闭微交互动效叠层，避免干扰动态壁纸帧率');
     disable('pixelCompanion', 'mode-wallpaper-no-companion', '纯梦境壁纸模式不挂载桌面像素伙伴，保持纯净壁纸画面');
-    if (requestedModules.opticalFacet || requestedModules.microMotion || requestedModules.pixelCompanion) {
+    if (requestedModules.opticalFacet || requestedModules.rippleField || requestedModules.microMotion || requestedModules.pixelCompanion) {
       conflicts.push({
         code: 'mode-wallpaper-lock',
         severity: 'locked',
-        reasonZh: '纯梦境壁纸模式已自动屏蔽光学切面、动效与像素伙伴；如需叠加请切换到「自由混搭」模式。',
+        reasonZh: '纯梦境壁纸模式已自动屏蔽光学棱镜、波纹光场、动效与像素伙伴；如需叠加请切换到「自由混搭」模式。',
       });
     }
   }

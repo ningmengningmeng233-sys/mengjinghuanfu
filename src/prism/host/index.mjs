@@ -16,16 +16,32 @@ import {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SKIN_SCRIPT_PATH = join(__dirname, 'wallpaper-inject.js');
 const PANEL_SCRIPT_PATH = join(__dirname, 'panel-inject.js');
+const OPTICAL_BUNDLE_PATH = join(__dirname, '..', 'optical', 'optical-bundle.js');
 
 let cachedSkinScript = null;
 let cachedPanelScript = null;
+let cachedOpticalScript = null;
 
-/** Return the raw ES2020 IIFE source of `wallpaper-inject.js` (`window.__agyPrism`). */
-export function getHostSkinScript({ reload = false } = {}) {
+/** Return the raw ES2020 IIFE source of the cross-platform Obsidian Prism optical & pixel-mascot bundle. */
+export function getHostOpticalScript({ reload = false } = {}) {
+  if (!cachedOpticalScript || reload) {
+    try {
+      cachedOpticalScript = readFileSync(OPTICAL_BUNDLE_PATH, 'utf8');
+    } catch {
+      cachedOpticalScript = '';
+    }
+  }
+  return cachedOpticalScript;
+}
+
+/** Return the raw ES2020 IIFE source of `wallpaper-inject.js` (`window.__agyPrism`) bundled with Obsidian Optical Suite. */
+export function getHostSkinScript({ reload = false, includeOptical = true } = {}) {
   if (!cachedSkinScript || reload) {
     cachedSkinScript = readFileSync(SKIN_SCRIPT_PATH, 'utf8');
   }
-  return cachedSkinScript;
+  if (!includeOptical) return cachedSkinScript;
+  const opt = getHostOpticalScript({ reload });
+  return opt ? `${opt}\n;\n${cachedSkinScript}` : cachedSkinScript;
 }
 
 /** Return the raw ES2020 IIFE source of `panel-inject.js` (`window.__agyPrismPanel`). */

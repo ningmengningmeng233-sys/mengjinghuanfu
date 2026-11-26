@@ -115,8 +115,11 @@ export function compileAdapterPrismCss({
   const sidebarSels = collectPartSelectors(map['app.sidebar'], ['selector', 'pane']);
   if (sidebarSels.length > 0) {
     coveredParts.push('app.sidebar');
+    const sbExtra = useWallpaper
+      ? `  border-radius: var(--prism-r-island, 12px) !important;\n  box-shadow: inset 0 1px 0 var(--prism-specular-top), var(--prism-shadow-island) !important;\n`
+      : `  border-right: 1px solid var(--prism-border-hairline) !important;\n  box-shadow: none !important;\n`;
     blocks.push(
-      `/* part: app.sidebar */\n${scopeSelectors(sidebarSels.join(', '), rootPrefix)} {\n  background: var(--prism-sheen, none), var(--prism-surface-sidebar) !important;\n${glassBlurMd}  border-color: var(--prism-border-island) !important;\n  border-radius: var(--prism-r-island, 12px) !important;\n  box-shadow: inset 0 1px 0 var(--prism-specular-top), var(--prism-shadow-island) !important;\n  color: var(--prism-fg) !important;\n}`,
+      `/* part: app.sidebar */\n${scopeSelectors(sidebarSels.join(', '), rootPrefix)} {\n  background: ${useWallpaper ? 'var(--prism-sheen, none), ' : ''}var(--prism-surface-sidebar) !important;\n${glassBlurMd}  border-color: var(--prism-border-island) !important;\n${sbExtra}  color: var(--prism-fg) !important;\n}`,
     );
   }
 
@@ -125,7 +128,7 @@ export function compileAdapterPrismCss({
   if (itemSels.length > 0) {
     coveredParts.push('app.sidebar.item');
     blocks.push(
-      `/* part: app.sidebar.item */\n${scopeSelectors(itemSels.join(', '), rootPrefix)} {\n  border-radius: var(--prism-r-ctl, 7px) !important;\n  transition: background-color 140ms ease, border-color 140ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);\n}`,
+      `/* part: app.sidebar.item */\n${scopeSelectors(itemSels.join(', '), rootPrefix)} {\n  border-radius: var(--prism-r-ctl, 8px) !important;\n  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;\n}`,
     );
   }
 
@@ -134,16 +137,16 @@ export function compileAdapterPrismCss({
   if (topbarSels.length > 0) {
     coveredParts.push('app.topbar');
     blocks.push(
-      `/* part: app.topbar */\n${scopeSelectors(topbarSels.join(', '), rootPrefix)} {\n  background: var(--prism-surface-sidebar) !important;\n${glassBlurMd}  border-bottom: 1px solid var(--prism-border-hairline) !important;\n}`,
+      `/* part: app.topbar */\n${scopeSelectors(topbarSels.join(', '), rootPrefix)} {\n  background: ${useWallpaper ? 'var(--prism-surface-sidebar)' : 'transparent'} !important;\n${glassBlurMd}  border-bottom: 1px solid var(--prism-border-hairline) !important;\n}`,
     );
   }
 
-  // 6. chat.messages (never apply backdrop-filter on scrolling list)
+  // 6. chat.messages (transparent over main canvas so Horizon Glow & Ripple Field or Wallpaper shine cleanly)
   const msgSels = collectPartSelectors(map['chat.messages'], ['selector', 'list', 'shell']);
   if (msgSels.length > 0) {
     coveredParts.push('chat.messages');
     blocks.push(
-      `/* part: chat.messages */\n${scopeSelectors(msgSels.join(', '), rootPrefix)} {\n  background-color: var(--prism-surface-chat) !important;\n  color: var(--prism-fg) !important;\n}`,
+      `/* part: chat.messages */\n${scopeSelectors(msgSels.join(', '), rootPrefix)} {\n  background-color: transparent !important;\n  color: var(--prism-fg) !important;\n}`,
     );
   }
 
@@ -152,16 +155,22 @@ export function compileAdapterPrismCss({
   if (bubbleSels.length > 0) {
     coveredParts.push('chat.bubble.user');
     blocks.push(
-      `/* part: chat.bubble.user */\n${scopeSelectors(bubbleSels.join(', '), rootPrefix)} {\n  background: var(--prism-surface-card) !important;\n  border: 1px solid var(--prism-border-card) !important;\n  border-radius: var(--prism-r-card, 10px) !important;\n  color: var(--prism-fg) !important;\n}`,
+      `/* part: chat.bubble.user */\n${scopeSelectors(bubbleSels.join(', '), rootPrefix)} {\n  background-color: var(--prism-surface-card) !important;\n  background-image: linear-gradient(rgba(255, 255, 255, 0.024) 0%, transparent 56%) !important;\n  border: 1px solid var(--prism-border-card) !important;\n  border-radius: 16px !important;\n  box-shadow: inset 0 1px 0 var(--prism-specular-top), 0 6px 20px -10px rgba(0, 0, 0, 0.36) !important;\n  color: var(--prism-fg) !important;\n}`,
     );
   }
 
-  // 8. chat.composer
+  // 8. chat.composer (Smoked Obsidian floating card; overflow: visible preserves mascot stage on top edge!)
   const compSels = collectPartSelectors(map['chat.composer'], ['selector', 'dock']);
-  if (compSels.length > 0) {
+  const compCardSels = collectPartSelectors(map['chat.composer'], ['selector']);
+  if (compCardSels.length > 0) {
     coveredParts.push('chat.composer');
     blocks.push(
-      `/* part: chat.composer */\n${scopeSelectors(compSels.join(', '), rootPrefix)} {\n  background: var(--prism-sheen, none), var(--prism-surface-composer) !important;\n${glassBlurLg}  border: 1px solid var(--prism-border-card) !important;\n  border-radius: var(--prism-r-card, 10px) !important;\n  box-shadow: inset 0 1px 0 var(--prism-specular-top) !important;\n}`,
+      `/* part: chat.composer */\n${scopeSelectors(compCardSels.join(', '), rootPrefix)} {\n  position: relative !important;\n  overflow: visible !important;\n  background: ${useWallpaper ? 'var(--prism-sheen, none), ' : ''}var(--prism-surface-composer) !important;\n${glassBlurLg}  border: 1px solid var(--prism-border-card) !important;\n  border-radius: var(--prism-r-card, 14px) !important;\n  box-shadow: inset 0 1px 0 var(--prism-specular-top), var(--prism-shadow-island) !important;\n}`,
+    );
+  } else if (compSels.length > 0) {
+    coveredParts.push('chat.composer');
+    blocks.push(
+      `/* part: chat.composer */\n${scopeSelectors(compSels.join(', '), rootPrefix)} {\n  background: var(--prism-sheen, none), var(--prism-surface-composer) !important;\n${glassBlurLg}  border: 1px solid var(--prism-border-card) !important;\n  border-radius: var(--prism-r-card, 14px) !important;\n  box-shadow: inset 0 1px 0 var(--prism-specular-top) !important;\n}`,
     );
   }
 
@@ -170,7 +179,7 @@ export function compileAdapterPrismCss({
   if (codeSels.length > 0) {
     coveredParts.push('code.block');
     blocks.push(
-      `/* part: code.block */\n${scopeSelectors(codeSels.join(', '), rootPrefix)} {\n  background-color: var(--prism-surface-editor) !important;\n  border: 1px solid var(--prism-border-card) !important;\n  border-radius: var(--prism-r-card, 10px) !important;\n}`,
+      `/* part: code.block */\n${scopeSelectors(codeSels.join(', '), rootPrefix)} {\n  background-color: var(--prism-surface-editor) !important;\n  border: 1px solid var(--prism-border-hairline) !important;\n  border-radius: var(--prism-r-card, 12px) !important;\n}`,
     );
   }
 
@@ -183,13 +192,13 @@ export function compileAdapterPrismCss({
     );
   }
 
-  // 11. Optical facet bevel accent rules (active in optical or hybrid with opticalFacet=true)
+  // 11. Smoked Obsidian Optical Facet & Specular Hairlines (subtle, refined — real rainbow rim drawn by 300Hz GPU Canvas!)
   if (useOpticalFacet) {
     const facetPrefix = 'html[data-agy-prism-skin][data-prism-optical-facet="on"]';
-    const facetTargets = [...sidebarSels, ...compSels, ...bubbleSels, ...codeSels];
+    const facetTargets = [...compCardSels, ...bubbleSels, ...codeSels];
     if (facetTargets.length > 0) {
       blocks.push(
-        `/* module: opticalFacet */\n${scopeSelectors(facetTargets.join(', '), facetPrefix)} {\n  border: 1px solid rgba(var(--prism-accent-rgb, 102, 157, 246), 0.24) !important;\n  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 26px -12px rgba(0, 0, 0, 0.42) !important;\n}`,
+        `/* module: opticalFacet (Smoked Obsidian hairline + top specular bevel) */\n${scopeSelectors(facetTargets.join(', '), facetPrefix)} {\n  border: 1px solid var(--prism-border-card) !important;\n  box-shadow: inset 0 1px 0 var(--prism-specular-top, rgba(255, 255, 255, 0.085)), 0 10px 28px -12px rgba(0, 0, 0, 0.44) !important;\n}`,
       );
     }
   }
@@ -200,12 +209,12 @@ export function compileAdapterPrismCss({
     const motionLines = [];
     if (itemSels.length > 0) {
       motionLines.push(
-        `${scopeSelectors(itemSels.join(', '), motionPrefix)}:hover {\n  transform: translateX(2px);\n}`,
+        `${scopeSelectors(itemSels.join(', '), motionPrefix)}:hover {\n  background-color: var(--prism-muted-bg) !important;\n}`,
       );
     }
-    if (compSels.length > 0) {
+    if (compCardSels.length > 0) {
       motionLines.push(
-        `${scopeSelectors(compSels.join(', '), motionPrefix)}:focus-within {\n  border-color: rgba(var(--prism-accent-rgb, 102, 157, 246), 0.56) !important;\n  box-shadow: 0 0 0 2px rgba(var(--prism-accent-rgb, 102, 157, 246), 0.22), var(--prism-shadow-island) !important;\n}`,
+        `${scopeSelectors(compCardSels.join(', '), motionPrefix)}:focus-within {\n  border-color: rgba(var(--prism-accent-rgb, 102, 157, 246), 0.34) !important;\n  box-shadow: inset 0 1px 0 var(--prism-specular-top, rgba(255, 255, 255, 0.1)), 0 0 0 1px rgba(var(--prism-accent-rgb, 102, 157, 246), 0.14), 0 14px 36px -12px rgba(0, 0, 0, 0.52) !important;\n}`,
       );
     }
     if (motionLines.length > 0) {

@@ -1,6 +1,8 @@
 // dsh-plugin-dreamskin 前端半体（DreamSkin Prism v4.1）：
 // 走 DSH NEXT 官方 window.__ModuleLoader__ 协议挂载，无需 CDP、无需重启、零改动 app.asar。
-// 严格红线：仅轮询同源只读端点 /dsh-plugin-dreamskin/state，零外网、不碰 Cookie 与业务存储。
+// 完整加载跨平台 Obsidian Prism 光学与桌宠套件（300Hz 虹彩棱镜光带 + 像素桌宠叠叠乐 + 地平线光场 + 4档弹簧），
+// 并与 DreamSkin 动静态壁纸 / 液态玻璃三模式协同。
+// 严格红线：仅请求同源只读端点 /dsh-plugin-dreamskin/{state,optical.js}，零外网、不碰 Cookie 与业务存储。
 (() => {
   try {
     if (typeof window === 'undefined' || !window.__ModuleLoader__ || typeof window.__ModuleLoader__.load !== 'function') {
@@ -18,30 +20,18 @@
 
         var PLUGIN_VERSION = '{{version}}';
         var STATE_ENDPOINT = '/dsh-plugin-dreamskin/state';
+        var OPTICAL_ENDPOINT = '/dsh-plugin-dreamskin/optical.js';
+        var OPTICAL_SCRIPT_ID = 'dsh-dreamskin-optical-script';
         var STYLE_IDS = {
           parts: 'dream-skin-2-dsh',
           vars: 'dream-skin-2-dsh-vars',
           extra: 'dream-skin-2-dsh-extra',
         };
         var STAGE_ID = 'agy-prism-dsh-stage';
-        var COMPANION_ID = 'agy-prism-dsh-companion';
-        var COMPANION_CSS_ID = 'agy-prism-dsh-companion-css';
 
         var lastMtime = -1;
         var lastState = null;
-
-        function buildCompanionSvg(styleKey) {
-          if (styleKey === 'neko') {
-            return '<svg viewBox="0 0 32 32" width="26" height="26" shape-rendering="crispEdges"><rect x="6" y="6" width="4" height="4" fill="#c084fc"/><rect x="22" y="6" width="4" height="4" fill="#c084fc"/><rect x="6" y="10" width="20" height="14" rx="2" fill="#a855f7"/><rect x="10" y="14" width="3" height="3" fill="#0f172a"/><rect x="19" y="14" width="3" height="3" fill="#0f172a"/><rect x="14" y="18" width="4" height="2" fill="#f9a8d4"/></svg>';
-          }
-          if (styleKey === 'crabs') {
-            return '<svg viewBox="0 0 32 32" width="26" height="26" shape-rendering="crispEdges"><rect x="5" y="10" width="4" height="5" fill="#fb7185"/><rect x="23" y="10" width="4" height="5" fill="#fb7185"/><rect x="8" y="13" width="16" height="9" fill="#f43f5e"/><rect x="11" y="15" width="3" height="3" fill="#fff"/><rect x="18" y="15" width="3" height="3" fill="#fff"/><rect x="12" y="16" width="2" height="2" fill="#0f172a"/><rect x="19" y="16" width="2" height="2" fill="#0f172a"/></svg>';
-          }
-          if (styleKey === 'orb') {
-            return '<svg viewBox="0 0 32 32" width="26" height="26"><circle cx="16" cy="16" r="11" fill="#60a5fa"/><polygon points="16,7 22,16 16,25 10,16" fill="rgba(255,255,255,0.35)"/></svg>';
-          }
-          return '<svg viewBox="0 0 32 32" width="26" height="26" shape-rendering="crispEdges"><rect x="7" y="9" width="18" height="12" fill="#f97316"/><rect x="4" y="12" width="3" height="6" fill="#ea580c"/><rect x="25" y="12" width="3" height="6" fill="#ea580c"/><rect x="11" y="13" width="3" height="3" fill="#0f172a"/><rect x="18" y="13" width="3" height="3" fill="#0f172a"/><rect x="9" y="21" width="3" height="4" fill="#ea580c"/><rect x="14" y="21" width="4" height="4" fill="#ea580c"/><rect x="20" y="21" width="3" height="4" fill="#ea580c"/></svg>';
-        }
+        var opticalLoading = false;
 
         function setStyleText(id, css) {
           var head = document.head || document.documentElement;
@@ -76,6 +66,32 @@
             'data-prism-companion',
           ];
           for (var i = 0; i < attrs.length; i += 1) root.removeAttribute(attrs[i]);
+        }
+
+        function ensureOpticalSuiteLoaded(onReady) {
+          if (window.__dreamSkinOptical && typeof window.__dreamSkinOptical.apply === 'function') {
+            if (onReady) onReady();
+            return;
+          }
+          if (opticalLoading || !document.head) return;
+          opticalLoading = true;
+          var script = document.getElementById(OPTICAL_SCRIPT_ID);
+          if (!script) {
+            script = document.createElement('script');
+            script.id = OPTICAL_SCRIPT_ID;
+            script.src = OPTICAL_ENDPOINT;
+            script.async = true;
+            script.onload = function () {
+              opticalLoading = false;
+              if (onReady) onReady();
+            };
+            script.onerror = function () {
+              opticalLoading = false;
+            };
+            document.head.appendChild(script);
+          } else {
+            opticalLoading = false;
+          }
         }
 
         function syncStage(payload) {
@@ -126,53 +142,25 @@
           document.documentElement.setAttribute('data-agy-prism-wallpaper', 'ready');
         }
 
-        function syncCompanion(payload) {
+        function syncOpticalSuite(payload) {
           var eff = payload && payload.composition && payload.composition.effectiveModules;
-          var cfg = (payload && payload.config) || {};
-          if (!eff || !eff.pixelCompanion || !document.body) {
-            removeNode(COMPANION_ID);
-            removeNode(COMPANION_CSS_ID);
+          var needOptical = Boolean(eff && (eff.opticalPalette || eff.opticalFacet || eff.rippleField || eff.microMotion || eff.pixelCompanion));
+          if (!needOptical) {
+            try { if (window.__dreamSkinOptical && window.__dreamSkinOptical.teardown) window.__dreamSkinOptical.teardown(); } catch (_) {}
             return;
           }
-          setStyleText(
-            COMPANION_CSS_ID,
-            '@keyframes dshPrismFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}' +
-            '#' + COMPANION_ID + '{position:fixed;z-index:2147483000;pointer-events:none;display:flex;align-items:flex-end;gap:6px;user-select:none;}' +
-            '#' + COMPANION_ID + ' .dsh-pet-btn{pointer-events:auto;cursor:pointer;width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:rgba(16,20,32,0.82);border:1px solid rgba(102,157,246,0.38);box-shadow:0 8px 20px rgba(0,0,0,0.35);animation:dshPrismFloat 3.2s ease-in-out infinite;}' +
-            '#' + COMPANION_ID + ' .dsh-pet-tip{pointer-events:none;padding:4px 9px;border-radius:999px;font-size:11px;color:#f2f2f5;background:rgba(16,20,32,0.92);border:1px solid rgba(102,157,246,0.34);opacity:0;transition:opacity 180ms ease;white-space:nowrap;}' +
-            '#' + COMPANION_ID + ' .dsh-pet-tip.show{opacity:1;}'
-          );
-          var el = document.getElementById(COMPANION_ID);
-          if (!el) {
-            el = document.createElement('div');
-            el.id = COMPANION_ID;
-            var tip = document.createElement('div');
-            tip.className = 'dsh-pet-tip';
-            tip.textContent = 'DSH Prism 伙伴在线';
-            var btn = document.createElement('div');
-            btn.className = 'dsh-pet-btn';
-            btn.addEventListener('click', function () {
-              var lines = ['DSH NEXT 三模式就绪 ✦', '视觉与额度面板零冲突 ◆', '可在反重力侧栏随时切模式'];
-              tip.textContent = lines[Math.floor(Math.random() * lines.length)];
-              tip.classList.add('show');
-              clearTimeout(el._t);
-              el._t = setTimeout(function () { tip.classList.remove('show'); }, 2200);
-            });
-            el.appendChild(tip);
-            el.appendChild(btn);
-            document.body.appendChild(el);
-          }
-          var styleKey = cfg.companionStyle || 'clawd';
-          var pos = cfg.companionPosition || 'bottom-right';
-          var btnEl = el.querySelector('.dsh-pet-btn');
-          if (btnEl && el.getAttribute('data-style') !== styleKey) {
-            btnEl.innerHTML = buildCompanionSvg(styleKey);
-            el.setAttribute('data-style', styleKey);
-          }
-          el.style.top = pos === 'top-right' ? '56px' : '';
-          el.style.bottom = pos === 'top-right' ? '' : '20px';
-          el.style.left = pos === 'bottom-left' ? '20px' : '';
-          el.style.right = pos === 'bottom-left' ? '' : '20px';
+          var applyNow = function () {
+            try {
+              if (window.__dreamSkinOptical && typeof window.__dreamSkinOptical.apply === 'function') {
+                var patched = Object.assign({}, payload, {
+                  adapterProfile: Object.assign({ appId: 'dsh' }, (payload && payload.adapterProfile) || {}),
+                });
+                window.__dreamSkinOptical.apply(patched);
+              }
+            } catch (_) {}
+          };
+          if (window.__dreamSkinOptical) applyNow();
+          else ensureOpticalSuiteLoaded(applyNow);
         }
 
         function teardownAll() {
@@ -180,8 +168,7 @@
           setStyleText(STYLE_IDS.vars, '');
           setStyleText(STYLE_IDS.extra, '');
           removeNode(STAGE_ID);
-          removeNode(COMPANION_ID);
-          removeNode(COMPANION_CSS_ID);
+          try { if (window.__dreamSkinOptical && window.__dreamSkinOptical.teardown) window.__dreamSkinOptical.teardown(); } catch (_) {}
           clearRootAttrs();
         }
 
@@ -209,7 +196,7 @@
           setStyleText(STYLE_IDS.vars, layers.vars || '');
           setStyleText(STYLE_IDS.extra, layers.extra || '');
           syncStage(payload);
-          syncCompanion(payload);
+          syncOpticalSuite(payload);
         }
 
         function pollOnce() {
@@ -244,19 +231,15 @@
                   var modeLabel = mode === 'optical' ? '纯黑曜光学' : mode === 'wallpaper' ? '纯梦境壁纸' : mode === 'hybrid' ? '自由混搭' : '未启用';
                   return h('div', { style: { padding: '12px', borderRadius: '10px', border: '1px solid var(--dsw-alias-border-l1, rgba(255,255,255,0.12))' } },
                     h('div', { style: { fontWeight: 600, marginBottom: '6px' } }, '梦境换肤 Prism v' + PLUGIN_VERSION),
-                    h('div', { style: { fontSize: '12px', opacity: 0.8 } }, '当前生效模式：' + modeLabel + '（在梦境换肤工作台切换后自动热更新，无需重启 DSH）'),
+                    h('div', { style: { fontSize: '12px', opacity: 0.8 } }, '当前生效模式：' + modeLabel + '（内置 Obsidian Prism 300Hz 棱镜光带、像素桌宠叠叠乐与地平线光场，支持免重启热更新）'),
                   );
                 },
               });
             }
           } catch (_) {}
-
-          return function dispose() {
+          return function disposeClient() {
             clearInterval(timer);
-            try {
-              if (typeof slotDisp === 'function') slotDisp();
-              else if (slotDisp && typeof slotDisp.dispose === 'function') slotDisp.dispose();
-            } catch (_) {}
+            try { if (typeof slotDisp === 'function') slotDisp(); } catch (_) {}
             teardownAll();
           };
         };

@@ -1848,22 +1848,26 @@ window.__PRISM_DYNAMIC_THEMES__=[{"id":"aurora-drift","title":"极光流云 · A
     { key: 'wallpaperLayer', name: '动态/静态壁纸' },
     { key: 'glassLayer', name: '液态玻璃透光' },
     { key: 'opticalPalette', name: '黑曜光学配色' },
-    { key: 'opticalFacet', name: '光学切面边框' },
-    { key: 'microMotion', name: '弹簧流光动效' },
-    { key: 'pixelCompanion', name: '桌面像素伙伴' },
+    { key: 'opticalFacet', name: '300Hz 棱镜光带' },
+    { key: 'rippleField', name: '地平线波纹光场' },
+    { key: 'microMotion', name: '4档弹簧与光标' },
+    { key: 'pixelCompanion', name: '像素桌宠叠叠乐' },
   ];
 
   var COMPANION_OPTIONS = [
-    { id: 'clawd', name: '🦀 Clawd 蟹爪' },
-    { id: 'neko', name: '🐱 星夜小猫' },
-    { id: 'crabs', name: '🦞 迷你像素蟹' },
-    { id: 'orb', name: '🔮 光学棱镜球' },
+    { id: 'minis', name: '🦀 经典叠叠乐 (Clawd+猫+3小蟹)' },
+    { id: 'quad-minis', name: '🐉 四宠全家桶 (含Deepy蓝鲸)' },
+    { id: 'whale', name: '🐋 Deepy 蓝鲸+小紫猫' },
+    { id: 'dual', name: '🐱 Clawd+小紫猫双宠' },
+    { id: 'neko', name: '🐾 单宠小紫猫' },
   ];
 
-  var COMPANION_POS_OPTIONS = [
-    { id: 'bottom-right', name: '右下角' },
-    { id: 'bottom-left', name: '左下角' },
-    { id: 'top-right', name: '右上角' },
+  var RIM_TONE_OPTIONS = [
+    { id: 'follow', name: '随配色光谱' },
+    { id: 'cobalt', name: '极光钴蓝' },
+    { id: 'iris', name: '鸢尾紫光' },
+    { id: 'amber', name: '琥珀暖金' },
+    { id: 'mono', name: '极简银辉' },
   ];
 
   var BUILTIN_DYN = Array.isArray(window.__PRISM_DYNAMIC_THEMES__) ? window.__PRISM_DYNAMIC_THEMES__ : [];
@@ -2113,15 +2117,16 @@ window.__PRISM_DYNAMIC_THEMES__=[{"id":"aurora-drift","title":"极光流云 · A
     var mode = (cfg && (cfg.skinMode === 'optical' || cfg.skinMode === 'hybrid')) ? cfg.skinMode : 'wallpaper';
     var raw = (cfg && cfg.modules) || {};
     var def = mode === 'optical'
-      ? { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: true, microMotion: true, pixelCompanion: true }
+      ? { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: true, rippleField: true, microMotion: true, pixelCompanion: true }
       : mode === 'hybrid'
-        ? { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: true, microMotion: true, pixelCompanion: true }
-        : { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: false, microMotion: false, pixelCompanion: false };
+        ? { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: true, rippleField: false, microMotion: true, pixelCompanion: true }
+        : { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false };
     var eff = {
       wallpaperLayer: raw.wallpaperLayer != null ? Boolean(raw.wallpaperLayer) : def.wallpaperLayer,
       glassLayer: raw.glassLayer != null ? Boolean(raw.glassLayer) : def.glassLayer,
       opticalPalette: raw.opticalPalette != null ? Boolean(raw.opticalPalette) : def.opticalPalette,
       opticalFacet: raw.opticalFacet != null ? Boolean(raw.opticalFacet) : def.opticalFacet,
+      rippleField: raw.rippleField != null ? Boolean(raw.rippleField) : def.rippleField,
       microMotion: raw.microMotion != null ? Boolean(raw.microMotion) : def.microMotion,
       pixelCompanion: raw.pixelCompanion != null ? Boolean(raw.pixelCompanion) : def.pixelCompanion,
     };
@@ -2130,12 +2135,13 @@ window.__PRISM_DYNAMIC_THEMES__=[{"id":"aurora-drift","title":"极光流云 · A
     if (mode === 'optical') {
       eff.wallpaperLayer = false; locked.wallpaperLayer = true;
       eff.glassLayer = false; locked.glassLayer = true;
-      notes.push('纯黑曜光学模式自动关闭壁纸与液态玻璃（零冲突、零额外 GPU 占用）。');
+      notes.push('纯黑曜光学模式自动关闭壁纸与液态玻璃，完整释放地平线光场与 300Hz 棱镜光带。');
     } else if (mode === 'wallpaper') {
       eff.opticalFacet = false; locked.opticalFacet = true;
+      eff.rippleField = false; locked.rippleField = true;
       eff.microMotion = false; locked.microMotion = true;
       eff.pixelCompanion = false; locked.pixelCompanion = true;
-      notes.push('纯梦境壁纸模式自动屏蔽光学重边框与像素伙伴，保持纯净画面。');
+      notes.push('纯梦境壁纸模式自动屏蔽棱镜光带、波纹光场与桌宠，保持纯净通透壁纸画面。');
     } else if (!eff.wallpaperLayer && eff.glassLayer) {
       eff.glassLayer = false; locked.glassLayer = true;
       notes.push('自由混搭中关闭背景壁纸时，液态玻璃无底图可透已自动关闭。');
@@ -2163,19 +2169,21 @@ window.__PRISM_DYNAMIC_THEMES__=[{"id":"aurora-drift","title":"极光流云 · A
     }).join('');
 
     var petBarHtml = '';
-    if (comp.effective.pixelCompanion) {
-      var curStyle = cfg.companionStyle || 'clawd';
-      var curPos = cfg.companionPosition || 'bottom-right';
-      petBarHtml = '<div class="ds-toolbar" style="flex-wrap:wrap;gap:6px">' +
-        '<span class="ds-muted">伙伴角色：</span>' +
-        COMPANION_OPTIONS.map(function (o) {
-          return '<button class="ds-chip' + (curStyle === o.id ? ' active' : '') + '" data-companion-style="' + o.id + '">' + esc(o.name) + '</button>';
-        }).join('') +
-        '<span class="ds-muted" style="margin-left:8px">位置：</span>' +
-        COMPANION_POS_OPTIONS.map(function (p) {
-          return '<button class="ds-chip' + (curPos === p.id ? ' active' : '') + '" data-companion-pos="' + p.id + '">' + esc(p.name) + '</button>';
-        }).join('') +
-      '</div>';
+    if (comp.effective.pixelCompanion || comp.effective.opticalFacet) {
+      var curMascot = cfg.mascotSpec || 'minis';
+      var curRim = cfg.rimTone || 'follow';
+      var parts = [];
+      if (comp.effective.pixelCompanion) {
+        parts.push('<span class="ds-muted">桌宠阵容：</span>' + COMPANION_OPTIONS.map(function (o) {
+          return '<button class="ds-chip' + (curMascot === o.id ? ' active' : '') + '" data-mascot-spec="' + o.id + '">' + esc(o.name) + '</button>';
+        }).join(''));
+      }
+      if (comp.effective.opticalFacet) {
+        parts.push('<span class="ds-muted" style="margin-left:6px">棱镜光带：</span>' + RIM_TONE_OPTIONS.map(function (r) {
+          return '<button class="ds-chip' + (curRim === r.id ? ' active' : '') + '" data-rim-tone="' + r.id + '">' + esc(r.name) + '</button>';
+        }).join(''));
+      }
+      petBarHtml = '<div class="ds-toolbar" style="flex-wrap:wrap;gap:6px">' + parts.join('') + '</div>';
     }
 
     var notesHtml = comp.notes.length
@@ -3222,15 +3230,15 @@ window.__PRISM_DYNAMIC_THEMES__=[{"id":"aurora-drift","title":"极光流云 · A
       });
     });
 
-    root.querySelectorAll('[data-companion-style]').forEach(function (btn) {
+    root.querySelectorAll('[data-mascot-spec]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        patchCurrentAppConfig({ companionStyle: btn.getAttribute('data-companion-style') }, true);
+        patchCurrentAppConfig({ mascotSpec: btn.getAttribute('data-mascot-spec') }, true);
       });
     });
 
-    root.querySelectorAll('[data-companion-pos]').forEach(function (btn) {
+    root.querySelectorAll('[data-rim-tone]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        patchCurrentAppConfig({ companionPosition: btn.getAttribute('data-companion-pos') }, true);
+        patchCurrentAppConfig({ rimTone: btn.getAttribute('data-rim-tone') }, true);
       });
     });
 

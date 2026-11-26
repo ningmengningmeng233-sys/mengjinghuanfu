@@ -11,13 +11,17 @@ html[data-agy-prism-skin] {
   --dsw-alias-brand-primary: var(--prism-accent, #669df6);
 }
 
-/* 纯黑曜光学模式：锐利实底切面与高对比层次 */
+/* 纯黑曜光学模式：Obsidian Prism 极细 hairline 与通透地平线光场 */
 html[data-agy-prism-skin][data-prism-skin-mode="optical"] [data-slot="sidebar"] {
   background-color: var(--prism-surface-sidebar) !important;
-  border-right: 1px solid rgba(var(--prism-accent-rgb, 102, 157, 246), 0.18) !important;
+  border-right: 1px solid var(--prism-border-hairline, rgba(218, 228, 255, 0.058)) !important;
 }
 html[data-agy-prism-skin][data-prism-skin-mode="optical"] [data-slot="main"] {
   background-color: var(--prism-surface-chat) !important;
+}
+html[data-agy-prism-skin] [data-composer-card] {
+  position: relative !important;
+  overflow: visible !important;
 }
 
 /* 自由混搭 / 纯壁纸模式下保证对话滚动顺畅、菜单不透字 */
