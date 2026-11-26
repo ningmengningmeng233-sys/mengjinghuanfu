@@ -76,6 +76,19 @@
     { id: 'mono', name: '极简银辉' },
   ];
 
+  var VIVID_OPTIONS = [
+    { id: 'soft', name: '柔和' },
+    { id: 'balanced', name: '平衡' },
+    { id: 'vivid', name: '鲜艳' },
+  ];
+
+  var HABITAT_OPTIONS = [
+    { id: 'auto', name: '自动' },
+    { id: 'cactus', name: '仙人掌' },
+    { id: 'lamp', name: '深夜台灯' },
+    { id: 'hourglass', name: '专注沙漏' },
+  ];
+
   var BUILTIN_DYN = Array.isArray(window.__PRISM_DYNAMIC_THEMES__) ? window.__PRISM_DYNAMIC_THEMES__ : [];
 
   var state = {
@@ -375,18 +388,28 @@
     }).join('');
 
     var petBarHtml = '';
-    if (comp.effective.pixelCompanion || comp.effective.opticalFacet) {
-      var curMascot = cfg.mascotSpec || 'minis';
+    if (comp.effective.pixelCompanion || comp.effective.opticalFacet || comp.effective.rippleField) {
+      var curMascot = cfg.mascotSpec || 'crab';
       var curRim = cfg.rimTone || 'follow';
+      var curVivid = cfg.vividness || 'balanced';
+      var curHab = cfg.habitatMode || 'auto';
       var parts = [];
       if (comp.effective.pixelCompanion) {
         parts.push('<span class="ds-muted">桌宠阵容：</span>' + COMPANION_OPTIONS.map(function (o) {
           return '<button class="ds-chip' + (curMascot === o.id ? ' active' : '') + '" data-mascot-spec="' + o.id + '">' + esc(o.name) + '</button>';
         }).join(''));
+        parts.push('<span class="ds-muted" style="margin-left:6px">角隅摆件：</span>' + HABITAT_OPTIONS.map(function (h) {
+          return '<button class="ds-chip' + (curHab === h.id ? ' active' : '') + '" data-habitat-mode="' + h.id + '">' + esc(h.name) + '</button>';
+        }).join(''));
       }
       if (comp.effective.opticalFacet) {
         parts.push('<span class="ds-muted" style="margin-left:6px">棱镜光带：</span>' + RIM_TONE_OPTIONS.map(function (r) {
           return '<button class="ds-chip' + (curRim === r.id ? ' active' : '') + '" data-rim-tone="' + r.id + '">' + esc(r.name) + '</button>';
+        }).join(''));
+      }
+      if (comp.effective.rippleField) {
+        parts.push('<span class="ds-muted" style="margin-left:6px">光场饱和：</span>' + VIVID_OPTIONS.map(function (v) {
+          return '<button class="ds-chip' + (curVivid === v.id ? ' active' : '') + '" data-vividness="' + v.id + '">' + esc(v.name) + '</button>';
         }).join(''));
       }
       petBarHtml = '<div class="ds-toolbar" style="flex-wrap:wrap;gap:6px">' + parts.join('') + '</div>';
@@ -1445,6 +1468,18 @@
     root.querySelectorAll('[data-rim-tone]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         patchCurrentAppConfig({ rimTone: btn.getAttribute('data-rim-tone') }, true);
+      });
+    });
+
+    root.querySelectorAll('[data-vividness]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        patchCurrentAppConfig({ vividness: btn.getAttribute('data-vividness') }, true);
+      });
+    });
+
+    root.querySelectorAll('[data-habitat-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        patchCurrentAppConfig({ habitatMode: btn.getAttribute('data-habitat-mode') }, true);
       });
     });
 

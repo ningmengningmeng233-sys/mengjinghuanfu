@@ -12,6 +12,9 @@
     "required": true,
     "requiredWhen": "[data-ui=\"chat.view\"]"
   },
+  "app.sidebar.item": {
+    "selector": "#app-sidebar [role=\"listitem\"], [data-ui=\"app.sidebar\"] [role=\"listitem\"], .topic-list-item, [class*=\"TopicListItem\"]"
+  },
   "app.topbar": {
     "selector": "[data-ui=\"app.tab-bar\"]"
   },
@@ -37,5 +40,8 @@
   },
   "code.block": {
     "selector": "[data-ui=\"part:code-block\"]"
+  },
+  "overlay.panel": {
+    "selector": "[role=\"dialog\"], .ant-modal-content, .ant-popover-inner, .ant-dropdown-menu"
   }
 }

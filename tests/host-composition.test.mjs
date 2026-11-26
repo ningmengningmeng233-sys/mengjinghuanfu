@@ -134,5 +134,9 @@ test('DSH flagship preview HTML parses with zero JS syntax errors, zero missing 
   assert.match(html, /id="dr-ui-font-seg"/, 'user-selectable UI font style switcher must exist');
   assert.match(html, /id="dr-text-style-seg"/, 'user-selectable stylized text color switcher must exist');
   assert.match(html, /id="dr-mascot-theater"/, 'mascot live theater trigger controls must exist');
+  assert.match(html, /id="dr-hab-seg"/, 'corner pixel habitat prop selector must exist');
+  assert.match(html, /id="btn-pomo-pill"/, '25m focus Pomodoro micro-pill must exist');
+  assert.match(html, /id="btn-client-switch"/, 'multi-client live switcher button must exist');
+  assert.match(html, /id="btn-sync-all"/, 'one-click sync-all-clients button must exist');
   assert.match(html, /--st-heading-grad/, 'unified palette CSS token engine must drive harmonized stylized colors');
 });

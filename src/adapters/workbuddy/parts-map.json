@@ -8,14 +8,20 @@
   "app.sidebar": {
     "selector": "aside, .part.sidebar, [class*=\"sidebar\"]"
   },
+  "app.sidebar.item": {
+    "selector": "aside a, aside [role=\"button\"], .monaco-list-row"
+  },
   "app.topbar": {
     "selector": "header, .part.titlebar"
   },
   "app.content": {
     "selector": "main, .part.editor"
   },
+  "chat.messages": {
+    "selector": "main [role=\"log\"], main [class*=\"message\"], .interactive-list"
+  },
   "chat.composer": {
-    "selector": "form:has(textarea), [class*=\"composer\"]"
+    "selector": "form:has(textarea), [class*=\"composer\"], .interactive-input-part"
   },
   "code.block": {
     "selector": "pre:has(> code), .monaco-editor"

@@ -25,11 +25,20 @@
     "main": "body:has([data-workspace-shell]) main",
     "required": true
   },
+  "chat.messages": {
+    "selector": "[data-workspace-conversation-frame] [role=\"log\"], [data-message-list], [data-workspace-conversation-frame] [class*=\"message\"]"
+  },
+  "chat.bubble.user": {
+    "selector": "[data-message-role=\"user\"], [data-role=\"user\"]"
+  },
   "chat.composer": {
     "selector": "[data-testid=\"v4-composer\"] .chat-composer-input-surface > form > div:not(.absolute)",
     "dock": "[data-v4-composer-dock], [data-v4-composer-dock-content]",
     "radius": "[data-testid=\"v4-composer\"] .chat-composer-input-surface > form > div:not(.absolute)",
     "required": true
+  },
+  "code.block": {
+    "selector": "pre:has(> code)"
   },
   "overlay.panel": {
     "header": "[data-slot=\"dialog-header\"]",

@@ -9,7 +9,8 @@ import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { appRuntimeById } from '../src/core/app-runtime.mjs';
+import { appRuntimeById, listRuntimeProfiles } from '../src/core/app-runtime.mjs';
+import { getFallbackAppIconSvg } from '../src/core/app-icons.mjs';
 import { VERSION } from '../src/core/version.mjs';
 import { compileAdapterPrismCss } from '../src/theme/prism-bridge.mjs';
 import {
@@ -140,16 +141,18 @@ function loadCurrentDshConfig() {
   return { store, effective: resolveAppEffectiveConfig(store, 'dsh') };
 }
 
-function compileDshPayload(rawCfg, selectedWallpaper, origin) {
-  const profile = appRuntimeById('dsh');
+function compileAppPayload(appId, rawCfg, selectedWallpaper, origin) {
+  const safeId = appId && /^[a-z0-9-]+$/i.test(String(appId)) ? String(appId).toLowerCase() : 'dsh';
+  let profile;
+  try { profile = appRuntimeById(safeId); } catch { profile = appRuntimeById('dsh'); }
   const cleanCfg = sanitizeConfig(rawCfg || {});
   const composition = resolveSkinComposition(cleanCfg, {
-    appId: 'dsh',
+    appId: profile.id,
     adapterMode: 'full',
     hasWallpaper: Boolean(selectedWallpaper),
   });
   const compiled = compileAdapterPrismCss({
-    appId: 'dsh',
+    appId: profile.id,
     partsMap: profile.partsMap,
     extraCss: profile.extraCss,
     mode: 'full',
@@ -159,7 +162,7 @@ function compileDshPayload(rawCfg, selectedWallpaper, origin) {
     skinEnabled: true,
     composition,
     adapterProfile: {
-      appId: 'dsh',
+      appId: profile.id,
       mode: compiled.mode,
       adapterCss: compiled.adapterCss,
       browserHoleSupport: false,
@@ -753,11 +756,100 @@ export function renderPreviewHtml() {
   .ag-cs-home-heat-cell[data-level="5"] { background: var(--st-heat-5); box-shadow: 0 0 7px color-mix(in srgb, var(--st-accent-2) 48%, transparent); }
   html[data-prism-theme="light"] .ag-cs-home-heat-cell { background: rgba(15,23,42,0.06); }
   .ag-cs-home-foot {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     font-size: 11.5px; color: var(--dsw-alias-label-secondary, #8a8a98);
   }
+  .ag-cs-home-fun {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--st-accent) 28%, var(--op-kb));
+    background: color-mix(in srgb, var(--st-accent) 8%, transparent);
+    color: var(--dsw-alias-label-primary, #e4e6f0); font-size: 11.2px; cursor: pointer;
+    transition: transform 140ms cubic-bezier(.34,1.4,.64,1), border-color 140ms ease, background-color 140ms ease;
+  }
+  .ag-cs-home-fun:hover {
+    border-color: color-mix(in srgb, var(--st-accent) 55%, transparent);
+    background: color-mix(in srgb, var(--st-accent) 15%, transparent);
+  }
+  .ag-cs-home-fun:active { transform: scale(0.96); }
   .ag-cs-home-fun strong { color: var(--st-accent); font-weight: 650; }
+  .ag-cs-home-fun-hint { font-size: 10px; opacity: 0.56; }
   .ag-cs-home-tip { font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.5px; color: var(--st-accent-2); }
+  .studio-play-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--op-kb);
+  }
+  .studio-mood-pill {
+    display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px;
+    border: 1px solid var(--op-kb); background: var(--op-k1); color: var(--dsw-alias-label-secondary, #b2b6c8);
+    font-size: 11px; cursor: pointer; transition: border-color 130ms ease, color 130ms ease, background-color 130ms ease;
+  }
+  .studio-mood-pill:hover {
+    border-color: color-mix(in srgb, var(--st-accent-2) 52%, transparent);
+    color: var(--dsw-alias-label-primary, #fff);
+  }
+  .studio-mood-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--st-accent-2); box-shadow: 0 0 6px var(--st-accent-2); }
+  .studio-hab-group { display: inline-flex; align-items: center; gap: 4px; }
+  .studio-hab-btn {
+    height: 23px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--op-kb);
+    background: transparent; color: var(--dsw-alias-label-secondary, #9ea3b4);
+    font-size: 10.8px; cursor: pointer; transition: all 130ms ease;
+  }
+  .studio-hab-btn:hover { color: var(--dsw-alias-label-primary, #fff); background: rgba(128,136,156,0.10); }
+  .studio-hab-btn[data-active="1"] {
+    background: color-mix(in srgb, var(--st-accent) 18%, var(--op-k2));
+    border-color: color-mix(in srgb, var(--st-accent) 52%, transparent);
+    color: var(--dsw-alias-label-primary, #fff); font-weight: 600;
+  }
+
+  /* Multi-Client Switcher Dropdown (Real Extracted Icons for All Adapted Apps!) */
+  .sb-brand-btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 3px 6px 3px 3px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent; color: inherit; cursor: pointer;
+    font-size: 13px; font-weight: 600; letter-spacing: -0.01em;
+    transition: background-color 130ms ease, border-color 130ms ease;
+  }
+  .sb-brand-btn:hover { background: rgba(128,136,156,0.10); border-color: var(--op-kb); }
+  .sb-brand-chev { font-size: 10px; opacity: 0.55; margin-left: 1px; }
+  #ds-client-pop {
+    position: fixed; top: 48px; left: 10px; z-index: 2147483645;
+    width: 286px; max-height: 440px; overflow-y: auto; padding: 8px; border-radius: 13px;
+    background-color: var(--op-menu-bg); background-image: var(--op-menu-sheen);
+    backdrop-filter: blur(22px) saturate(155%); -webkit-backdrop-filter: blur(22px) saturate(155%);
+    border: 1px solid var(--op-menu-bd);
+    box-shadow: inset 0 1px 0 rgba(235,243,255,0.14), 0 22px 54px -14px rgba(0,0,0,0.78);
+    color: var(--dsw-alias-label-primary, #f2f2f5);
+    display: none; flex-direction: column; gap: 3px;
+    animation: opPopIn 150ms cubic-bezier(.16,1,.3,1);
+  }
+  #ds-client-pop.open { display: flex; }
+  .cl-pop-head { font-size: 10.5px; font-weight: 600; color: var(--dsw-alias-label-secondary, #8a8a98); padding: 4px 8px 6px; display: flex; justify-content: space-between; }
+  .cl-item {
+    width: 100%; border: 1px solid transparent; border-radius: 9px; padding: 6px 8px;
+    background: transparent; color: inherit; cursor: pointer; text-align: left;
+    display: flex; align-items: center; gap: 9px; transition: all 120ms ease;
+  }
+  .cl-item:hover { background: rgba(128,136,156,0.10); }
+  .cl-item[data-active="1"] {
+    background: color-mix(in srgb, var(--st-accent) 16%, transparent);
+    border-color: color-mix(in srgb, var(--st-accent) 44%, transparent);
+  }
+  .cl-item-info { flex: 1; min-width: 0; }
+  .cl-item-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cl-item-sub { font-size: 10px; opacity: 0.62; font-family: var(--ag-cs-mono-stack, monospace); }
+  .cl-badge { font-size: 9.5px; padding: 1.5px 6px; border-radius: 999px; border: 1px solid var(--op-kb); opacity: 0.85; white-space: nowrap; }
+  .comp-pomo-pill {
+    height: 26px; padding: 0 9px; border-radius: 999px;
+    border: 1px solid var(--op-kb); background: rgba(128,136,156,0.06);
+    color: var(--dsw-alias-label-secondary, #a8aab8);
+    font-family: var(--ag-cs-mono-stack, monospace); font-size: 11px; font-variant-numeric: tabular-nums;
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+    transition: all 140ms ease;
+  }
+  .comp-pomo-pill:hover, .comp-pomo-pill[data-running="1"] {
+    border-color: color-mix(in srgb, var(--st-accent) 48%, transparent);
+    background: color-mix(in srgb, var(--st-accent) 14%, transparent);
+    color: var(--dsw-alias-label-primary, #fff);
+  }
 
   /* Studio Models & Quotas Panes */
   .studio-models-list { display: flex; flex-direction: column; gap: 7px; }
@@ -1098,11 +1190,12 @@ export function renderPreviewHtml() {
     <!-- Left Sidebar -->
     <aside data-slot="sidebar">
       <div class="sb-top">
-        <div class="sb-brand">
-          <span id="sb-brand-spark"><img class="dsh-app-icon" src="/app-icon/dsh.png" alt="DSH NEXT" /></span>
-          <span>DSH NEXT</span>
-        </div>
-        <span class="sb-ver">2.0.24-next</span>
+        <button class="sb-brand-btn" id="btn-client-switch" title="切换预览与适配的桌面 AI 客户端（共 11 端实时适配）">
+          <span id="sb-brand-spark"><img class="dsh-app-icon" id="sb-app-icon" src="/app-icon/dsh.png" alt="DSH NEXT" /></span>
+          <span id="sb-app-name">DSH NEXT</span>
+          <span class="sb-brand-chev">▾</span>
+        </button>
+        <span class="sb-ver" id="sb-app-ver">2.0.24-next</span>
       </div>
 
       <button class="sb-nav-btn" id="btn-go-home">
@@ -1116,7 +1209,7 @@ export function renderPreviewHtml() {
       </button>
 
       <div class="sb-sec-lbl">近期对话</div>
-      <div class="dsh-session-list">
+      <div class="dsh-session-list" id="sb-session-list">
         <div data-row-key="session:1" aria-selected="true" data-selected="true">
           <div class="dsh-sess-title">DreamSkin Prism 三模式融合</div>
           <div class="dsh-sess-sub">DeepSeek-R1 · 刚刚</div>
@@ -1154,7 +1247,7 @@ export function renderPreviewHtml() {
     <main data-slot="main">
       <header data-slot="conversation.header">
         <div class="hdr-left">
-          <span class="hdr-crumb-dim">dsh-workspace</span>
+          <span class="hdr-crumb-dim" id="hdr-ws-crumb">dsh-workspace</span>
           <span class="hdr-crumb-dim">/</span>
           <span class="hdr-title" id="hdr-title">DreamSkin Prism 三模式融合</span>
         </div>
@@ -1178,10 +1271,10 @@ export function renderPreviewHtml() {
           <div id="view-home">
             <div class="home-greet-row">
               <div class="home-greet-l">
-                <span id="home-hello-spark"><img class="dsh-app-icon-lg" src="/app-icon/dsh.png" alt="DSH NEXT" /></span>
-                <h1 class="home-h1">晚上好，准备构建什么？</h1>
+                <span id="home-hello-spark"><img class="dsh-app-icon-lg" id="home-app-icon" src="/app-icon/dsh.png" alt="DSH NEXT" /></span>
+                <h1 class="home-h1" id="home-greeting-h1">晚上好，准备构建什么？</h1>
               </div>
-              <span class="home-ready-badge"><span class="home-ready-dot"></span><span>DSH NEXT READY</span></span>
+              <span class="home-ready-badge"><span class="home-ready-dot"></span><span id="home-ready-label">DSH NEXT READY</span></span>
             </div>
 
             <section class="ag-cs-home-panel" data-prism-mirror-card="1" id="studio-home-panel">
@@ -1257,6 +1350,9 @@ export function renderPreviewHtml() {
                   <span data-icon-slot="layers-stack"></span>
                   <span>桌宠选角舞台</span>
                 </button>
+                <button class="comp-pomo-pill" id="btn-pomo-pill" data-running="0" title="点击开启 25 分钟心流番茄钟（自动切换像素沙漏，结束时双宠欢呼）">
+                  <span>⏳</span><span id="pomo-time">25:00</span>
+                </button>
               </div>
               <div class="comp-right">
                 <button class="comp-tel-pill" id="btn-telemetry-pill" aria-expanded="false" title="点击展开 512K 上下文液柱与 4 源配额浮窗">
@@ -1276,6 +1372,12 @@ export function renderPreviewHtml() {
         <div id="conv-turn-rail" aria-label="对话大纲导轨"></div>
       </section>
     </main>
+  </div>
+
+  <!-- Multi-Client Adapter Switcher Popover -->
+  <div id="ds-client-pop" data-dreamskin-control-panel="1" role="menu" aria-label="切换已适配客户端">
+    <div class="cl-pop-head"><span>切换客户端实时预览</span><span>11 端全适配</span></div>
+    <div id="ds-client-list"></div>
   </div>
 
   <!-- Floating Smoked-Glass Telemetry Vial & Multi-Source Quota Popover (1:1 optics.webp) -->
@@ -1439,6 +1541,10 @@ export function renderPreviewHtml() {
           </div>
         </div>
         <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">角隅像素栖息地</span><span class="op-row-d">输入框右下角微型像素摆件（自动随深夜/专注切换）</span></div>
+          <div class="op-seg" id="dr-hab-seg"></div>
+        </div>
+        <div class="op-row">
           <div class="op-row-txt"><span class="op-row-t">小紫猫 · 彩虹极光羽衣</span><span class="op-row-d">点亮原版隐藏彩蛋，小紫猫披上动态虹彩极光</span></div>
           <button class="op-switch" id="sw-chroma" data-on="0"><span class="op-switch-thumb"></span></button>
         </div>
@@ -1483,6 +1589,7 @@ export function renderPreviewHtml() {
 
     <div class="op-footer">
       <button class="op-btn-primary" id="btn-save-live">同步应用到本机 DSH NEXT</button>
+      <button class="op-btn-ghost" id="btn-sync-all" title="一键同步当前风格到全部已安装的兼容客户端（自动避让 Antigravity 原生插件）">同步全部软件</button>
       <button class="op-btn-ghost" id="btn-reset-def">恢复默认</button>
     </div>
   </aside>
@@ -1570,7 +1677,22 @@ export function renderPreviewHtml() {
         },
       ];
 
+      var ADAPTED_CLIENTS = [
+        { id: 'dsh', name: 'DSH NEXT', ver: '2.0.24-next', ws: 'dsh-workspace', channel: '原生双半体', model: 'DeepSeek-R1', sessions: [['DreamSkin Prism 三模式融合', 'DeepSeek-R1 · 刚刚'], ['DSH NEXT 原生双半体插件', 'dsh-plugin-dreamskin · 8 分钟前'], ['14 端适配器自动发现', 'Velopack + MSIX · 1 小时前'], ['WebGL2 地平线与 300Hz 棱镜', 'Obsidian Prism Core · 今天']] },
+        { id: 'cherry', name: 'Cherry Studio', ver: '2.1.6', ws: 'cherry-studio', channel: 'CDP 热注入', model: 'Claude 3.7 Sonnet', sessions: [['Cherry 2.1.6 侧栏与输入卡适配', 'Claude 3.7 Sonnet · 刚刚'], ['知识库多模型对照测试', 'DeepSeek-R1 · 15 分钟前'], ['AntD 浮窗磨砂对比度校验', 'Gemini 2.5 Pro · 今天']] },
+        { id: 'codex', name: 'Codex', ver: '26.1117', ws: 'codex-desktop', channel: 'MSIX 通道', model: 'Codex o3', sessions: [['Codex MSIX 沙盒并行任务', 'Codex o3 · 刚刚'], ['Git Worktree 隔离改动审阅', 'o4-mini · 22 分钟前'], ['Composer 300Hz 棱镜追光', 'MSIX 适配 · 今天']] },
+        { id: 'zcode', name: 'ZCode', ver: '3.16.2', ws: 'zcode-studio', channel: 'CDP 热注入', model: 'GLM-4.6 / Claude', sessions: [['ZCode v4-composer 悬浮卡适配', 'GLM-4.6 · 刚刚'], ['会话流代码块高亮统一', 'Claude Sonnet · 30 分钟前'], ['双宠顶边防裁切自检', 'ZCode 3.16.2 · 今天']] },
+        { id: 'opencode', name: 'OpenCode', ver: '1.18.33', ws: 'opencode-desk', channel: 'CDP 热注入', model: 'Claude Sonnet 4', sessions: [['OpenCode 桌面端侧栏光条', 'Claude Sonnet 4 · 刚刚'], ['多 Agent 会话流与 Prompt 卡', 'GPT-4.1 · 40 分钟前'], ['终端代码片段统一配色', 'OpenCode · 今天']] },
+        { id: 'minimax-code', name: 'MiniMax Code', ver: '3.1.0', ws: 'minimax-code', channel: 'CDP 热注入', model: 'MiniMax-M1', sessions: [['MiniMax Code 侧栏卡片适配', 'MiniMax-M1 · 刚刚'], ['长上下文代码生成工作区', 'MiniMax-M1 · 1 小时前'], ['黑曜光场与双宠协同', '3.1.0 · 今天']] },
+        { id: 'minimax-design', name: 'MiniMax Design', ver: '3.0.13', ws: 'minimax-design', channel: 'CDP 热注入', model: 'MiniMax-Design', sessions: [['设计画布与侧栏统一色调', 'MiniMax-Design · 刚刚'], ['绯樱暮色 × 衬线排版预览', 'Rose Velvet · 今天']] },
+        { id: 'qoder', name: 'Qoder', ver: '0.4.4', ws: 'qoder-ide', channel: 'IDE 融合', model: 'Qwen3-Coder', sessions: [['Qoder AI 聊天输入栏双宠', 'Qwen3-Coder · 刚刚'], ['Monaco 编辑器与终端护眼底色', 'Qoder 0.4.4 · 18 分钟前'], ['侧栏文件树霓虹指示条', 'IDE 适配 · 今天']] },
+        { id: 'vscode', name: 'VS Code', ver: '1.147.0', ws: 'vscode-chat', channel: 'IDE 融合', model: 'Copilot / Claude', sessions: [['Copilot Chat 交互输入栏适配', 'Claude 3.7 · 刚刚'], ['Monaco + xterm 护眼底色', 'VS Code 1.147 · 今天'], ['快捷命令面板液态玻璃', 'IDE 融合 · 今天']] },
+        { id: 'workbuddy', name: 'WorkBuddy', ver: '5.5.6', ws: 'workbuddy', channel: 'CDP 热注入', model: 'DeepSeek-V3', sessions: [['WorkBuddy 办公对话流适配', 'DeepSeek-V3 · 刚刚'], ['文档助手侧栏与代码卡', 'WorkBuddy 5.5.6 · 今天']] },
+        { id: 't3code', name: 'T3 Code', ver: '0.1.11', ws: 't3code-beta', channel: 'CDP 热注入', model: 'Gemini 2.5 Pro', sessions: [['T3 Code Beta 极简对话卡', 'Gemini 2.5 Pro · 刚刚'], ['多模型并发对比视图', 'T3 Code · 今天']] },
+      ];
+
       var studioState = {
+        appId: 'dsh',
         tab: 'overview',
         range: '30d',
         selectedSource: 'deepseek',
@@ -1579,6 +1701,10 @@ export function renderPreviewHtml() {
         cmdIndex: 0,
         fontStyle: 'modern',
         textStyle: 'stylized',
+        funIdx: 0,
+        pomoLeft: 25 * 60,
+        pomoRunning: false,
+        pomoTimer: 0,
       };
 
       function applyUnifiedPaletteTokens() {
@@ -1692,11 +1818,20 @@ export function renderPreviewHtml() {
         });
         var mul = studioState.range === '7d' ? 0.32 : studioState.range === 'all' ? 2.4 : 1;
 
+        var funMilestones = [
+          '⚡ 约合写完 <strong>' + (4.5 * mul).toFixed(1) + ' 本《三体》</strong> 的文字量',
+          '☕ 相当于省下 <strong>' + Math.max(8, Math.round(38 * mul)) + ' 杯冰美式</strong> 与 <strong>' + Math.max(4, Math.round(16 * mul)) + ' 小时</strong>熬夜',
+          '⌨️ 指尖在键盘滑行 <strong>' + (6.2 * mul).toFixed(1) + ' 公里</strong> · 产出 <strong>' + Math.round(142 * mul) + '</strong> 个好点子',
+          '🐾 小紫猫陪你连肝 <strong>' + Math.max(5, Math.round(14 * mul)) + ' 天</strong> · 默契值拉满',
+          '🧩 已同步覆盖本机 <strong>12 款</strong>桌面 AI 软件的统一美学',
+        ];
+        var funLine = funMilestones[studioState.funIdx % funMilestones.length];
+        var curHab = (state && state.config && state.config.habitatMode) || 'auto';
+
         if (studioState.tab === 'overview') {
           var sessions = Math.round(48 * mul);
           var msgs = Math.round(612 * mul);
           var toks = (3.56 * mul).toFixed(2) + 'M';
-          var books = (14.2 * mul).toFixed(1);
           var cells = [];
           for (var i = 0; i < 238; i += 1) {
             var wave = Math.sin(i * 0.23 + (mul * 2.1)) + Math.cos(i * 0.11) + ((i * 19) % 11) * 0.14;
@@ -1710,14 +1845,24 @@ export function renderPreviewHtml() {
               '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">消息轮次</span><span class="ag-cs-home-stat-value">' + msgs + '</span></div>' +
               '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">总用量</span><span class="ag-cs-home-stat-value">' + toks + '</span></div>' +
               '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">缓存命中</span><span class="ag-cs-home-stat-value" style="color:var(--st-accent-2)">86.9%</span></div>' +
-              '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">主力模型</span><span class="ag-cs-home-stat-value">DeepSeek-R1</span></div>' +
+              '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">主力模型</span><span class="ag-cs-home-stat-value" id="studio-main-model">' + (currentClient().model) + '</span></div>' +
             '</div>' +
             '<div class="ag-cs-home-heat-wrap" style="margin-top:10px">' +
               '<div class="ag-cs-home-heat" id="studio-heat-grid">' + cells.join('') + '</div>' +
             '</div>' +
             '<div class="ag-cs-home-foot" style="margin-top:8px">' +
-              '<span class="ag-cs-home-fun">相当于写下 <strong>' + books + ' 本书</strong> · 活跃轨迹已同步本机</span>' +
+              '<button class="ag-cs-home-fun" id="studio-fun-pill" title="点击换一条趣味里程碑，小紫猫也会回应你！">' + funLine + '<span class="ag-cs-home-fun-hint">↻ 换一条</span></button>' +
               '<span class="ag-cs-home-tip" id="studio-heat-tip">悬停热力格查看单日消耗</span>' +
+            '</div>' +
+            '<div class="studio-play-bar">' +
+              '<button class="studio-mood-pill" id="studio-mood-pill" title="点我随机扔一个原版桌宠彩蛋（小鱼干 / 甜甜圈 / 热咖啡 / 双宠欢呼）">' +
+                '<span class="studio-mood-dot"></span><span id="studio-mood-text">小紫猫待机中 · 点我触发惊喜彩蛋</span>' +
+              '</button>' +
+              '<div class="studio-hab-group" id="studio-hab-bar">' +
+                '<button class="studio-hab-btn" data-hab="cactus" data-active="' + (curHab === 'cactus' ? '1' : '0') + '" title="输入框右下角切换像素仙人掌">🌵 仙人掌</button>' +
+                '<button class="studio-hab-btn" data-hab="lamp" data-active="' + (curHab === 'lamp' ? '1' : '0') + '" title="输入框右下角切换深夜暖光台灯">💡 台灯</button>' +
+                '<button class="studio-hab-btn" data-hab="hourglass" data-active="' + (curHab === 'hourglass' ? '1' : '0') + '" title="输入框右下角切换像素专注沙漏">⏳ 沙漏</button>' +
+              '</div>' +
             '</div>';
           var hg = document.getElementById('studio-heat-grid');
           var ht = document.getElementById('studio-heat-tip');
@@ -1727,6 +1872,33 @@ export function renderPreviewHtml() {
               if (c) ht.textContent = c.getAttribute('data-tip') || '';
             };
           }
+          var fp = document.getElementById('studio-fun-pill');
+          if (fp) {
+            fp.onclick = function () {
+              studioState.funIdx = (studioState.funIdx + 1) % 5;
+              renderStudioHomePanel();
+              if (window.__dreamSkinOptical && window.__dreamSkinOptical.notifyMascot) {
+                window.__dreamSkinOptical.notifyMascot('code-copied', {});
+              }
+            };
+          }
+          var mp = document.getElementById('studio-mood-pill');
+          if (mp) {
+            mp.onclick = function () { triggerRandomMascotEgg(); };
+          }
+          document.querySelectorAll('#studio-hab-bar button').forEach(function (b) {
+            b.onclick = function () {
+              var h = b.getAttribute('data-hab');
+              state.config.habitatMode = h;
+              if (window.__dreamSkinOptical && window.__dreamSkinOptical.setHabitatMode) {
+                window.__dreamSkinOptical.setHabitatMode(h);
+              }
+              renderStudioHomePanel();
+              renderDrawer();
+              toast('角隅像素摆件已切换：' + b.textContent);
+            };
+          });
+          syncMascotMoodChip();
           return;
         }
 
@@ -1801,6 +1973,9 @@ export function renderPreviewHtml() {
           motionTier: 'ultra',
           ambientIntensity: 1,
           vividness: qs.get('vivid') || 'balanced',
+          fontStyle: 'modern',
+          textStyle: 'stylized',
+          habitatMode: 'auto',
           codeFont: 'default',
           codeLigatures: false,
           sidebarCompact: false,
@@ -1839,6 +2014,129 @@ export function renderPreviewHtml() {
         state.config.glassSurfaces = Boolean(state.config.modules.glassLayer);
       }
       if (qs.get('view') === 'home') document.body.setAttribute('data-view', 'home');
+
+      function currentClient() {
+        return ADAPTED_CLIENTS.find(function (c) { return c.id === studioState.appId; }) || ADAPTED_CLIENTS[0];
+      }
+
+      var POSE_ZH = {
+        idle: '小紫猫伸耳巡逻待机中 · 点我扔彩蛋',
+        groom: '小紫猫正在认真舔爪理毛',
+        eatFish: '小紫猫正在津津有味啃小鱼干',
+        chaseDot: '小紫猫发现激光红点啦！',
+        catStretch: '小紫猫弓背伸了个大懒腰',
+        yawnStretch: '小紫猫打着哈欠伸懒腰',
+        walk: '小紫猫正在输入框顶边遛弯',
+        coffee: '小紫猫端着热咖啡提神中',
+        feedDonut: '小紫猫一口咬住甜甜圈！',
+        feedCoffee: '小紫猫捧着热咖啡开心极了',
+        butterfly: '小紫猫在追着像素蝴蝶跑',
+        write: '小紫猫正挥笔疯狂记笔记',
+        cheer: 'Clawd 与小紫猫双宠击掌欢呼！',
+        happy: '小紫猫心情极佳 · 冒爱心啦',
+        sleep: '小紫猫打盹中…点我轻轻叫醒',
+        loaf: '小紫猫揣手变成紫薯面包啦',
+      };
+
+      function syncMascotMoodChip() {
+        var el = document.getElementById('studio-mood-text');
+        if (!el) return;
+        var opt = window.__dreamSkinOptical;
+        var snap = opt && opt.getMascotSnapshot ? opt.getMascotSnapshot() : null;
+        if (!snap || !snap.actors || !snap.actors.length) return;
+        var cat = snap.actors.find(function (a) { return a.id === 'cat'; }) || snap.actors[0];
+        var text = POSE_ZH[cat.pose] || ('小紫猫动作：' + cat.pose + ' · 点我扔彩蛋');
+        if (el.textContent !== text) el.textContent = text;
+      }
+
+      var eggStep = 0;
+      function triggerRandomMascotEgg() {
+        var opt = window.__dreamSkinOptical;
+        if (!opt) return;
+        var acts = [
+          function () { opt.feedMascot('cat', 'donut'); toast('🍩 投喂小紫猫一枚草莓甜甜圈！'); },
+          function () { opt.feedMascot('cat', 'coffee'); toast('☕ 给小紫猫递上一杯现磨热美式！'); },
+          function () { opt.playMascotDemo('cheer'); toast('🎉 双宠同步欢呼剧场！'); },
+          function () { opt.pokeMascot('cat'); toast('👉 戳了戳小紫猫软乎乎的耳朵！'); },
+          function () { opt.notifyMascot('slash-cmd', { cmd: '/plan' }); toast('📐 触发双宠蓝图规划彩蛋！'); },
+        ];
+        acts[eggStep % acts.length]();
+        eggStep += 1;
+        setTimeout(syncMascotMoodChip, 220);
+      }
+
+      function renderClientMenu() {
+        var listEl = document.getElementById('ds-client-list');
+        if (!listEl) return;
+        listEl.innerHTML = ADAPTED_CLIENTS.map(function (c) {
+          var act = c.id === studioState.appId;
+          return '<button class="cl-item" data-cid="' + c.id + '" data-active="' + (act ? '1' : '0') + '">' +
+            '<img class="dsh-app-icon" src="/app-icon/' + c.id + '.png" alt="" />' +
+            '<div class="cl-item-info"><div class="cl-item-name">' + c.name + '</div><div class="cl-item-sub">' + c.ver + ' · ' + c.model + '</div></div>' +
+            '<span class="cl-badge">' + c.channel + '</span>' +
+          '</button>';
+        }).join('');
+        listEl.querySelectorAll('.cl-item').forEach(function (b) {
+          b.onclick = function () {
+            switchClient(b.getAttribute('data-cid'));
+            document.getElementById('ds-client-pop').classList.remove('open');
+          };
+        });
+      }
+
+      function bindSessionRows() {
+        document.querySelectorAll('[data-row-key^="session:"]').forEach(function (row) {
+          row.onclick = function () {
+            document.querySelectorAll('[data-row-key^="session:"]').forEach(function (r) {
+              r.removeAttribute('aria-selected'); r.removeAttribute('data-selected');
+            });
+            row.setAttribute('aria-selected', 'true');
+            row.setAttribute('data-selected', 'true');
+            var t = row.querySelector('.dsh-sess-title');
+            if (t) document.getElementById('hdr-title').textContent = t.textContent;
+            setView('conv');
+          };
+        });
+      }
+
+      function switchClient(appId) {
+        var c = ADAPTED_CLIENTS.find(function (x) { return x.id === appId; }) || ADAPTED_CLIENTS[0];
+        studioState.appId = c.id;
+        var iconUrl = '/app-icon/' + c.id + '.png';
+        var sbIcon = document.getElementById('sb-app-icon');
+        var hmIcon = document.getElementById('home-app-icon');
+        if (sbIcon) { sbIcon.src = iconUrl; sbIcon.alt = c.name; }
+        if (hmIcon) { hmIcon.src = iconUrl; hmIcon.alt = c.name; }
+        var sbName = document.getElementById('sb-app-name');
+        var sbVer = document.getElementById('sb-app-ver');
+        var crumb = document.getElementById('hdr-ws-crumb');
+        var ready = document.getElementById('home-ready-label');
+        var modLbl = document.getElementById('comp-model-label');
+        var saveBtn = document.getElementById('btn-save-live');
+        if (sbName) sbName.textContent = c.name;
+        if (sbVer) sbVer.textContent = c.ver;
+        if (crumb) crumb.textContent = c.ws;
+        if (ready) ready.textContent = c.name.toUpperCase() + ' READY';
+        if (modLbl) modLbl.textContent = c.model;
+        if (saveBtn) saveBtn.textContent = '同步应用到本机 ' + c.name;
+        var sessList = document.getElementById('sb-session-list');
+        if (sessList && c.sessions) {
+          sessList.innerHTML = c.sessions.map(function (s, idx) {
+            return '<div data-row-key="session:' + (idx + 1) + '"' + (idx === 0 ? ' aria-selected="true" data-selected="true"' : '') + '>' +
+              '<div class="dsh-sess-title">' + s[0] + '</div>' +
+              '<div class="dsh-sess-sub">' + s[1] + '</div>' +
+            '</div>';
+          }).join('');
+          bindSessionRows();
+          var hTitle = document.getElementById('hdr-title');
+          if (hTitle && c.sessions[0]) hTitle.textContent = c.sessions[0][0];
+        }
+        document.title = c.name + ' · DreamSkin Prism v${VERSION}';
+        renderClientMenu();
+        renderStudioHomePanel();
+        applyNow();
+        toast('已切换客户端实时适配预览：' + c.name + ' (' + c.channel + ')');
+      }
 
       function toast(msg) {
         var el = document.getElementById('ds-toast');
@@ -1945,8 +2243,9 @@ export function renderPreviewHtml() {
         ufEl.querySelectorAll('button').forEach(function (b) {
           b.onclick = function () {
             studioState.fontStyle = b.getAttribute('data-uf');
+            cfg.fontStyle = studioState.fontStyle;
             applyUnifiedPaletteTokens();
-            renderDrawer();
+            applyNow();
           };
         });
         var tStyles = [['stylized', '渐变'], ['crisp', '鲜明'], ['minimal', '素雅']];
@@ -1957,8 +2256,9 @@ export function renderPreviewHtml() {
         tsEl.querySelectorAll('button').forEach(function (b) {
           b.onclick = function () {
             studioState.textStyle = b.getAttribute('data-ts');
+            cfg.textStyle = studioState.textStyle;
             applyUnifiedPaletteTokens();
-            renderDrawer();
+            applyNow();
           };
         });
 
@@ -2081,6 +2381,22 @@ export function renderPreviewHtml() {
             applyNow();
           };
         });
+        // Corner pixel habitat prop selector
+        var habs = [['auto', '自动'], ['cactus', '仙人掌'], ['lamp', '台灯'], ['hourglass', '沙漏']];
+        var hEl = document.getElementById('dr-hab-seg');
+        hEl.innerHTML = habs.map(function (h) {
+          return '<button data-hb="' + h[0] + '" data-active="' + ((cfg.habitatMode || 'auto') === h[0] ? '1' : '0') + '">' + h[1] + '</button>';
+        }).join('');
+        hEl.querySelectorAll('button').forEach(function (b) {
+          b.onclick = function () {
+            cfg.habitatMode = b.getAttribute('data-hb');
+            if (window.__dreamSkinOptical && window.__dreamSkinOptical.setHabitatMode) {
+              window.__dreamSkinOptical.setHabitatMode(cfg.habitatMode);
+            }
+            renderStudioHomePanel();
+            applyNow();
+          };
+        });
         document.getElementById('sw-chroma').setAttribute('data-on', cfg.prismaticCoat ? '1' : '0');
 
         // Wallpapers & Glass Sliders
@@ -2130,7 +2446,7 @@ export function renderPreviewHtml() {
         return fetch('/api/preview/compile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ config: state.config, activeItem: activeWp }),
+          body: JSON.stringify({ appId: studioState.appId, config: state.config, activeItem: activeWp }),
         })
           .then(function (r) { return r.json(); })
           .then(function (data) {
@@ -2158,9 +2474,20 @@ export function renderPreviewHtml() {
       document.getElementById('btn-foot-settings').onclick = function (ev) { ev.stopPropagation(); openDrawer('appearance'); };
       document.getElementById('btn-comp-stage').onclick = function (ev) { ev.stopPropagation(); openDrawer('mascot'); };
       document.getElementById('btn-close-drawer').onclick = function () { drawer.classList.remove('open'); };
+      var clientPop = document.getElementById('ds-client-pop');
+      var clientBtn = document.getElementById('btn-client-switch');
+      clientPop.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      clientBtn.onclick = function (ev) {
+        ev.stopPropagation();
+        renderClientMenu();
+        clientPop.classList.toggle('open');
+      };
       document.addEventListener('click', function (ev) {
         if (drawer.classList.contains('open') && !drawer.contains(ev.target) && !trigger.contains(ev.target)) {
           drawer.classList.remove('open');
+        }
+        if (clientPop.classList.contains('open') && !clientPop.contains(ev.target) && !clientBtn.contains(ev.target)) {
+          clientPop.classList.remove('open');
         }
       });
 
@@ -2291,18 +2618,52 @@ export function renderPreviewHtml() {
       document.getElementById('tab-view-conv').onclick = function () { setView('conv'); };
       document.getElementById('btn-go-home').onclick = function () { setView('home'); };
 
-      document.querySelectorAll('[data-row-key^="session:"]').forEach(function (row) {
-        row.onclick = function () {
-          document.querySelectorAll('[data-row-key^="session:"]').forEach(function (r) {
-            r.removeAttribute('aria-selected'); r.removeAttribute('data-selected');
-          });
-          row.setAttribute('aria-selected', 'true');
-          row.setAttribute('data-selected', 'true');
-          var t = row.querySelector('.dsh-sess-title');
-          if (t) document.getElementById('hdr-title').textContent = t.textContent;
-          setView('conv');
-        };
-      });
+      bindSessionRows();
+
+      // 25-minute Flow Pomodoro Micro-Pill (auto-activates pixel hourglass + dual-mascot cheer on finish!)
+      var pomoBtn = document.getElementById('btn-pomo-pill');
+      var pomoTimeEl = document.getElementById('pomo-time');
+      function renderPomo() {
+        var mm = String(Math.floor(studioState.pomoLeft / 60)).padStart(2, '0');
+        var ss = String(studioState.pomoLeft % 60).padStart(2, '0');
+        if (pomoTimeEl) pomoTimeEl.textContent = mm + ':' + ss;
+        if (pomoBtn) pomoBtn.setAttribute('data-running', studioState.pomoRunning ? '1' : '0');
+      }
+      pomoBtn.onclick = function () {
+        if (studioState.pomoRunning) {
+          clearInterval(studioState.pomoTimer);
+          studioState.pomoRunning = false;
+          studioState.pomoLeft = 25 * 60;
+          renderPomo();
+          toast('心流专注计时已重置');
+          return;
+        }
+        studioState.pomoRunning = true;
+        state.config.habitatMode = 'hourglass';
+        if (window.__dreamSkinOptical) {
+          if (window.__dreamSkinOptical.setHabitatMode) window.__dreamSkinOptical.setHabitatMode('hourglass');
+          if (window.__dreamSkinOptical.notifyMascot) window.__dreamSkinOptical.notifyMascot('slash-cmd', { cmd: '/schedule' });
+        }
+        renderPomo();
+        renderStudioHomePanel();
+        toast('⏳ 已开启 25 分钟心流专注 · 角隅自动点亮像素沙漏');
+        clearInterval(studioState.pomoTimer);
+        studioState.pomoTimer = setInterval(function () {
+          if (!studioState.pomoRunning) return;
+          studioState.pomoLeft = Math.max(0, studioState.pomoLeft - 1);
+          renderPomo();
+          if (studioState.pomoLeft === 0) {
+            clearInterval(studioState.pomoTimer);
+            studioState.pomoRunning = false;
+            studioState.pomoLeft = 25 * 60;
+            renderPomo();
+            if (window.__dreamSkinOptical && window.__dreamSkinOptical.playMascotDemo) {
+              window.__dreamSkinOptical.playMascotDemo('cheer');
+            }
+            toast('🎉 25 分钟心流达成！Clawd 和小紫猫为你放烟花欢呼！');
+          }
+        }, 1000);
+      };
 
       // Code copy with animated-icons check morph + real mascot code-copied hook
       document.getElementById('btn-copy-code').onclick = function () {
@@ -2351,20 +2712,34 @@ export function renderPreviewHtml() {
         if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); sendDemo(); }
       });
 
-      // Save to live DSH NEXT host plugin & Reset
+      // Save to live selected app & Sync All Installed Apps & Reset
       document.getElementById('btn-save-live').onclick = function () {
         var activeWp = state.wallpapers.find(function (w) { return w.id === state.selectedWallpaperId; }) || state.wallpapers[0] || null;
         fetch('/api/preview/apply-live', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appId: studioState.appId, config: state.config, activeItem: activeWp }),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d && d.ok) toast('已同步写入本机 ' + currentClient().name + '（' + modeLabel(d.skinMode) + '）');
+            else toast('写入失败：' + (d && d.error || '未知错误'));
+          })
+          .catch(function (e) { toast('同步失败：' + e.message); });
+      };
+      document.getElementById('btn-sync-all').onclick = function () {
+        var activeWp = state.wallpapers.find(function (w) { return w.id === state.selectedWallpaperId; }) || state.wallpapers[0] || null;
+        fetch('/api/preview/sync-all', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ config: state.config, activeItem: activeWp }),
         })
           .then(function (r) { return r.json(); })
           .then(function (d) {
-            if (d && d.ok) toast('已同步写入本机 DSH NEXT（' + modeLabel(d.skinMode) + '）');
-            else toast('写入失败：' + (d && d.error || '未知错误'));
+            if (d && d.ok) toast('已一键同步当前风格至全部 ' + (d.syncedCount || 11) + ' 款兼容客户端（已自动避让 Antigravity）');
+            else toast('全端同步失败：' + (d && d.error || '未知错误'));
           })
-          .catch(function (e) { toast('同步失败：' + e.message); });
+          .catch(function (e) { toast('全端同步失败：' + e.message); });
       };
       document.getElementById('btn-reset-def').onclick = function () {
         state.config = defaultConfig();
@@ -2427,7 +2802,13 @@ export function renderPreviewHtml() {
         toast(studioState.zen ? '已进入 Zen 专注模式（Ctrl+Shift+Z 退出）' : '已退出 Zen 专注模式');
       };
       var buildCommands = function () {
+        var clientCmds = ADAPTED_CLIENTS.map(function (c) {
+          return { title: '切换预览客户端：' + c.name + ' (' + c.ver + ')', sub: c.channel + ' · ' + c.model, run: function () { switchClient(c.id); } };
+        });
         return [
+          { title: '一键同步当前风格到全部已装软件', sub: '覆盖 DSH / Cherry / Codex / ZCode / OpenCode / MiniMax / Qoder / VS Code 等', run: function () { document.getElementById('btn-sync-all').click(); } },
+          { title: '开启 / 重置 25 分钟心流番茄钟', sub: '自动点亮角隅像素沙漏，结束时双宠欢呼', run: function () { document.getElementById('btn-pomo-pill').click(); } },
+          { title: '触发随机桌宠惊喜彩蛋', sub: '甜甜圈 / 热咖啡 / 双宠欢呼 / 戳耳朵 / 规划蓝图', run: function () { triggerRandomMascotEgg(); } },
           { title: '切换风格配色：深空黑曜 (Obsidian)', sub: '统一冷蓝紫主色 · 经典深空', run: function () { state.config.colorScheme = 'prism-default'; state.config.themeMode = 'dark'; applyNow(); } },
           { title: '切换风格配色：暖炭玄岩 (Amber Ink)', sub: '琥珀暖铜主色 · 舒适阅读', run: function () { state.config.colorScheme = 'warm-carbon'; state.config.themeMode = 'dark'; applyNow(); } },
           { title: '切换风格配色：霓虹夜城 (Tokyo Cyber)', sub: '电青 × 紫晶风格化主色', run: function () { state.config.colorScheme = 'tokyo-night'; state.config.themeMode = 'dark'; applyNow(); } },
@@ -2437,9 +2818,8 @@ export function renderPreviewHtml() {
           { title: '切换背景光效：柔和护眼 (Soft)', sub: '低饱和沉静背景，突出前景文字', run: function () { state.config.vividness = 'soft'; applyNow(); } },
           { title: '切换背景光效：雅致平衡 (Balanced)', sub: '推荐默认 · 克制和谐的棱镜地平线', run: function () { state.config.vividness = 'balanced'; applyNow(); } },
           { title: '切换背景光效：鲜艳极光 (Vivid)', sub: '高饱和色散与呼吸极光', run: function () { state.config.vividness = 'vivid'; applyNow(); } },
-          { title: '切换字体气质：人文衬线 / 极客等宽 / 现代无衬线', sub: '循环切换全局 UI 字体风格', run: function () { var order = ['modern', 'editorial', 'mono']; studioState.fontStyle = order[(order.indexOf(studioState.fontStyle) + 1) % 3]; applyUnifiedPaletteTokens(); renderDrawer(); } },
-          { title: '切换标题文字色彩：流光渐变 / 鲜明单色 / 素雅克制', sub: '循环切换风格化文字色彩', run: function () { var order = ['stylized', 'crisp', 'minimal']; studioState.textStyle = order[(order.indexOf(studioState.textStyle) + 1) % 3]; applyUnifiedPaletteTokens(); renderDrawer(); } },
-          { title: '投喂小紫猫甜甜圈 / 触发双宠欢呼剧场', sub: '实时唤醒桌宠互动动画', run: function () { if (window.__dreamSkinOptical) { window.__dreamSkinOptical.feedMascot('cat', 'donut'); window.__dreamSkinOptical.playMascotDemo('cheer'); } } },
+          { title: '切换字体气质：人文衬线 / 极客等宽 / 现代无衬线', sub: '循环切换全局 UI 字体风格', run: function () { var order = ['modern', 'editorial', 'mono']; studioState.fontStyle = order[(order.indexOf(studioState.fontStyle) + 1) % 3]; state.config.fontStyle = studioState.fontStyle; applyUnifiedPaletteTokens(); applyNow(); } },
+          { title: '切换标题文字色彩：流光渐变 / 鲜明单色 / 素雅克制', sub: '循环切换风格化文字色彩', run: function () { var order = ['stylized', 'crisp', 'minimal']; studioState.textStyle = order[(order.indexOf(studioState.textStyle) + 1) % 3]; state.config.textStyle = studioState.textStyle; applyUnifiedPaletteTokens(); applyNow(); } },
           { title: '切换模式：纯黑曜光学', sub: 'WebGL2 棱镜地平线 + 300Hz 光带 + 双宠', run: function () { state.config.skinMode = 'optical'; state.config.modules = presetModulesForMode('optical'); state.config.glassSurfaces = false; applyNow(); } },
           { title: '切换模式：纯梦境壁纸', sub: '本机/动态壁纸 + 浮岛液态玻璃', run: function () { state.config.skinMode = 'wallpaper'; state.config.modules = presetModulesForMode('wallpaper'); state.config.glassSurfaces = true; applyNow(); } },
           { title: '切换模式：自由混搭', sub: '壁纸液态玻璃 + 300Hz 棱镜 + 像素双宠', run: function () { state.config.skinMode = 'hybrid'; state.config.modules = presetModulesForMode('hybrid'); state.config.glassSurfaces = true; applyNow(); } },
@@ -2448,7 +2828,7 @@ export function renderPreviewHtml() {
           { title: '打开 512K 上下文试管与多源配额浮窗', sub: 'DeepSeek / Claude / Gemini / Codex', run: function () { toggleTelPop(true); } },
           { title: '切换 Zen 专注模式 (隐藏/显示侧栏)', sub: 'Ctrl+Shift+Z', run: function () { setZen(); } },
           { title: '切换视图：首页光场 / 对话视图', sub: 'Studio Home ⇄ Conversation', run: function () { setView(document.body.getAttribute('data-view') === 'home' ? 'conv' : 'home'); } },
-        ];
+        ].concat(clientCmds);
       };
       var filteredCmds = [];
       var renderCmdList = function () {
@@ -2498,10 +2878,16 @@ export function renderPreviewHtml() {
       // Boot
       applyUnifiedPaletteTokens();
       hydrateIcons();
+      renderClientMenu();
       renderMultiQuota();
       syncTelemetryBars();
       renderTurnRail();
       renderStudioHomePanel();
+      setInterval(syncMascotMoodChip, 1200);
+      var initApp = qs.get('app');
+      if (initApp && ADAPTED_CLIENTS.some(function (x) { return x.id === initApp; })) {
+        studioState.appId = initApp;
+      }
       fetch('/api/preview/bootstrap')
         .then(function (r) { return r.json(); })
         .then(function (boot) {
@@ -2510,6 +2896,7 @@ export function renderPreviewHtml() {
           if (qs.get('panel') === 'open') drawer.classList.add('open');
           if (qs.get('pop') === 'open') toggleTelPop(true);
           setView(qs.get('view') === 'conv' ? 'conv' : 'home');
+          if (studioState.appId !== 'dsh') { switchClient(studioState.appId); return; }
           return applyNow();
         });
     })();
@@ -2530,15 +2917,17 @@ export function startPreviewServer() {
         return;
       }
 
-      if (p === '/app-icon/dsh.png') {
-        const iconPath = join(APP_ICONS_DIR, 'dsh.png');
+      const appIconMatch = /^\/app-icon\/([a-z0-9-]+)\.png$/i.exec(p);
+      if (appIconMatch) {
+        const iconId = appIconMatch[1].toLowerCase();
+        const iconPath = join(APP_ICONS_DIR, `${iconId}.png`);
         if (existsSync(iconPath)) {
           res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' });
           res.end(readFileSync(iconPath));
           return;
         }
         res.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8' });
-        res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#111216"/><path fill="#fff" d="M47 21c-2 .8-3.8 2-5 4-1-1.9-2.5-3.4-4.6-4.1-.7-.2-1.4.4-1.1 1.1.9 2.4.7 4.9-.5 7.2-1.6-1.6-3.9-2.9-6.8-3.4-7-1.1-14.5 2.5-16.7 9.5-1.8 5.9 1.1 12.7 7.2 15.2 6.3 2.7 14.3.9 19.3-3.9 3.2-3 5.2-6.8 6.1-10.9 2-.5 4.1-1.8 5.4-3.6.5-.7 0-1.6-.9-1.6-1.1 0-2.3-.2-3.4-.7 1.4-1.1 2.5-2.7 3-4.5.2-.7-.5-1.6-1.1-1.4-1.1.2-2.2.7-3.1 1.6Z"/></svg>');
+        res.end(getFallbackAppIconSvg(iconId));
         return;
       }
 
@@ -2565,16 +2954,18 @@ export function startPreviewServer() {
       if (p === '/api/preview/compile' && req.method === 'POST') {
         const body = await readJsonBody(req);
         const origin = `http://127.0.0.1:${PORT}`;
-        const { composition, payload } = compileDshPayload(body.config || {}, body.activeItem || null, origin);
+        const { profile, composition, payload } = compileAppPayload(body.appId || 'dsh', body.config || {}, body.activeItem || null, origin);
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-        res.end(JSON.stringify({ ok: true, composition, payload }));
+        res.end(JSON.stringify({ ok: true, appId: profile.id, composition, payload }));
         return;
       }
 
       if (p === '/api/preview/apply-live' && req.method === 'POST') {
         const body = await readJsonBody(req);
+        const targetAppId = String(body.appId || 'dsh').toLowerCase();
         const origin = `http://127.0.0.1:${PORT}`;
-        const { profile, cleanCfg, composition, compiled, payload } = compileDshPayload(
+        const { profile, cleanCfg, composition, compiled, payload } = compileAppPayload(
+          targetAppId,
           body.config || {},
           body.activeItem || null,
           origin,
@@ -2583,8 +2974,8 @@ export function startPreviewServer() {
         if (existsSync(V4_STORE_FILE)) {
           try { store = sanitizeV4Store(JSON.parse(readFileSync(V4_STORE_FILE, 'utf8').replace(/^\uFEFF/, ''))); } catch {}
         }
-        const prev = store.apps.dsh || { skinEnabled: true, inheritGlobal: false, overrides: {} };
-        store.apps.dsh = {
+        const prev = store.apps[profile.id] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
+        store.apps[profile.id] = {
           skinEnabled: true,
           inheritGlobal: false,
           overrides: {
@@ -2601,6 +2992,9 @@ export function startPreviewServer() {
             motionTier: cleanCfg.motionTier,
             ambientIntensity: cleanCfg.ambientIntensity,
             vividness: cleanCfg.vividness,
+            fontStyle: cleanCfg.fontStyle,
+            textStyle: cleanCfg.textStyle,
+            habitatMode: cleanCfg.habitatMode,
             codeFont: cleanCfg.codeFont,
             codeLigatures: cleanCfg.codeLigatures,
             sidebarCompact: cleanCfg.sidebarCompact,
@@ -2615,16 +3009,79 @@ export function startPreviewServer() {
         mkdirSync(LOCAL_DATA, { recursive: true });
         writeFileSync(V4_STORE_FILE, JSON.stringify(store, null, 2) + '\n', 'utf8');
 
-        const st = await dshPluginChannel.status(profile);
-        if (!st.installed) await dshPluginChannel.install(profile, { consent: true });
-        if (!st.enabled) await dshPluginChannel.setEnabled(profile, true);
-        const varsCss = buildStaticCssSheet(payload);
-        await dshPluginChannel.launch(profile, {
-          layers: { vars: varsCss, parts: compiled.adapterCss, extra: profile.extraCss || '' },
-          payload,
-        });
+        if (profile.id === 'dsh') {
+          const st = await dshPluginChannel.status(profile);
+          if (!st.installed) await dshPluginChannel.install(profile, { consent: true });
+          if (!st.enabled) await dshPluginChannel.setEnabled(profile, true);
+          const varsCss = buildStaticCssSheet(payload);
+          await dshPluginChannel.launch(profile, {
+            layers: { vars: varsCss, parts: compiled.adapterCss, extra: profile.extraCss || '' },
+            payload,
+          });
+        }
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: true, skinMode: composition.skinMode }));
+        res.end(JSON.stringify({ ok: true, appId: profile.id, skinMode: composition.skinMode }));
+        return;
+      }
+
+      if (p === '/api/preview/sync-all' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const origin = `http://127.0.0.1:${PORT}`;
+        const cleanCfg = sanitizeConfig(body.config || {});
+        let store = sanitizeV4Store(DEFAULT_V4_STORE);
+        if (existsSync(V4_STORE_FILE)) {
+          try { store = sanitizeV4Store(JSON.parse(readFileSync(V4_STORE_FILE, 'utf8').replace(/^\uFEFF/, ''))); } catch {}
+        }
+        const snap = {
+          skinEnabled: true,
+          skinMode: cleanCfg.skinMode,
+          modules: cleanCfg.modules,
+          colorScheme: cleanCfg.colorScheme,
+          themeMode: cleanCfg.themeMode,
+          mascotSpec: cleanCfg.mascotSpec,
+          prismaticCoat: cleanCfg.prismaticCoat,
+          rimTone: cleanCfg.rimTone,
+          cornerStyle: cleanCfg.cornerStyle,
+          motionTier: cleanCfg.motionTier,
+          ambientIntensity: cleanCfg.ambientIntensity,
+          vividness: cleanCfg.vividness,
+          fontStyle: cleanCfg.fontStyle,
+          textStyle: cleanCfg.textStyle,
+          habitatMode: cleanCfg.habitatMode,
+          codeFont: cleanCfg.codeFont,
+          codeLigatures: cleanCfg.codeLigatures,
+          sidebarCompact: cleanCfg.sidebarCompact,
+          glassSurfaces: cleanCfg.glassSurfaces,
+          glassOpacity: cleanCfg.glassOpacity,
+          glassBlur: cleanCfg.glassBlur,
+          scrimOpacity: cleanCfg.scrimOpacity,
+          layoutMode: cleanCfg.layoutMode,
+        };
+        const synced = [];
+        for (const prof of listRuntimeProfiles()) {
+          if (prof.id === 'antigravity') continue; // Peaceful coexistence with Obsidian Prism!
+          const prev = store.apps[prof.id] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
+          store.apps[prof.id] = {
+            skinEnabled: true,
+            inheritGlobal: false,
+            overrides: { ...(prev.overrides || {}), ...snap },
+          };
+          synced.push(prof.id);
+        }
+        store = sanitizeV4Store(store);
+        mkdirSync(LOCAL_DATA, { recursive: true });
+        writeFileSync(V4_STORE_FILE, JSON.stringify(store, null, 2) + '\n', 'utf8');
+        // Hot-push DSH NEXT native plugin as well
+        const { profile: dshProf, compiled: dshCompiled, payload: dshPayload } = compileAppPayload('dsh', cleanCfg, body.activeItem || null, origin);
+        const st = await dshPluginChannel.status(dshProf);
+        if (st.installed && st.enabled) {
+          await dshPluginChannel.launch(dshProf, {
+            layers: { vars: buildStaticCssSheet(dshPayload), parts: dshCompiled.adapterCss, extra: dshProf.extraCss || '' },
+            payload: dshPayload,
+          });
+        }
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, syncedCount: synced.length, syncedApps: synced }));
         return;
       }
 

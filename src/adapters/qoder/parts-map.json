@@ -20,6 +20,12 @@
     "selector": ".part.editor",
     "required": true
   },
+  "chat.messages": {
+    "selector": ".interactive-list, [class*=\"chat-message-list\"]"
+  },
+  "chat.composer": {
+    "selector": ".interactive-input-part, .chat-input-container, [class*=\"chat-input\"]:has(textarea)"
+  },
   "code.block": {
     "selector": ".monaco-editor, pre:has(> code)"
   },

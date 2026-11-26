@@ -8,11 +8,17 @@
   "app.sidebar": {
     "selector": "aside, [class*=\"sidebar\"]"
   },
+  "app.sidebar.item": {
+    "selector": "aside a, aside [role=\"button\"], [class*=\"sidebar\"] a"
+  },
   "app.topbar": {
     "selector": "header"
   },
   "app.content": {
     "selector": "main"
+  },
+  "chat.messages": {
+    "selector": "main [role=\"log\"], main [class*=\"message\"]"
   },
   "chat.composer": {
     "selector": "form:has(textarea), [class*=\"composer\"]"

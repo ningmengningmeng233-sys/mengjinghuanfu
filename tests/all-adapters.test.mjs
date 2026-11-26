@@ -59,6 +59,8 @@ test('all 14 runtime profiles compile cleanly across optical, wallpaper, and hyb
       });
       assert.equal(res.skinMode, mode);
       assert.ok(res.adapterCss.length > 80, `compiled CSS too short for ${p.id} (${mode})`);
+      assert.ok(res.coveredParts.includes('chat.composer'), `${p.id} must cover chat.composer for unclipped mascot + prism rim`);
+      assert.ok(res.coveredParts.includes('app.sidebar'), `${p.id} must cover app.sidebar`);
     }
   }
 });

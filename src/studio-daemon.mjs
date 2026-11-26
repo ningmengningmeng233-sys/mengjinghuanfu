@@ -627,6 +627,8 @@ export async function startStudioDaemon(opts = {}) {
           : allIds.filter((id) => id !== fromId);
         const syncFields = [
           'skinMode', 'modules', 'companionStyle', 'companionPosition',
+          'mascotSpec', 'prismaticCoat', 'rimTone', 'motionTier', 'ambientIntensity',
+          'vividness', 'fontStyle', 'textStyle', 'habitatMode', 'codeFont', 'codeLigatures', 'sidebarCompact',
           'preset', 'activeWallpaperId', 'layoutMode', 'themeMode', 'colorScheme',
           'accentMode', 'customAccent', 'glassOpacity', 'glassBlur', 'scrimOpacity',
           'cornerStyle', 'borders', 'shadows', 'codeReadabilityMode', 'vignette',

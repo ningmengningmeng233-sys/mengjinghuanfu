@@ -9928,6 +9928,8 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       'html[data-ag-cs-style="1"][data-ag-cs-code-font="jetbrains"] { --ag-cs-mono-stack: "JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace; }',
       'html[data-ag-cs-style="1"][data-ag-cs-code-font="cascadia"] { --ag-cs-mono-stack: "Cascadia Code","Cascadia Mono",Consolas,ui-monospace,monospace; }',
       'html[data-ag-cs-style="1"][data-ag-cs-code-font="sfmono"] { --ag-cs-mono-stack: "SF Mono",SFMono-Regular,Menlo,Monaco,Consolas,ui-monospace,monospace; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-font-style="editorial"] body { font-family: "Newsreader","Songti SC","Noto Serif SC",Georgia,serif; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-font-style="mono"] body { font-family: var(--ag-cs-mono-stack); }',
       'html[data-ag-cs-style="1"][data-ag-cs-ligatures="1"] { --ag-cs-fvl: contextual common-ligatures; --ag-cs-ffs: "calt" 1, "liga" 1; }',
       'html[data-ag-cs-style="1"] :is(pre, code, .md-code-block) { font-family: var(--ag-cs-mono-stack) !important; font-variant-ligatures: var(--ag-cs-fvl); font-feature-settings: var(--ag-cs-ffs); }',
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0"] { --ag-ambient-mul: 0; --ag-prism-strength: 0; }',
@@ -10057,11 +10059,11 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '[contenteditable="true"][data-ag-cs-smooth-caret="1"] { caret-color: transparent !important; }',
       '@keyframes ag-cs-caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }',
       '',
-      '/* Smoked Obsidian Sidebar Active Bar & Compact Mode (Cross-Client: DSH, Codex, VS Code/Qoder/Kiro/Windsurf) */',
-      'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] :is([data-row-key^="session:"][aria-selected="true"], [data-row-key^="session:"][data-selected="true"], [data-app-action-sidebar-thread-row][aria-selected="true"], .monaco-list-row.selected) {',
+      '/* Smoked Obsidian Sidebar Active Bar & Compact Mode (All 14 Clients: DSH, Codex, Cherry, ZCode, OpenCode, MiniMax, T3Code, WorkBuddy, VS Code/Qoder/Kiro/Windsurf) */',
+      'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] :is([data-row-key^="session:"][aria-selected="true"], [data-row-key^="session:"][data-selected="true"], [data-app-action-sidebar-thread-row][aria-selected="true"], .monaco-list-row.selected, #app-sidebar [aria-selected="true"], .topic-list-item.active, [data-purpose-section-list][data-active="true"], [data-testid="sidebar-base-card"] [aria-selected="true"], aside a[aria-current="page"]) {',
       '  position: relative !important;',
       '}',
-      'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] :is([data-row-key^="session:"][aria-selected="true"], [data-row-key^="session:"][data-selected="true"], [data-app-action-sidebar-thread-row][aria-selected="true"], .monaco-list-row.selected)::after {',
+      'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] :is([data-row-key^="session:"][aria-selected="true"], [data-row-key^="session:"][data-selected="true"], [data-app-action-sidebar-thread-row][aria-selected="true"], .monaco-list-row.selected, #app-sidebar [aria-selected="true"], .topic-list-item.active, [data-purpose-section-list][data-active="true"], [data-testid="sidebar-base-card"] [aria-selected="true"], aside a[aria-current="page"])::after {',
       '  content: ""; position: absolute; left: 4px; top: 7px; bottom: 7px; width: 2px; border-radius: 999px;',
       '  background: var(--ag-cs-sb-bar); box-shadow: var(--ag-cs-sb-glow); pointer-events: none;',
       '}',
@@ -10378,6 +10380,9 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         if (mascotSig !== nextSig) {
           teardownMascot();
         } else {
+          if (cfg && cfg.habitatMode && typeof mascotRig.setHabitatPreview === 'function') {
+            try { mascotRig.setHabitatPreview(cfg.habitatMode); } catch (_) {}
+          }
           setAttrIfChanged(D.documentElement, 'data-ag-cs-has-crab', '1');
           return;
         }
@@ -10424,6 +10429,9 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
           firstTheaterDelayMs: 2200,
         });
         bindComposerInput(targetHost);
+        if (cfg && cfg.habitatMode && typeof mascotRig.setHabitatPreview === 'function') {
+          try { mascotRig.setHabitatPreview(cfg.habitatMode); } catch (_) {}
+        }
         // Kick off authentic idle theater & wake out of night-time doze immediately upon mount
         setTimeout(function () {
           if (!destroyed && active && mascotRig) {
@@ -10771,6 +10779,8 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         'data-ag-cs-motion',
         'data-ag-cs-ambient',
         'data-ag-cs-vividness',
+        'data-ag-cs-font-style',
+        'data-ag-cs-text-style',
         'data-ag-cs-corners',
         'data-ag-cs-code-font',
         'data-ag-cs-ligatures',
@@ -10827,6 +10837,8 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       setAttrIfChanged(html, 'data-ag-cs-motion', motionTier);
       setAttrIfChanged(html, 'data-ag-cs-ambient', String(ambientScale));
       setAttrIfChanged(html, 'data-ag-cs-vividness', vividness);
+      setAttrIfChanged(html, 'data-ag-cs-font-style', cfg.fontStyle || 'modern');
+      setAttrIfChanged(html, 'data-ag-cs-text-style', cfg.textStyle || 'stylized');
       setAttrIfChanged(html, 'data-ag-cs-corners', cfg.cornerStyle || 'balanced');
       setAttrIfChanged(html, 'data-ag-cs-code-font', cfg.codeFont || 'default');
       setAttrIfChanged(html, 'data-ag-cs-ligatures', cfg.codeLigatures ? '1' : '0');
@@ -10950,6 +10962,18 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       return false;
     }
 
+    function setHabitatMode(mode) {
+      if (!mascotRig || typeof mascotRig.setHabitatPreview !== 'function') return 'auto';
+      try {
+        return mascotRig.setHabitatPreview(mode || 'auto');
+      } catch (_) { return 'auto'; }
+    }
+
+    function getMascotSnapshot() {
+      if (!mascotRig || typeof mascotRig.getLayoutSnapshot !== 'function') return null;
+      try { return mascotRig.getLayoutSnapshot(); } catch (_) { return null; }
+    }
+
     return {
       apply: apply,
       teardown: teardownAll,
@@ -10959,6 +10983,8 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       playMascotDemo: playMascotDemo,
       feedMascot: feedMascot,
       pokeMascot: pokeMascot,
+      setHabitatMode: setHabitatMode,
+      getMascotSnapshot: getMascotSnapshot,
     };
   }
 
