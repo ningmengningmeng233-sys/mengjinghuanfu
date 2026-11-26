@@ -228,13 +228,15 @@ export function renderPreviewHtml() {
     --op-menu-bd: rgba(15, 23, 42, 0.11);
   }
 
-  /* ── Full-Viewport DSH NEXT 2.0.24-next Layout ── */
+  /* ── Full-Viewport DSH NEXT 2.0.24-next Layout (Supports Zen Focus Mode Ctrl+Shift+Z!) ── */
   #root {
     width: 100vw; height: 100vh;
     display: grid; grid-template-columns: 256px minmax(0, 1fr);
     padding: 0; gap: 0;
-    transition: padding 220ms cubic-bezier(.16,1,.3,1), gap 220ms cubic-bezier(.16,1,.3,1);
+    transition: padding 220ms cubic-bezier(.16,1,.3,1), gap 220ms cubic-bezier(.16,1,.3,1), grid-template-columns 260ms cubic-bezier(.22,1,.36,1);
   }
+  body[data-zen="1"] #root { grid-template-columns: 0px minmax(0, 1fr); gap: 0; }
+  body[data-zen="1"] [data-slot="sidebar"] { padding: 0; border: 0; opacity: 0; pointer-events: none; }
   html[data-prism-skin-mode="wallpaper"][data-prism-layout="islands"] #root,
   html[data-prism-skin-mode="hybrid"][data-prism-layout="islands"][data-agy-prism-wallpaper="ready"] #root {
     padding: 8px; gap: 8px;
@@ -311,69 +313,202 @@ export function renderPreviewHtml() {
     box-shadow: 0 2px 8px rgba(77,107,254,0.32), 0 0 0 1px rgba(255,255,255,0.16);
   }
 
-  /* ── Multi-Source Quota Dock (Left Sidebar — 1:1 Obsidian Prism .ag-cs-quota-* Craft) ── */
-  .dsh-quota-card {
-    position: relative; margin-top: auto; padding: 9px 10px; border-radius: 11px;
-    background: var(--dsw-alias-bg-layer-2, rgba(19, 20, 26, 0.92));
-    background-image: linear-gradient(175deg, rgba(182,206,255,0.045) 0%, transparent 52%);
-    border: 1px solid var(--op-kb);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 20px -10px rgba(0,0,0,0.45);
-    display: flex; flex-direction: column; gap: 7px;
+  /* ── Whisper-Minimal Sidebar Multi-Source Pill (Zero Clutter! Click to Open Glass Telemetry Popover) ── */
+  .sb-quota-pill {
+    margin-top: auto; width: 100%; height: 32px; padding: 0 9px;
+    border-radius: 8px; border: 1px solid var(--op-kb);
+    background: rgba(128,136,156,0.055);
+    color: var(--dsw-alias-label-secondary, #a8aab8);
+    font-size: 11.5px; font-weight: 500; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.055);
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   }
-  html[data-prism-theme="light"] .dsh-quota-card {
-    background: rgba(255,255,255,0.92);
-    background-image: linear-gradient(175deg, rgba(255,255,255,0.98) 0%, rgba(241,246,255,0.5) 100%);
-    box-shadow: 0 1px 3px rgba(15,23,42,0.06), 0 8px 18px -10px rgba(30,58,138,0.12);
+  .sb-quota-pill:hover {
+    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.12);
+    border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.34);
+    color: var(--dsw-alias-label-primary, #f2f2f5);
   }
-  .dsh-quota-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .mq-head-l { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; }
-  .mq-head-r { display: inline-flex; align-items: center; gap: 4px; }
-  .dsh-quota-tag {
-    font-size: 9.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
-    color: var(--dsw-alias-brand-primary, #669df6);
+  .sb-quota-l { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .sb-dots { display: inline-flex; align-items: center; gap: 3px; }
+  .sb-dot { width: 6px; height: 6px; border-radius: 999px; box-shadow: 0 0 6px currentColor; }
+  .sb-quota-r { font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.8px; font-weight: 600; color: var(--dsw-alias-brand-primary, #669df6); }
+
+  /* ── Composer Inline Telemetry & Living Progress Bar (1:1 Inspired by Obsidian Prism optics.webp) ── */
+  .comp-tel-pill {
+    height: 26px; padding: 0 9px; border-radius: 999px;
+    border: 1px solid var(--op-kb); background: rgba(128,136,156,0.06);
+    color: var(--dsw-alias-label-secondary, #a8aab8);
+    font-family: var(--ag-cs-mono-stack, monospace); font-size: 11px; font-variant-numeric: tabular-nums;
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+  .comp-tel-pill:hover, .comp-tel-pill[aria-expanded="true"] {
     background: rgba(var(--prism-accent-rgb, 102,157,246), 0.14);
-    border: 1px solid rgba(var(--prism-accent-rgb, 102,157,246), 0.24);
+    border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.42);
+    color: var(--dsw-alias-label-primary, #f2f2f5);
   }
+  .comp-tel-sep { opacity: 0.38; }
+  .comp-ctx-track {
+    width: 44px; height: 5px; border-radius: 999px;
+    background: var(--op-k1); box-shadow: var(--op-kw); overflow: hidden;
+    position: relative; display: inline-block;
+  }
+  .comp-ctx-fill {
+    position: absolute; inset: 0 auto 0 0; border-radius: 999px;
+    background: linear-gradient(90deg, #3186FF 0%, #5CC6FC 55%, #A58AF8 100%);
+    box-shadow: 0 0 8px rgba(92,198,252,0.65);
+    transition: width 320ms cubic-bezier(.22,1,.36,1);
+  }
+  .comp-ctx-pct { font-weight: 600; color: var(--dsw-alias-label-primary, #f2f2f5); }
+
+  /* ── Floating Smoked-Glass Telemetry Vial & Multi-Source Quota Popover (1:1 optics.webp) ── */
+  #ds-telemetry-pop {
+    position: fixed; bottom: 118px; right: max(28px, calc(50vw - 498px)); z-index: 2147483644;
+    width: 472px; max-width: calc(100vw - 24px); padding: 14px; border-radius: 15px;
+    background-color: var(--op-menu-bg); background-image: var(--op-menu-sheen);
+    backdrop-filter: blur(22px) saturate(155%); -webkit-backdrop-filter: blur(22px) saturate(155%);
+    border: 1px solid var(--op-menu-bd);
+    box-shadow: inset 0 1px 0 rgba(235,243,255,0.14), 0 26px 64px -16px rgba(0,0,0,0.78);
+    color: var(--dsw-alias-label-primary, #f2f2f5);
+    display: none; gap: 14px; align-items: stretch;
+    animation: opPopIn 170ms cubic-bezier(.16,1,.3,1);
+  }
+  #ds-telemetry-pop.open { display: flex; }
+  html[data-prism-theme="light"] #ds-telemetry-pop {
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.96), 0 24px 56px -14px rgba(15,23,42,0.22);
+  }
+  .vial-col {
+    width: 78px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 7px;
+    padding-right: 12px; border-right: 1px solid var(--op-kb);
+  }
+  .vial-cap { font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.5px; color: var(--dsw-alias-label-secondary, #8a8a98); }
+  .vial-pct { font-family: var(--ag-cs-mono-stack, monospace); font-size: 13px; font-weight: 700; color: #5CC6FC; }
+  html[data-prism-theme="light"] .vial-pct { color: #2563EB; }
+  .vial-glass {
+    position: relative; width: 32px; height: 154px; border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.08) 0%, rgba(12,16,28,0.65) 45%, rgba(255,255,255,0.05) 100%);
+    border: 1.5px solid rgba(180,210,255,0.28);
+    box-shadow: inset 0 0 14px rgba(0,0,0,0.55), 0 0 20px -4px rgba(66,133,244,0.42);
+    overflow: hidden;
+  }
+  html[data-prism-theme="light"] .vial-glass {
+    background: linear-gradient(90deg, rgba(255,255,255,0.9) 0%, rgba(226,236,250,0.85) 55%, rgba(255,255,255,0.85) 100%);
+    border-color: rgba(37,99,235,0.32);
+    box-shadow: inset 0 0 10px rgba(30,58,138,0.12), 0 0 16px -4px rgba(37,99,235,0.28);
+  }
+  .vial-fill {
+    position: absolute; left: 2px; right: 2px; bottom: 2px; border-radius: 0 0 999px 999px;
+    background: linear-gradient(180deg, #7CE2FF 0%, #3186FF 48%, #4F46E5 100%);
+    box-shadow: 0 -2px 12px rgba(124,226,255,0.85);
+    transition: height 420ms cubic-bezier(.22,1,.36,1);
+  }
+  .vial-fill::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px;
+    background: radial-gradient(50% 100% at 50% 50%, rgba(255,255,255,0.92), rgba(124,226,255,0.35));
+    border-radius: 999px;
+  }
+  .vial-ticks { position: absolute; inset: 12px 3px 12px auto; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+  .vial-ticks span { width: 6px; height: 1px; background: rgba(255,255,255,0.36); }
+  .tel-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+  .tel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tel-model { font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .tel-ver-tag {
+    font-family: var(--ag-cs-mono-stack, monospace); font-size: 9.5px; font-weight: 650;
+    padding: 1.5px 6px; border-radius: 999px; color: #34d399;
+    background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.30);
+  }
+  .tel-slices {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    padding: 7px 8px; border-radius: 9px; border: 1px solid var(--op-kb); background: rgba(128,136,156,0.045);
+  }
+  .tel-sl-k { font-size: 10px; color: var(--dsw-alias-label-secondary, #8a8a98); }
+  .tel-sl-v { font-family: var(--ag-cs-mono-stack, monospace); font-size: 11.5px; font-weight: 600; }
+  .tel-sec-h { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--dsw-alias-label-secondary, #8a8a98); }
   .mq-mini-btn {
-    height: 20px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--op-kb);
+    height: 21px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--op-kb);
     background: rgba(128,136,156,0.07); color: var(--dsw-alias-label-secondary, #8a8a98);
-    font-size: 10px; font-weight: 500; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 3px;
-    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    font-size: 10.5px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
   }
   .mq-mini-btn:hover { background: rgba(128,136,156,0.16); color: var(--dsw-alias-label-primary, #f2f2f5); }
   .mq-list { display: flex; flex-direction: column; gap: 5px; }
   .mq-row {
-    width: 100%; border: 1px solid transparent; background: rgba(128,136,156,0.035);
-    border-radius: 7px; padding: 5px 7px; cursor: pointer; color: inherit; text-align: left;
-    display: flex; flex-direction: column; gap: 4px;
-    transition: background-color 120ms ease, border-color 120ms ease;
+    width: 100%; border: 1px solid transparent; background: rgba(128,136,156,0.04);
+    border-radius: 8px; padding: 6px 8px; cursor: pointer; color: inherit; text-align: left;
+    display: flex; flex-direction: column; gap: 4px; transition: background-color 120ms ease, border-color 120ms ease;
   }
-  .mq-row:hover { background: rgba(128,136,156,0.09); border-color: var(--op-kb); }
+  .mq-row:hover { background: rgba(128,136,156,0.10); border-color: var(--op-kb); }
   .mq-row[data-selected="1"] {
-    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.10);
-    border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.30);
+    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.12);
+    border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.36);
   }
-  .mq-row-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; }
-  .mq-src { display: inline-flex; align-items: center; gap: 5px; font-weight: 550; min-width: 0; }
-  .mq-dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; box-shadow: 0 0 6px currentColor; }
-  .mq-val {
-    font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.5px; font-weight: 600;
-    font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 5px;
-  }
-  .mq-eta { font-size: 9.5px; font-weight: 400; color: var(--dsw-alias-label-secondary, #8a8a98); }
-  .mq-bar {
-    position: relative; height: 4px; border-radius: 999px;
-    background: var(--op-k1); box-shadow: var(--op-kw); overflow: hidden;
-  }
+  .mq-row-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; }
+  .mq-src { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
+  .mq-dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; box-shadow: 0 0 7px currentColor; }
+  .mq-val { font-family: var(--ag-cs-mono-stack, monospace); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .mq-eta { font-size: 10px; font-weight: 400; color: var(--dsw-alias-label-secondary, #8a8a98); }
+  .mq-bar { position: relative; height: 4.5px; border-radius: 999px; background: var(--op-k1); box-shadow: var(--op-kw); overflow: hidden; }
   .mq-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width 320ms cubic-bezier(.22,1,.36,1); }
-  .mq-detail {
-    display: none; justify-content: space-between; align-items: center;
-    font-size: 9.8px; color: var(--dsw-alias-label-secondary, #8a8a98);
-    font-family: var(--ag-cs-mono-stack, monospace); padding-top: 1px;
+  .mq-detail { display: flex; justify-content: space-between; font-size: 10px; color: var(--dsw-alias-label-secondary, #8a8a98); font-family: var(--ag-cs-mono-stack, monospace); }
+
+  /* ── GitHub-Inspired Global Command Palette (Ctrl+K) ── */
+  #ds-cmd-backdrop {
+    position: fixed; inset: 0; z-index: 2147483646;
+    background: rgba(5, 6, 10, 0.56); backdrop-filter: blur(6px);
+    display: none; align-items: flex-start; justify-content: center; padding-top: 13vh;
   }
-  .dsh-quota-card[data-expanded="1"] .mq-detail,
-  .mq-row[data-selected="1"] .mq-detail { display: flex; }
+  #ds-cmd-backdrop.open { display: flex; }
+  .cmd-box {
+    width: 480px; max-width: calc(100vw - 24px); border-radius: 14px; overflow: hidden;
+    background-color: var(--op-menu-bg); background-image: var(--op-menu-sheen);
+    border: 1px solid var(--op-menu-bd);
+    box-shadow: inset 0 1px 0 rgba(235,243,255,0.16), 0 28px 72px -12px rgba(0,0,0,0.82);
+    color: var(--dsw-alias-label-primary, #f2f2f5);
+    animation: opPopIn 140ms cubic-bezier(.16,1,.3,1);
+  }
+  .cmd-input-row { display: flex; align-items: center; gap: 9px; padding: 11px 14px; border-bottom: 1px solid var(--op-kb); }
+  #ds-cmd-input {
+    flex: 1; border: 0; outline: 0; background: transparent; color: inherit;
+    font-family: inherit; font-size: 13.5px;
+  }
+  .cmd-kbd {
+    font-family: var(--ag-cs-mono-stack, monospace); font-size: 10px; padding: 2px 6px;
+    border-radius: 5px; border: 1px solid var(--op-kb); color: var(--dsw-alias-label-secondary, #8a8a98);
+  }
+  .cmd-list { max-height: 310px; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+  .cmd-item {
+    width: 100%; border: 0; border-radius: 8px; padding: 8px 10px; background: transparent; color: inherit;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; text-align: left;
+    font-size: 12.5px; transition: background-color 100ms ease;
+  }
+  .cmd-item:hover, .cmd-item[data-active="1"] {
+    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.16);
+    color: var(--dsw-alias-label-primary, #fff);
+  }
+  .cmd-item-sub { font-size: 11px; color: var(--dsw-alias-label-secondary, #8a8a98); }
+
+  /* ── Conversation Turn Minimap Rail (Right edge subtle glowing ticks) ── */
+  #conv-turn-rail {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 5;
+    display: none; flex-direction: column; gap: 7px; padding: 6px 4px;
+  }
+  body[data-view="conv"] #conv-turn-rail { display: flex; }
+  .turn-dot {
+    width: 4px; height: 14px; border-radius: 999px; border: 0; padding: 0; cursor: pointer;
+    background: rgba(148,163,184,0.34); transition: all 140ms ease;
+  }
+  .turn-dot:hover, .turn-dot[data-active="1"] {
+    background: #5CC6FC; height: 22px; box-shadow: 0 0 9px rgba(92,198,252,0.75);
+  }
+  .hdr-cmd-btn {
+    height: 26px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--op-kb);
+    background: var(--op-k1); color: var(--dsw-alias-label-secondary, #8a8a98);
+    font-family: var(--ag-cs-mono-stack, monospace); font-size: 11px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
+    transition: color 120ms ease, border-color 120ms ease;
+  }
+  .hdr-cmd-btn:hover { color: var(--dsw-alias-label-primary, #f2f2f5); border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.42); }
 
   .sb-foot-btn {
     margin-top: 2px; height: 32px; padding: 0 9px; border-radius: var(--ag-cs-r-md, 6px); border: 0;
@@ -916,20 +1051,14 @@ export function renderPreviewHtml() {
         </div>
       </div>
 
-      <!-- Left Sidebar Multi-Source Quota Dock (4 Providers + Dual Windows + Live Refresh) -->
-      <div class="dsh-quota-card" id="dsh-multi-quota" data-prism-mirror-card="1" data-expanded="0">
-        <div class="dsh-quota-head">
-          <div class="mq-head-l">
-            <span>多源额度</span>
-            <span class="dsh-quota-tag" id="mq-online-tag">4 源在线</span>
-          </div>
-          <div class="mq-head-r">
-            <button class="mq-mini-btn" id="btn-mq-expand" title="展开/收起双窗口明细">双窗</button>
-            <button class="mq-mini-btn" id="btn-mq-refresh" title="刷新全部额度源">刷新</button>
-          </div>
-        </div>
-        <div class="mq-list" id="mq-list"></div>
-      </div>
+      <!-- Whisper-Minimal Sidebar Multi-Source Status Pill (Click to Open Floating Glass Popover!) -->
+      <button class="sb-quota-pill" id="btn-sb-quota-pill" title="查看上下文试管与 4 源配额明细">
+        <span class="sb-quota-l">
+          <span class="sb-dots" id="sb-quota-dots"></span>
+          <span>多源配额</span>
+        </span>
+        <span class="sb-quota-r" id="sb-quota-pct">88%</span>
+      </button>
 
       <button class="sb-foot-btn" id="btn-foot-settings">
         <span class="sb-nav-icon" data-icon-slot="settings-gear"></span>
@@ -946,6 +1075,7 @@ export function renderPreviewHtml() {
           <span class="hdr-title" id="hdr-title">DreamSkin Prism 三模式融合</span>
         </div>
         <div class="hdr-right">
+          <button class="hdr-cmd-btn" id="btn-open-cmd" title="打开全局命令面板 (Ctrl+K)">⌘K</button>
           <div class="hdr-seg-view" role="tablist">
             <button class="hdr-seg-btn" id="tab-view-home" aria-selected="true">首页光场</button>
             <button class="hdr-seg-btn" id="tab-view-conv" aria-selected="false">对话视图</button>
@@ -1045,7 +1175,13 @@ export function renderPreviewHtml() {
                 </button>
               </div>
               <div class="comp-right">
-                <span class="comp-meta" id="comp-mode-meta">纯黑曜光学</span>
+                <button class="comp-tel-pill" id="btn-telemetry-pill" aria-expanded="false" title="点击展开 512K 上下文液柱与 4 源配额浮窗">
+                  <span id="comp-tps">74.8 tok/s</span>
+                  <span class="comp-tel-sep">·</span>
+                  <span id="comp-cache">缓存 86.9%</span>
+                  <span class="comp-ctx-track"><span class="comp-ctx-fill" id="comp-ctx-fill" style="width:46.5%"></span></span>
+                  <span class="comp-ctx-pct" id="comp-ctx-pct">46.5%</span>
+                </button>
                 <button class="comp-send" id="btn-send-demo" title="发送消息">
                   <span data-icon-slot="arrow-up-launch"></span>
                 </button>
@@ -1053,8 +1189,50 @@ export function renderPreviewHtml() {
             </div>
           </div>
         </div>
+        <div id="conv-turn-rail" aria-label="对话大纲导轨"></div>
       </section>
     </main>
+  </div>
+
+  <!-- Floating Smoked-Glass Telemetry Vial & Multi-Source Quota Popover (1:1 optics.webp) -->
+  <div id="ds-telemetry-pop" data-dreamskin-control-panel="1" role="dialog" aria-label="上下文与多源配额详情">
+    <div class="vial-col">
+      <span class="vial-cap">512K</span>
+      <span class="vial-pct" id="vial-pct">46.5%</span>
+      <div class="vial-glass">
+        <div class="vial-fill" id="vial-fill" style="height:46.5%"></div>
+        <div class="vial-ticks"><span></span><span></span><span></span></div>
+      </div>
+      <span class="vial-cap">238.1k</span>
+    </div>
+    <div class="tel-main">
+      <div class="tel-head">
+        <span class="tel-model"><span id="pop-model-name">DeepSeek-R1</span><span class="tel-ver-tag">VERIFIED</span></span>
+        <div style="display:inline-flex;gap:5px">
+          <button class="mq-mini-btn" id="btn-pop-refresh">刷新</button>
+          <button class="mq-mini-btn" id="btn-pop-close">收起</button>
+        </div>
+      </div>
+      <div class="tel-slices">
+        <div><div class="tel-sl-k">系统规则</div><div class="tel-sl-v">38.9k</div></div>
+        <div><div class="tel-sl-k">对话轮次</div><div class="tel-sl-v">136.2k</div></div>
+        <div><div class="tel-sl-k">工具上下文</div><div class="tel-sl-v">63.0k</div></div>
+      </div>
+      <div class="tel-sec-h"><span>多来源配额池（点击切换模型）</span><span>5h + 周度</span></div>
+      <div class="mq-list" id="pop-quota-list"></div>
+    </div>
+  </div>
+
+  <!-- Global Command Palette (Ctrl+K) -->
+  <div id="ds-cmd-backdrop" data-dreamskin-control-panel="1">
+    <div class="cmd-box" role="dialog" aria-label="快捷命令面板">
+      <div class="cmd-input-row">
+        <span class="sb-nav-icon" data-icon-slot="sliders-tune"></span>
+        <input id="ds-cmd-input" type="text" placeholder="搜索命令：切换模式 / 极彩光场 / Zen 专注 / 彩虹小紫猫 / 切换模型…" autocomplete="off" />
+        <span class="cmd-kbd">ESC</span>
+      </div>
+      <div class="cmd-list" id="ds-cmd-list"></div>
+    </div>
   </div>
 
   <!-- Authentic Obsidian Prism Control Center Drawer (4 Subtabs + Real Pixel Casting Stage + Glass Sliders) -->
@@ -1127,6 +1305,10 @@ export function renderPreviewHtml() {
         <div class="op-row">
           <div class="op-row-txt"><span class="op-row-t">WebGL2 地平线与字符波纹</span><span class="op-row-d">全屏呼吸 ASCII 矩阵与柔和底部地平线光幕</span></div>
           <button class="op-switch" data-mod-sw="rippleField"><span class="op-switch-thumb"></span></button>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">背景色彩鲜艳度</span><span class="op-row-d">调节 WebGL2 棱镜地平线色散、呼吸极光与波纹饱和度</span></div>
+          <div class="op-seg" id="dr-vivid-seg"></div>
         </div>
         <div class="op-row">
           <div class="op-row-txt"><span class="op-row-t">环境光浓度</span><span class="op-row-d">同时控制地平线与棱镜光带亮度</span></div>
@@ -1288,14 +1470,23 @@ export function renderPreviewHtml() {
         },
       ];
 
-      var studioState = { tab: 'overview', range: '30d', selectedSource: 'deepseek', expandedQuota: false };
+      var studioState = { tab: 'overview', range: '30d', selectedSource: 'deepseek', ctxPct: 46.5, zen: false, cmdIndex: 0 };
 
       function renderMultiQuota() {
-        var listEl = document.getElementById('mq-list');
-        var cardEl = document.getElementById('dsh-multi-quota');
-        if (!listEl || !cardEl) return;
-        cardEl.setAttribute('data-expanded', studioState.expandedQuota ? '1' : '0');
-        listEl.innerHTML = QUOTA_SOURCES.map(function (q) {
+        var dotsEl = document.getElementById('sb-quota-dots');
+        var pctEl = document.getElementById('sb-quota-pct');
+        var popListEl = document.getElementById('pop-quota-list');
+        var activeSrc = QUOTA_SOURCES.find(function (x) { return x.id === studioState.selectedSource; }) || QUOTA_SOURCES[0];
+        if (dotsEl) {
+          dotsEl.innerHTML = QUOTA_SOURCES.map(function (q) {
+            return '<span class="sb-dot" style="background:' + q.color + ';color:' + q.color + '" title="' + q.name + ' ' + q.pct5h + '%"></span>';
+          }).join('');
+        }
+        if (pctEl && activeSrc) pctEl.textContent = activeSrc.pct5h + '%';
+        var popModel = document.getElementById('pop-model-name');
+        if (popModel && activeSrc) popModel.textContent = activeSrc.model;
+        if (!popListEl) return;
+        popListEl.innerHTML = QUOTA_SOURCES.map(function (q) {
           var sel = studioState.selectedSource === q.id;
           return '<button class="mq-row" data-qsrc="' + q.id + '" data-selected="' + (sel ? '1' : '0') + '">' +
             '<div class="mq-row-top">' +
@@ -1306,7 +1497,7 @@ export function renderPreviewHtml() {
             '<div class="mq-detail"><span>' + q.providerTag + '</span><span>' + q.weekEta + ' · ' + q.tokens + '</span></div>' +
           '</button>';
         }).join('');
-        listEl.querySelectorAll('.mq-row').forEach(function (btn) {
+        popListEl.querySelectorAll('.mq-row').forEach(function (btn) {
           btn.onclick = function () {
             var id = btn.getAttribute('data-qsrc');
             studioState.selectedSource = id;
@@ -1314,8 +1505,39 @@ export function renderPreviewHtml() {
             if (src) {
               var lbl = document.getElementById('comp-model-label');
               if (lbl) lbl.textContent = src.model;
+              toast('已切换当前推理源：' + src.name + ' (' + src.model + ')');
             }
             renderMultiQuota();
+          };
+        });
+      }
+
+      function syncTelemetryBars() {
+        var p = Math.max(8, Math.min(98, studioState.ctxPct));
+        var txt = p.toFixed(1) + '%';
+        var f1 = document.getElementById('comp-ctx-fill');
+        var p1 = document.getElementById('comp-ctx-pct');
+        var f2 = document.getElementById('vial-fill');
+        var p2 = document.getElementById('vial-pct');
+        if (f1) f1.style.width = txt;
+        if (p1) p1.textContent = txt;
+        if (f2) f2.style.height = txt;
+        if (p2) p2.textContent = txt;
+      }
+
+      function renderTurnRail() {
+        var rail = document.getElementById('conv-turn-rail');
+        var flow = document.querySelector('[data-slot="conversation.chat.flow"]');
+        if (!rail || !flow) return;
+        var turns = Array.from(flow.children);
+        rail.innerHTML = turns.map(function (_, idx) {
+          return '<button class="turn-dot" data-turn="' + idx + '" data-active="' + (idx === turns.length - 1 ? '1' : '0') + '" title="跳至第 ' + (idx + 1) + ' 轮"></button>';
+        }).join('');
+        rail.querySelectorAll('.turn-dot').forEach(function (dot) {
+          dot.onclick = function () {
+            var i = Number(dot.getAttribute('data-turn'));
+            if (turns[i] && turns[i].scrollIntoView) turns[i].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            rail.querySelectorAll('.turn-dot').forEach(function (d, j) { d.setAttribute('data-active', j === i ? '1' : '0'); });
           };
         });
       }
@@ -1439,6 +1661,7 @@ export function renderPreviewHtml() {
           cornerStyle: 'balanced',
           motionTier: 'ultra',
           ambientIntensity: 1,
+          vividness: qs.get('vivid') || 'vivid',
           codeFont: 'default',
           codeLigatures: false,
           sidebarCompact: false,
@@ -1544,7 +1767,6 @@ export function renderPreviewHtml() {
         disabledList.forEach(function (d) { locked[d.module] = d.reasonZh; });
 
         document.getElementById('trig-label').textContent = modeLabel(mode);
-        document.getElementById('comp-mode-meta').textContent = modeLabel(mode);
 
         // Mode & Subtabs
         document.querySelectorAll('#dr-mode-seg button').forEach(function (b) {
@@ -1620,6 +1842,16 @@ export function renderPreviewHtml() {
           sw.setAttribute('data-on', eff[k] ? '1' : '0');
           sw.setAttribute('data-locked', isLocked ? '1' : '0');
           sw.title = locked[k] || '';
+        });
+
+        // Background chroma vividness (Soft / Vivid / Neon)
+        var vivids = [['soft', '柔和'], ['vivid', '鲜艳'], ['neon', '极彩']];
+        var vEl = document.getElementById('dr-vivid-seg');
+        vEl.innerHTML = vivids.map(function (v) {
+          return '<button data-vv="' + v[0] + '" data-active="' + ((cfg.vividness || 'vivid') === v[0] ? '1' : '0') + '">' + v[1] + '</button>';
+        }).join('');
+        vEl.querySelectorAll('button').forEach(function (b) {
+          b.onclick = function () { cfg.vividness = b.getAttribute('data-vv'); applyNow(); };
         });
 
         // Ambient intensity
@@ -1920,6 +2152,9 @@ export function renderPreviewHtml() {
         u.appendChild(b);
         flow.appendChild(u);
         inp.value = '';
+        studioState.ctxPct = Math.min(96, studioState.ctxPct + 2.4);
+        syncTelemetryBars();
+        renderTurnRail();
         var sc = document.querySelector('[data-conversation-scroll]');
         sc.scrollTop = sc.scrollHeight;
       };
@@ -1949,31 +2184,124 @@ export function renderPreviewHtml() {
         toast('已恢复默认光学配置');
       };
 
-      // Studio Home Dashboard & Left Multi-Source Quota interactions
+      // Studio Home Dashboard, Floating Telemetry Popover & Global Command Palette (Ctrl+K)
       document.querySelectorAll('#studio-tabs button').forEach(function (b) {
         b.onclick = function () { studioState.tab = b.getAttribute('data-stab'); renderStudioHomePanel(); };
       });
       document.querySelectorAll('#studio-ranges button').forEach(function (b) {
         b.onclick = function () { studioState.range = b.getAttribute('data-srange'); renderStudioHomePanel(); };
       });
-      document.getElementById('btn-mq-expand').onclick = function () {
-        studioState.expandedQuota = !studioState.expandedQuota;
-        this.textContent = studioState.expandedQuota ? '精简' : '双窗';
-        renderMultiQuota();
+
+      var telPop = document.getElementById('ds-telemetry-pop');
+      var telPill = document.getElementById('btn-telemetry-pill');
+      var sbQuotaPill = document.getElementById('btn-sb-quota-pill');
+      var toggleTelPop = function (force) {
+        var next = typeof force === 'boolean' ? force : !telPop.classList.contains('open');
+        telPop.classList.toggle('open', next);
+        telPill.setAttribute('aria-expanded', next ? 'true' : 'false');
+        if (next) {
+          drawer.classList.remove('open');
+          renderMultiQuota();
+          syncTelemetryBars();
+        }
       };
-      document.getElementById('btn-mq-refresh').onclick = function () {
+      telPop.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      telPill.onclick = function (ev) { ev.stopPropagation(); toggleTelPop(); };
+      sbQuotaPill.onclick = function (ev) { ev.stopPropagation(); toggleTelPop(); };
+      document.getElementById('btn-pop-close').onclick = function () { toggleTelPop(false); };
+      document.getElementById('btn-pop-refresh').onclick = function () {
         QUOTA_SOURCES.forEach(function (q) {
           var delta = (Math.random() > 0.5 ? 1 : -1) * Math.floor(Math.random() * 2);
           q.pct5h = Math.max(12, Math.min(99, q.pct5h + delta));
         });
+        var tps = (68 + Math.random() * 18).toFixed(1);
+        document.getElementById('comp-tps').textContent = tps + ' tok/s';
         renderMultiQuota();
         if (studioState.tab === 'quotas') renderStudioHomePanel();
-        toast('已刷新 4 个配额来源实时余量');
+        toast('已刷新 4 个配额来源与实时吞吐指标');
       };
+      document.addEventListener('click', function (ev) {
+        if (telPop.classList.contains('open') && !telPop.contains(ev.target) && !telPill.contains(ev.target) && !sbQuotaPill.contains(ev.target)) {
+          toggleTelPop(false);
+        }
+      });
+
+      // Global Command Palette (Ctrl+K) + Zen Mode (Ctrl+Shift+Z)
+      var cmdBackdrop = document.getElementById('ds-cmd-backdrop');
+      var cmdInput = document.getElementById('ds-cmd-input');
+      var cmdList = document.getElementById('ds-cmd-list');
+      var setZen = function (on) {
+        studioState.zen = typeof on === 'boolean' ? on : !studioState.zen;
+        document.body.setAttribute('data-zen', studioState.zen ? '1' : '0');
+        toast(studioState.zen ? '已进入 Zen 专注模式（Ctrl+Shift+Z 退出）' : '已退出 Zen 专注模式');
+      };
+      var buildCommands = function () {
+        return [
+          { title: '切换背景色彩：极彩霓虹 (Neon)', sub: '光场鲜艳度 · 最高饱和棱镜极光', run: function () { state.config.vividness = 'neon'; applyNow(); } },
+          { title: '切换背景色彩：鲜艳标准 (Vivid)', sub: '光场鲜艳度 · 推荐默认', run: function () { state.config.vividness = 'vivid'; applyNow(); } },
+          { title: '切换背景色彩：柔和护眼 (Soft)', sub: '光场鲜艳度 · 低饱和专注', run: function () { state.config.vividness = 'soft'; applyNow(); } },
+          { title: '切换模式：纯黑曜光学', sub: 'WebGL2 棱镜地平线 + 300Hz 光带 + 双宠', run: function () { state.config.skinMode = 'optical'; state.config.modules = presetModulesForMode('optical'); state.config.glassSurfaces = false; applyNow(); } },
+          { title: '切换模式：纯梦境壁纸', sub: '本机/动态壁纸 + 浮岛液态玻璃', run: function () { state.config.skinMode = 'wallpaper'; state.config.modules = presetModulesForMode('wallpaper'); state.config.glassSurfaces = true; applyNow(); } },
+          { title: '切换模式：自由混搭', sub: '壁纸液态玻璃 + 300Hz 棱镜 + 像素双宠', run: function () { state.config.skinMode = 'hybrid'; state.config.modules = presetModulesForMode('hybrid'); state.config.glassSurfaces = true; applyNow(); } },
+          { title: '切换配色：白昼冷晶 (浅色模式)', sub: 'Daylight Crystal 浅色水彩光幕', run: function () { state.config.colorScheme = 'prism-default'; state.config.themeMode = 'light'; applyNow(); } },
+          { title: '切换配色：深空黑曜 (深色模式)', sub: 'Obsidian Dark 电光深空', run: function () { state.config.colorScheme = 'prism-default'; state.config.themeMode = 'dark'; applyNow(); } },
+          { title: '点亮 / 关闭小紫猫彩虹极光羽衣', sub: '原版隐藏彩蛋', run: function () { document.getElementById('btn-home-rainbow').click(); } },
+          { title: '召唤四宠同台 (Clawd + 小紫猫 + 银白龙 + Deepy)', sub: '桌宠选角舞台', run: function () { state.config.mascotSpec = 'quad'; state.config.modules = Object.assign({}, state.config.modules, { pixelCompanion: true }); applyNow(); } },
+          { title: '打开 512K 上下文试管与多源配额浮窗', sub: 'DeepSeek / Claude / Gemini / Codex', run: function () { toggleTelPop(true); } },
+          { title: '切换 Zen 专注模式 (隐藏/显示侧栏)', sub: 'Ctrl+Shift+Z', run: function () { setZen(); } },
+          { title: '切换视图：首页光场 / 对话视图', sub: 'Studio Home ⇄ Conversation', run: function () { setView(document.body.getAttribute('data-view') === 'home' ? 'conv' : 'home'); } },
+        ];
+      };
+      var filteredCmds = [];
+      var renderCmdList = function () {
+        var q = (cmdInput.value || '').trim().toLowerCase();
+        filteredCmds = buildCommands().filter(function (c) {
+          return !q || c.title.toLowerCase().indexOf(q) >= 0 || c.sub.toLowerCase().indexOf(q) >= 0;
+        });
+        if (studioState.cmdIndex >= filteredCmds.length) studioState.cmdIndex = 0;
+        cmdList.innerHTML = filteredCmds.map(function (c, idx) {
+          return '<button class="cmd-item" data-cidx="' + idx + '" data-active="' + (idx === studioState.cmdIndex ? '1' : '0') + '">' +
+            '<span>' + c.title + '</span><span class="cmd-item-sub">' + c.sub + '</span>' +
+          '</button>';
+        }).join('');
+        cmdList.querySelectorAll('.cmd-item').forEach(function (b) {
+          b.onclick = function () {
+            var c = filteredCmds[Number(b.getAttribute('data-cidx'))];
+            closeCmd();
+            if (c) c.run();
+          };
+        });
+      };
+      var openCmd = function () {
+        drawer.classList.remove('open');
+        toggleTelPop(false);
+        cmdBackdrop.classList.add('open');
+        cmdInput.value = '';
+        studioState.cmdIndex = 0;
+        renderCmdList();
+        setTimeout(function () { cmdInput.focus(); }, 20);
+      };
+      var closeCmd = function () { cmdBackdrop.classList.remove('open'); };
+      document.getElementById('btn-open-cmd').onclick = openCmd;
+      cmdBackdrop.onclick = function (ev) { if (ev.target === cmdBackdrop) closeCmd(); };
+      cmdInput.oninput = function () { studioState.cmdIndex = 0; renderCmdList(); };
+      cmdInput.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') { closeCmd(); return; }
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); studioState.cmdIndex = (studioState.cmdIndex + 1) % Math.max(1, filteredCmds.length); renderCmdList(); }
+        if (ev.key === 'ArrowUp') { ev.preventDefault(); studioState.cmdIndex = (studioState.cmdIndex - 1 + Math.max(1, filteredCmds.length)) % Math.max(1, filteredCmds.length); renderCmdList(); }
+        if (ev.key === 'Enter' && filteredCmds[studioState.cmdIndex]) { ev.preventDefault(); var c = filteredCmds[studioState.cmdIndex]; closeCmd(); c.run(); }
+      });
+      document.addEventListener('keydown', function (ev) {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); if (cmdBackdrop.classList.contains('open')) closeCmd(); else openCmd(); }
+        else if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'z') { ev.preventDefault(); setZen(); }
+        else if (ev.key === 'Escape') { closeCmd(); toggleTelPop(false); drawer.classList.remove('open'); }
+      });
 
       // Boot
       hydrateIcons();
       renderMultiQuota();
+      syncTelemetryBars();
+      renderTurnRail();
       renderStudioHomePanel();
       fetch('/api/preview/bootstrap')
         .then(function (r) { return r.json(); })
@@ -1981,6 +2309,7 @@ export function renderPreviewHtml() {
           state.wallpapers = boot.wallpapers || [];
           if (state.wallpapers.length) state.selectedWallpaperId = state.wallpapers[0].id;
           if (qs.get('panel') === 'open') drawer.classList.add('open');
+          if (qs.get('pop') === 'open') toggleTelPop(true);
           setView(qs.get('view') === 'conv' ? 'conv' : 'home');
           return applyNow();
         });
@@ -2072,6 +2401,7 @@ export function startPreviewServer() {
             cornerStyle: cleanCfg.cornerStyle,
             motionTier: cleanCfg.motionTier,
             ambientIntensity: cleanCfg.ambientIntensity,
+            vividness: cleanCfg.vividness,
             codeFont: cleanCfg.codeFont,
             codeLigatures: cleanCfg.codeLigatures,
             sidebarCompact: cleanCfg.sidebarCompact,

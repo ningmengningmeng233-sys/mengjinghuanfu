@@ -84,7 +84,14 @@ test('wallpaper-inject.js + optical-bundle.js parse cleanly, expose 4.1.0, and s
   assert.match(src, /targetHost\.appendChild\(stage\)/, 'mascot stage must be appended last so feet are never clipped behind composer border');
   assert.match(src, /return \{ mascot: 'crab', camp: 'gemini', miniPileEnabled: false \}/, 'default crab duo must match Obsidian Prism Clawd-left / Neko-right order');
   assert.match(src, /prism: horizonPrism/, 'WebGL2 Brand Horizon Glow must enable prism caustics for vibrant colors');
+  assert.match(src, /surge: breathSurge/, 'WebGL2 Brand Horizon Glow must breathe vivid prism surge crest');
+  assert.match(src, /_ComposerLayoutRoot_/, 'optical-suite must cover Codex composer selector');
+  assert.match(src, /data-ui="chat\.composer"/, 'optical-suite must cover Cherry Studio composer selector');
+  assert.match(src, /v4-composer/, 'optical-suite must cover ZCode composer selector');
+  assert.match(src, /interactive-input-part/, 'optical-suite must cover VS Code/Qoder/Kiro/Windsurf chat composer selector');
+  assert.match(src, /new G\.MutationObserver/, 'optical-suite must re-attach mascots & horizon after SPA route/session switches');
   assert.equal(DEFAULT_CONFIG.mascotSpec, 'crab', 'default mascot spec must be clean dual Clawd+Neko without unsolicited mini-crabs');
+  assert.equal(DEFAULT_CONFIG.vividness, 'vivid', 'default background chroma vividness must be vivid');
   assert.match(src, /data-prism-skin-mode/);
   assert.match(src, /data-prism-optical-facet/);
   assert.match(src, /data-prism-motion/);
@@ -115,4 +122,8 @@ test('DSH flagship preview HTML parses with zero JS syntax errors, zero missing 
   assert.match(inlineJs, /Gemini Pro/);
   assert.match(inlineJs, /OpenAI \/ Codex/);
   assert.match(html, /id="studio-home-panel"/);
+  assert.match(html, /id="btn-telemetry-pill"/, 'composer bar must embed sleek inline telemetry progress capsule');
+  assert.match(html, /id="ds-telemetry-pop"/, 'floating smoked-glass telemetry vial & multi-source quota popover must exist');
+  assert.match(html, /id="ds-cmd-backdrop"/, 'global Ctrl+K command palette must exist');
+  assert.match(html, /id="conv-turn-rail"/, 'conversation turn minimap rail must exist');
 });

@@ -61,6 +61,9 @@
             'data-agy-prism-glass',
             'data-agy-prism-wallpaper',
             'data-prism-skin-mode',
+            'data-prism-theme',
+            'data-prism-scheme',
+            'data-prism-layout',
             'data-prism-optical-facet',
             'data-prism-motion',
             'data-prism-companion',
@@ -116,7 +119,24 @@
           }
           if (mediaUrl) {
             var isVideo = activeItem && activeItem.kind === 'video';
-            if (isVideo) {
+            var isWeb = activeItem && activeItem.kind === 'web';
+            if (isWeb) {
+              var webUrl = activeItem.webUrl || mediaUrl;
+              var isWebLoopback = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\//i.test(webUrl);
+              if (isWebLoopback) {
+                var frm = stage.querySelector('iframe[data-dsh-dyn="1"]');
+                if (!frm) {
+                  stage.innerHTML = '';
+                  frm = document.createElement('iframe');
+                  frm.setAttribute('data-dsh-dyn', '1');
+                  frm.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+                  frm.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;';
+                  stage.appendChild(frm);
+                }
+                if (frm.src !== webUrl) frm.src = webUrl;
+                stage.style.backgroundImage = '';
+              }
+            } else if (isVideo) {
               var vid = stage.querySelector('video');
               if (!vid) {
                 stage.innerHTML = '';
@@ -132,12 +152,12 @@
               if (cfg.paused) { try { vid.pause(); } catch (_) {} } else { try { vid.play(); } catch (_) {} }
               stage.style.backgroundImage = '';
             } else {
-              if (stage.querySelector('video')) stage.innerHTML = '';
+              if (stage.querySelector('video, iframe')) stage.innerHTML = '';
               stage.style.backgroundImage = 'url("' + mediaUrl.replace(/"/g, '\\"') + '")';
             }
           } else {
             stage.innerHTML = '';
-            stage.style.backgroundImage = 'radial-gradient(ellipse 80% 70% at 22% 24%, rgba(102,157,246,0.22) 0%, transparent 65%), linear-gradient(160deg, #0b0e18 0%, #111827 100%)';
+            stage.style.backgroundImage = 'radial-gradient(ellipse 80% 70% at 22% 24%, rgba(102,157,246,0.28) 0%, transparent 65%), linear-gradient(160deg, #0b0e18 0%, #111827 100%)';
           }
           document.documentElement.setAttribute('data-agy-prism-wallpaper', 'ready');
         }
@@ -184,10 +204,15 @@
           var eff = comp.effectiveModules || { wallpaperLayer: true, glassLayer: true, opticalPalette: true };
           var mode = comp.skinMode || (payload.config && payload.config.skinMode) || 'wallpaper';
 
+          var cfg = (payload && payload.config) || {};
+          var themeMode = cfg.themeMode === 'light' ? 'light' : 'dark';
           var root = document.documentElement;
           root.setAttribute('data-agy-prism-skin', PLUGIN_VERSION);
           root.setAttribute('data-agy-prism-glass', 'ready');
           root.setAttribute('data-prism-skin-mode', mode);
+          root.setAttribute('data-prism-theme', themeMode);
+          root.setAttribute('data-prism-scheme', String(cfg.colorScheme || 'prism-default'));
+          root.setAttribute('data-prism-layout', String(cfg.layoutMode || 'islands'));
           root.setAttribute('data-prism-optical-facet', eff.opticalFacet ? 'on' : 'off');
           root.setAttribute('data-prism-motion', eff.microMotion ? 'on' : 'off');
           root.setAttribute('data-prism-companion', eff.pixelCompanion ? 'on' : 'off');
@@ -201,6 +226,7 @@
 
         function pollOnce() {
           if (typeof fetch !== 'function') return;
+          if (typeof document !== 'undefined' && document.hidden) return;
           fetch(STATE_ENDPOINT, { cache: 'no-store', credentials: 'same-origin' })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) {
@@ -219,6 +245,8 @@
         exports.apply = function applyClient(ctx) {
           pollOnce();
           var timer = setInterval(pollOnce, 2500);
+          var onVis = function () { if (typeof document !== 'undefined' && !document.hidden) pollOnce(); };
+          try { if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis); } catch (_) {}
           var slotDisp = null;
           try {
             if (react && ctx && ctx.slots && typeof ctx.slots.register === 'function') {
@@ -239,6 +267,7 @@
           } catch (_) {}
           return function disposeClient() {
             clearInterval(timer);
+            try { if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis); } catch (_) {}
             try { if (typeof slotDisp === 'function') slotDisp(); } catch (_) {}
             teardownAll();
           };

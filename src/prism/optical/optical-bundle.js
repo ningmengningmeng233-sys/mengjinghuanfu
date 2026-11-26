@@ -9771,22 +9771,39 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
   var RIPPLE_HOST_ATTR = 'data-dreamskin-ripple-host';
   var FALLBACK_ANCHOR_ID = 'dreamskin-mascot-fallback-anchor';
 
+  // Full 14-client selector coverage (DSH NEXT, Antigravity, Cherry Studio, Codex, ZCode,
+  // OpenCode, MiniMax Code/Design, T3 Code, WorkBuddy, VS Code, Qoder, Kiro, Windsurf)
   var COMPOSER_SELECTORS = [
     '[data-composer-card]',
     '.surface-composer-card',
     '[data-testid="agent-input-box"]',
+    '[data-ui="chat.composer"]',
     '#inputbar',
     '.inputbar-container',
+    '[class*="_ComposerLayoutRoot_"]',
+    '[data-testid="v4-composer"] .chat-composer-input-surface > form > div:not(.absolute)',
+    '[data-v4-composer-dock]',
+    '.interactive-input-part',
+    '.chat-input-container',
+    '[class*="composer"]:has(textarea, [contenteditable="true"])',
+    '[class*="prompt"]:has(textarea, [contenteditable="true"])',
     '.composer-card',
     'form:has(textarea)',
+    'form:has([contenteditable="true"])',
   ];
 
   var MAIN_STAGE_SELECTORS = [
     '[data-slot="main"]',
     '.agy-home',
     '[data-main-content-body]',
+    '[data-ui="chat.view"]',
+    'main[class*="_MainContentSurface_"]',
+    '[data-workspace-conversation-frame]',
+    '[data-panel]',
+    '.part.editor',
     '#content-container',
     'main',
+    '[class*="workspace"]',
   ];
 
   var MIRROR_CARD_SELECTORS = [
@@ -9858,10 +9875,10 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '  --ag-ambient-mul: 1; --ag-accent-prism-mul: 1;',
       '  --ag-prism-strength: calc(var(--ag-ambient-mul, 1) * var(--ag-accent-prism-mul, 1));',
       '  --_lm: 1;',
-      '  --ag-cs-specular: rgba(255,255,255,.095);',
+      '  --ag-cs-specular: rgba(255,255,255,.105);',
       '  --ag-cs-accent: #669DF6;',
-      '  --ag-cs-ripple-ink: #9AA6BE;',
-      '  --ag-cs-ripple-wave: #84C5FF;',
+      '  --ag-cs-ripple-ink: #A4B2CC;',
+      '  --ag-cs-ripple-wave: #62CAFF;',
       '  --ag-cs-sb-bar: linear-gradient(#5CC6FC 0%, #3186FF 100%);',
       '  --ag-cs-sb-glow: 0 0 6px rgba(92,198,252,.42);',
       '  --ag-cs-composer-sheen: linear-gradient(172deg, rgba(255,255,255,.046) 0%, rgba(160,185,245,.014) 36%, rgba(10,11,16,.2) 100%);',
@@ -9917,24 +9934,56 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.7"] { --ag-ambient-mul: .78; }',
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.7"] :is(.ag-cs-brand-glow, .ag-cs-ripple-canvas) { opacity: .75; }',
       '',
-      '/* Full-Viewport WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix Field */',
+      '/* Full-Viewport WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix Field (High-Chroma Vividness Engine) */',
       '.ag-cs-ripple-host {',
       '  position: absolute !important; inset: 0 !important; z-index: 0 !important;',
       '  overflow: hidden !important; pointer-events: none !important;',
       '  border-radius: inherit;',
       '  transition: opacity 260ms ease;',
       '}',
+      '.ag-cs-ripple-host::after {',
+      '  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;',
+      '  background: radial-gradient(78% 48% at 50% 102%, rgba(66,133,244,0.22) 0%, rgba(155,114,203,0.13) 42%, rgba(92,198,252,0.06) 66%, transparent 100%);',
+      '  opacity: calc(var(--ag-ambient-mul, 1) * 0.9);',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-palette="warm"] .ag-cs-ripple-host::after {',
+      '  background: radial-gradient(78% 48% at 50% 102%, rgba(217,119,87,0.24) 0%, rgba(246,189,96,0.14) 44%, transparent 100%);',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"] .ag-cs-ripple-host::after {',
+      '  background: radial-gradient(80% 46% at 50% 102%, rgba(37,99,235,0.15) 0%, rgba(124,58,237,0.10) 44%, rgba(6,182,212,0.06) 68%, transparent 100%);',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-vividness="soft"] .ag-cs-ripple-host::after { opacity: calc(var(--ag-ambient-mul, 1) * 0.35); }',
+      'html[data-ag-cs-style="1"][data-ag-cs-vividness="neon"] .ag-cs-ripple-host::after { opacity: calc(var(--ag-ambient-mul, 1) * 1.15); }',
       '.ag-cs-brand-glow {',
       '  position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important;',
       '  display: block !important; pointer-events: none !important; z-index: 0 !important;',
+      '  filter: saturate(1.48) contrast(1.08) brightness(1.18);',
+      '  transition: filter 220ms ease;',
       '}',
       '.ag-cs-ripple-canvas {',
       '  position: relative !important; display: block !important; pointer-events: none !important; z-index: 1 !important;',
+      '  filter: saturate(1.38) brightness(1.14);',
+      '  transition: filter 220ms ease;',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-vividness="soft"] :is(.ag-cs-brand-glow, .ag-cs-ripple-canvas) {',
+      '  filter: saturate(1.05) contrast(1.0) brightness(1.0);',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-vividness="neon"] .ag-cs-brand-glow {',
+      '  filter: saturate(1.82) contrast(1.15) brightness(1.28);',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-vividness="neon"] .ag-cs-ripple-canvas {',
+      '  filter: saturate(1.65) brightness(1.22);',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"] .ag-cs-brand-glow {',
+      '  filter: saturate(1.36) contrast(1.06);',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"][data-ag-cs-vividness="neon"] .ag-cs-brand-glow {',
+      '  filter: saturate(1.64) contrast(1.10);',
       '}',
       '[data-dreamskin-ripple-parent="1"] {',
       '  position: relative !important; isolation: isolate !important;',
       '}',
-      '[data-dreamskin-ripple-parent="1"] > :not(.ag-cs-ripple-host) {',
+      '[data-dreamskin-ripple-parent="1"] > :not(.ag-cs-ripple-host):not([role="dialog"]):not([role="menu"]):not([data-radix-popper-content-wrapper]):not(.agy-overlay):not([data-dreamskin-control-panel]) {',
       '  position: relative; z-index: 1;',
       '}',
       '',
@@ -10023,13 +10072,11 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '[contenteditable="true"][data-ag-cs-smooth-caret="1"] { caret-color: transparent !important; }',
       '@keyframes ag-cs-caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }',
       '',
-      '/* Smoked Obsidian Sidebar Active Bar & Compact Mode */',
-      'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][aria-selected="true"],',
-      'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][data-selected="true"] {',
+      '/* Smoked Obsidian Sidebar Active Bar & Compact Mode (Cross-Client: DSH, Codex, VS Code/Qoder/Kiro/Windsurf) */',
+      'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] :is([data-row-key^="session:"][aria-selected="true"], [data-row-key^="session:"][data-selected="true"], [data-app-action-sidebar-thread-row][aria-selected="true"], .monaco-list-row.selected) {',
       '  position: relative !important;',
       '}',
-      'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][aria-selected="true"]::after,',
-      'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][data-selected="true"]::after {',
+      'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] :is([data-row-key^="session:"][aria-selected="true"], [data-row-key^="session:"][data-selected="true"], [data-app-action-sidebar-thread-row][aria-selected="true"], .monaco-list-row.selected)::after {',
       '  content: ""; position: absolute; left: 4px; top: 7px; bottom: 7px; width: 2px; border-radius: 999px;',
       '  background: var(--ag-cs-sb-bar); box-shadow: var(--ag-cs-sb-glow); pointer-events: none;',
       '}',
@@ -10072,8 +10119,11 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     var isDark = true;
     var motionTier = 'ultra';
     var ambientScale = 1;
+    var vividness = 'vivid';
     var accentTone = 'follow';
     var paletteKey = 'obsidian';
+    var spaMo = null;
+    var spaRescanTimer = 0;
 
     var rimCtl = null;
     var rimPointerBound = false;
@@ -10511,35 +10561,48 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
           var tok = readPaletteTokens();
           var auraOn = rippleState.aura.active && !still && (now - rippleState.lastMoveAt < 1800);
           if (rippleGlow && rippleGlow.draw) {
-            var horizonPrism = tok.spectrum === 'mono' ? 0.26 : 0.74;
+            var isMono = tok.spectrum === 'mono';
+            var vPrism = vividness === 'soft' ? 0.56 : vividness === 'neon' ? 1.0 : 0.92;
+            var vReach = vividness === 'soft' ? 0.50 : vividness === 'neon' ? 0.74 : 0.64;
+            var vSpeed = vividness === 'soft' ? 1.0 : vividness === 'neon' ? 1.65 : 1.32;
+            var breathSurge = still || isMono
+              ? 0
+              : vividness === 'soft'
+                ? 0.05 + 0.05 * Math.sin(now * 0.00045)
+                : vividness === 'neon'
+                  ? 0.24 + 0.18 * Math.sin(now * 0.00072)
+                  : 0.14 + 0.12 * Math.sin(now * 0.00056);
+            var horizonPrism = isMono ? 0.28 : vPrism;
             rippleGlow.draw(now, {
               dark: isDark,
               still: still,
               strength: 1,
-              reach: 0.56,
+              reach: vReach,
               prism: horizonPrism,
-              speed: 1.15,
+              surge: breathSurge,
+              speed: vSpeed,
               ambientIntensity: ambientScale,
               spectrum: tok.spectrum,
             });
           }
           if (rippleField && rippleField.draw) {
+            var pGain = vividness === 'soft' ? 1.0 : vividness === 'neon' ? 1.35 : 1.24;
             rippleField.draw(now, {
               ink: tok.ink,
               wave: tok.wave,
               dark: isDark,
               fontFamily: 'ui-monospace, Consolas, monospace',
               conv: false,
-              alphaScale: 1,
-              nebulaLiftScale: 1.15,
-              auraLiftScale: 1.1,
-              prismStrength: Math.min(1.25, ambientScale * (tok.spectrum === 'mono' ? 0.48 : 1.15)),
+              alphaScale: vividness === 'neon' ? 1.15 : 1.05,
+              nebulaLiftScale: vividness === 'neon' ? 1.32 : 1.2,
+              auraLiftScale: vividness === 'neon' ? 1.28 : 1.15,
+              prismStrength: Math.min(1.35, ambientScale * (tok.spectrum === 'mono' ? 0.48 : pGain)),
               ambientIntensity: ambientScale,
               spectrum: tok.spectrum,
               aura: auraOn
-                ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 240, strength: ambientScale, active: true }
-                : { x: 0, y: 0, radius: 240, strength: 0, active: false },
-              auraPhase: now * 0.0006,
+                ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 250, strength: ambientScale, active: true }
+                : { x: 0, y: 0, radius: 250, strength: 0, active: false },
+              auraPhase: now * 0.00068,
             }, still);
           }
         }
@@ -10687,6 +10750,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         'data-ag-cs-accent',
         'data-ag-cs-motion',
         'data-ag-cs-ambient',
+        'data-ag-cs-vividness',
         'data-ag-cs-corners',
         'data-ag-cs-code-font',
         'data-ag-cs-ligatures',
@@ -10733,6 +10797,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       accentTone = resolveAccentAttr(cfg);
       motionTier = eff.microMotion ? String(cfg.motionTier || 'ultra') : 'off';
       ambientScale = Number.isFinite(Number(cfg.ambientIntensity)) ? Math.max(0, Math.min(1, Number(cfg.ambientIntensity))) : 1;
+      vividness = ['soft', 'vivid', 'neon'].indexOf(String(cfg.vividness || '')) >= 0 ? String(cfg.vividness) : 'vivid';
 
       var html = D.documentElement;
       setAttrIfChanged(html, 'data-ag-cs-style', '1');
@@ -10741,6 +10806,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       setAttrIfChanged(html, 'data-ag-cs-accent', accentTone);
       setAttrIfChanged(html, 'data-ag-cs-motion', motionTier);
       setAttrIfChanged(html, 'data-ag-cs-ambient', String(ambientScale));
+      setAttrIfChanged(html, 'data-ag-cs-vividness', vividness);
       setAttrIfChanged(html, 'data-ag-cs-corners', cfg.cornerStyle || 'balanced');
       setAttrIfChanged(html, 'data-ag-cs-code-font', cfg.codeFont || 'default');
       setAttrIfChanged(html, 'data-ag-cs-ligatures', cfg.codeLigatures ? '1' : '0');
@@ -10762,6 +10828,32 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       // 4. 4-Tier Spring Motion Engine + Smooth Caret
       syncMotionAndCaret(Boolean(eff.microMotion));
 
+      // 5. Lightweight SPA route/session remount observer across all 14 React/Electron hosts
+      if (typeof G.MutationObserver === 'function' && D.body && !spaMo) {
+        spaMo = new G.MutationObserver(function () {
+          if (!active || destroyed || spaRescanTimer) return;
+          var needMascotRe = Boolean(eff.pixelCompanion) && (!mascotHostEl || !mascotHostEl.isConnected || !mascotStageEl || !mascotStageEl.isConnected || mascotHostEl.id === FALLBACK_ANCHOR_ID);
+          var needRippleRe = wantRipple && (!rippleParentEl || !rippleParentEl.isConnected || !rippleHostEl || !rippleHostEl.isConnected);
+          if (!needMascotRe && !needRippleRe) return;
+          spaRescanTimer = setTimeout(function () {
+            spaRescanTimer = 0;
+            if (!active || destroyed || !lastPayload) return;
+            var lp = lastPayload;
+            var lc = (lp.config && typeof lp.config === 'object') ? lp.config : {};
+            var le = (lp.composition && lp.composition.effectiveModules) || {};
+            var la = (lp.adapterProfile && lp.adapterProfile.appId) || lc.appId || '';
+            if (le.opticalFacet) syncRim(true);
+            if (le.pixelCompanion && (!mascotHostEl || !mascotHostEl.isConnected || !mascotStageEl || !mascotStageEl.isConnected || mascotHostEl.id === FALLBACK_ANCHOR_ID)) {
+              syncMascot(true, lc, la);
+            }
+            if ((le.rippleField !== undefined ? le.rippleField : false) && (!rippleParentEl || !rippleParentEl.isConnected || !rippleHostEl || !rippleHostEl.isConnected)) {
+              syncRipple(true, le.wallpaperLayer ? 0.55 : 1.0);
+            }
+          }, 180);
+        });
+        try { spaMo.observe(D.body, { childList: true, subtree: true }); } catch (_) {}
+      }
+
       if (domRescanTimer) clearTimeout(domRescanTimer);
       domRescanTimer = setTimeout(function () {
         domRescanTimer = 0;
@@ -10776,6 +10868,8 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     function teardownAll() {
       active = false;
       if (domRescanTimer) { clearTimeout(domRescanTimer); domRescanTimer = 0; }
+      if (spaRescanTimer) { clearTimeout(spaRescanTimer); spaRescanTimer = 0; }
+      if (spaMo) { try { spaMo.disconnect(); } catch (_) {} spaMo = null; }
       teardownRim();
       teardownMascot();
       teardownRipple();

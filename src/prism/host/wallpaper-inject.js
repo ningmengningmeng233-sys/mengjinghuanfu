@@ -939,6 +939,7 @@
       rimTone: ['follow', 'cobalt', 'iris', 'amber', 'mono'].indexOf(String(c.rimTone || '')) >= 0 ? String(c.rimTone) : 'follow',
       motionTier: ['off', 'subtle', 'standard', 'ultra'].indexOf(String(c.motionTier || '')) >= 0 ? String(c.motionTier) : 'ultra',
       ambientIntensity: clamp(num(c.ambientIntensity, 1), 0, 1),
+      vividness: ['soft', 'vivid', 'neon'].indexOf(String(c.vividness || '')) >= 0 ? String(c.vividness) : 'vivid',
       codeFont: String(c.codeFont || 'default'),
       codeLigatures: bool(c.codeLigatures, false),
       sidebarCompact: bool(c.sidebarCompact, false),
