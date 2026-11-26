@@ -183,12 +183,84 @@ function readJsonBody(req) {
 
 export function renderPreviewHtml() {
   const palettesMeta = [
-    { id: 'obsidian-dark', label: '深空黑曜', sub: 'Obsidian', scheme: 'prism-default', theme: 'dark', bg: '#0E0E11', sb: '#09090B', accent: '#669DF6' },
-    { id: 'warm-dark', label: '暖炭玄岩', sub: 'Warm Carbon', scheme: 'warm-carbon', theme: 'dark', bg: '#141413', sb: '#10100F', accent: '#D97757' },
-    { id: 'crystal-light', label: '白昼冷晶', sub: 'Crystal', scheme: 'prism-default', theme: 'light', bg: '#F4F7FB', sb: '#E8EEF6', accent: '#2563EB' },
-    { id: 'paper-light', label: '暖白画册', sub: 'Alabaster', scheme: 'warm-carbon', theme: 'light', bg: '#F6F4EE', sb: '#EBE6DC', accent: '#C25934' },
-    { id: 'catppuccin-dark', label: '猫布奇诺', sub: 'Mocha', scheme: 'catppuccin', theme: 'dark', bg: '#1E1E2E', sb: '#181825', accent: '#CBA6F7' },
-    { id: 'nord-dark', label: '极地冰川', sub: 'Nord', scheme: 'nord', theme: 'dark', bg: '#2E3440', sb: '#242933', accent: '#88C0D0' },
+    {
+      id: 'obsidian-dark', label: '深空黑曜', sub: 'Obsidian', scheme: 'prism-default', theme: 'dark',
+      bg: '#0E0E11', sb: '#09090B', accent: '#6EA8FF',
+      tokens: {
+        accent: '#6EA8FF', accent2: '#64D2FF', accent3: '#A78BFA',
+        headGrad: 'linear-gradient(100deg, #F5F8FF 0%, #92C8FF 56%, #C4B5FD 100%)',
+        barGrad: 'linear-gradient(90deg, #3B82F6 0%, #64D2FF 100%)',
+        vialGrad: 'linear-gradient(180deg, #7CE2FF 0%, #3B82F6 54%, #4F46E5 100%)',
+        h1: 'rgba(110,168,255,0.28)', h2: 'rgba(110,168,255,0.48)',
+        h3: 'linear-gradient(135deg,#6EA8FF,#818CF8)', h4: 'linear-gradient(135deg,#64D2FF,#A78BFA)', h5: 'linear-gradient(135deg,#8CE8FF,#C4B5FD)',
+        tokK: '#C4A5FF', tokS: '#6BE5B8', tokP: '#7DC4FF',
+      },
+    },
+    {
+      id: 'warm-dark', label: '暖炭玄岩', sub: 'Amber Ink', scheme: 'warm-carbon', theme: 'dark',
+      bg: '#141413', sb: '#10100F', accent: '#E8845F',
+      tokens: {
+        accent: '#E8845F', accent2: '#F5C26B', accent3: '#F2A27E',
+        headGrad: 'linear-gradient(100deg, #FAF4EA 0%, #F5C26B 56%, #E8845F 100%)',
+        barGrad: 'linear-gradient(90deg, #D97757 0%, #F5C26B 100%)',
+        vialGrad: 'linear-gradient(180deg, #FDE68A 0%, #E8845F 56%, #A84423 100%)',
+        h1: 'rgba(232,132,95,0.26)', h2: 'rgba(232,132,95,0.46)',
+        h3: 'linear-gradient(135deg,#D97757,#EA9A64)', h4: 'linear-gradient(135deg,#EE9664,#F5C26B)', h5: 'linear-gradient(135deg,#F8B978,#FDE68A)',
+        tokK: '#F5B07A', tokS: '#A8D59B', tokP: '#F6CB75',
+      },
+    },
+    {
+      id: 'cyber-dark', label: '霓虹夜城', sub: 'Tokyo Cyber', scheme: 'tokyo-night', theme: 'dark',
+      bg: '#0C1020', sb: '#080B17', accent: '#42E8FF',
+      tokens: {
+        accent: '#42E8FF', accent2: '#DE85FF', accent3: '#4DF5BC',
+        headGrad: 'linear-gradient(100deg, #EBFEFF 0%, #42E8FF 52%, #E294FF 100%)',
+        barGrad: 'linear-gradient(90deg, #22D3EE 0%, #C084FC 100%)',
+        vialGrad: 'linear-gradient(180deg, #67F5FF 0%, #38BDF8 48%, #A855F7 100%)',
+        h1: 'rgba(66,232,255,0.24)', h2: 'rgba(66,232,255,0.44)',
+        h3: 'linear-gradient(135deg,#38BDF8,#A855F7)', h4: 'linear-gradient(135deg,#42E8FF,#DE85FF)', h5: 'linear-gradient(135deg,#7CF7FF,#F0ABFC)',
+        tokK: '#E28AFF', tokS: '#4DF5BC', tokP: '#5EE7FF',
+      },
+    },
+    {
+      id: 'velvet-dark', label: '绯樱暮色', sub: 'Rose Velvet', scheme: 'rose-pine', theme: 'dark',
+      bg: '#15111D', sb: '#100D17', accent: '#F48FB1',
+      tokens: {
+        accent: '#F48FB1', accent2: '#C8A6F5', accent3: '#F8C57C',
+        headGrad: 'linear-gradient(100deg, #FFF1F6 0%, #F8A5C2 54%, #D4B5FF 100%)',
+        barGrad: 'linear-gradient(90deg, #EC6F9F 0%, #C8A6F5 100%)',
+        vialGrad: 'linear-gradient(180deg, #FBCFE8 0%, #F472B6 52%, #9333EA 100%)',
+        h1: 'rgba(244,143,177,0.26)', h2: 'rgba(244,143,177,0.46)',
+        h3: 'linear-gradient(135deg,#EC6F9F,#B794F4)', h4: 'linear-gradient(135deg,#F48FB1,#C8A6F5)', h5: 'linear-gradient(135deg,#FBCFE8,#F8C57C)',
+        tokK: '#D4B2FF', tokS: '#F8C57C', tokP: '#F8A1C4',
+      },
+    },
+    {
+      id: 'crystal-light', label: '白昼冷晶', sub: 'Crystal', scheme: 'prism-default', theme: 'light',
+      bg: '#F4F7FB', sb: '#E8EEF6', accent: '#2563EB',
+      tokens: {
+        accent: '#2563EB', accent2: '#6D28D9', accent3: '#0284C7',
+        headGrad: 'linear-gradient(100deg, #0F172A 0%, #1D4ED8 58%, #6D28D9 100%)',
+        barGrad: 'linear-gradient(90deg, #2563EB 0%, #6366F1 100%)',
+        vialGrad: 'linear-gradient(180deg, #38BDF8 0%, #2563EB 54%, #4F46E5 100%)',
+        h1: 'rgba(37,99,235,0.20)', h2: 'rgba(37,99,235,0.38)',
+        h3: 'linear-gradient(135deg,#2563EB,#6366F1)', h4: 'linear-gradient(135deg,#0284C7,#7C3AED)', h5: 'linear-gradient(135deg,#06B6D4,#8B5CF6)',
+        tokK: '#7C3AED', tokS: '#059669', tokP: '#2563EB',
+      },
+    },
+    {
+      id: 'paper-light', label: '暖白画册', sub: 'Alabaster', scheme: 'warm-carbon', theme: 'light',
+      bg: '#F6F4EE', sb: '#EBE6DC', accent: '#C25934',
+      tokens: {
+        accent: '#C25934', accent2: '#D97706', accent3: '#9A3412',
+        headGrad: 'linear-gradient(100deg, #1C1814 0%, #B54D28 58%, #D97706 100%)',
+        barGrad: 'linear-gradient(90deg, #C25934 0%, #E09132 100%)',
+        vialGrad: 'linear-gradient(180deg, #FBBF24 0%, #D97757 54%, #9A3412 100%)',
+        h1: 'rgba(194,89,52,0.20)', h2: 'rgba(194,89,52,0.38)',
+        h3: 'linear-gradient(135deg,#C25934,#D97757)', h4: 'linear-gradient(135deg,#D97757,#D97706)', h5: 'linear-gradient(135deg,#EA580C,#F59E0B)',
+        tokK: '#B45309', tokS: '#15803D', tokP: '#C25934',
+      },
+    },
   ];
 
   return `<!DOCTYPE html>
@@ -206,7 +278,7 @@ export function renderPreviewHtml() {
     background: #0b0b0e; color: #f2f2f5;
   }
 
-  /* ── Authentic Obsidian Prism Settings Tokens (ported 1:1 from style.css) ── */
+  /* ── Authentic Obsidian Prism Settings Tokens + Unified Stylized Theme Engine (--st-*) ── */
   :root {
     --op-k0: #131418; --op-k1: #090A0D; --op-k2: #22232A; --op-kb: rgba(255,255,255,.065);
     --op-ks2: inset 0 1px 0 rgba(255,255,255,.088), 0 1px 4px rgba(0,0,0,.45);
@@ -216,7 +288,21 @@ export function renderPreviewHtml() {
     --op-menu-bg: rgba(13, 14, 18, 0.94);
     --op-menu-sheen: linear-gradient(rgba(182,206,255,.046) 0%, rgba(255,255,255,.012) 22%, transparent 52%);
     --op-menu-bd: rgba(220,230,255,.105);
+    /* Unified art-directed theme tokens (dynamically synced by active palette — ZERO stray clashing hexes!) */
+    --st-accent: #6EA8FF; --st-accent-2: #64D2FF; --st-accent-3: #A78BFA;
+    --st-heading-grad: linear-gradient(100deg, #F5F8FF 0%, #92C8FF 56%, #C4B5FD 100%);
+    --st-bar-grad: linear-gradient(90deg, #3B82F6 0%, #64D2FF 100%);
+    --st-vial-grad: linear-gradient(180deg, #7CE2FF 0%, #3B82F6 54%, #4F46E5 100%);
+    --st-heat-1: rgba(110,168,255,0.28); --st-heat-2: rgba(110,168,255,0.48);
+    --st-heat-3: linear-gradient(135deg,#6EA8FF,#818CF8);
+    --st-heat-4: linear-gradient(135deg,#64D2FF,#A78BFA);
+    --st-heat-5: linear-gradient(135deg,#8CE8FF,#C4B5FD);
+    --st-tok-k: #C4A5FF; --st-tok-s: #6BE5B8; --st-tok-p: #7DC4FF;
+    --st-font-ui: "Inter", "Segoe UI Variable", "PingFang SC", "Noto Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
   }
+  body { font-family: var(--st-font-ui); }
+  body[data-font-style="editorial"] { --st-font-ui: "Newsreader", "Songti SC", "Noto Serif SC", Georgia, serif; }
+  body[data-font-style="mono"] { --st-font-ui: "JetBrains Mono", "Cascadia Code", "PingFang SC", ui-monospace, monospace; }
   html[data-prism-theme="light"] {
     --op-k0: #FFFFFF; --op-k1: rgba(15,23,42,.05); --op-k2: #FFFFFF; --op-kb: rgba(15,23,42,.085);
     --op-ks2: 0 1px 3px rgba(15,23,42,.10), 0 0 0 1px rgba(15,23,42,.05);
@@ -310,7 +396,7 @@ export function renderPreviewHtml() {
   }
   .dsh-app-icon-lg {
     width: 24px; height: 24px; border-radius: 6px; display: block; object-fit: cover; flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(77,107,254,0.32), 0 0 0 1px rgba(255,255,255,0.16);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--st-accent) 34%, transparent), 0 0 0 1px rgba(255,255,255,0.16);
   }
 
   /* ── Whisper-Minimal Sidebar Multi-Source Pill (Zero Clutter! Click to Open Glass Telemetry Popover) ── */
@@ -332,7 +418,7 @@ export function renderPreviewHtml() {
   .sb-quota-l { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .sb-dots { display: inline-flex; align-items: center; gap: 3px; }
   .sb-dot { width: 6px; height: 6px; border-radius: 999px; box-shadow: 0 0 6px currentColor; }
-  .sb-quota-r { font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.8px; font-weight: 600; color: var(--dsw-alias-brand-primary, #669df6); }
+  .sb-quota-r { font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.8px; font-weight: 600; color: var(--st-accent); }
 
   /* ── Composer Inline Telemetry & Living Progress Bar (1:1 Inspired by Obsidian Prism optics.webp) ── */
   .comp-tel-pill {
@@ -357,8 +443,8 @@ export function renderPreviewHtml() {
   }
   .comp-ctx-fill {
     position: absolute; inset: 0 auto 0 0; border-radius: 999px;
-    background: linear-gradient(90deg, #3186FF 0%, #5CC6FC 55%, #A58AF8 100%);
-    box-shadow: 0 0 8px rgba(92,198,252,0.65);
+    background: var(--st-bar-grad);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--st-accent-2) 55%, transparent);
     transition: width 320ms cubic-bezier(.22,1,.36,1);
   }
   .comp-ctx-pct { font-weight: 600; color: var(--dsw-alias-label-primary, #f2f2f5); }
@@ -384,24 +470,23 @@ export function renderPreviewHtml() {
     padding-right: 12px; border-right: 1px solid var(--op-kb);
   }
   .vial-cap { font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.5px; color: var(--dsw-alias-label-secondary, #8a8a98); }
-  .vial-pct { font-family: var(--ag-cs-mono-stack, monospace); font-size: 13px; font-weight: 700; color: #5CC6FC; }
-  html[data-prism-theme="light"] .vial-pct { color: #2563EB; }
+  .vial-pct { font-family: var(--ag-cs-mono-stack, monospace); font-size: 13px; font-weight: 700; color: var(--st-accent-2); }
   .vial-glass {
     position: relative; width: 32px; height: 154px; border-radius: 999px;
     background: linear-gradient(90deg, rgba(255,255,255,0.08) 0%, rgba(12,16,28,0.65) 45%, rgba(255,255,255,0.05) 100%);
-    border: 1.5px solid rgba(180,210,255,0.28);
-    box-shadow: inset 0 0 14px rgba(0,0,0,0.55), 0 0 20px -4px rgba(66,133,244,0.42);
+    border: 1.5px solid color-mix(in srgb, var(--st-accent) 38%, rgba(255,255,255,0.16));
+    box-shadow: inset 0 0 14px rgba(0,0,0,0.55), 0 0 18px -4px color-mix(in srgb, var(--st-accent) 44%, transparent);
     overflow: hidden;
   }
   html[data-prism-theme="light"] .vial-glass {
     background: linear-gradient(90deg, rgba(255,255,255,0.9) 0%, rgba(226,236,250,0.85) 55%, rgba(255,255,255,0.85) 100%);
-    border-color: rgba(37,99,235,0.32);
-    box-shadow: inset 0 0 10px rgba(30,58,138,0.12), 0 0 16px -4px rgba(37,99,235,0.28);
+    border-color: color-mix(in srgb, var(--st-accent) 34%, transparent);
+    box-shadow: inset 0 0 10px rgba(30,58,138,0.10), 0 0 14px -4px color-mix(in srgb, var(--st-accent) 26%, transparent);
   }
   .vial-fill {
     position: absolute; left: 2px; right: 2px; bottom: 2px; border-radius: 0 0 999px 999px;
-    background: linear-gradient(180deg, #7CE2FF 0%, #3186FF 48%, #4F46E5 100%);
-    box-shadow: 0 -2px 12px rgba(124,226,255,0.85);
+    background: var(--st-vial-grad);
+    box-shadow: 0 -2px 12px color-mix(in srgb, var(--st-accent-2) 72%, transparent);
     transition: height 420ms cubic-bezier(.22,1,.36,1);
   }
   .vial-fill::before {
@@ -499,7 +584,7 @@ export function renderPreviewHtml() {
     background: rgba(148,163,184,0.34); transition: all 140ms ease;
   }
   .turn-dot:hover, .turn-dot[data-active="1"] {
-    background: #5CC6FC; height: 22px; box-shadow: 0 0 9px rgba(92,198,252,0.75);
+    background: var(--st-accent-2); height: 22px; box-shadow: 0 0 9px color-mix(in srgb, var(--st-accent-2) 70%, transparent);
   }
   .hdr-cmd-btn {
     height: 26px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--op-kb);
@@ -571,8 +656,8 @@ export function renderPreviewHtml() {
   #ds-studio-trigger:hover { border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.45); }
   .trig-dot {
     width: 6.5px; height: 6.5px; border-radius: 999px;
-    background: var(--dsw-alias-brand-primary, #669df6);
-    box-shadow: 0 0 7px var(--dsw-alias-brand-primary, #669df6);
+    background: var(--st-accent);
+    box-shadow: 0 0 7px var(--st-accent);
   }
 
   /* ── Dual Content View: Studio Home (like palettes.webp / hero-dark.webp) & Conversation ── */
@@ -597,18 +682,20 @@ export function renderPreviewHtml() {
   }
   .home-greet-l { display: inline-flex; align-items: center; gap: 10px; }
   .home-h1 {
-    margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.02em;
-    color: var(--dsw-alias-label-primary, #f2f2f5);
+    margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.022em;
+    background: var(--st-heading-grad); -webkit-background-clip: text; background-clip: text; color: transparent;
   }
+  body[data-text-style="minimal"] .home-h1 { background: none; color: var(--dsw-alias-label-primary, #f2f2f5); }
+  body[data-text-style="crisp"] .home-h1 { background: none; color: var(--st-accent); }
   .home-ready-badge {
     display: inline-flex; align-items: center; gap: 6px;
     font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.5px; font-weight: 600;
-    color: var(--dsw-alias-brand-primary, #669df6);
+    color: var(--st-accent);
     padding: 3px 9px; border-radius: 999px;
-    border: 1px solid rgba(var(--prism-accent-rgb, 102,157,246), 0.28);
-    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.10);
+    border: 1px solid color-mix(in srgb, var(--st-accent) 34%, transparent);
+    background: color-mix(in srgb, var(--st-accent) 11%, transparent);
   }
-  .home-ready-dot { width: 6px; height: 6px; border-radius: 999px; background: #34d399; box-shadow: 0 0 7px #34d399; }
+  .home-ready-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--st-accent-2); box-shadow: 0 0 7px var(--st-accent-2); }
 
   .ag-cs-home-panel {
     position: relative; isolation: isolate; width: 100%;
@@ -616,12 +703,12 @@ export function renderPreviewHtml() {
     padding: 14px 15px; border-radius: 13px;
     border: 1px solid var(--op-menu-bd);
     background-color: var(--op-menu-bg);
-    background-image: radial-gradient(108% 58px at 50% 0%, rgba(92,198,252,0.095) 0%, transparent 74%), var(--op-menu-sheen);
-    box-shadow: inset 0 1px 0 rgba(235,243,255,0.14), 0 20px 44px -16px rgba(0,0,0,0.68);
+    background-image: radial-gradient(108% 58px at 50% 0%, color-mix(in srgb, var(--st-accent) 11%, transparent) 0%, transparent 74%), var(--op-menu-sheen);
+    box-shadow: inset 0 1px 0 rgba(235,243,255,0.12), 0 20px 44px -16px rgba(0,0,0,0.68);
   }
   html[data-prism-theme="light"] .ag-cs-home-panel {
     background-color: rgba(255,255,255,0.92);
-    background-image: radial-gradient(108% 58px at 50% 0%, rgba(37,99,235,0.07) 0%, transparent 74%), var(--op-menu-sheen);
+    background-image: radial-gradient(108% 58px at 50% 0%, color-mix(in srgb, var(--st-accent) 9%, transparent) 0%, transparent 74%), var(--op-menu-sheen);
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 14px 36px -12px rgba(30,58,138,0.14), 0 0 0 1px rgba(15,23,42,0.06);
   }
   .ag-cs-home-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -659,23 +746,18 @@ export function renderPreviewHtml() {
     transition: transform 110ms ease, filter 110ms ease;
   }
   .ag-cs-home-heat-cell:hover { transform: scale(1.25); filter: brightness(1.18); z-index: 2; }
-  .ag-cs-home-heat-cell[data-level="1"] { background: rgba(77, 107, 254, 0.34); }
-  .ag-cs-home-heat-cell[data-level="2"] { background: rgba(102, 157, 246, 0.56); }
-  .ag-cs-home-heat-cell[data-level="3"] { background: linear-gradient(135deg, #669DF6, #8B6BF7); }
-  .ag-cs-home-heat-cell[data-level="4"] { background: linear-gradient(135deg, #5CC6FC, #9B72CB); box-shadow: 0 0 6px rgba(92,198,252,0.38); }
-  .ag-cs-home-heat-cell[data-level="5"] { background: linear-gradient(135deg, #7CE2FF, #B88CFF); box-shadow: 0 0 8px rgba(124,226,255,0.52); }
+  .ag-cs-home-heat-cell[data-level="1"] { background: var(--st-heat-1); }
+  .ag-cs-home-heat-cell[data-level="2"] { background: var(--st-heat-2); }
+  .ag-cs-home-heat-cell[data-level="3"] { background: var(--st-heat-3); }
+  .ag-cs-home-heat-cell[data-level="4"] { background: var(--st-heat-4); }
+  .ag-cs-home-heat-cell[data-level="5"] { background: var(--st-heat-5); box-shadow: 0 0 7px color-mix(in srgb, var(--st-accent-2) 48%, transparent); }
   html[data-prism-theme="light"] .ag-cs-home-heat-cell { background: rgba(15,23,42,0.06); }
-  html[data-prism-theme="light"] .ag-cs-home-heat-cell[data-level="1"] { background: rgba(37,99,235,0.22); }
-  html[data-prism-theme="light"] .ag-cs-home-heat-cell[data-level="2"] { background: rgba(37,99,235,0.44); }
-  html[data-prism-theme="light"] .ag-cs-home-heat-cell[data-level="3"] { background: linear-gradient(135deg, #2563EB, #7C3AED); }
-  html[data-prism-theme="light"] .ag-cs-home-heat-cell[data-level="4"] { background: linear-gradient(135deg, #0284C7, #7C3AED); }
-  html[data-prism-theme="light"] .ag-cs-home-heat-cell[data-level="5"] { background: linear-gradient(135deg, #06B6D4, #8B5CF6); }
   .ag-cs-home-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     font-size: 11.5px; color: var(--dsw-alias-label-secondary, #8a8a98);
   }
-  .ag-cs-home-fun strong { color: var(--dsw-alias-label-primary, #f2f2f5); font-weight: 600; }
-  .ag-cs-home-tip { font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.5px; color: var(--dsw-alias-brand-primary, #669df6); }
+  .ag-cs-home-fun strong { color: var(--st-accent); font-weight: 650; }
+  .ag-cs-home-tip { font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.5px; color: var(--st-accent-2); }
 
   /* Studio Models & Quotas Panes */
   .studio-models-list { display: flex; flex-direction: column; gap: 7px; }
@@ -757,8 +839,10 @@ export function renderPreviewHtml() {
     margin: 0; padding: 12px 14px; overflow-x: auto;
     font-size: 12.2px; line-height: 1.62;
   }
-  .tok-k { color: #9b72cb; } .tok-s { color: #50a37b; } .tok-p { color: #669df6; } .tok-c { opacity: 0.56; font-style: italic; }
-  html[data-prism-theme="light"] .tok-k { color: #7c3aed; } html[data-prism-theme="light"] .tok-s { color: #059669; } html[data-prism-theme="light"] .tok-p { color: #2563eb; }
+  .tok-k { color: var(--st-tok-k); font-weight: 500; } .tok-s { color: var(--st-tok-s); } .tok-p { color: var(--st-tok-p); } .tok-c { opacity: 0.56; font-style: italic; }
+  .turn-dot:hover, .turn-dot[data-active="1"] {
+    background: var(--st-accent); height: 22px; box-shadow: 0 0 9px color-mix(in srgb, var(--st-accent) 72%, transparent);
+  }
 
   /* ── Composer Dock (Authentic Obsidian Prism surface-composer-card + circular ↑ send button) ── */
   [data-slot="conversation.composer"] {
@@ -1266,6 +1350,13 @@ export function renderPreviewHtml() {
       <div class="op-card">
         <div class="op-pal-grid" id="dr-pal-grid"></div>
         <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">字体气质与文字色彩</span><span class="op-row-d">现代 / 人文衬线 / 极客，搭配鲜明风格化标题</span></div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <div class="op-seg" id="dr-ui-font-seg"></div>
+            <div class="op-seg" id="dr-text-style-seg"></div>
+          </div>
+        </div>
+        <div class="op-row">
           <div class="op-row-txt"><span class="op-row-t">棱镜光谱色调</span><span class="op-row-d">控制输入卡 300Hz 棱镜光带与地平线光谱</span></div>
           <div class="op-seg" id="dr-rim-seg"></div>
         </div>
@@ -1338,6 +1429,15 @@ export function renderPreviewHtml() {
           </div>
         </div>
         <div class="op-cast-grid" id="dr-cast-grid"></div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">实时互动剧场</span><span class="op-row-d">随时唤醒并触发原版投喂、戳戳与双宠剧场动画</span></div>
+          <div class="op-seg" id="dr-mascot-theater">
+            <button data-mact="donut">投喂甜甜圈</button>
+            <button data-mact="coffee">递热咖啡</button>
+            <button data-mact="poke">戳一戳</button>
+            <button data-mact="cheer">双宠欢呼</button>
+          </div>
+        </div>
         <div class="op-row">
           <div class="op-row-txt"><span class="op-row-t">小紫猫 · 彩虹极光羽衣</span><span class="op-row-d">点亮原版隐藏彩蛋，小紫猫披上动态虹彩极光</span></div>
           <button class="op-switch" id="sw-chroma" data-on="0"><span class="op-switch-thumb"></span></button>
@@ -1470,7 +1570,43 @@ export function renderPreviewHtml() {
         },
       ];
 
-      var studioState = { tab: 'overview', range: '30d', selectedSource: 'deepseek', ctxPct: 46.5, zen: false, cmdIndex: 0 };
+      var studioState = {
+        tab: 'overview',
+        range: '30d',
+        selectedSource: 'deepseek',
+        ctxPct: 46.5,
+        zen: false,
+        cmdIndex: 0,
+        fontStyle: 'modern',
+        textStyle: 'stylized',
+      };
+
+      function applyUnifiedPaletteTokens() {
+        var cfg = state && state.config ? state.config : { colorScheme: 'prism-default', themeMode: 'dark' };
+        var pal = PALETTES.find(function (p) { return p.scheme === cfg.colorScheme && p.theme === cfg.themeMode; })
+          || PALETTES.find(function (p) { return p.theme === cfg.themeMode; })
+          || PALETTES[0];
+        if (pal && pal.tokens) {
+          var t = pal.tokens;
+          var rs = document.documentElement.style;
+          rs.setProperty('--st-accent', t.accent);
+          rs.setProperty('--st-accent-2', t.accent2);
+          rs.setProperty('--st-accent-3', t.accent3);
+          rs.setProperty('--st-heading-grad', t.headGrad);
+          rs.setProperty('--st-bar-grad', t.barGrad);
+          rs.setProperty('--st-vial-grad', t.vialGrad);
+          rs.setProperty('--st-heat-1', t.h1);
+          rs.setProperty('--st-heat-2', t.h2);
+          rs.setProperty('--st-heat-3', t.h3);
+          rs.setProperty('--st-heat-4', t.h4);
+          rs.setProperty('--st-heat-5', t.h5);
+          rs.setProperty('--st-tok-k', t.tokK);
+          rs.setProperty('--st-tok-s', t.tokS);
+          rs.setProperty('--st-tok-p', t.tokP);
+        }
+        document.body.setAttribute('data-font-style', studioState.fontStyle || 'modern');
+        document.body.setAttribute('data-text-style', studioState.textStyle || 'stylized');
+      }
 
       function renderMultiQuota() {
         var dotsEl = document.getElementById('sb-quota-dots');
@@ -1505,6 +1641,9 @@ export function renderPreviewHtml() {
             if (src) {
               var lbl = document.getElementById('comp-model-label');
               if (lbl) lbl.textContent = src.model;
+              if (window.__dreamSkinOptical && window.__dreamSkinOptical.notifyMascot) {
+                window.__dreamSkinOptical.notifyMascot('model-shift', { model: src.model });
+              }
               toast('已切换当前推理源：' + src.name + ' (' + src.model + ')');
             }
             renderMultiQuota();
@@ -1570,7 +1709,7 @@ export function renderPreviewHtml() {
               '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">会话</span><span class="ag-cs-home-stat-value">' + sessions + '</span></div>' +
               '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">消息轮次</span><span class="ag-cs-home-stat-value">' + msgs + '</span></div>' +
               '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">总用量</span><span class="ag-cs-home-stat-value">' + toks + '</span></div>' +
-              '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">缓存命中</span><span class="ag-cs-home-stat-value" style="color:#5CC6FC">86.9%</span></div>' +
+              '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">缓存命中</span><span class="ag-cs-home-stat-value" style="color:var(--st-accent-2)">86.9%</span></div>' +
               '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">主力模型</span><span class="ag-cs-home-stat-value">DeepSeek-R1</span></div>' +
             '</div>' +
             '<div class="ag-cs-home-heat-wrap" style="margin-top:10px">' +
@@ -1641,7 +1780,7 @@ export function renderPreviewHtml() {
         ['resp-thought-spark', 'comp-model-spark'].forEach(function (id) {
           var n = document.getElementById(id);
           if (n) {
-            n.style.color = '#4D6BFE';
+            n.style.color = 'var(--st-accent)';
             n.style.display = 'inline-flex';
             n.innerHTML = DSH_WHALE_SVG;
           }
@@ -1661,7 +1800,7 @@ export function renderPreviewHtml() {
           cornerStyle: 'balanced',
           motionTier: 'ultra',
           ambientIntensity: 1,
-          vividness: qs.get('vivid') || 'vivid',
+          vividness: qs.get('vivid') || 'balanced',
           codeFont: 'default',
           codeLigatures: false,
           sidebarCompact: false,
@@ -1797,6 +1936,32 @@ export function renderPreviewHtml() {
           };
         });
 
+        // UI Font Style (Modern / Editorial Serif / Mono Geek) & Stylized Text Accent (Gradient / Crisp / Minimal)
+        var uiFonts = [['modern', '现代'], ['editorial', '衬线'], ['mono', '极客']];
+        var ufEl = document.getElementById('dr-ui-font-seg');
+        ufEl.innerHTML = uiFonts.map(function (u) {
+          return '<button data-uf="' + u[0] + '" data-active="' + (studioState.fontStyle === u[0] ? '1' : '0') + '">' + u[1] + '</button>';
+        }).join('');
+        ufEl.querySelectorAll('button').forEach(function (b) {
+          b.onclick = function () {
+            studioState.fontStyle = b.getAttribute('data-uf');
+            applyUnifiedPaletteTokens();
+            renderDrawer();
+          };
+        });
+        var tStyles = [['stylized', '渐变'], ['crisp', '鲜明'], ['minimal', '素雅']];
+        var tsEl = document.getElementById('dr-text-style-seg');
+        tsEl.innerHTML = tStyles.map(function (t) {
+          return '<button data-ts="' + t[0] + '" data-active="' + (studioState.textStyle === t[0] ? '1' : '0') + '">' + t[1] + '</button>';
+        }).join('');
+        tsEl.querySelectorAll('button').forEach(function (b) {
+          b.onclick = function () {
+            studioState.textStyle = b.getAttribute('data-ts');
+            applyUnifiedPaletteTokens();
+            renderDrawer();
+          };
+        });
+
         // Rim tone segmented bar
         var rims = [
           ['follow', '跟随', 'linear-gradient(135deg,#4285F4,#9B72CB,#EA4335)'],
@@ -1844,11 +2009,11 @@ export function renderPreviewHtml() {
           sw.title = locked[k] || '';
         });
 
-        // Background chroma vividness (Soft / Vivid / Neon)
-        var vivids = [['soft', '柔和'], ['vivid', '鲜艳'], ['neon', '极彩']];
+        // Background chroma vividness (Soft / Balanced / Vivid — refined atmospheric default)
+        var vivids = [['soft', '柔和'], ['balanced', '平衡'], ['vivid', '鲜艳']];
         var vEl = document.getElementById('dr-vivid-seg');
         vEl.innerHTML = vivids.map(function (v) {
-          return '<button data-vv="' + v[0] + '" data-active="' + ((cfg.vividness || 'vivid') === v[0] ? '1' : '0') + '">' + v[1] + '</button>';
+          return '<button data-vv="' + v[0] + '" data-active="' + ((cfg.vividness || 'balanced') === v[0] ? '1' : '0') + '">' + v[1] + '</button>';
         }).join('');
         vEl.querySelectorAll('button').forEach(function (b) {
           b.onclick = function () { cfg.vividness = b.getAttribute('data-vv'); applyNow(); };
@@ -1960,6 +2125,7 @@ export function renderPreviewHtml() {
 
       function applyNow() {
         syncHtmlThemeClass();
+        applyUnifiedPaletteTokens();
         var activeWp = state.wallpapers.find(function (w) { return w.id === state.selectedWallpaperId; }) || state.wallpapers[0] || null;
         return fetch('/api/preview/compile', {
           method: 'POST',
@@ -2079,6 +2245,17 @@ export function renderPreviewHtml() {
           applyNow();
         };
       });
+      document.querySelectorAll('#dr-mascot-theater button').forEach(function (btn) {
+        btn.onclick = function () {
+          var opt = window.__dreamSkinOptical;
+          if (!opt) return;
+          var act = btn.getAttribute('data-mact');
+          if (act === 'donut') { opt.feedMascot('cat', 'donut'); toast('已投喂小紫猫甜甜圈'); }
+          else if (act === 'coffee') { opt.feedMascot('cat', 'coffee'); toast('已递给小紫猫热咖啡'); }
+          else if (act === 'poke') { opt.pokeMascot('cat'); toast('戳了戳小紫猫！'); }
+          else if (act === 'cheer') { opt.playMascotDemo('cheer'); toast('双宠同步欢呼剧场已触发'); }
+        };
+      });
       document.getElementById('sw-chroma').onclick = function () { state.config.prismaticCoat = !state.config.prismaticCoat; applyNow(); };
       document.getElementById('sw-ligatures').onclick = function () { state.config.codeLigatures = !state.config.codeLigatures; applyNow(); };
       document.getElementById('sw-sb-compact').onclick = function () { state.config.sidebarCompact = !state.config.sidebarCompact; applyNow(); };
@@ -2127,17 +2304,20 @@ export function renderPreviewHtml() {
         };
       });
 
-      // Code copy with animated-icons check morph
+      // Code copy with animated-icons check morph + real mascot code-copied hook
       document.getElementById('btn-copy-code').onclick = function () {
         var lbl = document.getElementById('copy-code-lbl');
         lbl.textContent = '已复制';
         if (window.__agMotionEngine && window.__agMotionEngine.triggerIcon) {
           window.__agMotionEngine.triggerIcon(this, 'check', { revertAfterMs: 1400 });
         }
+        if (window.__dreamSkinOptical && window.__dreamSkinOptical.notifyMascot) {
+          window.__dreamSkinOptical.notifyMascot('code-copied', {});
+        }
         setTimeout(function () { lbl.textContent = '复制'; }, 1400);
       };
 
-      // Send demo message
+      // Send demo message + real mascot send / slash-cmd reactions
       var sendDemo = function () {
         var inp = document.getElementById('dsh-input');
         var txt = (inp.value || '').trim();
@@ -2155,6 +2335,14 @@ export function renderPreviewHtml() {
         studioState.ctxPct = Math.min(96, studioState.ctxPct + 2.4);
         syncTelemetryBars();
         renderTurnRail();
+        if (window.__dreamSkinOptical && window.__dreamSkinOptical.notifyMascot) {
+          if (txt.charAt(0) === '/') {
+            var cmdToken = txt.split(' ')[0].toLowerCase();
+            window.__dreamSkinOptical.notifyMascot('slash-cmd', { cmd: cmdToken });
+          } else {
+            window.__dreamSkinOptical.notifyMascot('send', {});
+          }
+        }
         var sc = document.querySelector('[data-conversation-scroll]');
         sc.scrollTop = sc.scrollHeight;
       };
@@ -2203,6 +2391,9 @@ export function renderPreviewHtml() {
           drawer.classList.remove('open');
           renderMultiQuota();
           syncTelemetryBars();
+          if (window.__dreamSkinOptical && window.__dreamSkinOptical.notifyMascot) {
+            window.__dreamSkinOptical.notifyMascot('vial-opened', {});
+          }
         }
       };
       telPop.addEventListener('click', function (ev) { ev.stopPropagation(); });
@@ -2237,14 +2428,21 @@ export function renderPreviewHtml() {
       };
       var buildCommands = function () {
         return [
-          { title: '切换背景色彩：极彩霓虹 (Neon)', sub: '光场鲜艳度 · 最高饱和棱镜极光', run: function () { state.config.vividness = 'neon'; applyNow(); } },
-          { title: '切换背景色彩：鲜艳标准 (Vivid)', sub: '光场鲜艳度 · 推荐默认', run: function () { state.config.vividness = 'vivid'; applyNow(); } },
-          { title: '切换背景色彩：柔和护眼 (Soft)', sub: '光场鲜艳度 · 低饱和专注', run: function () { state.config.vividness = 'soft'; applyNow(); } },
+          { title: '切换风格配色：深空黑曜 (Obsidian)', sub: '统一冷蓝紫主色 · 经典深空', run: function () { state.config.colorScheme = 'prism-default'; state.config.themeMode = 'dark'; applyNow(); } },
+          { title: '切换风格配色：暖炭玄岩 (Amber Ink)', sub: '琥珀暖铜主色 · 舒适阅读', run: function () { state.config.colorScheme = 'warm-carbon'; state.config.themeMode = 'dark'; applyNow(); } },
+          { title: '切换风格配色：霓虹夜城 (Tokyo Cyber)', sub: '电青 × 紫晶风格化主色', run: function () { state.config.colorScheme = 'tokyo-night'; state.config.themeMode = 'dark'; applyNow(); } },
+          { title: '切换风格配色：绯樱暮色 (Rose Velvet)', sub: '绯樱粉 × 鸢尾紫丝绒主色', run: function () { state.config.colorScheme = 'rose-pine'; state.config.themeMode = 'dark'; applyNow(); } },
+          { title: '切换风格配色：白昼冷晶 (Crystal 浅色)', sub: 'Daylight Crystal 浅色水彩光幕', run: function () { state.config.colorScheme = 'prism-default'; state.config.themeMode = 'light'; applyNow(); } },
+          { title: '切换风格配色：暖白画册 (Alabaster 浅色)', sub: '温润纸白 × 暖陶主色', run: function () { state.config.colorScheme = 'warm-carbon'; state.config.themeMode = 'light'; applyNow(); } },
+          { title: '切换背景光效：柔和护眼 (Soft)', sub: '低饱和沉静背景，突出前景文字', run: function () { state.config.vividness = 'soft'; applyNow(); } },
+          { title: '切换背景光效：雅致平衡 (Balanced)', sub: '推荐默认 · 克制和谐的棱镜地平线', run: function () { state.config.vividness = 'balanced'; applyNow(); } },
+          { title: '切换背景光效：鲜艳极光 (Vivid)', sub: '高饱和色散与呼吸极光', run: function () { state.config.vividness = 'vivid'; applyNow(); } },
+          { title: '切换字体气质：人文衬线 / 极客等宽 / 现代无衬线', sub: '循环切换全局 UI 字体风格', run: function () { var order = ['modern', 'editorial', 'mono']; studioState.fontStyle = order[(order.indexOf(studioState.fontStyle) + 1) % 3]; applyUnifiedPaletteTokens(); renderDrawer(); } },
+          { title: '切换标题文字色彩：流光渐变 / 鲜明单色 / 素雅克制', sub: '循环切换风格化文字色彩', run: function () { var order = ['stylized', 'crisp', 'minimal']; studioState.textStyle = order[(order.indexOf(studioState.textStyle) + 1) % 3]; applyUnifiedPaletteTokens(); renderDrawer(); } },
+          { title: '投喂小紫猫甜甜圈 / 触发双宠欢呼剧场', sub: '实时唤醒桌宠互动动画', run: function () { if (window.__dreamSkinOptical) { window.__dreamSkinOptical.feedMascot('cat', 'donut'); window.__dreamSkinOptical.playMascotDemo('cheer'); } } },
           { title: '切换模式：纯黑曜光学', sub: 'WebGL2 棱镜地平线 + 300Hz 光带 + 双宠', run: function () { state.config.skinMode = 'optical'; state.config.modules = presetModulesForMode('optical'); state.config.glassSurfaces = false; applyNow(); } },
           { title: '切换模式：纯梦境壁纸', sub: '本机/动态壁纸 + 浮岛液态玻璃', run: function () { state.config.skinMode = 'wallpaper'; state.config.modules = presetModulesForMode('wallpaper'); state.config.glassSurfaces = true; applyNow(); } },
           { title: '切换模式：自由混搭', sub: '壁纸液态玻璃 + 300Hz 棱镜 + 像素双宠', run: function () { state.config.skinMode = 'hybrid'; state.config.modules = presetModulesForMode('hybrid'); state.config.glassSurfaces = true; applyNow(); } },
-          { title: '切换配色：白昼冷晶 (浅色模式)', sub: 'Daylight Crystal 浅色水彩光幕', run: function () { state.config.colorScheme = 'prism-default'; state.config.themeMode = 'light'; applyNow(); } },
-          { title: '切换配色：深空黑曜 (深色模式)', sub: 'Obsidian Dark 电光深空', run: function () { state.config.colorScheme = 'prism-default'; state.config.themeMode = 'dark'; applyNow(); } },
           { title: '点亮 / 关闭小紫猫彩虹极光羽衣', sub: '原版隐藏彩蛋', run: function () { document.getElementById('btn-home-rainbow').click(); } },
           { title: '召唤四宠同台 (Clawd + 小紫猫 + 银白龙 + Deepy)', sub: '桌宠选角舞台', run: function () { state.config.mascotSpec = 'quad'; state.config.modules = Object.assign({}, state.config.modules, { pixelCompanion: true }); applyNow(); } },
           { title: '打开 512K 上下文试管与多源配额浮窗', sub: 'DeepSeek / Claude / Gemini / Codex', run: function () { toggleTelPop(true); } },
@@ -2298,6 +2496,7 @@ export function renderPreviewHtml() {
       });
 
       // Boot
+      applyUnifiedPaletteTokens();
       hydrateIcons();
       renderMultiQuota();
       syncTelemetryBars();

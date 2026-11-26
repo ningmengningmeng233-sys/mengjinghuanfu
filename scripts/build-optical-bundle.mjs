@@ -28,11 +28,25 @@ const UPSTREAM_FILES = [
 
 function sanitizeForPrivacy(name, source) {
   let out = source;
-  // Remove localStorage fallback in dual-mascot-rig.js so DSH native plugin maintains strict zero-storage isolation
+  // Remove localStorage fallback in dual-mascot-rig.js so DSH native plugin maintains strict zero-storage isolation,
+  // and enable cross-platform visible keep-alive (prevents window.blur in side-pane previews / multi-monitor setups
+  // from freezing the mascots' 40+ idle theater clips & ear/tail micro-animations while tab is still visible!)
   if (name === 'dual-mascot-rig.js') {
     out = out.replace(
       /return options\.storage \|\| \(win\?\.localStorage\) \|\| \(typeof localStorage !== 'undefined' \? localStorage : null\);/,
       'return options.storage || null;',
+    );
+    out = out.replace(
+      'const isWindowBlurred = () => Boolean(isDocHidden() || isAttrB() || wb);',
+      'const isWindowBlurred = () => Boolean(isDocHidden() || isAttrB() || (!options.keepAliveWhileVisible && wb));',
+    );
+    out = out.replace(
+      'const DOZE_AFTER_MS = 45000;\n    const DOZE_AFTER_NIGHT_MS = 30000;',
+      'const DOZE_AFTER_MS = Number(options.dozeAfterMs) || 45000;\n    const DOZE_AFTER_NIGHT_MS = Number(options.dozeAfterNightMs) || 30000;',
+    );
+    out = out.replace(
+      'scheduleTheater(3800);',
+      'scheduleTheater(Number(options.firstTheaterDelayMs) || 3800);',
     );
   }
   // Allow cross-platform composer editor selectors in smooth-caret.js

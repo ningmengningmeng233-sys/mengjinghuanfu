@@ -90,8 +90,13 @@ test('wallpaper-inject.js + optical-bundle.js parse cleanly, expose 4.1.0, and s
   assert.match(src, /v4-composer/, 'optical-suite must cover ZCode composer selector');
   assert.match(src, /interactive-input-part/, 'optical-suite must cover VS Code/Qoder/Kiro/Windsurf chat composer selector');
   assert.match(src, /new G\.MutationObserver/, 'optical-suite must re-attach mascots & horizon after SPA route/session switches');
+  assert.match(src, /mascotRig\.notify\(eventName/, 'optical-suite must invoke real dual-mascot-rig notify(event, payload) API');
+  assert.match(src, /mascotRig\.syncPowerState/, 'optical-suite must sync mascot power state on wake/activity');
+  assert.match(src, /keepAliveWhileVisible:\s*true/, 'optical-suite must keep mascots alive while visible in side-pane/multi-monitor windows');
+  assert.match(src, /!options\.keepAliveWhileVisible && wb/, 'dual-mascot-rig bundle must honor keepAliveWhileVisible option');
+  assert.match(src, /Number\(options\.firstTheaterDelayMs\) \|\| 3800/, 'dual-mascot-rig bundle must honor firstTheaterDelayMs option');
   assert.equal(DEFAULT_CONFIG.mascotSpec, 'crab', 'default mascot spec must be clean dual Clawd+Neko without unsolicited mini-crabs');
-  assert.equal(DEFAULT_CONFIG.vividness, 'vivid', 'default background chroma vividness must be vivid');
+  assert.equal(DEFAULT_CONFIG.vividness, 'balanced', 'default background chroma vividness must be refined balanced');
   assert.match(src, /data-prism-skin-mode/);
   assert.match(src, /data-prism-optical-facet/);
   assert.match(src, /data-prism-motion/);
@@ -126,4 +131,8 @@ test('DSH flagship preview HTML parses with zero JS syntax errors, zero missing 
   assert.match(html, /id="ds-telemetry-pop"/, 'floating smoked-glass telemetry vial & multi-source quota popover must exist');
   assert.match(html, /id="ds-cmd-backdrop"/, 'global Ctrl+K command palette must exist');
   assert.match(html, /id="conv-turn-rail"/, 'conversation turn minimap rail must exist');
+  assert.match(html, /id="dr-ui-font-seg"/, 'user-selectable UI font style switcher must exist');
+  assert.match(html, /id="dr-text-style-seg"/, 'user-selectable stylized text color switcher must exist');
+  assert.match(html, /id="dr-mascot-theater"/, 'mascot live theater trigger controls must exist');
+  assert.match(html, /--st-heading-grad/, 'unified palette CSS token engine must drive harmonized stylized colors');
 });

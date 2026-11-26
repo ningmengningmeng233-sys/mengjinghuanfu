@@ -1326,7 +1326,7 @@
       if (val === '0') return false;
       return Boolean(isFn(root.hasAttribute) && root.hasAttribute(WB));
     };
-    const isWindowBlurred = () => Boolean(isDocHidden() || isAttrB() || wb);
+    const isWindowBlurred = () => Boolean(isDocHidden() || isAttrB() || (!options.keepAliveWhileVisible && wb));
     const isHostSleeping = () => {
       if (hostSleep) return true;
       const root = doc?.documentElement;
@@ -1543,8 +1543,8 @@
     let fxCanvasCleared = true;
 
     // 打盹生态：45s（深夜 30s）无用户操作 → 哈欠 → 打盹；任何操作唤醒
-    const DOZE_AFTER_MS = 45000;
-    const DOZE_AFTER_NIGHT_MS = 30000;
+    const DOZE_AFTER_MS = Number(options.dozeAfterMs) || 45000;
+    const DOZE_AFTER_NIGHT_MS = Number(options.dozeAfterNightMs) || 30000;
     let dozing = false;
     let lastActivityAt = nowMs();
     let lastHandoffAt = 0;
@@ -3524,7 +3524,7 @@
       if (disposed || dozing || parked || isHostDetached() || isDocHidden() || isHostSleeping() || isWindowBlurred() || isPpOpen()) return;
       theaterTimer = setTimeout(pickNextTheater, delayMs ?? 4600 + round(random() * 2600));
     };
-    scheduleTheater(3800);
+    scheduleTheater(Number(options.firstTheaterDelayMs) || 3800);
 
     // ── 多层图腾塔吸附、抽底重力顺滑补位、剧烈动作侧跳下塔与统一弹道引擎 ──────
     const trySnapOntoTower = (mover, now = nowMs()) => {

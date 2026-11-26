@@ -5185,7 +5185,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       if (val === '0') return false;
       return Boolean(isFn(root.hasAttribute) && root.hasAttribute(WB));
     };
-    const isWindowBlurred = () => Boolean(isDocHidden() || isAttrB() || wb);
+    const isWindowBlurred = () => Boolean(isDocHidden() || isAttrB() || (!options.keepAliveWhileVisible && wb));
     const isHostSleeping = () => {
       if (hostSleep) return true;
       const root = doc?.documentElement;
@@ -5402,8 +5402,8 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     let fxCanvasCleared = true;
 
     // 打盹生态：45s（深夜 30s）无用户操作 → 哈欠 → 打盹；任何操作唤醒
-    const DOZE_AFTER_MS = 45000;
-    const DOZE_AFTER_NIGHT_MS = 30000;
+    const DOZE_AFTER_MS = Number(options.dozeAfterMs) || 45000;
+    const DOZE_AFTER_NIGHT_MS = Number(options.dozeAfterNightMs) || 30000;
     let dozing = false;
     let lastActivityAt = nowMs();
     let lastHandoffAt = 0;
@@ -7383,7 +7383,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       if (disposed || dozing || parked || isHostDetached() || isDocHidden() || isHostSleeping() || isWindowBlurred() || isPpOpen()) return;
       theaterTimer = setTimeout(pickNextTheater, delayMs ?? 4600 + round(random() * 2600));
     };
-    scheduleTheater(3800);
+    scheduleTheater(Number(options.firstTheaterDelayMs) || 3800);
 
     // ── 多层图腾塔吸附、抽底重力顺滑补位、剧烈动作侧跳下塔与统一弹道引擎 ──────
     const trySnapOntoTower = (mover, now = nowMs()) => {
@@ -9813,7 +9813,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
   ];
 
   function resolvePaletteAttr(scheme) {
-    if (scheme === 'warm-carbon' || scheme === 'gruvbox' || scheme === 'rose-pine') return 'warm';
+    if (scheme === 'warm-carbon' || scheme === 'gruvbox') return 'warm';
     if (scheme === 'host-native') return 'host';
     return 'obsidian';
   }
@@ -9821,6 +9821,9 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
   function resolveAccentAttr(cfg) {
     var rim = cfg && (cfg.rimTone || cfg.accentMode);
     if (rim === 'cobalt' || rim === 'iris' || rim === 'amber' || rim === 'mono') return rim;
+    var scheme = cfg && cfg.colorScheme;
+    if (scheme === 'rose-pine' || scheme === 'catppuccin') return 'iris';
+    if (scheme === 'tokyo-night' || scheme === 'nord') return 'cobalt';
     return 'follow';
   }
 
@@ -9934,51 +9937,33 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.7"] { --ag-ambient-mul: .78; }',
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.7"] :is(.ag-cs-brand-glow, .ag-cs-ripple-canvas) { opacity: .75; }',
       '',
-      '/* Full-Viewport WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix Field (High-Chroma Vividness Engine) */',
+      '/* Full-Viewport WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix Field (Refined Obsidian Atmosphere) */',
       '.ag-cs-ripple-host {',
       '  position: absolute !important; inset: 0 !important; z-index: 0 !important;',
       '  overflow: hidden !important; pointer-events: none !important;',
       '  border-radius: inherit;',
       '  transition: opacity 260ms ease;',
       '}',
-      '.ag-cs-ripple-host::after {',
-      '  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;',
-      '  background: radial-gradient(78% 48% at 50% 102%, rgba(66,133,244,0.22) 0%, rgba(155,114,203,0.13) 42%, rgba(92,198,252,0.06) 66%, transparent 100%);',
-      '  opacity: calc(var(--ag-ambient-mul, 1) * 0.9);',
-      '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-palette="warm"] .ag-cs-ripple-host::after {',
-      '  background: radial-gradient(78% 48% at 50% 102%, rgba(217,119,87,0.24) 0%, rgba(246,189,96,0.14) 44%, transparent 100%);',
-      '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"] .ag-cs-ripple-host::after {',
-      '  background: radial-gradient(80% 46% at 50% 102%, rgba(37,99,235,0.15) 0%, rgba(124,58,237,0.10) 44%, rgba(6,182,212,0.06) 68%, transparent 100%);',
-      '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-vividness="soft"] .ag-cs-ripple-host::after { opacity: calc(var(--ag-ambient-mul, 1) * 0.35); }',
-      'html[data-ag-cs-style="1"][data-ag-cs-vividness="neon"] .ag-cs-ripple-host::after { opacity: calc(var(--ag-ambient-mul, 1) * 1.15); }',
       '.ag-cs-brand-glow {',
       '  position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important;',
       '  display: block !important; pointer-events: none !important; z-index: 0 !important;',
-      '  filter: saturate(1.48) contrast(1.08) brightness(1.18);',
-      '  transition: filter 220ms ease;',
+      '  transition: filter 220ms ease, opacity 220ms ease;',
       '}',
       '.ag-cs-ripple-canvas {',
       '  position: relative !important; display: block !important; pointer-events: none !important; z-index: 1 !important;',
-      '  filter: saturate(1.38) brightness(1.14);',
-      '  transition: filter 220ms ease;',
+      '  transition: filter 220ms ease, opacity 220ms ease;',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-vividness="soft"] :is(.ag-cs-brand-glow, .ag-cs-ripple-canvas) {',
-      '  filter: saturate(1.05) contrast(1.0) brightness(1.0);',
+      '  opacity: 0.72; filter: saturate(0.92);',
       '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-vividness="neon"] .ag-cs-brand-glow {',
-      '  filter: saturate(1.82) contrast(1.15) brightness(1.28);',
+      'html[data-ag-cs-style="1"][data-ag-cs-vividness="balanced"] .ag-cs-brand-glow {',
+      '  filter: saturate(1.06);',
       '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-vividness="neon"] .ag-cs-ripple-canvas {',
-      '  filter: saturate(1.65) brightness(1.22);',
+      'html[data-ag-cs-style="1"][data-ag-cs-vividness="vivid"] .ag-cs-brand-glow {',
+      '  filter: saturate(1.30) contrast(1.04) brightness(1.08);',
       '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"] .ag-cs-brand-glow {',
-      '  filter: saturate(1.36) contrast(1.06);',
-      '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"][data-ag-cs-vividness="neon"] .ag-cs-brand-glow {',
-      '  filter: saturate(1.64) contrast(1.10);',
+      'html[data-ag-cs-style="1"][data-ag-cs-vividness="vivid"] .ag-cs-ripple-canvas {',
+      '  filter: saturate(1.22) brightness(1.06);',
       '}',
       '[data-dreamskin-ripple-parent="1"] {',
       '  position: relative !important; isolation: isolate !important;',
@@ -10119,11 +10104,22 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     var isDark = true;
     var motionTier = 'ultra';
     var ambientScale = 1;
-    var vividness = 'vivid';
+    var vividness = 'balanced';
     var accentTone = 'follow';
     var paletteKey = 'obsidian';
+    var lastMascotActAt = 0;
     var spaMo = null;
     var spaRescanTimer = 0;
+
+    function notifyMascotSafe(eventName, payload) {
+      if (!mascotRig || typeof mascotRig.notify !== 'function') return;
+      try {
+        mascotRig.notify(eventName, payload || {});
+        if (eventName === 'activity' && typeof mascotRig.syncPowerState === 'function') {
+          mascotRig.syncPowerState();
+        }
+      } catch (_) {}
+    }
 
     var rimCtl = null;
     var rimPointerBound = false;
@@ -10270,7 +10266,11 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
           getActiveCrystalTrack: function () { return null; },
           setCrystalPointerClient: null,
           onPointerActivity: function () {
-            try { if (mascotRig && mascotRig.markActivity) mascotRig.markActivity(); } catch (_) {}
+            var now = Date.now();
+            if (now - lastMascotActAt >= 2400) {
+              lastMascotActAt = now;
+              notifyMascotSafe('activity', {});
+            }
           },
           onComposerRimUpdate: function (info) {
             try { if (mascotRig && mascotRig.setRimLight) mascotRig.setRimLight(info); } catch (_) {}
@@ -10310,9 +10310,20 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         var val = typeof input.value === 'string' ? input.value : (input.textContent || '');
         try { mascotRig.onUserType(val); } catch (_) {}
       };
+      var onGlobalAct = function () {
+        var now = Date.now();
+        if (now - lastMascotActAt >= 2400) {
+          lastMascotActAt = now;
+          notifyMascotSafe('activity', {});
+        }
+      };
       input.addEventListener('input', onInput, { passive: true });
+      D.addEventListener('pointerdown', onGlobalAct, { passive: true });
+      D.addEventListener('keydown', onGlobalAct, { passive: true });
       inputCleanup = function () {
         try { input.removeEventListener('input', onInput); } catch (_) {}
+        try { D.removeEventListener('pointerdown', onGlobalAct); } catch (_) {}
+        try { D.removeEventListener('keydown', onGlobalAct); } catch (_) {}
       };
     }
 
@@ -10407,8 +10418,21 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
           orchestrator: false,
           storage: memoryStorage,
           reducedMotion: motionTier === 'off',
+          keepAliveWhileVisible: true,
+          dozeAfterMs: 180000,
+          dozeAfterNightMs: 120000,
+          firstTheaterDelayMs: 2200,
         });
         bindComposerInput(targetHost);
+        // Kick off authentic idle theater & wake out of night-time doze immediately upon mount
+        setTimeout(function () {
+          if (!destroyed && active && mascotRig) {
+            notifyMascotSafe('activity', {});
+            if (rimCtl && !userMovedPointer && !anchor.isFallback) {
+              seedAmbientComposerRim(targetHost);
+            }
+          }
+        }, 140);
       } catch (_) {
         teardownMascot();
       }
@@ -10562,17 +10586,13 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
           var auraOn = rippleState.aura.active && !still && (now - rippleState.lastMoveAt < 1800);
           if (rippleGlow && rippleGlow.draw) {
             var isMono = tok.spectrum === 'mono';
-            var vPrism = vividness === 'soft' ? 0.56 : vividness === 'neon' ? 1.0 : 0.92;
-            var vReach = vividness === 'soft' ? 0.50 : vividness === 'neon' ? 0.74 : 0.64;
-            var vSpeed = vividness === 'soft' ? 1.0 : vividness === 'neon' ? 1.65 : 1.32;
-            var breathSurge = still || isMono
+            var vPrism = vividness === 'soft' ? 0.22 : vividness === 'vivid' ? 0.78 : 0.44;
+            var vReach = vividness === 'soft' ? 0.44 : vividness === 'vivid' ? 0.58 : 0.48;
+            var vSpeed = vividness === 'soft' ? 0.9 : vividness === 'vivid' ? 1.25 : 1.05;
+            var breathSurge = still || isMono || vividness !== 'vivid'
               ? 0
-              : vividness === 'soft'
-                ? 0.05 + 0.05 * Math.sin(now * 0.00045)
-                : vividness === 'neon'
-                  ? 0.24 + 0.18 * Math.sin(now * 0.00072)
-                  : 0.14 + 0.12 * Math.sin(now * 0.00056);
-            var horizonPrism = isMono ? 0.28 : vPrism;
+              : 0.08 + 0.08 * Math.sin(now * 0.0005);
+            var horizonPrism = isMono ? 0.18 : vPrism;
             rippleGlow.draw(now, {
               dark: isDark,
               still: still,
@@ -10586,23 +10606,23 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
             });
           }
           if (rippleField && rippleField.draw) {
-            var pGain = vividness === 'soft' ? 1.0 : vividness === 'neon' ? 1.35 : 1.24;
+            var pGain = vividness === 'soft' ? 0.78 : vividness === 'vivid' ? 1.2 : 1.0;
             rippleField.draw(now, {
               ink: tok.ink,
               wave: tok.wave,
               dark: isDark,
               fontFamily: 'ui-monospace, Consolas, monospace',
               conv: false,
-              alphaScale: vividness === 'neon' ? 1.15 : 1.05,
-              nebulaLiftScale: vividness === 'neon' ? 1.32 : 1.2,
-              auraLiftScale: vividness === 'neon' ? 1.28 : 1.15,
-              prismStrength: Math.min(1.35, ambientScale * (tok.spectrum === 'mono' ? 0.48 : pGain)),
+              alphaScale: vividness === 'soft' ? 0.85 : 1.0,
+              nebulaLiftScale: vividness === 'vivid' ? 1.16 : 1.0,
+              auraLiftScale: vividness === 'vivid' ? 1.14 : 1.0,
+              prismStrength: Math.min(1.25, ambientScale * (tok.spectrum === 'mono' ? 0.45 : pGain)),
               ambientIntensity: ambientScale,
               spectrum: tok.spectrum,
               aura: auraOn
-                ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 250, strength: ambientScale, active: true }
-                : { x: 0, y: 0, radius: 250, strength: 0, active: false },
-              auraPhase: now * 0.00068,
+                ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 230, strength: ambientScale, active: true }
+                : { x: 0, y: 0, radius: 230, strength: 0, active: false },
+              auraPhase: now * 0.0006,
             }, still);
           }
         }
@@ -10652,10 +10672,10 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         if (x < 0 || y < 0 || x > r.width || y > r.height) return;
         rippleWaves.disturb(Math.floor(x / rc.RIPPLE.cellWidth), Math.floor(y / rc.RIPPLE.cellHeight));
         if (rippleField && rippleField.invalidate) rippleField.invalidate();
-        if (mascotRig && mascotHostEl && mascotRig.onRipple) {
+        if (mascotRig && mascotHostEl) {
           try {
             var mr = mascotHostEl.getBoundingClientRect();
-            mascotRig.onRipple(ev.clientX - mr.left);
+            notifyMascotSafe('ripple', { x: ev.clientX - mr.left });
           } catch (_) {}
         }
       };
@@ -10797,7 +10817,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       accentTone = resolveAccentAttr(cfg);
       motionTier = eff.microMotion ? String(cfg.motionTier || 'ultra') : 'off';
       ambientScale = Number.isFinite(Number(cfg.ambientIntensity)) ? Math.max(0, Math.min(1, Number(cfg.ambientIntensity))) : 1;
-      vividness = ['soft', 'vivid', 'neon'].indexOf(String(cfg.vividness || '')) >= 0 ? String(cfg.vividness) : 'vivid';
+      vividness = ['soft', 'balanced', 'vivid'].indexOf(String(cfg.vividness || '')) >= 0 ? String(cfg.vividness) : 'balanced';
 
       var html = D.documentElement;
       setAttrIfChanged(html, 'data-ag-cs-style', '1');
@@ -10900,7 +10920,46 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       };
     }
 
-    return { apply: apply, teardown: teardownAll, destroy: destroy, status: status };
+    function playMascotDemo(kind) {
+      if (!mascotRig) return false;
+      notifyMascotSafe('activity', {});
+      try {
+        if (typeof mascotRig.playDemo === 'function') {
+          mascotRig.playDemo(kind);
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function feedMascot(id, item) {
+      if (!mascotRig) return false;
+      notifyMascotSafe('activity', {});
+      try {
+        if (typeof mascotRig.feed === 'function') return Boolean(mascotRig.feed(id || 'cat', item || 'donut'));
+      } catch (_) {}
+      return false;
+    }
+
+    function pokeMascot(id) {
+      if (!mascotRig) return false;
+      notifyMascotSafe('activity', {});
+      try {
+        if (typeof mascotRig.poke === 'function') { mascotRig.poke(id || 'cat'); return true; }
+      } catch (_) {}
+      return false;
+    }
+
+    return {
+      apply: apply,
+      teardown: teardownAll,
+      destroy: destroy,
+      status: status,
+      notifyMascot: notifyMascotSafe,
+      playMascotDemo: playMascotDemo,
+      feedMascot: feedMascot,
+      pokeMascot: pokeMascot,
+    };
   }
 
   var existing = G.__dreamSkinOptical;
