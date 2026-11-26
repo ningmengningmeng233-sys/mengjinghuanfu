@@ -31,6 +31,7 @@ import {
 const PORT = Number(process.env.DSH_PREVIEW_PORT || 41739);
 const LOCAL_DATA = join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'DreamSkin', 'v4');
 const UPLOADS_DIR = join(LOCAL_DATA, 'uploads');
+const APP_ICONS_DIR = join(LOCAL_DATA, 'app-icons');
 const V4_STORE_FILE = join(LOCAL_DATA, 'v4-store.json');
 
 const MIME_MAP = {
@@ -180,7 +181,7 @@ function readJsonBody(req) {
   });
 }
 
-function renderPreviewHtml() {
+export function renderPreviewHtml() {
   const palettesMeta = [
     { id: 'obsidian-dark', label: '深空黑曜', sub: 'Obsidian', scheme: 'prism-default', theme: 'dark', bg: '#0E0E11', sb: '#09090B', accent: '#669DF6' },
     { id: 'warm-dark', label: '暖炭玄岩', sub: 'Warm Carbon', scheme: 'warm-carbon', theme: 'dark', bg: '#141413', sb: '#10100F', accent: '#D97757' },
@@ -301,26 +302,78 @@ function renderPreviewHtml() {
   .dsh-sess-title { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dsh-sess-sub { font-size: 11px; opacity: 0.62; }
 
-  /* Native dsh-quota-panel coexistence card */
+  .dsh-app-icon {
+    width: 20px; height: 20px; border-radius: 5px; display: block; object-fit: cover; flex-shrink: 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.12);
+  }
+  .dsh-app-icon-lg {
+    width: 24px; height: 24px; border-radius: 6px; display: block; object-fit: cover; flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(77,107,254,0.32), 0 0 0 1px rgba(255,255,255,0.16);
+  }
+
+  /* ── Multi-Source Quota Dock (Left Sidebar — 1:1 Obsidian Prism .ag-cs-quota-* Craft) ── */
   .dsh-quota-card {
-    position: relative; margin-top: auto; padding: 10px 11px; border-radius: 10px;
-    background: var(--dsw-alias-bg-layer-2, rgba(20,20,24,0.86));
+    position: relative; margin-top: auto; padding: 9px 10px; border-radius: 11px;
+    background: var(--dsw-alias-bg-layer-2, rgba(19, 20, 26, 0.92));
+    background-image: linear-gradient(175deg, rgba(182,206,255,0.045) 0%, transparent 52%);
     border: 1px solid var(--op-kb);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
-    display: flex; flex-direction: column; gap: 6px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 20px -10px rgba(0,0,0,0.45);
+    display: flex; flex-direction: column; gap: 7px;
   }
-  .dsh-quota-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 500; }
+  html[data-prism-theme="light"] .dsh-quota-card {
+    background: rgba(255,255,255,0.92);
+    background-image: linear-gradient(175deg, rgba(255,255,255,0.98) 0%, rgba(241,246,255,0.5) 100%);
+    box-shadow: 0 1px 3px rgba(15,23,42,0.06), 0 8px 18px -10px rgba(30,58,138,0.12);
+  }
+  .dsh-quota-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .mq-head-l { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; }
+  .mq-head-r { display: inline-flex; align-items: center; gap: 4px; }
   .dsh-quota-tag {
-    font-size: 10px; padding: 1px 6px; border-radius: 999px;
+    font-size: 9.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px;
     color: var(--dsw-alias-brand-primary, #669df6);
-    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.12);
+    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.14);
+    border: 1px solid rgba(var(--prism-accent-rgb, 102,157,246), 0.24);
   }
-  .dsh-quota-bar { height: 3.5px; border-radius: 999px; background: rgba(128,136,156,0.16); overflow: hidden; }
-  .dsh-quota-fill {
-    width: 68%; height: 100%; border-radius: 999px;
-    background: linear-gradient(90deg, var(--dsw-alias-brand-primary, #669df6), #9b72cb);
+  .mq-mini-btn {
+    height: 20px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--op-kb);
+    background: rgba(128,136,156,0.07); color: var(--dsw-alias-label-secondary, #8a8a98);
+    font-size: 10px; font-weight: 500; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 3px;
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
   }
-  .dsh-quota-meta { font-size: 10.5px; color: var(--dsw-alias-label-secondary, #8a8a98); display: flex; justify-content: space-between; }
+  .mq-mini-btn:hover { background: rgba(128,136,156,0.16); color: var(--dsw-alias-label-primary, #f2f2f5); }
+  .mq-list { display: flex; flex-direction: column; gap: 5px; }
+  .mq-row {
+    width: 100%; border: 1px solid transparent; background: rgba(128,136,156,0.035);
+    border-radius: 7px; padding: 5px 7px; cursor: pointer; color: inherit; text-align: left;
+    display: flex; flex-direction: column; gap: 4px;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+  .mq-row:hover { background: rgba(128,136,156,0.09); border-color: var(--op-kb); }
+  .mq-row[data-selected="1"] {
+    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.10);
+    border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.30);
+  }
+  .mq-row-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; }
+  .mq-src { display: inline-flex; align-items: center; gap: 5px; font-weight: 550; min-width: 0; }
+  .mq-dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; box-shadow: 0 0 6px currentColor; }
+  .mq-val {
+    font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.5px; font-weight: 600;
+    font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .mq-eta { font-size: 9.5px; font-weight: 400; color: var(--dsw-alias-label-secondary, #8a8a98); }
+  .mq-bar {
+    position: relative; height: 4px; border-radius: 999px;
+    background: var(--op-k1); box-shadow: var(--op-kw); overflow: hidden;
+  }
+  .mq-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width 320ms cubic-bezier(.22,1,.36,1); }
+  .mq-detail {
+    display: none; justify-content: space-between; align-items: center;
+    font-size: 9.8px; color: var(--dsw-alias-label-secondary, #8a8a98);
+    font-family: var(--ag-cs-mono-stack, monospace); padding-top: 1px;
+  }
+  .dsh-quota-card[data-expanded="1"] .mq-detail,
+  .mq-row[data-selected="1"] .mq-detail { display: flex; }
 
   .sb-foot-btn {
     margin-top: 2px; height: 32px; padding: 0 9px; border-radius: var(--ag-cs-r-md, 6px); border: 0;
@@ -397,33 +450,124 @@ function renderPreviewHtml() {
     padding: 24px 24px 12px;
     display: flex; flex-direction: column;
   }
-  /* Home view centers greeting & leaves vast open stage for WebGL2 Horizon + ASCII Matrix! */
+  /* Studio Home: Authentic Obsidian Prism Dashboard (ported 1:1 from palettes.webp & style.css lines 345-423) */
   #view-home {
     flex: 1; display: none; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; gap: 14px; padding-bottom: 10px;
+    gap: 13px; width: 100%; max-width: 720px; margin: 0 auto; padding-bottom: 4px;
   }
   body[data-view="home"] #view-home { display: flex; }
   body[data-view="home"] #view-conv { display: none; }
-  .home-hello {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-size: 13px; color: var(--dsw-alias-label-secondary, #8a8a98);
+  .home-greet-row {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
+  .home-greet-l { display: inline-flex; align-items: center; gap: 10px; }
   .home-h1 {
-    margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.025em;
+    margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.02em;
     color: var(--dsw-alias-label-primary, #f2f2f5);
   }
-  .home-sub {
-    margin: 0; font-size: 13px; color: var(--dsw-alias-label-secondary, #8a8a98); max-width: 480px; line-height: 1.6;
+  .home-ready-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.5px; font-weight: 600;
+    color: var(--dsw-alias-brand-primary, #669df6);
+    padding: 3px 9px; border-radius: 999px;
+    border: 1px solid rgba(var(--prism-accent-rgb, 102,157,246), 0.28);
+    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.10);
   }
-  .home-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 6px; }
+  .home-ready-dot { width: 6px; height: 6px; border-radius: 999px; background: #34d399; box-shadow: 0 0 7px #34d399; }
+
+  .ag-cs-home-panel {
+    position: relative; isolation: isolate; width: 100%;
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 14px 15px; border-radius: 13px;
+    border: 1px solid var(--op-menu-bd);
+    background-color: var(--op-menu-bg);
+    background-image: radial-gradient(108% 58px at 50% 0%, rgba(92,198,252,0.095) 0%, transparent 74%), var(--op-menu-sheen);
+    box-shadow: inset 0 1px 0 rgba(235,243,255,0.14), 0 20px 44px -16px rgba(0,0,0,0.68);
+  }
+  html[data-prism-theme="light"] .ag-cs-home-panel {
+    background-color: rgba(255,255,255,0.92);
+    background-image: radial-gradient(108% 58px at 50% 0%, rgba(37,99,235,0.07) 0%, transparent 74%), var(--op-menu-sheen);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 14px 36px -12px rgba(30,58,138,0.14), 0 0 0 1px rgba(15,23,42,0.06);
+  }
+  .ag-cs-home-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .ag-cs-home-tabs, .ag-cs-home-ranges {
+    display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px;
+    background: var(--op-k1); border: 1px solid var(--op-kb); box-shadow: var(--op-kw);
+  }
+  .ag-cs-home-tab, .ag-cs-home-range {
+    height: 23px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent;
+    color: var(--dsw-alias-label-secondary, #8a8a98); font-size: 11.5px; font-weight: 500; cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .ag-cs-home-tab[data-active="1"], .ag-cs-home-range[data-active="1"] {
+    background: var(--op-k2); color: var(--dsw-alias-label-primary, #f2f2f5); box-shadow: var(--op-ks2); font-weight: 600;
+  }
+  .ag-cs-home-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .ag-cs-home-stat {
+    padding: 7px 9px; border-radius: 8px; border: 1px solid var(--op-kb);
+    background: rgba(128,136,156,0.045); display: flex; flex-direction: column; gap: 2px;
+  }
+  .ag-cs-home-stat-label { font-size: 10.5px; color: var(--dsw-alias-label-secondary, #8a8a98); }
+  .ag-cs-home-stat-value {
+    font-family: var(--ag-cs-mono-stack, monospace); font-size: 14px; font-weight: 650;
+    color: var(--dsw-alias-label-primary, #f2f2f5); font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ag-cs-home-heat-wrap { position: relative; }
+  .ag-cs-home-heat {
+    display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); grid-auto-columns: 1fr;
+    gap: 3.5px; position: relative;
+  }
+  .ag-cs-home-heat-cell {
+    aspect-ratio: 1; border-radius: 3px;
+    background: rgba(148,163,184,0.10);
+    transition: transform 110ms ease, filter 110ms ease;
+  }
+  .ag-cs-home-heat-cell:hover { transform: scale(1.25); filter: brightness(1.18); z-index: 2; }
+  .ag-cs-home-heat-cell[data-level="1"] { background: rgba(77, 107, 254, 0.34); }
+  .ag-cs-home-heat-cell[data-level="2"] { background: rgba(102, 157, 246, 0.56); }
+  .ag-cs-home-heat-cell[data-level="3"] { background: linear-gradient(135deg, #669DF6, #8B6BF7); }
+  .ag-cs-home-heat-cell[data-level="4"] { background: linear-gradient(135deg, #5CC6FC, #9B72CB); box-shadow: 0 0 6px rgba(92,198,252,0.38); }
+  .ag-cs-home-heat-cell[data-level="5"] { background: linear-gradient(135deg, #7CE2FF, #B88CFF); box-shadow: 0 0 8px rgba(124,226,255,0.52); }
+  html[data-prism-theme="light"] .ag-cs-home-heat-cell { background: rgba(15,23,42,0.06); }
+  html[data-prism-theme="light"] .ag-cs-home-heat-cell[data-level="1"] { background: rgba(37,99,235,0.22); }
+  html[data-prism-theme="light"] .ag-cs-home-heat-cell[data-level="2"] { background: rgba(37,99,235,0.44); }
+  html[data-prism-theme="light"] .ag-cs-home-heat-cell[data-level="3"] { background: linear-gradient(135deg, #2563EB, #7C3AED); }
+  html[data-prism-theme="light"] .ag-cs-home-heat-cell[data-level="4"] { background: linear-gradient(135deg, #0284C7, #7C3AED); }
+  html[data-prism-theme="light"] .ag-cs-home-heat-cell[data-level="5"] { background: linear-gradient(135deg, #06B6D4, #8B5CF6); }
+  .ag-cs-home-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 11.5px; color: var(--dsw-alias-label-secondary, #8a8a98);
+  }
+  .ag-cs-home-fun strong { color: var(--dsw-alias-label-primary, #f2f2f5); font-weight: 600; }
+  .ag-cs-home-tip { font-family: var(--ag-cs-mono-stack, monospace); font-size: 10.5px; color: var(--dsw-alias-brand-primary, #669df6); }
+
+  /* Studio Models & Quotas Panes */
+  .studio-models-list { display: flex; flex-direction: column; gap: 7px; }
+  .sm-row { display: flex; align-items: center; gap: 9px; font-size: 12px; }
+  .sm-name { width: 126px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sm-bar { flex: 1; height: 7px; border-radius: 999px; background: var(--op-k1); box-shadow: var(--op-kw); overflow: hidden; }
+  .sm-fill { height: 100%; border-radius: 999px; }
+  .sm-pct { width: 42px; text-align: right; font-family: var(--ag-cs-mono-stack, monospace); font-size: 11px; font-weight: 600; }
+  .studio-quota-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sq-card {
+    padding: 9px 10px; border-radius: 9px; border: 1px solid var(--op-kb);
+    background: rgba(128,136,156,0.04); display: flex; flex-direction: column; gap: 6px;
+  }
+  .sq-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 600; }
+  .sq-pace { font-size: 9.5px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--op-kb); }
+  .sq-win { display: flex; flex-direction: column; gap: 3px; }
+  .sq-win-r { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--dsw-alias-label-secondary, #8a8a98); font-family: var(--ag-cs-mono-stack, monospace); }
+
+  .home-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
   .home-chip {
-    height: 29px; padding: 0 12px; border-radius: 999px;
-    border: 1px solid var(--op-kb); background: rgba(128,136,156,0.06);
-    color: var(--dsw-alias-label-secondary, #c4c4ce); font-size: 12px; cursor: pointer;
+    height: 28px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--op-kb); background: rgba(128,136,156,0.08);
+    color: var(--dsw-alias-label-secondary, #c4c4ce); font-size: 11.8px; font-weight: 500; cursor: pointer;
     display: inline-flex; align-items: center; gap: 6px;
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
   }
-  .home-chip:hover { background: rgba(128,136,156,0.12); color: var(--dsw-alias-label-primary, #fff); border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.35); }
+  .home-chip:hover { background: rgba(var(--prism-accent-rgb, 102,157,246), 0.16); color: var(--dsw-alias-label-primary, #fff); border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.45); }
 
   /* Conversation Flow (Authentic Smoked Obsidian Editorial Layout) */
   [data-slot="conversation.chat.flow"] {
@@ -730,13 +874,13 @@ function renderPreviewHtml() {
   }
 </style>
 </head>
-<body data-view="conv">
+<body data-view="home">
   <div id="root">
     <!-- Left Sidebar -->
     <aside data-slot="sidebar">
       <div class="sb-top">
         <div class="sb-brand">
-          <span id="sb-brand-spark"></span>
+          <span id="sb-brand-spark"><img class="dsh-app-icon" src="/app-icon/dsh.png" alt="DSH NEXT" /></span>
           <span>DSH NEXT</span>
         </div>
         <span class="sb-ver">2.0.24-next</span>
@@ -772,13 +916,19 @@ function renderPreviewHtml() {
         </div>
       </div>
 
-      <div class="dsh-quota-card" data-prism-mirror-card="1">
+      <!-- Left Sidebar Multi-Source Quota Dock (4 Providers + Dual Windows + Live Refresh) -->
+      <div class="dsh-quota-card" id="dsh-multi-quota" data-prism-mirror-card="1" data-expanded="0">
         <div class="dsh-quota-head">
-          <span>dsh-quota-panel</span>
-          <span class="dsh-quota-tag">和平共存</span>
+          <div class="mq-head-l">
+            <span>多源额度</span>
+            <span class="dsh-quota-tag" id="mq-online-tag">4 源在线</span>
+          </div>
+          <div class="mq-head-r">
+            <button class="mq-mini-btn" id="btn-mq-expand" title="展开/收起双窗口明细">双窗</button>
+            <button class="mq-mini-btn" id="btn-mq-refresh" title="刷新全部额度源">刷新</button>
+          </div>
         </div>
-        <div class="dsh-quota-bar"><div class="dsh-quota-fill"></div></div>
-        <div class="dsh-quota-meta"><span>Token 配额健康 · 68%</span><span>--dsw-alias-*</span></div>
+        <div class="mq-list" id="mq-list"></div>
       </div>
 
       <button class="sb-foot-btn" id="btn-foot-settings">
@@ -797,8 +947,8 @@ function renderPreviewHtml() {
         </div>
         <div class="hdr-right">
           <div class="hdr-seg-view" role="tablist">
-            <button class="hdr-seg-btn" id="tab-view-home" aria-selected="false">首页光场</button>
-            <button class="hdr-seg-btn" id="tab-view-conv" aria-selected="true">对话视图</button>
+            <button class="hdr-seg-btn" id="tab-view-home" aria-selected="true">首页光场</button>
+            <button class="hdr-seg-btn" id="tab-view-conv" aria-selected="false">对话视图</button>
           </div>
           <button id="ds-studio-trigger" data-dreamskin-control-panel="1" title="打开 Obsidian x DreamSkin 外观设置中心">
             <span class="trig-dot"></span>
@@ -810,18 +960,36 @@ function renderPreviewHtml() {
 
       <section data-slot="conversation.view">
         <div data-conversation-scroll>
-          <!-- View A: Studio Home (Showcases FULL WebGL2 Horizon Glow + ASCII Character Matrix) -->
+          <!-- View A: Authentic Obsidian Prism Studio Home Dashboard (Full WebGL2 Electric Horizon + ASCII Matrix + Activity Heatmap + Multi-Source Quotas) -->
           <div id="view-home">
-            <div class="home-hello">
-              <span id="home-hello-spark"></span>
-              <span>DeepSeek-R1 · DSH NEXT 2.0.24-next</span>
+            <div class="home-greet-row">
+              <div class="home-greet-l">
+                <span id="home-hello-spark"><img class="dsh-app-icon-lg" src="/app-icon/dsh.png" alt="DSH NEXT" /></span>
+                <h1 class="home-h1">晚上好，准备构建什么？</h1>
+              </div>
+              <span class="home-ready-badge"><span class="home-ready-dot"></span><span>DSH NEXT READY</span></span>
             </div>
-            <h1 class="home-h1">晚上好，准备构建什么？</h1>
-            <p class="home-sub">鼠标在背景自由划过可激起丝绸字符波纹，点击任意空白处泛起涟漪；下方输入框顶边可拖拽互动 Clawd 与小紫猫。</p>
+
+            <section class="ag-cs-home-panel" data-prism-mirror-card="1" id="studio-home-panel">
+              <div class="ag-cs-home-panel-head">
+                <div class="ag-cs-home-tabs" id="studio-tabs">
+                  <button class="ag-cs-home-tab" data-stab="overview" data-active="1">活跃概览</button>
+                  <button class="ag-cs-home-tab" data-stab="models" data-active="0">模型分布</button>
+                  <button class="ag-cs-home-tab" data-stab="quotas" data-active="0">多源配额</button>
+                </div>
+                <div class="ag-cs-home-ranges" id="studio-ranges">
+                  <button class="ag-cs-home-range" data-srange="7d" data-active="0">7天</button>
+                  <button class="ag-cs-home-range" data-srange="30d" data-active="1">30天</button>
+                  <button class="ag-cs-home-range" data-srange="all" data-active="0">全部</button>
+                </div>
+              </div>
+              <div id="studio-body"></div>
+            </section>
+
             <div class="home-chips">
-              <button class="home-chip" data-quick-mode="optical">切换纯黑曜光学</button>
-              <button class="home-chip" data-quick-mode="wallpaper">切换纯梦境壁纸</button>
-              <button class="home-chip" data-quick-mode="hybrid">切换自由混搭</button>
+              <button class="home-chip" data-quick-mode="optical">纯黑曜光学</button>
+              <button class="home-chip" data-quick-mode="wallpaper">纯梦境壁纸</button>
+              <button class="home-chip" data-quick-mode="hybrid">自由混搭</button>
               <button class="home-chip" id="btn-home-rainbow">点亮小紫猫彩虹极光</button>
             </div>
           </div>
@@ -869,7 +1037,7 @@ function renderPreviewHtml() {
                 <button class="comp-icon-btn" id="btn-comp-add" title="添加上下文"><span data-icon-slot="plus-spin"></span></button>
                 <button class="comp-pill" id="btn-comp-model">
                   <span id="comp-model-spark"></span>
-                  <span>DeepSeek-R1</span>
+                  <span id="comp-model-label">DeepSeek-R1</span>
                 </button>
                 <button class="comp-pill" id="btn-comp-stage">
                   <span data-icon-slot="layers-stack"></span>
@@ -1053,28 +1221,209 @@ function renderPreviewHtml() {
         { key: 'm', kind: 'mini', name: '3 迷你蟹' },
       ];
 
-      // Hydrate ALL UI icons with authentic Obsidian Prism animated-icons.js (ZERO system emojis!)
+      // Authentic brand SVGs: DSH DeepSeek Whale + Obsidian Prism Crystal (ZERO Gemini logo on DSH!)
+      var DSH_WHALE_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.9 7.4c-.9.3-1.7.9-2.2 1.7-.4-.8-1.1-1.5-2-1.8-.3-.1-.6.2-.5.5.4 1.1.3 2.2-.2 3.2-.7-.7-1.7-1.3-3-1.5-3.1-.5-6.4 1.1-7.4 4.2-.8 2.6.5 5.6 3.2 6.7 2.8 1.2 6.3.4 8.5-1.7 1.4-1.3 2.3-3 2.7-4.8.9-.2 1.8-.8 2.4-1.6.2-.3 0-.7-.4-.7-.5 0-1-.1-1.5-.3.6-.5 1.1-1.2 1.3-2 .1-.3-.2-.7-.5-.6-.5.1-1 .3-1.4.7Zm-9.6 7.8c-.7 0-1.3-.5-1.3-1.2 0-.7.6-1.2 1.3-1.2.7 0 1.2.5 1.2 1.2 0 .7-.5 1.2-1.2 1.2Z" fill="currentColor"/></svg>';
+      var PRISM_CRYSTAL_SVG = '<svg width="18" height="18" viewBox="0 0 1024 1024" aria-hidden="true"><rect x="110" y="110" width="804" height="804" rx="188" fill="#12151E" stroke="#36486B" stroke-width="24"/><path fill="#DCEBFF" d="M512 206L319 468l33 111 160-191z"/><path fill="#4285F4" d="M512 206l184 247-170 58-28-123z"/><path fill="#9B72CB" d="M628 341l68 112-170 58z"/><path fill="#EA4335" d="M696 453l133 235-306-169 173-66z"/><path fill="#FBBC04" d="M696 453l133 235c3 40-20 71-60 71H659L517 525z"/><path fill="#FFFFFF" d="M319 468l85 290H260c-54 0-76-48-50-104z"/></svg>';
+
+      var QUOTA_SOURCES = [
+        {
+          id: 'deepseek',
+          name: 'DeepSeek 官网',
+          model: 'DeepSeek-R1',
+          providerTag: '直连 API',
+          pct5h: 88,
+          pctWeek: 92,
+          eta: '¥142.80',
+          weekEta: '日额充裕',
+          color: '#4D6BFE',
+          grad: 'linear-gradient(90deg, #4D6BFE 0%, #5CC6FC 100%)',
+          pace: '充裕',
+          paceColor: '#5CC6FC',
+          tokens: '1.64M',
+        },
+        {
+          id: 'claude',
+          name: 'Claude Pool',
+          model: 'Claude 3.7 Sonnet',
+          providerTag: 'Anthropic 5h',
+          pct5h: 82,
+          pctWeek: 74,
+          eta: '1h 48m',
+          weekEta: '周额 74%',
+          color: '#D97757',
+          grad: 'linear-gradient(90deg, #D97757 0%, #F6BD60 100%)',
+          pace: '充裕',
+          paceColor: '#F6BD60',
+          tokens: '980K',
+        },
+        {
+          id: 'gemini',
+          name: 'Gemini Pro',
+          model: 'Gemini 2.5 Pro',
+          providerTag: 'Google AI',
+          pct5h: 94,
+          pctWeek: 91,
+          eta: '3h 12m',
+          weekEta: '周额 91%',
+          color: '#669DF6',
+          grad: 'linear-gradient(90deg, #669DF6 0%, #A58AF8 100%)',
+          pace: '充裕',
+          paceColor: '#A58AF8',
+          tokens: '580K',
+        },
+        {
+          id: 'codex',
+          name: 'OpenAI / Codex',
+          model: 'Codex o3',
+          providerTag: 'Team 池',
+          pct5h: 64,
+          pctWeek: 79,
+          eta: '2d 6h',
+          weekEta: '周额 79%',
+          color: '#34A853',
+          grad: 'linear-gradient(90deg, #34A853 0%, #5CC6FC 100%)',
+          pace: '良好',
+          paceColor: '#34D399',
+          tokens: '360K',
+        },
+      ];
+
+      var studioState = { tab: 'overview', range: '30d', selectedSource: 'deepseek', expandedQuota: false };
+
+      function renderMultiQuota() {
+        var listEl = document.getElementById('mq-list');
+        var cardEl = document.getElementById('dsh-multi-quota');
+        if (!listEl || !cardEl) return;
+        cardEl.setAttribute('data-expanded', studioState.expandedQuota ? '1' : '0');
+        listEl.innerHTML = QUOTA_SOURCES.map(function (q) {
+          var sel = studioState.selectedSource === q.id;
+          return '<button class="mq-row" data-qsrc="' + q.id + '" data-selected="' + (sel ? '1' : '0') + '">' +
+            '<div class="mq-row-top">' +
+              '<span class="mq-src"><span class="mq-dot" style="background:' + q.color + ';color:' + q.color + '"></span><span>' + q.name + '</span></span>' +
+              '<span class="mq-val"><span>' + q.pct5h + '%</span><span class="mq-eta">' + q.eta + '</span></span>' +
+            '</div>' +
+            '<div class="mq-bar"><div class="mq-fill" style="width:' + q.pct5h + '%;background:' + q.grad + '"></div></div>' +
+            '<div class="mq-detail"><span>' + q.providerTag + '</span><span>' + q.weekEta + ' · ' + q.tokens + '</span></div>' +
+          '</button>';
+        }).join('');
+        listEl.querySelectorAll('.mq-row').forEach(function (btn) {
+          btn.onclick = function () {
+            var id = btn.getAttribute('data-qsrc');
+            studioState.selectedSource = id;
+            var src = QUOTA_SOURCES.find(function (x) { return x.id === id; });
+            if (src) {
+              var lbl = document.getElementById('comp-model-label');
+              if (lbl) lbl.textContent = src.model;
+            }
+            renderMultiQuota();
+          };
+        });
+      }
+
+      function renderStudioHomePanel() {
+        var body = document.getElementById('studio-body');
+        if (!body) return;
+        document.querySelectorAll('#studio-tabs button').forEach(function (b) {
+          b.setAttribute('data-active', b.getAttribute('data-stab') === studioState.tab ? '1' : '0');
+        });
+        document.querySelectorAll('#studio-ranges button').forEach(function (b) {
+          b.setAttribute('data-active', b.getAttribute('data-srange') === studioState.range ? '1' : '0');
+        });
+        var mul = studioState.range === '7d' ? 0.32 : studioState.range === 'all' ? 2.4 : 1;
+
+        if (studioState.tab === 'overview') {
+          var sessions = Math.round(48 * mul);
+          var msgs = Math.round(612 * mul);
+          var toks = (3.56 * mul).toFixed(2) + 'M';
+          var books = (14.2 * mul).toFixed(1);
+          var cells = [];
+          for (var i = 0; i < 238; i += 1) {
+            var wave = Math.sin(i * 0.23 + (mul * 2.1)) + Math.cos(i * 0.11) + ((i * 19) % 11) * 0.14;
+            var lv = wave > 1.85 ? 5 : wave > 1.25 ? 4 : wave > 0.65 ? 3 : wave > 0.1 ? 2 : wave > -0.45 ? 1 : 0;
+            var dTok = lv === 0 ? '0' : (lv * 18 + (i % 9) * 3) + 'K';
+            cells.push('<span class="ag-cs-home-heat-cell" data-level="' + lv + '" data-tip="Day -' + (238 - i) + ' · ' + dTok + ' tokens"></span>');
+          }
+          body.innerHTML =
+            '<div class="ag-cs-home-stats">' +
+              '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">会话</span><span class="ag-cs-home-stat-value">' + sessions + '</span></div>' +
+              '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">消息轮次</span><span class="ag-cs-home-stat-value">' + msgs + '</span></div>' +
+              '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">总用量</span><span class="ag-cs-home-stat-value">' + toks + '</span></div>' +
+              '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">缓存命中</span><span class="ag-cs-home-stat-value" style="color:#5CC6FC">86.9%</span></div>' +
+              '<div class="ag-cs-home-stat"><span class="ag-cs-home-stat-label">主力模型</span><span class="ag-cs-home-stat-value">DeepSeek-R1</span></div>' +
+            '</div>' +
+            '<div class="ag-cs-home-heat-wrap" style="margin-top:10px">' +
+              '<div class="ag-cs-home-heat" id="studio-heat-grid">' + cells.join('') + '</div>' +
+            '</div>' +
+            '<div class="ag-cs-home-foot" style="margin-top:8px">' +
+              '<span class="ag-cs-home-fun">相当于写下 <strong>' + books + ' 本书</strong> · 活跃轨迹已同步本机</span>' +
+              '<span class="ag-cs-home-tip" id="studio-heat-tip">悬停热力格查看单日消耗</span>' +
+            '</div>';
+          var hg = document.getElementById('studio-heat-grid');
+          var ht = document.getElementById('studio-heat-tip');
+          if (hg && ht) {
+            hg.onmouseover = function (ev) {
+              var c = ev.target && ev.target.closest ? ev.target.closest('.ag-cs-home-heat-cell') : null;
+              if (c) ht.textContent = c.getAttribute('data-tip') || '';
+            };
+          }
+          return;
+        }
+
+        if (studioState.tab === 'models') {
+          var rows = [
+            { name: 'DeepSeek-R1', pct: 46, tok: (1.64 * mul).toFixed(2) + 'M', grad: 'linear-gradient(90deg,#4D6BFE,#5CC6FC)' },
+            { name: 'Claude 3.7 Sonnet', pct: 28, tok: (0.98 * mul).toFixed(2) + 'M', grad: 'linear-gradient(90deg,#D97757,#F6BD60)' },
+            { name: 'Gemini 2.5 Pro', pct: 16, tok: (0.58 * mul).toFixed(2) + 'M', grad: 'linear-gradient(90deg,#669DF6,#A58AF8)' },
+            { name: 'OpenAI Codex o3', pct: 10, tok: (0.36 * mul).toFixed(2) + 'M', grad: 'linear-gradient(90deg,#34A853,#5CC6FC)' },
+          ];
+          body.innerHTML = '<div class="studio-models-list">' + rows.map(function (r) {
+            return '<div class="sm-row">' +
+              '<span class="sm-name">' + r.name + '</span>' +
+              '<div class="sm-bar"><div class="sm-fill" style="width:' + r.pct + '%;background:' + r.grad + '"></div></div>' +
+              '<span class="sm-pct">' + r.pct + '%</span>' +
+            '</div>';
+          }).join('') + '</div>';
+          return;
+        }
+
+        // Quotas tab: full 2x2 multi-source dual-window view
+        body.innerHTML = '<div class="studio-quota-grid">' + QUOTA_SOURCES.map(function (q) {
+          return '<div class="sq-card">' +
+            '<div class="sq-head">' +
+              '<span class="mq-src"><span class="mq-dot" style="background:' + q.color + ';color:' + q.color + '"></span><span>' + q.name + '</span></span>' +
+              '<span class="sq-pace" style="color:' + q.paceColor + '">' + q.pace + '</span>' +
+            '</div>' +
+            '<div class="sq-win"><div class="sq-win-r"><span>5h 窗口</span><span>' + q.pct5h + '% · ' + q.eta + '</span></div>' +
+              '<div class="mq-bar"><div class="mq-fill" style="width:' + q.pct5h + '%;background:' + q.grad + '"></div></div></div>' +
+            '<div class="sq-win"><div class="sq-win-r"><span>周度配额</span><span>' + q.pctWeek + '% · ' + q.tokens + '</span></div>' +
+              '<div class="mq-bar"><div class="mq-fill" style="width:' + q.pctWeek + '%;background:' + q.grad + ';opacity:0.78"></div></div></div>' +
+          '</div>';
+        }).join('') + '</div>';
+      }
+
+      // Hydrate ALL UI icons with authentic Obsidian Prism animated-icons.js + Authentic DSH Whale & Prism Crystal (ZERO Gemini logo on DSH!)
       function hydrateIcons() {
         var ai = window.__agAnimatedIcons;
-        if (!ai) return;
-        document.querySelectorAll('[data-icon-slot]').forEach(function (el) {
-          var name = el.getAttribute('data-icon-slot');
-          var sz = Number(el.getAttribute('data-icon-size')) || 15;
-          var inner = ai.renderIcon ? ai.renderIcon(name, { size: sz }) : '';
-          if (inner) {
-            el.innerHTML = '<svg class="ag-anim-icon" data-anim-icon="' + name + '" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
-          }
-        });
-        if (ai.renderGoogleSparkOrbitSvg) {
-          var sp16 = ai.renderGoogleSparkOrbitSvg({ size: 17, tier: 'high' });
-          var sp14 = ai.renderGoogleSparkOrbitSvg({ size: 15, tier: 'auto' });
-          ['sb-brand-spark', 'home-hello-spark', 'dr-brand-spark'].forEach(function (id) {
-            var n = document.getElementById(id); if (n) n.innerHTML = sp16;
-          });
-          ['resp-thought-spark', 'comp-model-spark'].forEach(function (id) {
-            var n = document.getElementById(id); if (n) n.innerHTML = sp14;
+        if (ai) {
+          document.querySelectorAll('[data-icon-slot]').forEach(function (el) {
+            var name = el.getAttribute('data-icon-slot');
+            var sz = Number(el.getAttribute('data-icon-size')) || 15;
+            var inner = ai.renderIcon ? ai.renderIcon(name, { size: sz }) : '';
+            if (inner) {
+              el.innerHTML = '<svg class="ag-anim-icon" data-anim-icon="' + name + '" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+            }
           });
         }
+        var drMark = document.getElementById('dr-brand-spark');
+        if (drMark) drMark.innerHTML = PRISM_CRYSTAL_SVG;
+        ['resp-thought-spark', 'comp-model-spark'].forEach(function (id) {
+          var n = document.getElementById(id);
+          if (n) {
+            n.style.color = '#4D6BFE';
+            n.style.display = 'inline-flex';
+            n.innerHTML = DSH_WHALE_SVG;
+          }
+        });
       }
 
       var qs = new URLSearchParams(window.location.search);
@@ -1600,15 +1949,39 @@ function renderPreviewHtml() {
         toast('已恢复默认光学配置');
       };
 
+      // Studio Home Dashboard & Left Multi-Source Quota interactions
+      document.querySelectorAll('#studio-tabs button').forEach(function (b) {
+        b.onclick = function () { studioState.tab = b.getAttribute('data-stab'); renderStudioHomePanel(); };
+      });
+      document.querySelectorAll('#studio-ranges button').forEach(function (b) {
+        b.onclick = function () { studioState.range = b.getAttribute('data-srange'); renderStudioHomePanel(); };
+      });
+      document.getElementById('btn-mq-expand').onclick = function () {
+        studioState.expandedQuota = !studioState.expandedQuota;
+        this.textContent = studioState.expandedQuota ? '精简' : '双窗';
+        renderMultiQuota();
+      };
+      document.getElementById('btn-mq-refresh').onclick = function () {
+        QUOTA_SOURCES.forEach(function (q) {
+          var delta = (Math.random() > 0.5 ? 1 : -1) * Math.floor(Math.random() * 2);
+          q.pct5h = Math.max(12, Math.min(99, q.pct5h + delta));
+        });
+        renderMultiQuota();
+        if (studioState.tab === 'quotas') renderStudioHomePanel();
+        toast('已刷新 4 个配额来源实时余量');
+      };
+
       // Boot
       hydrateIcons();
+      renderMultiQuota();
+      renderStudioHomePanel();
       fetch('/api/preview/bootstrap')
         .then(function (r) { return r.json(); })
         .then(function (boot) {
           state.wallpapers = boot.wallpapers || [];
           if (state.wallpapers.length) state.selectedWallpaperId = state.wallpapers[0].id;
           if (qs.get('panel') === 'open') drawer.classList.add('open');
-          setView(qs.get('view') === 'home' ? 'home' : 'conv');
+          setView(qs.get('view') === 'conv' ? 'conv' : 'home');
           return applyNow();
         });
     })();
@@ -1626,6 +1999,18 @@ export function startPreviewServer() {
       if (p === '/' || p === '/index.html') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         res.end(renderPreviewHtml());
+        return;
+      }
+
+      if (p === '/app-icon/dsh.png') {
+        const iconPath = join(APP_ICONS_DIR, 'dsh.png');
+        if (existsSync(iconPath)) {
+          res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' });
+          res.end(readFileSync(iconPath));
+          return;
+        }
+        res.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8' });
+        res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#111216"/><path fill="#fff" d="M47 21c-2 .8-3.8 2-5 4-1-1.9-2.5-3.4-4.6-4.1-.7-.2-1.4.4-1.1 1.1.9 2.4.7 4.9-.5 7.2-1.6-1.6-3.9-2.9-6.8-3.4-7-1.1-14.5 2.5-16.7 9.5-1.8 5.9 1.1 12.7 7.2 15.2 6.3 2.7 14.3.9 19.3-3.9 3.2-3 5.2-6.8 6.1-10.9 2-.5 4.1-1.8 5.4-3.6.5-.7 0-1.6-.9-1.6-1.1 0-2.3-.2-3.4-.7 1.4-1.1 2.5-2.7 3-4.5.2-.7-.5-1.6-1.1-1.4-1.1.2-2.2.7-3.1 1.6Z"/></svg>');
         return;
       }
 

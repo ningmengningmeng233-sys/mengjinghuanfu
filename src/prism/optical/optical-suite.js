@@ -50,11 +50,11 @@
     return 'follow';
   }
 
-  // Authentic Obsidian Prism default: 'crab' = clean Clawd + Purple Neko dual companions (no mini-crabs unless enabled!)
+  // Authentic Obsidian Prism default: 'crab' = clean Clawd (left) + Purple Neko (right) matching ui-runtime.js:616 (camp: 'gemini')
   function resolveMascotConfig(cfg, appId) {
     var raw = cfg && (cfg.mascotSpec !== undefined && cfg.mascotSpec !== '' ? cfg.mascotSpec : cfg.companionStyle);
     var style = String(raw || 'crab').trim().toLowerCase();
-    var defaultCamp = appId === 'dsh' ? 'deepseek' : appId === 'codex' ? 'gpt' : 'gemini';
+    var defaultCamp = appId === 'codex' ? 'gpt' : 'gemini';
     if (style === 'off' || style === 'none') {
       return { mascot: 'off', camp: defaultCamp, miniPileEnabled: false };
     }
@@ -65,14 +65,14 @@
       case 'crab':
       case 'dual':
       case 'clawd':
-        return { mascot: 'crab', camp: 'claude', miniPileEnabled: false };
+        return { mascot: 'crab', camp: 'gemini', miniPileEnabled: false };
       case 'minis':
-        return { mascot: 'minis', camp: 'claude', miniPileEnabled: true };
+        return { mascot: 'minis', camp: 'gemini', miniPileEnabled: true };
       case 'quad':
-        return { mascot: 'quad', camp: defaultCamp, miniPileEnabled: false };
+        return { mascot: 'quad', camp: 'gemini', miniPileEnabled: false };
       case 'quad-minis':
       case 'all':
-        return { mascot: 'quad-minis', camp: defaultCamp, miniPileEnabled: true };
+        return { mascot: 'quad-minis', camp: 'gemini', miniPileEnabled: true };
       case 'whale':
       case 'deepy':
         return { mascot: 'r:w1,k1', camp: 'deepseek', miniPileEnabled: false };
@@ -85,7 +85,7 @@
       case 'orb':
         return { mascot: 'r:k1,w1', camp: 'deepseek', miniPileEnabled: false };
       default:
-        return { mascot: 'crab', camp: defaultCamp, miniPileEnabled: false };
+        return { mascot: 'crab', camp: 'gemini', miniPileEnabled: false };
     }
   }
 
@@ -103,8 +103,8 @@
       '  --_lm: 1;',
       '  --ag-cs-specular: rgba(255,255,255,.095);',
       '  --ag-cs-accent: #669DF6;',
-      '  --ag-cs-ripple-ink: #92949C;',
-      '  --ag-cs-ripple-wave: #D6DAE4;',
+      '  --ag-cs-ripple-ink: #9AA6BE;',
+      '  --ag-cs-ripple-wave: #84C5FF;',
       '  --ag-cs-sb-bar: linear-gradient(#5CC6FC 0%, #3186FF 100%);',
       '  --ag-cs-sb-glow: 0 0 6px rgba(92,198,252,.42);',
       '  --ag-cs-composer-sheen: linear-gradient(172deg, rgba(255,255,255,.046) 0%, rgba(160,185,245,.014) 36%, rgba(10,11,16,.2) 100%);',
@@ -590,22 +590,18 @@
         mascotRig = rigMod.mountDualMascotStage(stage, {
           mascot: mCfg.mascot,
           camp: mCfg.camp,
+          streaming: false,
+          streamTier: 2,
+          hasError: false,
+          yieldMode: 'none',
+          leapOffsetY: 0,
+          popoverRightWidth: 0,
           miniPileEnabled: mCfg.miniPileEnabled,
+          orchestrator: false,
           storage: memoryStorage,
           reducedMotion: motionTier === 'off',
         });
         bindComposerInput(targetHost);
-        if (!userMovedPointer) {
-          try {
-            mascotRig.setRimLight({
-              active: true,
-              localX: Math.round((targetHost.clientWidth || 620) * 0.28),
-              strength: 0.72 * ambientScale,
-              toneKey: accentTone === 'follow' ? (paletteKey === 'warm' ? 'warm' : 'default') : accentTone,
-              dark: isDark,
-            });
-          } catch (_) {}
-        }
       } catch (_) {
         teardownMascot();
       }
@@ -758,11 +754,14 @@
           var tok = readPaletteTokens();
           var auraOn = rippleState.aura.active && !still && (now - rippleState.lastMoveAt < 1800);
           if (rippleGlow && rippleGlow.draw) {
+            var horizonPrism = tok.spectrum === 'mono' ? 0.26 : 0.74;
             rippleGlow.draw(now, {
               dark: isDark,
               still: still,
               strength: 1,
-              reach: 0.47,
+              reach: 0.56,
+              prism: horizonPrism,
+              speed: 1.15,
               ambientIntensity: ambientScale,
               spectrum: tok.spectrum,
             });
@@ -775,14 +774,14 @@
               fontFamily: 'ui-monospace, Consolas, monospace',
               conv: false,
               alphaScale: 1,
-              nebulaLiftScale: 1,
-              auraLiftScale: 1,
-              prismStrength: ambientScale * (tok.spectrum === 'mono' ? 0.45 : 1),
+              nebulaLiftScale: 1.15,
+              auraLiftScale: 1.1,
+              prismStrength: Math.min(1.25, ambientScale * (tok.spectrum === 'mono' ? 0.48 : 1.15)),
               ambientIntensity: ambientScale,
               spectrum: tok.spectrum,
               aura: auraOn
-                ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 230, strength: ambientScale, active: true }
-                : { x: 0, y: 0, radius: 230, strength: 0, active: false },
+                ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 240, strength: ambientScale, active: true }
+                : { x: 0, y: 0, radius: 240, strength: 0, active: false },
               auraPhase: now * 0.0006,
             }, still);
           }
@@ -856,12 +855,15 @@
       }
 
       layoutRipple();
+      if (rippleField && typeof rippleField.triggerTideSwell === 'function' && motionTier !== 'off') {
+        try { rippleField.triggerTideSwell(); } catch (_) {}
+      }
       if (rippleWaves && motionTier !== 'off') {
         try {
           rippleWaves.disturb(
-            Math.floor((rippleState.width * 0.45) / rc.RIPPLE.cellWidth),
+            Math.floor((rippleState.width * 0.48) / rc.RIPPLE.cellWidth),
             Math.floor((rippleState.height * 0.72) / rc.RIPPLE.cellHeight),
-            { amplitudeScale: 0.75, radiusScale: 1.0 }
+            { amplitudeScale: 0.9, radiusScale: 1.15 }
           );
         } catch (_) {}
       }

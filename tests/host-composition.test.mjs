@@ -82,10 +82,37 @@ test('wallpaper-inject.js + optical-bundle.js parse cleanly, expose 4.1.0, and s
   assert.match(src, /__agCsRippleCore/);
   assert.match(src, /__agPrismSmoothCaret/);
   assert.match(src, /targetHost\.appendChild\(stage\)/, 'mascot stage must be appended last so feet are never clipped behind composer border');
+  assert.match(src, /return \{ mascot: 'crab', camp: 'gemini', miniPileEnabled: false \}/, 'default crab duo must match Obsidian Prism Clawd-left / Neko-right order');
+  assert.match(src, /prism: horizonPrism/, 'WebGL2 Brand Horizon Glow must enable prism caustics for vibrant colors');
   assert.equal(DEFAULT_CONFIG.mascotSpec, 'crab', 'default mascot spec must be clean dual Clawd+Neko without unsolicited mini-crabs');
   assert.match(src, /data-prism-skin-mode/);
   assert.match(src, /data-prism-optical-facet/);
   assert.match(src, /data-prism-motion/);
   const raw = readFileSync(new URL('../src/prism/host/wallpaper-inject.js', import.meta.url), 'utf8');
   assert.doesNotMatch(raw, /octopath-stage-webgl|tavern-atlas-data/);
+});
+
+test('DSH flagship preview HTML parses with zero JS syntax errors, zero missing element IDs, authentic DSH icon, and 4-source quota dock', async () => {
+  const { renderPreviewHtml } = await import('../scripts/dsh-live-preview-server.mjs');
+  const html = renderPreviewHtml();
+  const scriptMatches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(scriptMatches.length >= 1, 'inline preview script must exist');
+  const inlineJs = scriptMatches[scriptMatches.length - 1][1];
+  assert.doesNotThrow(() => new vm.Script(inlineJs, { filename: 'dsh-preview-inline.js' }));
+
+  const referencedIds = [...inlineJs.matchAll(/document\.getElementById\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]);
+  assert.ok(referencedIds.length >= 15);
+  for (const id of new Set(referencedIds)) {
+    assert.ok(
+      html.includes(`id="${id}"`) || inlineJs.includes(`id="${id}"`),
+      `missing DOM element id="${id}" referenced by getElementById`,
+    );
+  }
+  assert.match(html, /\/app-icon\/dsh\.png/, 'DSH brand must use authentic DSH icon');
+  assert.doesNotMatch(inlineJs, /renderGoogleSparkOrbitSvg/, 'DSH preview must not use Gemini sparkle for DSH branding');
+  assert.match(inlineJs, /DeepSeek 官网/);
+  assert.match(inlineJs, /Claude Pool/);
+  assert.match(inlineJs, /Gemini Pro/);
+  assert.match(inlineJs, /OpenAI \/ Codex/);
+  assert.match(html, /id="studio-home-panel"/);
 });
