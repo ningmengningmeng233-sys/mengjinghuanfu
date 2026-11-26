@@ -1,7 +1,7 @@
 // DreamSkin Prism — Cross-Platform Obsidian Optical & Pixel Companion Runtime Orchestrator
-// Bridges Obsidian Prism's real frontend engines (motion-engine, prism-rim-canvas, ripple-core,
-// dual-mascot-rig, smooth-caret) onto ANY desktop AI client (DSH NEXT, Antigravity, Cherry,
-// Codex, ZCode, Kiro, Windsurf, Qoder, OpenCode, WorkBuddy, T3Code, VS Code, etc.).
+// Runs the authentic Obsidian Prism engines (motion-engine, animated-icons, prism-rim-canvas,
+// ripple-core, dual-mascot-rig, smooth-caret) across all 14 desktop clients (DSH NEXT, Antigravity,
+// Cherry, Codex, ZCode, Kiro, Windsurf, Qoder, OpenCode, WorkBuddy, T3Code, VS Code, etc.).
 // License: GPL-3.0-only (preserves full attribution to RMvdesi/obsidian-prism & 0DNANCY/agy-claude-style).
 (function (root) {
   'use strict';
@@ -38,7 +38,6 @@
     '[data-testid="step-plan"]',
   ];
 
-  // Map DreamSkin's 8 color schemes & companion styles to Obsidian Prism's native optical parameters
   function resolvePaletteAttr(scheme) {
     if (scheme === 'warm-carbon' || scheme === 'gruvbox' || scheme === 'rose-pine') return 'warm';
     if (scheme === 'host-native') return 'host';
@@ -51,51 +50,53 @@
     return 'follow';
   }
 
+  // Authentic Obsidian Prism default: 'crab' = clean Clawd + Purple Neko dual companions (no mini-crabs unless enabled!)
   function resolveMascotConfig(cfg, appId) {
-    var style = String((cfg && (cfg.mascotSpec || cfg.companionStyle)) || 'minis').trim().toLowerCase();
-    var defaultCamp = appId === 'dsh' ? 'deepseek' : appId === 'codex' ? 'gpt' : 'claude';
+    var raw = cfg && (cfg.mascotSpec !== undefined && cfg.mascotSpec !== '' ? cfg.mascotSpec : cfg.companionStyle);
+    var style = String(raw || 'crab').trim().toLowerCase();
+    var defaultCamp = appId === 'dsh' ? 'deepseek' : appId === 'codex' ? 'gpt' : 'gemini';
+    if (style === 'off' || style === 'none') {
+      return { mascot: 'off', camp: defaultCamp, miniPileEnabled: false };
+    }
+    if (style.indexOf('r:') === 0) {
+      return { mascot: style, camp: defaultCamp, miniPileEnabled: style.indexOf('+m') >= 0 };
+    }
     switch (style) {
-      case 'off':
-        return { mascot: 'off', camp: defaultCamp, miniPileEnabled: false };
+      case 'crab':
+      case 'dual':
+      case 'clawd':
+        return { mascot: 'crab', camp: 'claude', miniPileEnabled: false };
+      case 'minis':
+        return { mascot: 'minis', camp: 'claude', miniPileEnabled: true };
+      case 'quad':
+        return { mascot: 'quad', camp: defaultCamp, miniPileEnabled: false };
       case 'quad-minis':
       case 'all':
         return { mascot: 'quad-minis', camp: defaultCamp, miniPileEnabled: true };
-      case 'quad':
-        return { mascot: 'quad', camp: defaultCamp, miniPileEnabled: false };
-      case 'minis':
-      case 'stack':
-        return { mascot: 'minis', camp: defaultCamp, miniPileEnabled: true };
       case 'whale':
       case 'deepy':
-        return { mascot: 'r:w1,k1+m', camp: 'deepseek', miniPileEnabled: true };
+        return { mascot: 'r:w1,k1', camp: 'deepseek', miniPileEnabled: false };
       case 'dragon':
-        return { mascot: 'r:d1,c1+m', camp: 'gpt', miniPileEnabled: true };
-      case 'clawd':
-        // Classic Clawd + Neko + 3 mini crabs stack (signature companions.webp aesthetic)
-        return { mascot: 'minis', camp: 'claude', miniPileEnabled: true };
-      case 'dual':
-        return { mascot: 'crab', camp: 'claude', miniPileEnabled: false };
+        return { mascot: 'r:d1,c1', camp: 'gpt', miniPileEnabled: false };
       case 'neko':
         return { mascot: 'r:k1', camp: 'gemini', miniPileEnabled: false };
       case 'crabs':
         return { mascot: 'r:c1+m', camp: 'claude', miniPileEnabled: true };
       case 'orb':
-        return { mascot: 'r:w1,k1', camp: 'deepseek', miniPileEnabled: false };
+        return { mascot: 'r:k1,w1', camp: 'deepseek', miniPileEnabled: false };
       default:
-        if (style.indexOf('r:') === 0) {
-          return { mascot: style, camp: defaultCamp, miniPileEnabled: style.indexOf('+m') >= 0 };
-        }
-        return { mascot: 'minis', camp: defaultCamp, miniPileEnabled: true };
+        return { mascot: 'crab', camp: defaultCamp, miniPileEnabled: false };
     }
   }
 
   function buildOpticalCss() {
     return [
-      '/* DreamSkin Prism — Cross-Platform Obsidian Optical Design System (GPL-3.0-only) */',
+      '/* DreamSkin Prism — Authentic Obsidian Prism Optical & Mascot CSS (GPL-3.0-only) */',
       'html[data-ag-cs-style="1"] {',
       '  --ag-ease-out: cubic-bezier(.16,1,.3,1);',
+      '  --ag-ease-standard: cubic-bezier(.2,0,0,1);',
       '  --ag-ease-spring: cubic-bezier(.34,1.4,.64,1);',
-      '  --ag-cs-r-sm: 4px; --ag-cs-r-md: 8px; --ag-cs-r-lg: 14px; --ag-cs-r-pill: 999px;',
+      '  --ag-cs-r-sm: 4px; --ag-cs-r-md: 6px; --ag-cs-r-lg: 12px; --ag-cs-r-pill: 999px;',
       '  --ag-prism-cobalt: #4285F4; --ag-prism-iris: #9B72CB; --ag-prism-coral: #EA4335; --ag-prism-amber: #FBBC04;',
       '  --ag-ambient-mul: 1; --ag-accent-prism-mul: 1;',
       '  --ag-prism-strength: calc(var(--ag-ambient-mul, 1) * var(--ag-accent-prism-mul, 1));',
@@ -105,8 +106,11 @@
       '  --ag-cs-ripple-ink: #92949C;',
       '  --ag-cs-ripple-wave: #D6DAE4;',
       '  --ag-cs-sb-bar: linear-gradient(#5CC6FC 0%, #3186FF 100%);',
-      '  --ag-cs-sb-glow: 0 0 8px rgba(92,198,252,.45);',
-      '  --ag-cs-composer-shadow: 0 1px 2px rgba(0,0,0,.44), 0 8px 20px -6px rgba(0,0,0,.48), 0 22px 48px -14px rgba(0,0,0,.62);',
+      '  --ag-cs-sb-glow: 0 0 6px rgba(92,198,252,.42);',
+      '  --ag-cs-composer-sheen: linear-gradient(172deg, rgba(255,255,255,.046) 0%, rgba(160,185,245,.014) 36%, rgba(10,11,16,.2) 100%);',
+      '  --ag-cs-composer-shadow: 0 1px 2px rgba(0,0,0,.44), 0 8px 20px -6px rgba(0,0,0,.48), 0 20px 44px -14px rgba(0,0,0,.62);',
+      '  --ag-cs-mono-stack: "Google Sans Code","JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace;',
+      '  --ag-cs-fvl: none; --ag-cs-ffs: "calt" 0, "liga" 0;',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-palette="obsidian"][data-ag-cs-theme="light"] {',
       '  --ag-cs-specular: rgba(255,255,255,.94);',
@@ -114,16 +118,18 @@
       '  --ag-cs-ripple-ink: #556682;',
       '  --ag-cs-ripple-wave: #2563EB;',
       '  --ag-cs-sb-bar: linear-gradient(#2563EB 0%, #4F46E5 100%);',
-      '  --ag-cs-sb-glow: 0 0 7px rgba(37,99,235,.36);',
-      '  --ag-cs-composer-shadow: 0 1px 3px rgba(15,23,42,.06), 0 12px 30px -6px rgba(30,58,138,.11), 0 0 0 1px rgba(15,23,42,.08);',
+      '  --ag-cs-sb-glow: 0 0 6px rgba(37,99,235,.36);',
+      '  --ag-cs-composer-sheen: linear-gradient(176deg, rgba(255,255,255,.96) 0%, rgba(241,246,255,.55) 100%);',
+      '  --ag-cs-composer-shadow: 0 1px 3px rgba(15,23,42,.06), 0 10px 28px -6px rgba(30,58,138,.10), 0 0 0 1px rgba(15,23,42,.08);',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-palette="warm"][data-ag-cs-theme="dark"] {',
       '  --ag-cs-accent: #D97757;',
       '  --ag-cs-ripple-ink: #B4AEA2;',
       '  --ag-cs-ripple-wave: #D97757;',
       '  --ag-cs-sb-bar: linear-gradient(#F0A37E 0%, #D97757 100%);',
-      '  --ag-cs-sb-glow: 0 0 7px rgba(217,119,87,.44);',
-      '  --ag-cs-composer-shadow: 0 1px 2px rgba(0,0,0,.44), 0 10px 28px -6px rgba(0,0,0,.52);',
+      '  --ag-cs-sb-glow: 0 0 6px rgba(217,119,87,.42);',
+      '  --ag-cs-composer-sheen: linear-gradient(172deg, rgba(255,248,236,.042) 0%, rgba(217,119,87,.014) 38%, rgba(16,15,13,.2) 100%);',
+      '  --ag-cs-composer-shadow: 0 1px 2px rgba(0,0,0,.44), 0 10px 28px -6px rgba(0,0,0,.50);',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-palette="warm"][data-ag-cs-theme="light"] {',
       '  --ag-cs-specular: rgba(255,255,255,.94);',
@@ -131,23 +137,35 @@
       '  --ag-cs-ripple-ink: #665C4E;',
       '  --ag-cs-ripple-wave: #C25934;',
       '  --ag-cs-sb-bar: linear-gradient(#D97757 0%, #B54D28 100%);',
-      '  --ag-cs-sb-glow: 0 0 7px rgba(194,89,52,.34);',
+      '  --ag-cs-sb-glow: 0 0 6px rgba(194,89,52,.32);',
+      '  --ag-cs-composer-sheen: linear-gradient(176deg, rgba(255,255,255,.97) 0%, rgba(250,246,238,.58) 100%);',
       '  --ag-cs-composer-shadow: 0 1px 3px rgba(42,32,20,.06), 0 10px 26px -6px rgba(68,52,32,.10), 0 0 0 1px rgba(42,32,20,.075);',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-accent="cobalt"] { --ag-cs-accent: #669DF6; --ag-cs-ripple-wave: #669DF6; }',
       'html[data-ag-cs-style="1"][data-ag-cs-accent="iris"] { --ag-cs-accent: #A58AF8; --ag-cs-ripple-wave: #A58AF8; }',
       'html[data-ag-cs-style="1"][data-ag-cs-accent="amber"] { --ag-cs-accent: #F2B84B; --ag-cs-ripple-wave: #F2B84B; }',
-      'html[data-ag-cs-style="1"][data-ag-cs-accent="mono"] { --ag-accent-prism-mul: .42; --ag-cs-accent: #CBD5E1; --ag-cs-ripple-wave: #CBD5E1; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-accent="mono"] { --ag-accent-prism-mul: .36; --ag-cs-accent: #D4D7E0; --ag-cs-ripple-wave: #CBD5E1; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-corners="sharp"] { --ag-cs-r-sm: 2px; --ag-cs-r-md: 4px; --ag-cs-r-lg: 8px; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-corners="balanced"] { --ag-cs-r-sm: 4px; --ag-cs-r-md: 6px; --ag-cs-r-lg: 12px; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-corners="soft"] { --ag-cs-r-sm: 6px; --ag-cs-r-md: 10px; --ag-cs-r-lg: 18px; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-code-font="jetbrains"] { --ag-cs-mono-stack: "JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-code-font="cascadia"] { --ag-cs-mono-stack: "Cascadia Code","Cascadia Mono",Consolas,ui-monospace,monospace; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-code-font="sfmono"] { --ag-cs-mono-stack: "SF Mono",SFMono-Regular,Menlo,Monaco,Consolas,ui-monospace,monospace; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-ligatures="1"] { --ag-cs-fvl: contextual common-ligatures; --ag-cs-ffs: "calt" 1, "liga" 1; }',
+      'html[data-ag-cs-style="1"] :is(pre, code, .md-code-block) { font-family: var(--ag-cs-mono-stack) !important; font-variant-ligatures: var(--ag-cs-fvl); font-feature-settings: var(--ag-cs-ffs); }',
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0"] { --ag-ambient-mul: 0; --ag-prism-strength: 0; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-ambient="0"] :is(.ag-cs-brand-glow, .ag-cs-ripple-canvas, .ag-cs-prism-rim-cv) { opacity: 0 !important; visibility: hidden !important; }',
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.35"] { --ag-ambient-mul: .45; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.35"] :is(.ag-cs-brand-glow, .ag-cs-ripple-canvas) { opacity: .42; }',
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.7"] { --ag-ambient-mul: .78; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.7"] :is(.ag-cs-brand-glow, .ag-cs-ripple-canvas) { opacity: .75; }',
       '',
-      '/* Horizon Brand Glow + Interactive Character Matrix Ripple Field */',
+      '/* Full-Viewport WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix Field */',
       '.ag-cs-ripple-host {',
       '  position: absolute !important; inset: 0 !important; z-index: 0 !important;',
       '  overflow: hidden !important; pointer-events: none !important;',
       '  border-radius: inherit;',
-      '  transition: opacity 280ms ease;',
+      '  transition: opacity 260ms ease;',
       '}',
       '.ag-cs-brand-glow {',
       '  position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important;',
@@ -164,11 +182,10 @@
       '}',
       '',
       '/* 300Hz GPU Canvas Prism Rim Light Layer */',
-      '[data-ag-cs-prism-box="1"] {',
-      '  position: relative !important;',
-      '}',
+      '[data-ag-cs-prism-box="1"] { position: relative !important; }',
       '.surface-composer-card[data-ag-cs-prism-box="1"], [data-composer-card][data-ag-cs-prism-box="1"] {',
-      '  overflow: visible !important;',
+      '  position: relative !important; overflow: visible !important;',
+      '  border-radius: var(--ag-cs-r-lg, 12px) !important;',
       '  box-shadow: inset 0 1px 0 var(--ag-cs-specular), var(--ag-cs-composer-shadow) !important;',
       '}',
       '.surface-composer-card > .ag-cs-prism-rim-cv, [data-composer-card] > .ag-cs-prism-rim-cv, [data-ag-cs-prism-box="1"] > .ag-cs-prism-rim-cv {',
@@ -183,11 +200,11 @@
       '  inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 4 !important;',
       '}',
       '',
-      '/* Authentic Obsidian Prism Dual/Quad + Mini-Crab Stacking Mascot Stage */',
+      '/* Authentic Obsidian Prism Dual/Quad + Mini-Crab Mascot Stage (APPENDED LAST, z-index 30 above composer border!) */',
       '.ag-cs-crab.ag-cs-dual-stage, .ag-cs-dual-stage {',
-      '  position: absolute !important; left: 0; right: 0; width: auto;',
-      '  bottom: calc(100% - 9px); height: 84px; z-index: 26;',
-      '  visibility: visible; pointer-events: none; user-select: none; overflow: visible;',
+      '  position: absolute !important; left: 0 !important; right: 0 !important; width: auto !important;',
+      '  bottom: calc(100% - 9px) !important; height: 84px !important; z-index: 30 !important;',
+      '  visibility: visible !important; pointer-events: none !important; user-select: none !important; overflow: visible !important;',
       '}',
       '.ag-cs-dual-stage .ag-v2-mascot-actor {',
       '  position: absolute; left: 0; bottom: 0; width: 96px; height: 84px;',
@@ -201,7 +218,7 @@
       '  pointer-events: none; z-index: 0;',
       '}',
       'html[data-ag-cs-theme="light"] .ag-cs-dual-stage .ag-v2-mascot-actor::after {',
-      '  background: radial-gradient(50% 50% at 50% 50%, rgba(15,23,42,.22) 0%, rgba(15,23,42,.08) 58%, transparent);',
+      '  background: radial-gradient(50% 50% at 50% 50%, rgba(15,23,42,.20) 0%, rgba(15,23,42,.07) 58%, transparent);',
       '}',
       '.ag-cs-dual-stage .ag-v2-mascot-actor:active, .ag-cs-dual-stage .ag-v2-mascot-actor[data-direct="1"] {',
       '  transition: none !important; will-change: transform;',
@@ -214,8 +231,8 @@
       '  image-rendering: pixelated; pointer-events: none;',
       '}',
       '.ag-cs-dual-stage .ag-v2-mini-pile {',
-      '  position: absolute; left: 12px; bottom: 1px; height: 32px;',
-      '  display: none; align-items: flex-end; pointer-events: none; z-index: 20;',
+      '  position: absolute; left: 12px; bottom: 3px; height: 32px;',
+      '  display: none; align-items: flex-end; pointer-events: none; z-index: 25;',
       '}',
       '.ag-cs-dual-stage .ag-v2-mini-crab-canvas {',
       '  position: absolute; left: 0; bottom: 0; width: 40px; height: 32px;',
@@ -237,7 +254,7 @@
       '.ag-cs-smooth-caret {',
       '  position: absolute; top: 0; left: 0; width: 2px; height: 20px; border-radius: 1px;',
       '  background: var(--ag-cs-accent, #669DF6);',
-      '  box-shadow: 0 0 8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 62%, transparent);',
+      '  box-shadow: 0 0 8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 60%, transparent);',
       '  pointer-events: none; z-index: 12; opacity: 0; visibility: hidden;',
       '  transition: transform 55ms cubic-bezier(.22,1,.36,1), opacity 70ms ease;',
       '}',
@@ -245,21 +262,22 @@
       '  opacity: 1; visibility: visible; will-change: transform;',
       '  animation: ag-cs-caret-blink 1.05s step-end infinite;',
       '}',
-      '.ag-cs-smooth-caret[data-ag-cs-caret-visible="1"][data-ag-cs-caret-typing="1"] {',
-      '  animation: none; opacity: 1;',
-      '}',
+      '.ag-cs-smooth-caret[data-ag-cs-caret-visible="1"][data-ag-cs-caret-typing="1"] { animation: none; opacity: 1; }',
       '[contenteditable="true"][data-ag-cs-smooth-caret="1"] { caret-color: transparent !important; }',
       '@keyframes ag-cs-caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }',
       '',
-      '/* Smoked Obsidian Sidebar Active Indicator Bar (DSH + Cross-Platform) */',
+      '/* Smoked Obsidian Sidebar Active Bar & Compact Mode */',
       'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][aria-selected="true"],',
       'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][data-selected="true"] {',
       '  position: relative !important;',
       '}',
       'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][aria-selected="true"]::after,',
       'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][data-selected="true"]::after {',
-      '  content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 2.5px; border-radius: 999px;',
+      '  content: ""; position: absolute; left: 4px; top: 7px; bottom: 7px; width: 2px; border-radius: 999px;',
       '  background: var(--ag-cs-sb-bar); box-shadow: var(--ag-cs-sb-glow); pointer-events: none;',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-sidebar-compact="on"] [data-row-key^="session:"] {',
+      '  padding-top: 5px !important; padding-bottom: 5px !important;',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-motion="off"] * {',
       '  transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;',
@@ -406,8 +424,7 @@
       try {
         var r = composer.getBoundingClientRect();
         if (r && r.width > 40 && r.height > 20) {
-          // Gently illuminate the upper-center prism rim so the jewel-like refraction is immediately visible
-          rimCtl.onPointerMove({ clientX: r.left + r.width * 0.44, clientY: r.top + 4 });
+          rimCtl.onPointerMove({ clientX: r.left + r.width * 0.28, clientY: r.top + 2 });
         }
       } catch (_) {}
     }
@@ -532,7 +549,12 @@
       var anchor = resolveMascotAnchor();
       if (!anchor || !anchor.host) return;
       var targetHost = anchor.host;
-      var nextSig = mCfg.mascot + '|' + mCfg.camp + '|' + (mCfg.miniPileEnabled ? '1' : '0');
+      var chromaOn = Boolean(cfg && cfg.prismaticCoat);
+      var nextSig = mCfg.mascot + '|' + mCfg.camp + '|' + (mCfg.miniPileEnabled ? '1' : '0') + '|ch:' + (chromaOn ? '1' : '0');
+
+      // Sync rainbow chroma coat easter-egg state via in-memory storage before mount
+      if (chromaOn) memoryStorage.setItem('__op_chroma_v1', '1');
+      else memoryStorage.removeItem('__op_chroma_v1');
 
       if (mascotRig && mascotHostEl === targetHost && mascotStageEl && mascotStageEl.isConnected) {
         if (mascotSig !== nextSig) {
@@ -551,10 +573,13 @@
         targetHost.style.overflow = 'visible';
       }
 
+      // CRITICAL: appendChild (EXACT match to Obsidian Prism ui-runtime.js line 605) so mascots' feet
+      // sit crisply IN FRONT of the composer top border — NEVER clipped behind composer background!
       var stage = D.createElement('div');
       stage.className = 'ag-cs-crab ag-cs-dual-stage';
       stage.setAttribute(MASCOT_STAGE_ATTR, '1');
-      targetHost.insertBefore(stage, targetHost.firstChild);
+      stage.setAttribute('data-mascot-stage', 'true');
+      targetHost.appendChild(stage);
 
       mascotHostEl = targetHost;
       mascotStageEl = stage;
@@ -570,12 +595,11 @@
           reducedMotion: motionTier === 'off',
         });
         bindComposerInput(targetHost);
-        // Trigger a gentle initial rim reflection if rim is active
         if (!userMovedPointer) {
           try {
             mascotRig.setRimLight({
               active: true,
-              localX: Math.round((targetHost.clientWidth || 560) * 0.44),
+              localX: Math.round((targetHost.clientWidth || 620) * 0.28),
               strength: 0.72 * ambientScale,
               toneKey: accentTone === 'follow' ? (paletteKey === 'warm' ? 'warm' : 'default') : accentTone,
               dark: isDark,
@@ -587,7 +611,7 @@
       }
     }
 
-    // ── 3. Horizon Brand Glow + Character Matrix Ripple Field (ripple-core.js) ──
+    // ── 3. Authentic WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix (ripple-core.js) ──
     function teardownRipple() {
       if (rippleRaf && typeof G.cancelAnimationFrame === 'function') {
         G.cancelAnimationFrame(rippleRaf);
@@ -626,7 +650,8 @@
     }
 
     function syncRipple(enable, opacity) {
-      var rc = G.__agPrismRipple;
+      // CRITICAL FIX: ripple-core.js registers on G.__agCsRippleCore!
+      var rc = G.__agCsRippleCore || G.__agPrismRipple;
       if (!enable || !rc || ambientScale <= 0.01) {
         teardownRipple();
         return;
@@ -673,7 +698,7 @@
         if (!rippleParentEl || !rippleCanvas || !rippleGlowCanvas) return;
         var w = Math.max(120, rippleParentEl.clientWidth || G.innerWidth || 960);
         var h = Math.max(120, rippleParentEl.clientHeight || G.innerHeight || 680);
-        var dpr = Math.min(G.devicePixelRatio || 1, 1.5);
+        var dpr = Math.min(G.devicePixelRatio || 1, 2);
         if (w === rippleState.width && h === rippleState.height && dpr === rippleState.dpr && rippleField) return;
         rippleState.width = w;
         rippleState.height = h;
@@ -724,7 +749,7 @@
         rippleRaf = 0;
         if (destroyed || !active || !rippleHostEl || !rippleHostEl.isConnected) return;
         if (D.hidden) return;
-        if (now - lastDrawAt >= 28) {
+        if (now - lastDrawAt >= 26) {
           lastDrawAt = now;
           var dt = rippleState.prevMs ? Math.min(0.05, Math.max(0, (now - rippleState.prevMs) / 1000)) : 0.016;
           rippleState.prevMs = now;
@@ -737,9 +762,7 @@
               dark: isDark,
               still: still,
               strength: 1,
-              reach: 0.56,
-              prism: 0.88,
-              speed: 1.0,
+              reach: 0.47,
               ambientIntensity: ambientScale,
               spectrum: tok.spectrum,
             });
@@ -751,16 +774,16 @@
               dark: isDark,
               fontFamily: 'ui-monospace, Consolas, monospace',
               conv: false,
-              alphaScale: 0.92,
-              nebulaLiftScale: 0.9,
-              auraLiftScale: 0.95,
+              alphaScale: 1,
+              nebulaLiftScale: 1,
+              auraLiftScale: 1,
               prismStrength: ambientScale * (tok.spectrum === 'mono' ? 0.45 : 1),
               ambientIntensity: ambientScale,
               spectrum: tok.spectrum,
               aura: auraOn
                 ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 230, strength: ambientScale, active: true }
                 : { x: 0, y: 0, radius: 230, strength: 0, active: false },
-              auraPhase: now * 0.00055,
+              auraPhase: now * 0.0006,
             }, still);
           }
         }
@@ -779,14 +802,14 @@
         if (rippleState.lx !== null && rippleState.ly !== null && rippleWaves) {
           var dist = Math.hypot(x - rippleState.lx, y - rippleState.ly);
           var spd = dist / Math.max(0.006, (now - rippleState.lastMoveAt) / 1000);
-          if (spd >= 240) {
+          if (spd >= 220) {
             rippleState.carry += dist;
-            if (rippleState.carry >= 44) {
+            if (rippleState.carry >= 42) {
               rippleState.carry = 0;
               rippleWaves.skimmer(
                 Math.floor(x / rc.RIPPLE.cellWidth),
                 Math.floor(y / rc.RIPPLE.cellHeight),
-                Math.min(1, Math.max(0.08, (spd - 240) / 1800))
+                Math.min(1, Math.max(0.08, (spd - 220) / 1800))
               );
             }
           }
@@ -833,13 +856,12 @@
       }
 
       layoutRipple();
-      // Emit a subtle welcome silk wave across the horizon on mount
       if (rippleWaves && motionTier !== 'off') {
         try {
           rippleWaves.disturb(
-            Math.floor((rippleState.width * 0.5) / rc.RIPPLE.cellWidth),
+            Math.floor((rippleState.width * 0.45) / rc.RIPPLE.cellWidth),
             Math.floor((rippleState.height * 0.72) / rc.RIPPLE.cellHeight),
-            { amplitudeScale: 0.65, radiusScale: 0.9 }
+            { amplitudeScale: 0.75, radiusScale: 1.0 }
           );
         } catch (_) {}
       }
@@ -896,7 +918,6 @@
       }
     }
 
-    // ── Main Apply & Destroy Lifecycle ──────────────────────────────────────
     function clearRootAttrs() {
       var html = D.documentElement;
       if (!html) return;
@@ -908,6 +929,9 @@
         'data-ag-cs-motion',
         'data-ag-cs-ambient',
         'data-ag-cs-corners',
+        'data-ag-cs-code-font',
+        'data-ag-cs-ligatures',
+        'data-ag-cs-sidebar-compact',
         'data-ag-cs-has-crab',
       ];
       for (var i = 0; i < keys.length; i += 1) html.removeAttribute(keys[i]);
@@ -959,17 +983,19 @@
       setAttrIfChanged(html, 'data-ag-cs-motion', motionTier);
       setAttrIfChanged(html, 'data-ag-cs-ambient', String(ambientScale));
       setAttrIfChanged(html, 'data-ag-cs-corners', cfg.cornerStyle || 'balanced');
+      setAttrIfChanged(html, 'data-ag-cs-code-font', cfg.codeFont || 'default');
+      setAttrIfChanged(html, 'data-ag-cs-ligatures', cfg.codeLigatures ? '1' : '0');
+      setAttrIfChanged(html, 'data-ag-cs-sidebar-compact', cfg.sidebarCompact ? 'on' : 'off');
 
       ensureOpticalStyle();
 
-      // 1. 300Hz GPU Canvas Prism Rim (enabled when opticalFacet is ON)
+      // 1. 300Hz GPU Canvas Prism Rim
       syncRim(Boolean(eff.opticalFacet));
 
-      // 2. Real Pixel Mascot Stacking Stage on Composer top edge (enabled when pixelCompanion is ON)
+      // 2. Real Pixel Mascot Stage on Composer top edge (appended last so legs are NEVER clipped!)
       syncMascot(Boolean(eff.pixelCompanion), cfg, appId);
 
-      // 3. WebGL2/2D Horizon Brand Glow + Character Matrix Ripple Field
-      // In pure optical mode: full 1.0 majesty. In hybrid with wallpaper: soft 0.55 blend if rippleField ON, else off!
+      // 3. WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix Ripple Field
       var wantRipple = Boolean(eff.rippleField !== undefined ? eff.rippleField : (skinMode === 'optical' && eff.opticalFacet));
       var rippleOpacity = eff.wallpaperLayer ? 0.45 : 1.0;
       syncRipple(wantRipple, rippleOpacity);
@@ -977,7 +1003,6 @@
       // 4. 4-Tier Spring Motion Engine + Smooth Caret
       syncMotionAndCaret(Boolean(eff.microMotion));
 
-      // Schedule one deferred re-sync in case host SPA mounts composer asynchronously
       if (domRescanTimer) clearTimeout(domRescanTimer);
       domRescanTimer = setTimeout(function () {
         domRescanTimer = 0;
@@ -1016,6 +1041,8 @@
         mascotMounted: Boolean(mascotRig),
         mascotSpec: mascotSig,
         rippleMounted: Boolean(rippleField),
+        rippleMode: rippleField ? rippleField.mode : 'none',
+        glowMode: rippleGlow ? rippleGlow.mode : 'none',
         motionMounted: Boolean(motionBinding),
       };
     }

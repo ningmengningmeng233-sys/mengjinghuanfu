@@ -354,6 +354,281 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
 });
 ;
 
+/* ===== module: animated-icons.js ===== */
+(function (root, factory) {
+  const api = factory();
+  if (root) root.__agAnimatedIcons = api;
+  if (typeof module === 'object' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+  'use strict';
+
+  /** Google Brand Studio 官方高饱和四色色板（亮暗双适配、零渐变 ID 冲突） */
+  const GOOGLE_COLORS = Object.freeze({
+    blue: '#4285F4',
+    red: '#EA4335',
+    yellow: '#FBBC04',
+    green: '#34A853',
+    coreLight: '#FFFFFF',
+  });
+
+  const esc = (v) =>
+    String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+  function extraAttrs(attrs) {
+    if (!attrs || typeof attrs !== 'object') return '';
+    let out = '';
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v != null && v !== false) out += v === true ? ` ${k}` : ` ${k}="${esc(v)}"`;
+    }
+    return out;
+  }
+
+  /** 正统 Google Gemini 高斯柔光四色单体星（零固定 ID 冲突） */
+  const OFFICIAL_GEMINI_SPARK_D =
+    'M12 1.2c.25 0 .47.17.53.41c.21.79.48 1.56.8 2.31c1.23 2.86 3.39 5.02 6.25 6.25c.75.32 1.52.59 2.31.8c.24.06.41.28.41.53s-.17.47-.41.53a16 16 0 0 0-2.31.8c-2.86 1.23-5.02 3.39-6.25 6.25c-.32.75-.59 1.52-.8 2.31a.55.55 0 0 1-.53.41a.55.55 0 0 1-.53-.41a16 16 0 0 0-.8-2.31c-1.23-2.86-3.39-5.02-6.25-6.25a16 16 0 0 0-2.31-.8A.55.55 0 0 1 1.2 12c0-.25.17-.47.41-.53c.79-.21 1.56-.48 2.31-.8c2.86-1.23 5.02-3.39 6.25-6.25c.32-.75.59-1.52.8-2.31c.06-.24.28-.41.53-.41Z';
+
+  function renderGoogleSparkOrbitSvg(opts = {}) {
+    const size = +opts.size > 0 ? +opts.size : 16;
+    const tier = String(opts.tier || 'auto').toLowerCase();
+    const mono = Boolean(opts.monochrome || tier === 'fixed');
+    const cls = opts.className ? ` ${esc(opts.className)}` : '';
+    const xmlns = opts.xmlns ? ' xmlns="[upstream-ref]"' : '';
+    const anim = opts.animIcon === false ? '' : ' data-anim-icon="google-spark-orbit"';
+
+    const lock = tier === 'fixed'
+      ? '<g class="ai-part-lock" opacity="0.82"><rect x="15.8" y="16.4" width="6.4" height="5.2" rx="1.3" fill="currentColor"/><path d="M17.4 16.4V15a1.6 1.6 0 0 1 3.2 0v1.4" stroke="currentColor" stroke-width="1.35" fill="none"/></g>'
+      : '';
+
+    if (mono) {
+      const fillOp = tier === 'low' ? '0.45' : '0.88';
+      return (
+        `<svg class="ag-spark-orbit-svg${cls}"${xmlns}${anim} data-brand="antigravity" data-tier="${esc(tier)}" data-monochrome="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"${extraAttrs(opts.attrs)}>` +
+        `<g class="ai-part-spark-core"><path d="${OFFICIAL_GEMINI_SPARK_D}" fill="currentColor" fill-opacity="${fillOp}"/></g>${lock}</svg>`
+      );
+    }
+
+    // 饱满四色单层合并柔光：零固定 ID 冲突，单个合并层 1 次滤镜替代 4 次独立高斯模糊（直降 75% 光栅开销）
+    const meshBody =
+      `<path d="${OFFICIAL_GEMINI_SPARK_D}" fill="${GOOGLE_COLORS.blue}"/>` +
+      `<g style="clip-path:path('${OFFICIAL_GEMINI_SPARK_D}')"><g style="filter:blur(2.7px)">` +
+      `<ellipse cx="9.4" cy="4.4" rx="7.0" ry="6.0" fill="${GOOGLE_COLORS.red}"/>` +
+      `<ellipse cx="4.6" cy="13.2" rx="6.2" ry="5.6" fill="${GOOGLE_COLORS.yellow}"/>` +
+      `<ellipse cx="10.4" cy="20.2" rx="6.6" ry="5.6" fill="${GOOGLE_COLORS.green}"/>` +
+      `<ellipse cx="18.0" cy="10.8" rx="6.8" ry="6.4" fill="#3B82F6"/>` +
+      `</g></g>`;
+
+    const xGlow = tier === 'xhigh'
+      ? `<path class="ai-part-orbit-outer" d="${OFFICIAL_GEMINI_SPARK_D}" stroke="#4285F4" stroke-width="0.95" opacity="0.62" transform="scale(1.06)" style="transform-origin:12px 12px"/>`
+      : '';
+
+    return (
+      `<svg class="ag-spark-orbit-svg${cls}"${xmlns}${anim} data-brand="antigravity" data-tier="${esc(tier)}" data-monochrome="false" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true"${extraAttrs(opts.attrs)}>` +
+      `${xGlow}<g class="ai-part-spark-core">${meshBody}</g>${lock}</svg>`
+    );
+  }
+
+  function renderGoogleSparkOrbitDataUri(opts = {}) {
+    return `data:image/svg+xml,${encodeURIComponent(
+      renderGoogleSparkOrbitSvg({ size: opts.size || 32, tier: opts.tier || 'auto', monochrome: Boolean(opts.monochrome), xmlns: true, animIcon: false })
+    )}`;
+  }
+
+  const GEAR_PATH =
+    'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Zm7.4 6.2a1.6 1.6 0 0 0 .32 1.76l.06.06a1.9 1.9 0 1 1-2.68 2.68l-.06-.06a1.6 1.6 0 0 0-1.76-.32 1.6 1.6 0 0 0-.98 1.46V21a1.9 1.9 0 1 1-3.8 0v-.08a1.6 1.6 0 0 0-.98-1.46 1.6 1.6 0 0 0-1.76.32l-.06.06a1.9 1.9 0 1 1-2.68-2.68l.06-.06a1.6 1.6 0 0 0 .32-1.76 1.6 1.6 0 0 0-1.46-.98H3a1.9 1.9 0 1 1 0-3.8h.08a1.6 1.6 0 0 0 1.46-.98 1.6 1.6 0 0 0-.32-1.76l-.06-.06a1.9 1.9 0 1 1 2.68-2.68l.06.06a1.6 1.6 0 0 0 1.76.32h.08a1.6 1.6 0 0 0 .98-1.46V3a1.9 1.9 0 1 1 3.8 0v.08a1.6 1.6 0 0 0 .98 1.46h.08a1.6 1.6 0 0 0 1.76-.32l.06-.06a1.9 1.9 0 1 1 2.68 2.68l-.06.06a1.6 1.6 0 0 0-.32 1.76v.08a1.6 1.6 0 0 0 1.46.98H21a1.9 1.9 0 1 1 0 3.8h-.08a1.6 1.6 0 0 0-1.46.98Z';
+
+  const pt = (c, d, ex = '') => `<path class="ai-part-${c}" d="${d}"${ex}/>`;
+  const gp = (c, inner) => `<g class="ai-part-${c}">${inner}</g>`;
+
+  /** 21 枚 lucide-animated & line-md 微动态 SVG 图标模板 */
+  const TEMPLATES = Object.freeze({
+    'panel-left': () => '<rect class="ai-part-frame" x="3" y="4" width="18" height="16" rx="3"/>' + pt('rail', 'M9.2 4v16'),
+    'sparkles-pen': () =>
+      pt('board', 'M11 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V13') +
+      gp('pen', '<path d="M16.4 3.9a1.9 1.9 0 0 1 2.7 2.7L11.5 14.2l-3.4.8.8-3.4 7.5-7.7Z"/>') +
+      pt('spark', 'M19 2.2v2.6M17.7 3.5h2.6', ' stroke-width="1.6"'),
+    search: () => gp('lens', '<circle cx="10.8" cy="10.8" r="6.6"/><path d="m15.7 15.7 4.5 4.5"/>'),
+    pin: () => gp('pin', '<path d="M9 4h6l-1 5.2 2.8 2.5v1.5H7.2v-1.5L10 9.2 9 4Z"/><path d="M12 13.2V20"/>'),
+    'clock-history': () => gp('dial', '<path d="M3.4 11a8.8 8.8 0 1 1 2 6.2"/><path d="M3.2 6.8V11h4.2"/>') + pt('hand', 'M12 7.4V12l3.1 1.9'),
+    'folder-workspace': () =>
+      pt('back', 'M3.5 18.5V6.5A2 2 0 0 1 5.5 4.5h4.1l2 2.2h6.9a2 2 0 0 1 2 2v9.8a1.5 1.5 0 0 1-1.5 1.5h-14a1.5 1.5 0 0 1-1.5-1.5Z') +
+      pt('flap', 'M3.7 10.6h16.6'),
+    'settings-gear': () => gp('gear', `<path d="${GEAR_PATH}"/>`),
+    'trash-sweep': () =>
+      gp('lid', '<path d="M4 6.5h16"/><path d="M9 6.5V4.8c0-.7.6-1.3 1.3-1.3h3.4c.7 0 1.3.6 1.3 1.3v1.7"/>') +
+      gp('bin', '<path d="M6.2 6.5 7 19.2c.06 1 .88 1.8 1.9 1.8h6.2c1.02 0 1.84-.8 1.9-1.8L17.8 6.5"/><path d="M10 10.5v6M14 10.5v6"/>'),
+    'copy-check': (o) => {
+      const ck = Boolean(o && o.active);
+      return (
+        `<g class="ai-part-copy" style="opacity:${ck ? 0 : 1}">` +
+        pt('copy-back', 'M8 8V5.8C8 4.8 8.8 4 9.8 4h8.4C19.2 4 20 4.8 20 5.8v8.4c0 1-.8 1.8-1.8 1.8H16') +
+        '<rect class="ai-part-copy-front" x="4" y="8" width="12" height="12" rx="2"/></g>' +
+        pt('check', 'M5 12.8l4.4 4.4L19.4 7.2', ` data-path-length="22" style="opacity:${ck ? 1 : 0}"`)
+      );
+    },
+    'plus-spin': () => gp('plus', '<path d="M12 5v14M5 12h14"/>'),
+    'arrow-up-launch': () => gp('arrow', '<path d="M12 19V5"/><path d="m6.2 10.8 5.8-5.8 5.8 5.8"/>'),
+    'chevron-right': () => pt('chevron', 'm9 6 6 6-6 6'),
+    'chevron-down': () => pt('chevron', 'm6 9 6 6 6-6'),
+    'more-horizontal': () =>
+      [5.5, 12, 18.5].map((cx, i) => `<circle class="ai-part-d${i + 1}" cx="${cx}" cy="12" r="1.35" fill="currentColor"/>`).join(''),
+    'radar-pulse': () =>
+      '<circle class="ai-part-core" cx="12" cy="12" r="2.3"/>' +
+      gp('wave', '<path d="M7.6 7.6a6.2 6.2 0 0 0 0 8.8M16.4 7.6a6.2 6.2 0 0 1 0 8.8"/><path d="M4.6 4.6a10.4 10.4 0 0 0 0 14.8M19.4 4.6a10.4 10.4 0 0 1 0 14.8"/>'),
+    'sliders-tune': () =>
+      gp('tracks', '<path d="M4 6.5h16M4 12h16M4 17.5h16" stroke-opacity="0.72"/>') +
+      [[9, 6.5], [15, 12], [10, 17.5]].map(([x, y], i) => `<circle class="ai-part-k${i + 1}" cx="${x}" cy="${y}" r="2.1" fill="var(--card,var(--bg-elevated,#141518))"/>`).join(''),
+    'sun-moon': () =>
+      gp('celestial', '<path d="M12 7.6a4.4 4.4 0 1 0 4.4 4.4 3.4 3.4 0 0 1-4.4-4.4Z"/>') +
+      gp('rays', '<path d="M12 2.8v1.8M12 19.4v1.8M4.2 12H2.4M21.6 12h-1.8M6.1 6.1 4.8 4.8M19.2 19.2l-1.3-1.3M17.9 6.1l1.3-1.3M4.8 19.2l1.3-1.3"/>'),
+    'layers-stack': () => pt('top', 'M12 3.5 3.2 8 12 12.5 20.8 8 12 3.5Z') + pt('mid', 'm3.2 12 8.8 4.5 8.8-4.5') + pt('bot', 'm3.2 16 8.8 4.5 8.8-4.5'),
+    'zap-bolt': () => pt('bolt', 'M13.2 2.8 4.8 13.4h6.3L10.3 21.2l8.9-10.6h-6.3l.3-7.8Z'),
+    'alert-triangle': () => gp('triangle', '<path d="M10.3 4.2 2.9 17.2a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/>' + pt('mark', 'M12 9.5v4.2M12 17h.01')),
+    'x-close': () => gp('cross', '<path d="M17.5 6.5 6.5 17.5M6.5 6.5l11 11"/>'),
+  });
+
+  const ICON_ALIASES = Object.freeze({
+    trash: 'trash-sweep', copy: 'copy-check', settings: 'settings-gear', clock: 'clock-history',
+    history: 'clock-history', folder: 'folder-workspace', plus: 'plus-spin', 'arrow-up': 'arrow-up-launch',
+    send: 'arrow-up-launch', sliders: 'sliders-tune', layers: 'layers-stack', zap: 'zap-bolt',
+    alert: 'alert-triangle', close: 'x-close', x: 'x-close', sidebar: 'panel-left',
+    'new-chat': 'sparkles-pen', automations: 'zap-bolt',
+  });
+
+  const tf = (...a) => a.map((transform) => ({ transform }));
+  const tx = (d) => tf('translateX(0px)', `translateX(${d}px)`, 'translateX(0px)');
+  const ty = (d) => tf('translateY(0px)', `translateY(${d}px)`, 'translateY(0px)');
+  const st = (part, origin, keyframes, ex) => ({ part, origin, keyframes, ...ex });
+  const C = '12px 12px';
+
+  const ICON_SPECS = Object.freeze({
+    'google-spark-orbit': {
+      hover: [
+        st('.ai-part-spark-core', C, tf('scale(1) rotate(0deg)', 'scale(1.1) rotate(8deg)', 'scale(1) rotate(0deg)'), { stiffness: 360, damping: 22 }),
+      ],
+    },
+    'panel-left': {
+      hover: [st('.ai-part-rail', '9.2px 12px', tx(1.9))],
+      states: {
+        collapse: [st('.ai-part-rail', '9.2px 12px', tx(-2.2))],
+        expand: [st('.ai-part-rail', '9.2px 12px', tf('translateX(-2px)', 'translateX(2.2px)', 'translateX(0px)'))],
+      },
+    },
+    'sparkles-pen': {
+      hover: [
+        st('.ai-part-pen', '11.5px 14px', tf('rotate(0deg)', 'rotate(-9deg) translate(0.6px,-0.6px)', 'rotate(4deg)', 'rotate(0deg)'), { damping: 20 }),
+        st('.ai-part-spark', '19px 3.5px', tf('scale(1) rotate(0deg)', 'scale(1.32) rotate(22deg)', 'scale(1) rotate(0deg)'), { delay: 40, damping: 18 }),
+      ],
+    },
+    search: { hover: [st('.ai-part-lens', '10.8px 10.8px', tf('scale(1) rotate(0deg)', 'scale(1.08) rotate(-11deg)', 'scale(1) rotate(0deg)'))] },
+    pin: { hover: [st('.ai-part-pin', C, ty(2.2), { stiffness: 460, damping: 20 })] },
+    'clock-history': { hover: [st('.ai-part-hand', C, tf('rotate(0deg)', 'rotate(360deg)'), { stiffness: 280, damping: 24 })] },
+    'folder-workspace': { hover: [st('.ai-part-flap', '12px 19px', tf('translateY(0px) scaleY(1)', 'translateY(1.2px) scaleY(0.88)', 'translateY(0px) scaleY(1)'))] },
+    'settings-gear': { hover: [st('.ai-part-gear', C, tf('rotate(0deg)', 'rotate(65deg)', 'rotate(0deg)'), { stiffness: 320 })] },
+    'trash-sweep': {
+      hover: [st('.ai-part-lid', '5px 6.5px', tf('translateY(0px) rotate(0deg)', 'translateY(-1.6px) rotate(-16deg)', 'translateY(0px) rotate(0deg)'), { damping: 18 })],
+      states: {
+        sweep: [
+          st('.ai-part-lid', '5px 6.5px', tf('translateY(0px) rotate(0deg)', 'translateY(-2.4px) rotate(-20deg)', 'translateY(-1px) rotate(-8deg)', 'translateY(0px) rotate(0deg)'), { damping: 16 }),
+          st('.ai-part-bin', '12px 14px', tf('rotate(0deg)', 'rotate(3.5deg)', 'rotate(-2.5deg)', 'rotate(0deg)'), { delay: 35 }),
+        ],
+      },
+    },
+    'copy-check': {
+      hover: [
+        st('.ai-part-copy-front', '10px 14px', tf('translate(0px,0px)', 'translate(-1.1px,1.1px)', 'translate(0px,0px)')),
+        st('.ai-part-copy-back', '14px 10px', tf('translate(0px,0px)', 'translate(1.1px,-1.1px)', 'translate(0px,0px)')),
+      ],
+      states: {
+        check: [st('.ai-part-check', C, tf('scale(0.84)', 'scale(1.06)', 'scale(1)'), { drawStroke: true, stiffness: 340 })],
+        copy: [st('.ai-part-copy', C, [{ transform: 'scale(0.9)', opacity: 0.5 }, { transform: 'scale(1)', opacity: 1 }])],
+      },
+    },
+    'plus-spin': { hover: [st('.ai-part-plus', C, tf('rotate(0deg)', 'rotate(90deg)'), { stiffness: 380 })] },
+    'arrow-up-launch': {
+      hover: [st('.ai-part-arrow', C, ty(-2.2))],
+      states: { launch: [st('.ai-part-arrow', C, tf('translateY(0px) scale(1)', 'translateY(2.4px) scale(0.92)', 'translateY(-4.6px) scale(1.06)', 'translateY(0px) scale(1)'), { stiffness: 460, damping: 19 })] },
+    },
+    'chevron-right': {
+      hover: [st('.ai-part-chevron', C, tx(1.9))],
+      states: {
+        open: [st('.ai-part-chevron', C, tf('rotate(0deg)', 'rotate(90deg)'), { fill: 'forwards' })],
+        close: [st('.ai-part-chevron', C, tf('rotate(90deg)', 'rotate(0deg)'), { fill: 'forwards' })],
+      },
+    },
+    'chevron-down': {
+      hover: [st('.ai-part-chevron', C, ty(1.8))],
+      states: {
+        open: [st('.ai-part-chevron', C, tf('rotate(0deg)', 'rotate(180deg)'), { fill: 'forwards' })],
+        close: [st('.ai-part-chevron', C, tf('rotate(180deg)', 'rotate(0deg)'), { fill: 'forwards' })],
+      },
+    },
+    'more-horizontal': {
+      hover: [
+        st('.ai-part-d1', '5.5px 12px', ty(-2.4), { delay: 0, damping: 20 }),
+        st('.ai-part-d2', C, ty(-2.4), { delay: 55, damping: 20 }),
+        st('.ai-part-d3', '18.5px 12px', ty(-2.4), { delay: 110, damping: 20 }),
+      ],
+    },
+    'radar-pulse': { hover: [st('.ai-part-wave', C, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.13)', opacity: 0.72 }, { transform: 'scale(1)', opacity: 1 }], { stiffness: 340, damping: 19 })] },
+    'sliders-tune': {
+      hover: [
+        st('.ai-part-k1', '9px 6.5px', tx(3.2)),
+        st('.ai-part-k2', '15px 12px', tx(-3.6), { delay: 25 }),
+        st('.ai-part-k3', '10px 17.5px', tx(2.8), { delay: 50 }),
+      ],
+    },
+    'sun-moon': {
+      hover: [
+        st('.ai-part-celestial', C, tf('rotate(0deg) scale(1)', 'rotate(-24deg) scale(1.08)', 'rotate(0deg) scale(1)'), { stiffness: 360, damping: 20 }),
+        st('.ai-part-rays', C, tf('rotate(0deg) scale(1)', 'rotate(35deg) scale(1.08)', 'rotate(0deg) scale(1)'), { stiffness: 340 }),
+      ],
+    },
+    'layers-stack': { hover: [st('.ai-part-top', '12px 8px', ty(-1.9)), st('.ai-part-bot', '12px 18px', ty(1.9))] },
+    'zap-bolt': { hover: [st('.ai-part-bolt', C, tf('scale(1) rotate(0deg)', 'scale(1.15) rotate(-7deg)', 'scale(0.97) rotate(3deg)', 'scale(1) rotate(0deg)'), { stiffness: 480, damping: 18 })] },
+    'alert-triangle': { hover: [st('.ai-part-triangle', '12px 13px', tf('rotate(0deg)', 'rotate(-9deg)', 'rotate(8deg)', 'rotate(-4deg)', 'rotate(0deg)'), { stiffness: 460, damping: 16 })] },
+    'x-close': { hover: [st('.ai-part-cross', C, tf('rotate(0deg) scale(1)', 'rotate(90deg) scale(1.06)', 'rotate(90deg) scale(1)'))] },
+  });
+
+  const ICON_NAMES = Object.freeze(Object.keys(TEMPLATES));
+  const resolveIconName = (name) => {
+    const raw = String(name || '').trim();
+    return TEMPLATES[raw] ? raw : ICON_ALIASES[raw] || '';
+  };
+
+  function renderIcon(name, opts = {}) {
+    const id = resolveIconName(name);
+    if (!id) return '';
+    const size = +opts.size > 0 ? +opts.size : 15;
+    const sw = +opts.strokeWidth > 0 ? +opts.strokeWidth : 1.8;
+    const active = Boolean(opts.active);
+    const cls = opts.className ? ` ${esc(opts.className)}` : '';
+    const stAttr = id === 'copy-check' ? ` data-icon-state="${active ? 'check' : 'copy'}"` : active ? ' data-icon-state="active"' : '';
+    return (
+      `<svg class="ag-anim-icon ag-icon-${id}${active ? ' is-active' : ''}${cls}" data-anim-icon="${id}"${stAttr} ` +
+      `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
+      `stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extraAttrs(opts.attrs)}>` +
+      TEMPLATES[id](opts) +
+      `</svg>`
+    );
+  }
+
+  return Object.freeze({
+    GOOGLE_COLORS,
+    ICON_NAMES,
+    ICON_ALIASES,
+    ICON_SPECS,
+    resolveIconName,
+    renderGoogleSparkOrbitSvg,
+    renderGoogleSparkOrbitDataUri,
+    renderIcon,
+  });
+});
+;
+
 /* ===== module: prism-rim-canvas.js ===== */
 // Obsidian Prism — Zero-StyleRecalc 300Hz GPU Canvas Prism Rim & Orchestrator Rim Module (prism-rim-canvas.js)
 (function (root) {
@@ -9481,9 +9756,9 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
 
 /* ===== module: optical-suite.js ===== */
 // DreamSkin Prism — Cross-Platform Obsidian Optical & Pixel Companion Runtime Orchestrator
-// Bridges Obsidian Prism's real frontend engines (motion-engine, prism-rim-canvas, ripple-core,
-// dual-mascot-rig, smooth-caret) onto ANY desktop AI client (DSH NEXT, Antigravity, Cherry,
-// Codex, ZCode, Kiro, Windsurf, Qoder, OpenCode, WorkBuddy, T3Code, VS Code, etc.).
+// Runs the authentic Obsidian Prism engines (motion-engine, animated-icons, prism-rim-canvas,
+// ripple-core, dual-mascot-rig, smooth-caret) across all 14 desktop clients (DSH NEXT, Antigravity,
+// Cherry, Codex, ZCode, Kiro, Windsurf, Qoder, OpenCode, WorkBuddy, T3Code, VS Code, etc.).
 // License: GPL-3.0-only (preserves full attribution to RMvdesi/obsidian-prism & 0DNANCY/agy-claude-style).
 (function (root) {
   'use strict';
@@ -9520,7 +9795,6 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     '[data-testid="step-plan"]',
   ];
 
-  // Map DreamSkin's 8 color schemes & companion styles to Obsidian Prism's native optical parameters
   function resolvePaletteAttr(scheme) {
     if (scheme === 'warm-carbon' || scheme === 'gruvbox' || scheme === 'rose-pine') return 'warm';
     if (scheme === 'host-native') return 'host';
@@ -9533,51 +9807,53 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     return 'follow';
   }
 
+  // Authentic Obsidian Prism default: 'crab' = clean Clawd + Purple Neko dual companions (no mini-crabs unless enabled!)
   function resolveMascotConfig(cfg, appId) {
-    var style = String((cfg && (cfg.mascotSpec || cfg.companionStyle)) || 'minis').trim().toLowerCase();
-    var defaultCamp = appId === 'dsh' ? 'deepseek' : appId === 'codex' ? 'gpt' : 'claude';
+    var raw = cfg && (cfg.mascotSpec !== undefined && cfg.mascotSpec !== '' ? cfg.mascotSpec : cfg.companionStyle);
+    var style = String(raw || 'crab').trim().toLowerCase();
+    var defaultCamp = appId === 'dsh' ? 'deepseek' : appId === 'codex' ? 'gpt' : 'gemini';
+    if (style === 'off' || style === 'none') {
+      return { mascot: 'off', camp: defaultCamp, miniPileEnabled: false };
+    }
+    if (style.indexOf('r:') === 0) {
+      return { mascot: style, camp: defaultCamp, miniPileEnabled: style.indexOf('+m') >= 0 };
+    }
     switch (style) {
-      case 'off':
-        return { mascot: 'off', camp: defaultCamp, miniPileEnabled: false };
+      case 'crab':
+      case 'dual':
+      case 'clawd':
+        return { mascot: 'crab', camp: 'claude', miniPileEnabled: false };
+      case 'minis':
+        return { mascot: 'minis', camp: 'claude', miniPileEnabled: true };
+      case 'quad':
+        return { mascot: 'quad', camp: defaultCamp, miniPileEnabled: false };
       case 'quad-minis':
       case 'all':
         return { mascot: 'quad-minis', camp: defaultCamp, miniPileEnabled: true };
-      case 'quad':
-        return { mascot: 'quad', camp: defaultCamp, miniPileEnabled: false };
-      case 'minis':
-      case 'stack':
-        return { mascot: 'minis', camp: defaultCamp, miniPileEnabled: true };
       case 'whale':
       case 'deepy':
-        return { mascot: 'r:w1,k1+m', camp: 'deepseek', miniPileEnabled: true };
+        return { mascot: 'r:w1,k1', camp: 'deepseek', miniPileEnabled: false };
       case 'dragon':
-        return { mascot: 'r:d1,c1+m', camp: 'gpt', miniPileEnabled: true };
-      case 'clawd':
-        // Classic Clawd + Neko + 3 mini crabs stack (signature companions.webp aesthetic)
-        return { mascot: 'minis', camp: 'claude', miniPileEnabled: true };
-      case 'dual':
-        return { mascot: 'crab', camp: 'claude', miniPileEnabled: false };
+        return { mascot: 'r:d1,c1', camp: 'gpt', miniPileEnabled: false };
       case 'neko':
         return { mascot: 'r:k1', camp: 'gemini', miniPileEnabled: false };
       case 'crabs':
         return { mascot: 'r:c1+m', camp: 'claude', miniPileEnabled: true };
       case 'orb':
-        return { mascot: 'r:w1,k1', camp: 'deepseek', miniPileEnabled: false };
+        return { mascot: 'r:k1,w1', camp: 'deepseek', miniPileEnabled: false };
       default:
-        if (style.indexOf('r:') === 0) {
-          return { mascot: style, camp: defaultCamp, miniPileEnabled: style.indexOf('+m') >= 0 };
-        }
-        return { mascot: 'minis', camp: defaultCamp, miniPileEnabled: true };
+        return { mascot: 'crab', camp: defaultCamp, miniPileEnabled: false };
     }
   }
 
   function buildOpticalCss() {
     return [
-      '/* DreamSkin Prism — Cross-Platform Obsidian Optical Design System (GPL-3.0-only) */',
+      '/* DreamSkin Prism — Authentic Obsidian Prism Optical & Mascot CSS (GPL-3.0-only) */',
       'html[data-ag-cs-style="1"] {',
       '  --ag-ease-out: cubic-bezier(.16,1,.3,1);',
+      '  --ag-ease-standard: cubic-bezier(.2,0,0,1);',
       '  --ag-ease-spring: cubic-bezier(.34,1.4,.64,1);',
-      '  --ag-cs-r-sm: 4px; --ag-cs-r-md: 8px; --ag-cs-r-lg: 14px; --ag-cs-r-pill: 999px;',
+      '  --ag-cs-r-sm: 4px; --ag-cs-r-md: 6px; --ag-cs-r-lg: 12px; --ag-cs-r-pill: 999px;',
       '  --ag-prism-cobalt: #4285F4; --ag-prism-iris: #9B72CB; --ag-prism-coral: #EA4335; --ag-prism-amber: #FBBC04;',
       '  --ag-ambient-mul: 1; --ag-accent-prism-mul: 1;',
       '  --ag-prism-strength: calc(var(--ag-ambient-mul, 1) * var(--ag-accent-prism-mul, 1));',
@@ -9587,8 +9863,11 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '  --ag-cs-ripple-ink: #92949C;',
       '  --ag-cs-ripple-wave: #D6DAE4;',
       '  --ag-cs-sb-bar: linear-gradient(#5CC6FC 0%, #3186FF 100%);',
-      '  --ag-cs-sb-glow: 0 0 8px rgba(92,198,252,.45);',
-      '  --ag-cs-composer-shadow: 0 1px 2px rgba(0,0,0,.44), 0 8px 20px -6px rgba(0,0,0,.48), 0 22px 48px -14px rgba(0,0,0,.62);',
+      '  --ag-cs-sb-glow: 0 0 6px rgba(92,198,252,.42);',
+      '  --ag-cs-composer-sheen: linear-gradient(172deg, rgba(255,255,255,.046) 0%, rgba(160,185,245,.014) 36%, rgba(10,11,16,.2) 100%);',
+      '  --ag-cs-composer-shadow: 0 1px 2px rgba(0,0,0,.44), 0 8px 20px -6px rgba(0,0,0,.48), 0 20px 44px -14px rgba(0,0,0,.62);',
+      '  --ag-cs-mono-stack: "Google Sans Code","JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace;',
+      '  --ag-cs-fvl: none; --ag-cs-ffs: "calt" 0, "liga" 0;',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-palette="obsidian"][data-ag-cs-theme="light"] {',
       '  --ag-cs-specular: rgba(255,255,255,.94);',
@@ -9596,16 +9875,18 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '  --ag-cs-ripple-ink: #556682;',
       '  --ag-cs-ripple-wave: #2563EB;',
       '  --ag-cs-sb-bar: linear-gradient(#2563EB 0%, #4F46E5 100%);',
-      '  --ag-cs-sb-glow: 0 0 7px rgba(37,99,235,.36);',
-      '  --ag-cs-composer-shadow: 0 1px 3px rgba(15,23,42,.06), 0 12px 30px -6px rgba(30,58,138,.11), 0 0 0 1px rgba(15,23,42,.08);',
+      '  --ag-cs-sb-glow: 0 0 6px rgba(37,99,235,.36);',
+      '  --ag-cs-composer-sheen: linear-gradient(176deg, rgba(255,255,255,.96) 0%, rgba(241,246,255,.55) 100%);',
+      '  --ag-cs-composer-shadow: 0 1px 3px rgba(15,23,42,.06), 0 10px 28px -6px rgba(30,58,138,.10), 0 0 0 1px rgba(15,23,42,.08);',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-palette="warm"][data-ag-cs-theme="dark"] {',
       '  --ag-cs-accent: #D97757;',
       '  --ag-cs-ripple-ink: #B4AEA2;',
       '  --ag-cs-ripple-wave: #D97757;',
       '  --ag-cs-sb-bar: linear-gradient(#F0A37E 0%, #D97757 100%);',
-      '  --ag-cs-sb-glow: 0 0 7px rgba(217,119,87,.44);',
-      '  --ag-cs-composer-shadow: 0 1px 2px rgba(0,0,0,.44), 0 10px 28px -6px rgba(0,0,0,.52);',
+      '  --ag-cs-sb-glow: 0 0 6px rgba(217,119,87,.42);',
+      '  --ag-cs-composer-sheen: linear-gradient(172deg, rgba(255,248,236,.042) 0%, rgba(217,119,87,.014) 38%, rgba(16,15,13,.2) 100%);',
+      '  --ag-cs-composer-shadow: 0 1px 2px rgba(0,0,0,.44), 0 10px 28px -6px rgba(0,0,0,.50);',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-palette="warm"][data-ag-cs-theme="light"] {',
       '  --ag-cs-specular: rgba(255,255,255,.94);',
@@ -9613,23 +9894,35 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '  --ag-cs-ripple-ink: #665C4E;',
       '  --ag-cs-ripple-wave: #C25934;',
       '  --ag-cs-sb-bar: linear-gradient(#D97757 0%, #B54D28 100%);',
-      '  --ag-cs-sb-glow: 0 0 7px rgba(194,89,52,.34);',
+      '  --ag-cs-sb-glow: 0 0 6px rgba(194,89,52,.32);',
+      '  --ag-cs-composer-sheen: linear-gradient(176deg, rgba(255,255,255,.97) 0%, rgba(250,246,238,.58) 100%);',
       '  --ag-cs-composer-shadow: 0 1px 3px rgba(42,32,20,.06), 0 10px 26px -6px rgba(68,52,32,.10), 0 0 0 1px rgba(42,32,20,.075);',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-accent="cobalt"] { --ag-cs-accent: #669DF6; --ag-cs-ripple-wave: #669DF6; }',
       'html[data-ag-cs-style="1"][data-ag-cs-accent="iris"] { --ag-cs-accent: #A58AF8; --ag-cs-ripple-wave: #A58AF8; }',
       'html[data-ag-cs-style="1"][data-ag-cs-accent="amber"] { --ag-cs-accent: #F2B84B; --ag-cs-ripple-wave: #F2B84B; }',
-      'html[data-ag-cs-style="1"][data-ag-cs-accent="mono"] { --ag-accent-prism-mul: .42; --ag-cs-accent: #CBD5E1; --ag-cs-ripple-wave: #CBD5E1; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-accent="mono"] { --ag-accent-prism-mul: .36; --ag-cs-accent: #D4D7E0; --ag-cs-ripple-wave: #CBD5E1; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-corners="sharp"] { --ag-cs-r-sm: 2px; --ag-cs-r-md: 4px; --ag-cs-r-lg: 8px; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-corners="balanced"] { --ag-cs-r-sm: 4px; --ag-cs-r-md: 6px; --ag-cs-r-lg: 12px; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-corners="soft"] { --ag-cs-r-sm: 6px; --ag-cs-r-md: 10px; --ag-cs-r-lg: 18px; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-code-font="jetbrains"] { --ag-cs-mono-stack: "JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-code-font="cascadia"] { --ag-cs-mono-stack: "Cascadia Code","Cascadia Mono",Consolas,ui-monospace,monospace; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-code-font="sfmono"] { --ag-cs-mono-stack: "SF Mono",SFMono-Regular,Menlo,Monaco,Consolas,ui-monospace,monospace; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-ligatures="1"] { --ag-cs-fvl: contextual common-ligatures; --ag-cs-ffs: "calt" 1, "liga" 1; }',
+      'html[data-ag-cs-style="1"] :is(pre, code, .md-code-block) { font-family: var(--ag-cs-mono-stack) !important; font-variant-ligatures: var(--ag-cs-fvl); font-feature-settings: var(--ag-cs-ffs); }',
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0"] { --ag-ambient-mul: 0; --ag-prism-strength: 0; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-ambient="0"] :is(.ag-cs-brand-glow, .ag-cs-ripple-canvas, .ag-cs-prism-rim-cv) { opacity: 0 !important; visibility: hidden !important; }',
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.35"] { --ag-ambient-mul: .45; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.35"] :is(.ag-cs-brand-glow, .ag-cs-ripple-canvas) { opacity: .42; }',
       'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.7"] { --ag-ambient-mul: .78; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-ambient="0.7"] :is(.ag-cs-brand-glow, .ag-cs-ripple-canvas) { opacity: .75; }',
       '',
-      '/* Horizon Brand Glow + Interactive Character Matrix Ripple Field */',
+      '/* Full-Viewport WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix Field */',
       '.ag-cs-ripple-host {',
       '  position: absolute !important; inset: 0 !important; z-index: 0 !important;',
       '  overflow: hidden !important; pointer-events: none !important;',
       '  border-radius: inherit;',
-      '  transition: opacity 280ms ease;',
+      '  transition: opacity 260ms ease;',
       '}',
       '.ag-cs-brand-glow {',
       '  position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important;',
@@ -9646,11 +9939,10 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '}',
       '',
       '/* 300Hz GPU Canvas Prism Rim Light Layer */',
-      '[data-ag-cs-prism-box="1"] {',
-      '  position: relative !important;',
-      '}',
+      '[data-ag-cs-prism-box="1"] { position: relative !important; }',
       '.surface-composer-card[data-ag-cs-prism-box="1"], [data-composer-card][data-ag-cs-prism-box="1"] {',
-      '  overflow: visible !important;',
+      '  position: relative !important; overflow: visible !important;',
+      '  border-radius: var(--ag-cs-r-lg, 12px) !important;',
       '  box-shadow: inset 0 1px 0 var(--ag-cs-specular), var(--ag-cs-composer-shadow) !important;',
       '}',
       '.surface-composer-card > .ag-cs-prism-rim-cv, [data-composer-card] > .ag-cs-prism-rim-cv, [data-ag-cs-prism-box="1"] > .ag-cs-prism-rim-cv {',
@@ -9665,11 +9957,11 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '  inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 4 !important;',
       '}',
       '',
-      '/* Authentic Obsidian Prism Dual/Quad + Mini-Crab Stacking Mascot Stage */',
+      '/* Authentic Obsidian Prism Dual/Quad + Mini-Crab Mascot Stage (APPENDED LAST, z-index 30 above composer border!) */',
       '.ag-cs-crab.ag-cs-dual-stage, .ag-cs-dual-stage {',
-      '  position: absolute !important; left: 0; right: 0; width: auto;',
-      '  bottom: calc(100% - 9px); height: 84px; z-index: 26;',
-      '  visibility: visible; pointer-events: none; user-select: none; overflow: visible;',
+      '  position: absolute !important; left: 0 !important; right: 0 !important; width: auto !important;',
+      '  bottom: calc(100% - 9px) !important; height: 84px !important; z-index: 30 !important;',
+      '  visibility: visible !important; pointer-events: none !important; user-select: none !important; overflow: visible !important;',
       '}',
       '.ag-cs-dual-stage .ag-v2-mascot-actor {',
       '  position: absolute; left: 0; bottom: 0; width: 96px; height: 84px;',
@@ -9683,7 +9975,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '  pointer-events: none; z-index: 0;',
       '}',
       'html[data-ag-cs-theme="light"] .ag-cs-dual-stage .ag-v2-mascot-actor::after {',
-      '  background: radial-gradient(50% 50% at 50% 50%, rgba(15,23,42,.22) 0%, rgba(15,23,42,.08) 58%, transparent);',
+      '  background: radial-gradient(50% 50% at 50% 50%, rgba(15,23,42,.20) 0%, rgba(15,23,42,.07) 58%, transparent);',
       '}',
       '.ag-cs-dual-stage .ag-v2-mascot-actor:active, .ag-cs-dual-stage .ag-v2-mascot-actor[data-direct="1"] {',
       '  transition: none !important; will-change: transform;',
@@ -9696,8 +9988,8 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '  image-rendering: pixelated; pointer-events: none;',
       '}',
       '.ag-cs-dual-stage .ag-v2-mini-pile {',
-      '  position: absolute; left: 12px; bottom: 1px; height: 32px;',
-      '  display: none; align-items: flex-end; pointer-events: none; z-index: 20;',
+      '  position: absolute; left: 12px; bottom: 3px; height: 32px;',
+      '  display: none; align-items: flex-end; pointer-events: none; z-index: 25;',
       '}',
       '.ag-cs-dual-stage .ag-v2-mini-crab-canvas {',
       '  position: absolute; left: 0; bottom: 0; width: 40px; height: 32px;',
@@ -9719,7 +10011,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '.ag-cs-smooth-caret {',
       '  position: absolute; top: 0; left: 0; width: 2px; height: 20px; border-radius: 1px;',
       '  background: var(--ag-cs-accent, #669DF6);',
-      '  box-shadow: 0 0 8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 62%, transparent);',
+      '  box-shadow: 0 0 8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 60%, transparent);',
       '  pointer-events: none; z-index: 12; opacity: 0; visibility: hidden;',
       '  transition: transform 55ms cubic-bezier(.22,1,.36,1), opacity 70ms ease;',
       '}',
@@ -9727,21 +10019,22 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '  opacity: 1; visibility: visible; will-change: transform;',
       '  animation: ag-cs-caret-blink 1.05s step-end infinite;',
       '}',
-      '.ag-cs-smooth-caret[data-ag-cs-caret-visible="1"][data-ag-cs-caret-typing="1"] {',
-      '  animation: none; opacity: 1;',
-      '}',
+      '.ag-cs-smooth-caret[data-ag-cs-caret-visible="1"][data-ag-cs-caret-typing="1"] { animation: none; opacity: 1; }',
       '[contenteditable="true"][data-ag-cs-smooth-caret="1"] { caret-color: transparent !important; }',
       '@keyframes ag-cs-caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }',
       '',
-      '/* Smoked Obsidian Sidebar Active Indicator Bar (DSH + Cross-Platform) */',
+      '/* Smoked Obsidian Sidebar Active Bar & Compact Mode */',
       'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][aria-selected="true"],',
       'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][data-selected="true"] {',
       '  position: relative !important;',
       '}',
       'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][aria-selected="true"]::after,',
       'html[data-ag-cs-style="1"][data-prism-optical-facet="on"] [data-row-key^="session:"][data-selected="true"]::after {',
-      '  content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 2.5px; border-radius: 999px;',
+      '  content: ""; position: absolute; left: 4px; top: 7px; bottom: 7px; width: 2px; border-radius: 999px;',
       '  background: var(--ag-cs-sb-bar); box-shadow: var(--ag-cs-sb-glow); pointer-events: none;',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-sidebar-compact="on"] [data-row-key^="session:"] {',
+      '  padding-top: 5px !important; padding-bottom: 5px !important;',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-motion="off"] * {',
       '  transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;',
@@ -9888,8 +10181,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       try {
         var r = composer.getBoundingClientRect();
         if (r && r.width > 40 && r.height > 20) {
-          // Gently illuminate the upper-center prism rim so the jewel-like refraction is immediately visible
-          rimCtl.onPointerMove({ clientX: r.left + r.width * 0.44, clientY: r.top + 4 });
+          rimCtl.onPointerMove({ clientX: r.left + r.width * 0.28, clientY: r.top + 2 });
         }
       } catch (_) {}
     }
@@ -10014,7 +10306,12 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       var anchor = resolveMascotAnchor();
       if (!anchor || !anchor.host) return;
       var targetHost = anchor.host;
-      var nextSig = mCfg.mascot + '|' + mCfg.camp + '|' + (mCfg.miniPileEnabled ? '1' : '0');
+      var chromaOn = Boolean(cfg && cfg.prismaticCoat);
+      var nextSig = mCfg.mascot + '|' + mCfg.camp + '|' + (mCfg.miniPileEnabled ? '1' : '0') + '|ch:' + (chromaOn ? '1' : '0');
+
+      // Sync rainbow chroma coat easter-egg state via in-memory storage before mount
+      if (chromaOn) memoryStorage.setItem('__op_chroma_v1', '1');
+      else memoryStorage.removeItem('__op_chroma_v1');
 
       if (mascotRig && mascotHostEl === targetHost && mascotStageEl && mascotStageEl.isConnected) {
         if (mascotSig !== nextSig) {
@@ -10033,10 +10330,13 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         targetHost.style.overflow = 'visible';
       }
 
+      // CRITICAL: appendChild (EXACT match to Obsidian Prism ui-runtime.js line 605) so mascots' feet
+      // sit crisply IN FRONT of the composer top border — NEVER clipped behind composer background!
       var stage = D.createElement('div');
       stage.className = 'ag-cs-crab ag-cs-dual-stage';
       stage.setAttribute(MASCOT_STAGE_ATTR, '1');
-      targetHost.insertBefore(stage, targetHost.firstChild);
+      stage.setAttribute('data-mascot-stage', 'true');
+      targetHost.appendChild(stage);
 
       mascotHostEl = targetHost;
       mascotStageEl = stage;
@@ -10052,12 +10352,11 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
           reducedMotion: motionTier === 'off',
         });
         bindComposerInput(targetHost);
-        // Trigger a gentle initial rim reflection if rim is active
         if (!userMovedPointer) {
           try {
             mascotRig.setRimLight({
               active: true,
-              localX: Math.round((targetHost.clientWidth || 560) * 0.44),
+              localX: Math.round((targetHost.clientWidth || 620) * 0.28),
               strength: 0.72 * ambientScale,
               toneKey: accentTone === 'follow' ? (paletteKey === 'warm' ? 'warm' : 'default') : accentTone,
               dark: isDark,
@@ -10069,7 +10368,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       }
     }
 
-    // ── 3. Horizon Brand Glow + Character Matrix Ripple Field (ripple-core.js) ──
+    // ── 3. Authentic WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix (ripple-core.js) ──
     function teardownRipple() {
       if (rippleRaf && typeof G.cancelAnimationFrame === 'function') {
         G.cancelAnimationFrame(rippleRaf);
@@ -10108,7 +10407,8 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     }
 
     function syncRipple(enable, opacity) {
-      var rc = G.__agPrismRipple;
+      // CRITICAL FIX: ripple-core.js registers on G.__agCsRippleCore!
+      var rc = G.__agCsRippleCore || G.__agPrismRipple;
       if (!enable || !rc || ambientScale <= 0.01) {
         teardownRipple();
         return;
@@ -10155,7 +10455,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         if (!rippleParentEl || !rippleCanvas || !rippleGlowCanvas) return;
         var w = Math.max(120, rippleParentEl.clientWidth || G.innerWidth || 960);
         var h = Math.max(120, rippleParentEl.clientHeight || G.innerHeight || 680);
-        var dpr = Math.min(G.devicePixelRatio || 1, 1.5);
+        var dpr = Math.min(G.devicePixelRatio || 1, 2);
         if (w === rippleState.width && h === rippleState.height && dpr === rippleState.dpr && rippleField) return;
         rippleState.width = w;
         rippleState.height = h;
@@ -10206,7 +10506,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         rippleRaf = 0;
         if (destroyed || !active || !rippleHostEl || !rippleHostEl.isConnected) return;
         if (D.hidden) return;
-        if (now - lastDrawAt >= 28) {
+        if (now - lastDrawAt >= 26) {
           lastDrawAt = now;
           var dt = rippleState.prevMs ? Math.min(0.05, Math.max(0, (now - rippleState.prevMs) / 1000)) : 0.016;
           rippleState.prevMs = now;
@@ -10219,9 +10519,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
               dark: isDark,
               still: still,
               strength: 1,
-              reach: 0.56,
-              prism: 0.88,
-              speed: 1.0,
+              reach: 0.47,
               ambientIntensity: ambientScale,
               spectrum: tok.spectrum,
             });
@@ -10233,16 +10531,16 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
               dark: isDark,
               fontFamily: 'ui-monospace, Consolas, monospace',
               conv: false,
-              alphaScale: 0.92,
-              nebulaLiftScale: 0.9,
-              auraLiftScale: 0.95,
+              alphaScale: 1,
+              nebulaLiftScale: 1,
+              auraLiftScale: 1,
               prismStrength: ambientScale * (tok.spectrum === 'mono' ? 0.45 : 1),
               ambientIntensity: ambientScale,
               spectrum: tok.spectrum,
               aura: auraOn
                 ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 230, strength: ambientScale, active: true }
                 : { x: 0, y: 0, radius: 230, strength: 0, active: false },
-              auraPhase: now * 0.00055,
+              auraPhase: now * 0.0006,
             }, still);
           }
         }
@@ -10261,14 +10559,14 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         if (rippleState.lx !== null && rippleState.ly !== null && rippleWaves) {
           var dist = Math.hypot(x - rippleState.lx, y - rippleState.ly);
           var spd = dist / Math.max(0.006, (now - rippleState.lastMoveAt) / 1000);
-          if (spd >= 240) {
+          if (spd >= 220) {
             rippleState.carry += dist;
-            if (rippleState.carry >= 44) {
+            if (rippleState.carry >= 42) {
               rippleState.carry = 0;
               rippleWaves.skimmer(
                 Math.floor(x / rc.RIPPLE.cellWidth),
                 Math.floor(y / rc.RIPPLE.cellHeight),
-                Math.min(1, Math.max(0.08, (spd - 240) / 1800))
+                Math.min(1, Math.max(0.08, (spd - 220) / 1800))
               );
             }
           }
@@ -10315,13 +10613,12 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       }
 
       layoutRipple();
-      // Emit a subtle welcome silk wave across the horizon on mount
       if (rippleWaves && motionTier !== 'off') {
         try {
           rippleWaves.disturb(
-            Math.floor((rippleState.width * 0.5) / rc.RIPPLE.cellWidth),
+            Math.floor((rippleState.width * 0.45) / rc.RIPPLE.cellWidth),
             Math.floor((rippleState.height * 0.72) / rc.RIPPLE.cellHeight),
-            { amplitudeScale: 0.65, radiusScale: 0.9 }
+            { amplitudeScale: 0.75, radiusScale: 1.0 }
           );
         } catch (_) {}
       }
@@ -10378,7 +10675,6 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       }
     }
 
-    // ── Main Apply & Destroy Lifecycle ──────────────────────────────────────
     function clearRootAttrs() {
       var html = D.documentElement;
       if (!html) return;
@@ -10390,6 +10686,9 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         'data-ag-cs-motion',
         'data-ag-cs-ambient',
         'data-ag-cs-corners',
+        'data-ag-cs-code-font',
+        'data-ag-cs-ligatures',
+        'data-ag-cs-sidebar-compact',
         'data-ag-cs-has-crab',
       ];
       for (var i = 0; i < keys.length; i += 1) html.removeAttribute(keys[i]);
@@ -10441,17 +10740,19 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       setAttrIfChanged(html, 'data-ag-cs-motion', motionTier);
       setAttrIfChanged(html, 'data-ag-cs-ambient', String(ambientScale));
       setAttrIfChanged(html, 'data-ag-cs-corners', cfg.cornerStyle || 'balanced');
+      setAttrIfChanged(html, 'data-ag-cs-code-font', cfg.codeFont || 'default');
+      setAttrIfChanged(html, 'data-ag-cs-ligatures', cfg.codeLigatures ? '1' : '0');
+      setAttrIfChanged(html, 'data-ag-cs-sidebar-compact', cfg.sidebarCompact ? 'on' : 'off');
 
       ensureOpticalStyle();
 
-      // 1. 300Hz GPU Canvas Prism Rim (enabled when opticalFacet is ON)
+      // 1. 300Hz GPU Canvas Prism Rim
       syncRim(Boolean(eff.opticalFacet));
 
-      // 2. Real Pixel Mascot Stacking Stage on Composer top edge (enabled when pixelCompanion is ON)
+      // 2. Real Pixel Mascot Stage on Composer top edge (appended last so legs are NEVER clipped!)
       syncMascot(Boolean(eff.pixelCompanion), cfg, appId);
 
-      // 3. WebGL2/2D Horizon Brand Glow + Character Matrix Ripple Field
-      // In pure optical mode: full 1.0 majesty. In hybrid with wallpaper: soft 0.55 blend if rippleField ON, else off!
+      // 3. WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix Ripple Field
       var wantRipple = Boolean(eff.rippleField !== undefined ? eff.rippleField : (skinMode === 'optical' && eff.opticalFacet));
       var rippleOpacity = eff.wallpaperLayer ? 0.45 : 1.0;
       syncRipple(wantRipple, rippleOpacity);
@@ -10459,7 +10760,6 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       // 4. 4-Tier Spring Motion Engine + Smooth Caret
       syncMotionAndCaret(Boolean(eff.microMotion));
 
-      // Schedule one deferred re-sync in case host SPA mounts composer asynchronously
       if (domRescanTimer) clearTimeout(domRescanTimer);
       domRescanTimer = setTimeout(function () {
         domRescanTimer = 0;
@@ -10498,6 +10798,8 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         mascotMounted: Boolean(mascotRig),
         mascotSpec: mascotSig,
         rippleMounted: Boolean(rippleField),
+        rippleMode: rippleField ? rippleField.mode : 'none',
+        glowMode: rippleGlow ? rippleGlow.mode : 'none',
         motionMounted: Boolean(motionBinding),
       };
     }

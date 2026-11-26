@@ -19,6 +19,7 @@ const OBSIDIAN_REF_DIR =
 
 const UPSTREAM_FILES = [
   'motion-engine.js',
+  'animated-icons.js',
   'prism-rim-canvas.js',
   'ripple-core.js',
   'dual-mascot-rig.js',

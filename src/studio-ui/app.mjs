@@ -61,11 +61,11 @@
   ];
 
   var COMPANION_OPTIONS = [
-    { id: 'minis', name: '🦀 经典叠叠乐 (Clawd+猫+3小蟹)' },
-    { id: 'quad-minis', name: '🐉 四宠全家桶 (含Deepy蓝鲸)' },
-    { id: 'whale', name: '🐋 Deepy 蓝鲸+小紫猫' },
-    { id: 'dual', name: '🐱 Clawd+小紫猫双宠' },
-    { id: 'neko', name: '🐾 单宠小紫猫' },
+    { id: 'crab', name: '双宠经典 (Clawd + 小紫猫)' },
+    { id: 'quad', name: '四宠同台 (+银白龙 / Deepy)' },
+    { id: 'quad-minis', name: '全员叠叠乐 (+3迷你蟹)' },
+    { id: 'whale', name: 'Deepy 蓝鲸 + 小紫猫' },
+    { id: 'neko', name: '单宠小紫猫' },
   ];
 
   var RIM_TONE_OPTIONS = [

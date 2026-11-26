@@ -78,6 +78,11 @@ test('wallpaper-inject.js + optical-bundle.js parse cleanly, expose 4.1.0, and s
   assert.match(src, /__agDualMascotRig/);
   assert.match(src, /__agPrismRimCanvas/);
   assert.match(src, /__agMotionEngine/);
+  assert.match(src, /__agAnimatedIcons/);
+  assert.match(src, /__agCsRippleCore/);
+  assert.match(src, /__agPrismSmoothCaret/);
+  assert.match(src, /targetHost\.appendChild\(stage\)/, 'mascot stage must be appended last so feet are never clipped behind composer border');
+  assert.equal(DEFAULT_CONFIG.mascotSpec, 'crab', 'default mascot spec must be clean dual Clawd+Neko without unsolicited mini-crabs');
   assert.match(src, /data-prism-skin-mode/);
   assert.match(src, /data-prism-optical-facet/);
   assert.match(src, /data-prism-motion/);

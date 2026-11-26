@@ -2,6 +2,7 @@
 // Shared across src/engine, src/host, src/studio-ui, sidecars/prism_studio, and test/verify-all.
 
 import {
+  CODE_FONTS,
   COMPANION_POSITIONS,
   COMPANION_STYLES,
   DEFAULT_SKIN_MODULES,
@@ -20,6 +21,7 @@ import {
 } from './skin-modes.mjs';
 
 export {
+  CODE_FONTS,
   COMPANION_POSITIONS,
   COMPANION_STYLES,
   DEFAULT_SKIN_MODULES,
@@ -735,10 +737,14 @@ export const DEFAULT_CONFIG = Object.freeze({
   modules: DEFAULT_SKIN_MODULES,
   companionStyle: 'clawd',
   companionPosition: 'bottom-right',
-  mascotSpec: 'minis',
+  mascotSpec: 'crab',
+  prismaticCoat: false,
   rimTone: 'follow',
   motionTier: 'ultra',
   ambientIntensity: 1,
+  codeFont: 'default',
+  codeLigatures: false,
+  sidebarCompact: false,
   startupMode: 'gentle-auto',
   activeWallpaperId: '',
   wallpaperId: '',
@@ -1186,10 +1192,16 @@ export function sanitizeConfig(input = {}, base = DEFAULT_CONFIG) {
     modules,
     companionStyle: oneOf(merged.companionStyle, COMPANION_STYLES, DEFAULT_CONFIG.companionStyle),
     companionPosition: oneOf(merged.companionPosition, COMPANION_POSITIONS, DEFAULT_CONFIG.companionPosition),
-    mascotSpec: oneOf(merged.mascotSpec, MASCOT_PRESETS, DEFAULT_CONFIG.mascotSpec),
+    mascotSpec: (typeof merged.mascotSpec === 'string' && /^r:(?:[ckdw][01](?:,[ckdw][01])*)?(?:\+m)?$/.test(merged.mascotSpec))
+      ? merged.mascotSpec
+      : oneOf(merged.mascotSpec, MASCOT_PRESETS, DEFAULT_CONFIG.mascotSpec),
+    prismaticCoat: bool(merged.prismaticCoat, DEFAULT_CONFIG.prismaticCoat),
     rimTone: oneOf(merged.rimTone, RIM_TONES, DEFAULT_CONFIG.rimTone),
     motionTier: oneOf(merged.motionTier, MOTION_TIERS, DEFAULT_CONFIG.motionTier),
     ambientIntensity: num(merged.ambientIntensity, DEFAULT_CONFIG.ambientIntensity, 0, 1, 2),
+    codeFont: oneOf(merged.codeFont, CODE_FONTS, DEFAULT_CONFIG.codeFont),
+    codeLigatures: bool(merged.codeLigatures, DEFAULT_CONFIG.codeLigatures),
+    sidebarCompact: bool(merged.sidebarCompact, DEFAULT_CONFIG.sidebarCompact),
     startupMode: oneOf(merged.startupMode, STARTUP_MODES, DEFAULT_CONFIG.startupMode),
     activeWallpaperId: activeId,
     wallpaperId: activeId,

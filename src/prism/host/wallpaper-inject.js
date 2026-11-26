@@ -934,10 +934,14 @@
       modules: c.modules && typeof c.modules === 'object' ? c.modules : null,
       companionStyle: ['clawd', 'neko', 'crabs', 'orb'].indexOf(String(c.companionStyle || '')) >= 0 ? String(c.companionStyle) : 'clawd',
       companionPosition: ['bottom-right', 'bottom-left', 'top-right'].indexOf(String(c.companionPosition || '')) >= 0 ? String(c.companionPosition) : 'bottom-right',
-      mascotSpec: String(c.mascotSpec || 'minis'),
+      mascotSpec: String(c.mascotSpec || 'crab'),
+      prismaticCoat: bool(c.prismaticCoat, false),
       rimTone: ['follow', 'cobalt', 'iris', 'amber', 'mono'].indexOf(String(c.rimTone || '')) >= 0 ? String(c.rimTone) : 'follow',
       motionTier: ['off', 'subtle', 'standard', 'ultra'].indexOf(String(c.motionTier || '')) >= 0 ? String(c.motionTier) : 'ultra',
       ambientIntensity: clamp(num(c.ambientIntensity, 1), 0, 1),
+      codeFont: String(c.codeFont || 'default'),
+      codeLigatures: bool(c.codeLigatures, false),
+      sidebarCompact: bool(c.sidebarCompact, false),
     };
   }
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Flagship Interactive Live Preview Server for DSH NEXT (2.0.24-next) with DreamSkin Prism v4.1.0.
-// Runs the REAL Obsidian Prism cross-platform optical & pixel-mascot suite (motion-engine,
-// prism-rim-canvas 300Hz GPU rim, ripple-core WebGL2/2D horizon glow + ASCII matrix,
-// dual-mascot-rig Clawd + Neko + GPT Dragon + Deepy Whale + 3 mini crabs, smooth-caret)
-// together with the REAL DreamSkin wallpaper-inject.js microkernel & DSH NEXT native adapter.
+// Authentic Obsidian Prism x DreamSkin Prism Flagship Live Preview for DSH NEXT (2.0.24-next).
+// Directly runs the REAL Obsidian Prism frontend modules (motion-engine, animated-icons,
+// prism-rim-canvas 300Hz GPU rim, ripple-core WebGL2 horizon glow + ASCII character matrix,
+// dual-mascot-rig with casting stage & prismatic coat, smooth-caret) alongside the REAL
+// DreamSkin wallpaper-inject.js microkernel, DSH NEXT adapter, and local wallpapers.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
@@ -21,9 +21,7 @@ import {
 import { BUILTIN_DYNAMIC_THEMES } from '../src/prism/dynamic-themes/index.mjs';
 import { dshPluginChannel } from '../src/channels/dsh-plugin.mjs';
 import {
-  COLOR_SCHEMES,
   DEFAULT_V4_STORE,
-  EXCLUDED_HOST_FEATURES,
   resolveAppEffectiveConfig,
   resolveSkinComposition,
   sanitizeConfig,
@@ -48,31 +46,7 @@ const MIME_MAP = {
 
 function scanLocalWallpapers() {
   const list = [];
-  if (existsSync(UPLOADS_DIR)) {
-    try {
-      const files = readdirSync(UPLOADS_DIR).slice(0, 24);
-      for (const f of files) {
-        const ext = extname(f).toLowerCase();
-        if (!MIME_MAP[ext] || ext === '.html') continue;
-        const full = join(UPLOADS_DIR, f);
-        try {
-          if (!statSync(full).isFile()) continue;
-        } catch {
-          continue;
-        }
-        const isVid = ext === '.mp4' || ext === '.webm';
-        list.push({
-          id: `upload:${f}`,
-          title: f.replace(/\.[^.]+$/, ''),
-          kind: isVid ? 'video' : 'image',
-          mediaUrl: `/uploads/${encodeURIComponent(f)}`,
-          thumbUrl: isVid ? '' : `/uploads/${encodeURIComponent(f)}`,
-          badge: isVid ? '本地视频' : '本地壁纸',
-        });
-      }
-    } catch {}
-  }
-  for (const dyn of BUILTIN_DYNAMIC_THEMES.slice(0, 4)) {
+  for (const dyn of BUILTIN_DYNAMIC_THEMES.slice(0, 2)) {
     list.push({
       id: `dyn:${dyn.id}`,
       title: dyn.title,
@@ -80,7 +54,76 @@ function scanLocalWallpapers() {
       webUrl: `/dyn/${encodeURIComponent(dyn.id)}`,
       mediaUrl: `/dyn/${encodeURIComponent(dyn.id)}`,
       thumbUrl: dyn.thumbUrl,
-      badge: '动态场景',
+      badge: '动态',
+    });
+  }
+  if (existsSync(UPLOADS_DIR)) {
+    try {
+      const entries = readdirSync(UPLOADS_DIR).slice(0, 32);
+      for (const f of entries) {
+        const full = join(UPLOADS_DIR, f);
+        let st = null;
+        try { st = statSync(full); } catch { continue; }
+        if (st.isFile()) {
+          const ext = extname(f).toLowerCase();
+          if (!MIME_MAP[ext] || ext === '.html') continue;
+          const isVid = ext === '.mp4' || ext === '.webm';
+          list.push({
+            id: `upload:${f}`,
+            title: f.replace(/\.[^.]+$/, ''),
+            kind: isVid ? 'video' : 'image',
+            mediaUrl: `/uploads/${encodeURIComponent(f)}`,
+            thumbUrl: isVid ? '' : `/uploads/${encodeURIComponent(f)}`,
+            badge: isVid ? '视频' : '图片',
+          });
+        } else if (st.isDirectory()) {
+          let title = f;
+          let mediaFile = '';
+          let previewFile = '';
+          const metaPath = join(full, 'project.json');
+          if (existsSync(metaPath)) {
+            try {
+              const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
+              if (meta.title) title = String(meta.title);
+              if (meta.file) mediaFile = String(meta.file);
+              if (meta.preview) previewFile = String(meta.preview);
+            } catch {}
+          }
+          if (!mediaFile) {
+            try {
+              const subFiles = readdirSync(full);
+              mediaFile = subFiles.find((sf) => {
+                const ext = extname(sf).toLowerCase();
+                return Boolean(MIME_MAP[ext] && ext !== '.html');
+              }) || '';
+            } catch {}
+          }
+          if (!mediaFile) continue;
+          const ext = extname(mediaFile).toLowerCase();
+          if (!MIME_MAP[ext] || ext === '.html') continue;
+          const isVid = ext === '.mp4' || ext === '.webm';
+          const thumb = previewFile || (isVid ? '' : mediaFile);
+          list.push({
+            id: `upload:${f}/${mediaFile}`,
+            title,
+            kind: isVid ? 'video' : 'image',
+            mediaUrl: `/uploads/${encodeURIComponent(f)}/${encodeURIComponent(mediaFile)}`,
+            thumbUrl: thumb ? `/uploads/${encodeURIComponent(f)}/${encodeURIComponent(thumb)}` : '',
+            badge: isVid ? '视频' : '本机',
+          });
+        }
+      }
+    } catch {}
+  }
+  for (const dyn of BUILTIN_DYNAMIC_THEMES.slice(2, 4)) {
+    list.push({
+      id: `dyn:${dyn.id}`,
+      title: dyn.title,
+      kind: 'web',
+      webUrl: `/dyn/${encodeURIComponent(dyn.id)}`,
+      mediaUrl: `/dyn/${encodeURIComponent(dyn.id)}`,
+      thumbUrl: dyn.thumbUrl,
+      badge: '动态',
     });
   }
   return list;
@@ -139,15 +182,13 @@ function readJsonBody(req) {
 
 function renderPreviewHtml() {
   const palettesMeta = [
-    { id: 'obsidian-dark', label: '深空黑曜', sub: 'Deep Obsidian', scheme: 'prism-default', theme: 'dark', bg: '#0E0E11', accent: '#669DF6' },
-    { id: 'warm-dark', label: '暖炭玄岩', sub: 'Warm Carbon', scheme: 'warm-carbon', theme: 'dark', bg: '#141413', accent: '#D97757' },
-    { id: 'crystal-light', label: '白昼冷晶', sub: 'Daylight Crystal', scheme: 'prism-default', theme: 'light', bg: '#F4F7FB', accent: '#2563EB' },
-    { id: 'paper-light', label: '暖白画册', sub: 'Warm Paper', scheme: 'warm-carbon', theme: 'light', bg: '#F6F4EE', accent: '#C25934' },
-    { id: 'catppuccin-dark', label: '猫布奇诺', sub: 'Mocha', scheme: 'catppuccin', theme: 'dark', bg: '#1E1E2E', accent: '#CBA6F7' },
-    { id: 'nord-dark', label: '极地冰川', sub: 'Nord', scheme: 'nord', theme: 'dark', bg: '#2E3440', accent: '#88C0D0' },
+    { id: 'obsidian-dark', label: '深空黑曜', sub: 'Obsidian', scheme: 'prism-default', theme: 'dark', bg: '#0E0E11', sb: '#09090B', accent: '#669DF6' },
+    { id: 'warm-dark', label: '暖炭玄岩', sub: 'Warm Carbon', scheme: 'warm-carbon', theme: 'dark', bg: '#141413', sb: '#10100F', accent: '#D97757' },
+    { id: 'crystal-light', label: '白昼冷晶', sub: 'Crystal', scheme: 'prism-default', theme: 'light', bg: '#F4F7FB', sb: '#E8EEF6', accent: '#2563EB' },
+    { id: 'paper-light', label: '暖白画册', sub: 'Alabaster', scheme: 'warm-carbon', theme: 'light', bg: '#F6F4EE', sb: '#EBE6DC', accent: '#C25934' },
+    { id: 'catppuccin-dark', label: '猫布奇诺', sub: 'Mocha', scheme: 'catppuccin', theme: 'dark', bg: '#1E1E2E', sb: '#181825', accent: '#CBA6F7' },
+    { id: 'nord-dark', label: '极地冰川', sub: 'Nord', scheme: 'nord', theme: 'dark', bg: '#2E3440', sb: '#242933', accent: '#88C0D0' },
   ];
-
-  const excludedMeta = EXCLUDED_HOST_FEATURES;
 
   return `<!DOCTYPE html>
 <html lang="zh-CN" class="dark" data-theme="dark">
@@ -164,112 +205,133 @@ function renderPreviewHtml() {
     background: #0b0b0e; color: #f2f2f5;
   }
 
-  /* ── Full-Viewport Authentic DSH NEXT 2.0.24-next Workspace ── */
+  /* ── Authentic Obsidian Prism Settings Tokens (ported 1:1 from style.css) ── */
+  :root {
+    --op-k0: #131418; --op-k1: #090A0D; --op-k2: #22232A; --op-kb: rgba(255,255,255,.065);
+    --op-ks2: inset 0 1px 0 rgba(255,255,255,.088), 0 1px 4px rgba(0,0,0,.45);
+    --op-kw: inset 0 1px 2px rgba(0,0,0,.46);
+    --op-g0: #F2F3F7; --op-g1: #0E0F14; --op-g2: rgba(255,255,255,.68);
+    --op-g3: inset 0 1px 0 #FFF, 0 2px 8px rgba(0,0,0,.42), 0 0 0 1px rgba(255,255,255,.12);
+    --op-menu-bg: rgba(13, 14, 18, 0.94);
+    --op-menu-sheen: linear-gradient(rgba(182,206,255,.046) 0%, rgba(255,255,255,.012) 22%, transparent 52%);
+    --op-menu-bd: rgba(220,230,255,.105);
+  }
+  html[data-prism-theme="light"] {
+    --op-k0: #FFFFFF; --op-k1: rgba(15,23,42,.05); --op-k2: #FFFFFF; --op-kb: rgba(15,23,42,.085);
+    --op-ks2: 0 1px 3px rgba(15,23,42,.10), 0 0 0 1px rgba(15,23,42,.05);
+    --op-kw: inset 0 1px 2px rgba(15,23,42,.06);
+    --op-g0: #0F172A; --op-g1: #F8FAFC; --op-g2: rgba(255,255,255,.18);
+    --op-g3: inset 0 1px 0 rgba(255,255,255,.18), 0 2px 8px rgba(15,23,42,.22), 0 0 0 1px rgba(15,23,42,.12);
+    --op-menu-bg: rgba(252, 253, 254, 0.96);
+    --op-menu-sheen: linear-gradient(rgba(255,255,255,.92) 0%, rgba(255,255,255,.32) 32%, transparent 60%);
+    --op-menu-bd: rgba(15, 23, 42, 0.11);
+  }
+
+  /* ── Full-Viewport DSH NEXT 2.0.24-next Layout ── */
   #root {
     width: 100vw; height: 100vh;
-    display: grid; grid-template-columns: 260px minmax(0, 1fr);
+    display: grid; grid-template-columns: 256px minmax(0, 1fr);
     padding: 0; gap: 0;
     transition: padding 220ms cubic-bezier(.16,1,.3,1), gap 220ms cubic-bezier(.16,1,.3,1);
   }
   html[data-prism-skin-mode="wallpaper"][data-prism-layout="islands"] #root,
   html[data-prism-skin-mode="hybrid"][data-prism-layout="islands"][data-agy-prism-wallpaper="ready"] #root {
-    padding: 10px; gap: 10px;
+    padding: 8px; gap: 8px;
   }
 
-  /* ── Sidebar (Obsidian Prism Smoked Sidebar + DSH --dsw-alias-* tokens) ── */
+  /* ── Left Sidebar (Obsidian Prism Smoked Sidebar) ── */
   [data-slot="sidebar"] {
-    display: flex; flex-direction: column; gap: 8px;
-    padding: 14px 10px 12px;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 12px 9px 10px;
     background: var(--dsw-alias-bg-sidebar, #09090b);
-    border-right: 1px solid var(--dsw-alias-border-l1, rgba(218,228,255,0.06));
+    border-right: 1px solid var(--dsw-alias-border-l1, rgba(218,228,255,0.055));
     color: var(--dsw-alias-label-primary, #f2f2f5);
-    overflow: hidden;
-    user-select: none;
+    overflow: hidden; user-select: none;
   }
   .sb-top {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 2px 6px 10px;
+    height: 32px; padding: 0 6px;
   }
   .sb-brand {
-    display: flex; align-items: center; gap: 8px;
-    font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em;
-  }
-  .sb-mark {
-    width: 22px; height: 22px; border-radius: 7px;
-    display: inline-flex; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, rgba(102,157,246,0.22), rgba(155,114,203,0.18));
-    border: 1px solid rgba(102,157,246,0.34);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 600; letter-spacing: -0.01em;
   }
   .sb-ver {
-    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
-    font-size: 10px; font-weight: 500; opacity: 0.62;
-    padding: 2px 6px; border-radius: 999px;
-    border: 1px solid var(--dsw-alias-border-l1, rgba(255,255,255,0.08));
+    font-family: var(--ag-cs-mono-stack, ui-monospace, Consolas, monospace);
+    font-size: 10px; opacity: 0.56; padding: 1.5px 6px; border-radius: 999px;
+    border: 1px solid var(--op-kb);
   }
-  .sb-new-btn {
-    width: 100%; height: 34px; padding: 0 10px;
-    border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1, rgba(255,255,255,0.07));
-    background: rgba(128,136,156,0.06);
-    color: var(--dsw-alias-label-primary, #f2f2f5);
-    font-size: 12.5px; font-weight: 500;
-    display: flex; align-items: center; justify-content: space-between;
-    cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease;
+  .sb-nav-btn {
+    width: 100%; height: 31px; padding: 0 9px;
+    border-radius: var(--ag-cs-r-md, 6px); border: 0;
+    background: transparent; color: var(--dsw-alias-label-primary, #c4c4ce);
+    font-size: 13px; font-weight: 450;
+    display: flex; align-items: center; gap: 8px; cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
   }
-  .sb-new-btn:hover { background: rgba(128,136,156,0.12); border-color: rgba(102,157,246,0.28); }
-  .sb-kbd { font-size: 10.5px; opacity: 0.5; font-family: "JetBrains Mono", Consolas, monospace; }
+  .sb-nav-btn:hover { background: rgba(128,136,156,0.08); color: var(--dsw-alias-label-primary, #f2f2f5); }
+  .sb-nav-btn.is-active { background: rgba(128,136,156,0.10); color: var(--dsw-alias-label-primary, #f2f2f5); font-weight: 500; }
+  .sb-nav-icon { width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; opacity: 0.82; flex-shrink: 0; }
+  .sb-kbd { margin-left: auto; font-size: 10.5px; opacity: 0.44; font-family: var(--ag-cs-mono-stack, monospace); }
+
   .sb-sec-lbl {
-    font-size: 11px; font-weight: 600; letter-spacing: 0.03em;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
     color: var(--dsw-alias-label-secondary, #8a8a98);
-    padding: 8px 8px 2px; opacity: 0.8;
+    padding: 10px 8px 3px; opacity: 0.76;
   }
   .dsh-session-list {
-    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 2px;
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 1px;
   }
   [data-row-key^="session:"] {
-    position: relative; padding: 8px 10px 8px 13px; border-radius: 8px; cursor: pointer;
+    position: relative; padding: 7px 10px 7px 12px; border-radius: var(--ag-cs-r-md, 6px); cursor: pointer;
     display: flex; flex-direction: column; gap: 2px;
     color: var(--dsw-alias-label-secondary, #8a8a98);
     transition: background-color 140ms ease, color 140ms ease;
   }
-  [data-row-key^="session:"]:hover {
-    background: rgba(128,136,156,0.08);
-    color: var(--dsw-alias-label-primary, #f2f2f5);
-  }
+  [data-row-key^="session:"]:hover { background: rgba(128,136,156,0.065); color: var(--dsw-alias-label-primary, #f2f2f5); }
   [data-row-key^="session:"][aria-selected="true"] {
-    background: rgba(128,136,156,0.11);
+    background: rgba(255,255,255,0.072);
     color: var(--dsw-alias-label-primary, #f2f2f5);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.09);
   }
   html[data-prism-theme="light"] [data-row-key^="session:"][aria-selected="true"] {
-    background: #ffffff;
-    box-shadow: 0 1px 3px rgba(15,23,42,0.06), 0 0 0 1px rgba(15,23,42,0.06);
+    background: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(15,23,42,.06), 0 0 0 1px rgba(15,23,42,.065);
   }
   .dsh-sess-title { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dsh-sess-sub { font-size: 11px; opacity: 0.66; }
+  .dsh-sess-sub { font-size: 11px; opacity: 0.62; }
 
-  /* Coexistence Showcase: Native dsh-quota-panel widget driven purely by --dsw-alias-* */
+  /* Native dsh-quota-panel coexistence card */
   .dsh-quota-card {
-    position: relative; margin-top: auto; padding: 11px 12px; border-radius: 11px;
+    position: relative; margin-top: auto; padding: 10px 11px; border-radius: 10px;
     background: var(--dsw-alias-bg-layer-2, rgba(20,20,24,0.86));
-    border: 1px solid var(--dsw-alias-border-l1, rgba(218,228,255,0.07));
+    border: 1px solid var(--op-kb);
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
     display: flex; flex-direction: column; gap: 6px;
   }
-  .dsh-quota-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 600; }
+  .dsh-quota-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 500; }
   .dsh-quota-tag {
-    font-size: 10px; font-weight: 500; padding: 1px 6px; border-radius: 999px;
+    font-size: 10px; padding: 1px 6px; border-radius: 999px;
     color: var(--dsw-alias-brand-primary, #669df6);
     background: rgba(var(--prism-accent-rgb, 102,157,246), 0.12);
   }
-  .dsh-quota-bar { height: 4px; border-radius: 999px; background: rgba(128,136,156,0.16); overflow: hidden; }
+  .dsh-quota-bar { height: 3.5px; border-radius: 999px; background: rgba(128,136,156,0.16); overflow: hidden; }
   .dsh-quota-fill {
     width: 68%; height: 100%; border-radius: 999px;
     background: linear-gradient(90deg, var(--dsw-alias-brand-primary, #669df6), #9b72cb);
   }
   .dsh-quota-meta { font-size: 10.5px; color: var(--dsw-alias-label-secondary, #8a8a98); display: flex; justify-content: space-between; }
 
-  /* ── Main Conversation Stage (Hosts WebGL2 Horizon Glow + ASCII Matrix Ripple Field!) ── */
+  .sb-foot-btn {
+    margin-top: 2px; height: 32px; padding: 0 9px; border-radius: var(--ag-cs-r-md, 6px); border: 0;
+    background: transparent; color: var(--dsw-alias-label-secondary, #8a8a98);
+    font-size: 12.5px; font-weight: 500;
+    display: flex; align-items: center; gap: 8px; cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .sb-foot-btn:hover { background: rgba(128,136,156,0.08); color: var(--dsw-alias-label-primary, #f2f2f5); }
+
+  /* ── Main Stage (Hosts FULL WebGL2 Horizon Glow + Interactive ASCII Character Matrix!) ── */
   [data-slot="main"] {
     position: relative; isolation: isolate;
     display: flex; flex-direction: column; min-width: 0; min-height: 0;
@@ -278,322 +340,416 @@ function renderPreviewHtml() {
   }
   html[data-prism-skin-mode="wallpaper"][data-prism-layout="islands"] [data-slot="main"],
   html[data-prism-skin-mode="hybrid"][data-prism-layout="islands"][data-agy-prism-wallpaper="ready"] [data-slot="main"] {
-    border-radius: 14px;
-    border: 1px solid var(--dsw-alias-border-l1, rgba(255,255,255,0.1));
+    border-radius: 12px;
+    border: 1px solid var(--op-kb);
   }
 
   [data-slot="conversation.header"] {
     position: relative; z-index: 8;
-    height: 48px; padding: 0 18px;
+    height: 44px; padding: 0 16px;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(218,228,255,0.055));
+    border-bottom: 1px solid var(--op-kb);
     flex-shrink: 0;
   }
-  .hdr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .hdr-title { font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hdr-model-pill {
-    font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 999px;
-    color: var(--dsw-alias-label-secondary, #a1a1aa);
-    background: rgba(128,136,156,0.09);
-    border: 1px solid var(--dsw-alias-border-l1, rgba(255,255,255,0.07));
-    display: inline-flex; align-items: center; gap: 5px;
-  }
-  .hdr-dot { width: 6px; height: 6px; border-radius: 999px; background: #34d399; box-shadow: 0 0 8px rgba(52,211,153,0.7); }
+  .hdr-left { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+  .hdr-crumb-dim { color: var(--dsw-alias-label-secondary, #8a8a98); }
+  .hdr-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hdr-right { display: inline-flex; align-items: center; gap: 6px; }
 
-  /* ── Sleek Top-Right Floating Pill (Replaces the ugly 122px top bar!) ── */
+  .hdr-seg-view {
+    display: inline-flex; align-items: center; padding: 2px; gap: 2px; border-radius: 8px;
+    background: var(--op-k1); border: 1px solid var(--op-kb); box-shadow: var(--op-kw);
+  }
+  .hdr-seg-btn {
+    height: 24px; padding: 0 9px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--dsw-alias-label-secondary, #8a8a98);
+    font-size: 11.5px; font-weight: 500; cursor: pointer;
+    transition: background-color 130ms ease, color 130ms ease;
+  }
+  .hdr-seg-btn[aria-selected="true"] {
+    background: var(--op-k2); color: var(--dsw-alias-label-primary, #f2f2f5); box-shadow: var(--op-ks2); font-weight: 600;
+  }
+
   #ds-studio-trigger {
-    position: relative; z-index: 30;
-    display: inline-flex; align-items: center; gap: 7px;
-    height: 30px; padding: 0 12px; border-radius: 999px;
-    border: 1px solid rgba(var(--prism-accent-rgb, 102,157,246), 0.30);
-    background: rgba(20, 22, 30, 0.72);
-    backdrop-filter: blur(14px) saturate(145%);
+    height: 28px; padding: 0 11px; border-radius: 999px;
+    border: 1px solid var(--op-kb);
+    background: var(--op-k0);
     color: var(--dsw-alias-label-primary, #f2f2f5);
     font-size: 12px; font-weight: 500; cursor: pointer;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 4px 16px -4px rgba(0,0,0,0.42);
-    transition: all 150ms cubic-bezier(.16,1,.3,1);
+    display: inline-flex; align-items: center; gap: 6px;
+    box-shadow: var(--op-ks2);
+    transition: border-color 140ms ease, background-color 140ms ease;
   }
-  html[data-prism-theme="light"] #ds-studio-trigger {
-    background: rgba(255,255,255,0.88);
-    border-color: rgba(37,99,235,0.22);
-    box-shadow: 0 2px 10px rgba(15,23,42,0.08), inset 0 1px 0 #fff;
-  }
-  #ds-studio-trigger:hover {
-    border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.56);
-    transform: translateY(-0.5px);
-  }
-  .trig-badge {
-    width: 7px; height: 7px; border-radius: 999px;
+  #ds-studio-trigger:hover { border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.45); }
+  .trig-dot {
+    width: 6.5px; height: 6.5px; border-radius: 999px;
     background: var(--dsw-alias-brand-primary, #669df6);
-    box-shadow: 0 0 8px var(--dsw-alias-brand-primary, #669df6);
+    box-shadow: 0 0 7px var(--dsw-alias-brand-primary, #669df6);
   }
 
-  /* ── Conversation Flow (Spacious, Editorial Obsidian Prism Typography) ── */
+  /* ── Dual Content View: Studio Home (like palettes.webp / hero-dark.webp) & Conversation ── */
   [data-slot="conversation.view"] {
     position: relative; z-index: 2;
     flex: 1; min-height: 0; display: flex; flex-direction: column;
   }
   [data-conversation-scroll] {
     flex: 1; overflow-y: auto;
-    padding: 26px 24px 18px;
+    padding: 24px 24px 12px;
     display: flex; flex-direction: column;
   }
+  /* Home view centers greeting & leaves vast open stage for WebGL2 Horizon + ASCII Matrix! */
+  #view-home {
+    flex: 1; display: none; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; gap: 14px; padding-bottom: 10px;
+  }
+  body[data-view="home"] #view-home { display: flex; }
+  body[data-view="home"] #view-conv { display: none; }
+  .home-hello {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--dsw-alias-label-secondary, #8a8a98);
+  }
+  .home-h1 {
+    margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.025em;
+    color: var(--dsw-alias-label-primary, #f2f2f5);
+  }
+  .home-sub {
+    margin: 0; font-size: 13px; color: var(--dsw-alias-label-secondary, #8a8a98); max-width: 480px; line-height: 1.6;
+  }
+  .home-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 6px; }
+  .home-chip {
+    height: 29px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--op-kb); background: rgba(128,136,156,0.06);
+    color: var(--dsw-alias-label-secondary, #c4c4ce); font-size: 12px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+  .home-chip:hover { background: rgba(128,136,156,0.12); color: var(--dsw-alias-label-primary, #fff); border-color: rgba(var(--prism-accent-rgb, 102,157,246), 0.35); }
+
+  /* Conversation Flow (Authentic Smoked Obsidian Editorial Layout) */
   [data-slot="conversation.chat.flow"] {
-    width: 100%; max-width: 760px; margin: 0 auto;
-    display: flex; flex-direction: column; gap: 20px;
+    width: 100%; max-width: 740px; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 18px;
   }
   [data-chat-flow-kind="user"] { display: flex; justify-content: flex-end; }
   [data-chat-flow-kind="user"] > div {
-    max-width: 78%; padding: 11px 16px; border-radius: 16px;
+    max-width: 78%; padding: 10px 15px; border-radius: 16px;
     font-size: 13.5px; line-height: 1.65;
-    background: var(--dsw-alias-bg-layer-2, #15161c);
-    border: 1px solid var(--dsw-alias-border-l1, rgba(218,228,255,0.07));
+    background-color: var(--op-k0);
+    background-image: linear-gradient(rgba(255,255,255,.022) 0%, transparent 55%);
+    border: 1px solid var(--op-kb);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.058), 0 6px 20px -10px rgba(0,0,0,.44);
   }
   [data-chat-group-part="response"] {
     display: flex; flex-direction: column; gap: 12px;
     font-size: 14px; line-height: 1.72;
     color: var(--dsw-alias-label-primary, #f2f2f5);
   }
-  .thought-pill {
+  .thought-trigger {
     display: inline-flex; align-items: center; gap: 7px; width: fit-content;
-    font-size: 12px; color: var(--dsw-alias-label-secondary, #8a8a98);
-    padding: 3px 2px;
+    font-size: 12.5px; color: var(--dsw-alias-label-secondary, #8a8a98);
+    padding: 2px 6px; border-radius: 5px;
   }
-  .thought-spark {
-    width: 12px; height: 12px; border-radius: 999px;
-    background: conic-gradient(#4285f4, #9b72cb, #ea4335, #fbbc04, #4285f4);
-    opacity: 0.85;
-  }
-  .resp-lead { margin: 0; font-size: 14px; line-height: 1.72; }
-  .resp-grid {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
-  }
-  .resp-stat {
-    padding: 10px 12px; border-radius: 11px;
-    background: rgba(128,136,156,0.055);
-    border: 1px solid var(--dsw-alias-border-l1, rgba(218,228,255,0.065));
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.045);
-  }
-  html[data-prism-theme="light"] .resp-stat {
-    background: rgba(255,255,255,0.72);
-    border-color: rgba(15,23,42,0.08);
-  }
-  .resp-stat-k { font-size: 11px; color: var(--dsw-alias-label-secondary, #8a8a98); margin-bottom: 3px; }
-  .resp-stat-v { font-size: 13px; font-weight: 600; }
-
+  .resp-p { margin: 0; font-size: 14px; line-height: 1.72; }
   .md-code-block {
-    border-radius: 12px; overflow: hidden;
-    border: 1px solid var(--dsw-alias-border-l1, rgba(218,228,255,0.07));
-    background: rgba(10, 11, 15, 0.82);
+    border-radius: 11px; overflow: hidden;
+    border: 1px solid var(--op-kb);
+    background: rgba(11, 12, 16, 0.84);
   }
   html[data-prism-theme="light"] .md-code-block {
-    background: rgba(255, 255, 255, 0.86);
+    background: rgba(255, 255, 255, 0.88);
     border-color: rgba(15, 23, 42, 0.10);
   }
   .code-hdr {
     display: flex; justify-content: space-between; align-items: center;
-    padding: 7px 13px; font-size: 11px;
+    padding: 7px 12px; font-size: 11.5px;
     color: var(--dsw-alias-label-secondary, #8a8a98);
-    border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(218,228,255,0.06));
-    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    border-bottom: 1px solid var(--op-kb);
+    font-family: var(--ag-cs-mono-stack, monospace);
   }
+  .code-copy-btn {
+    height: 24px; padding: 0 8px; border-radius: 6px;
+    border: 1px solid transparent; background: transparent;
+    color: inherit; font-size: 11.5px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .code-copy-btn:hover { background: rgba(128,136,156,0.12); color: var(--dsw-alias-label-primary, #fff); }
   .md-code-block pre {
     margin: 0; padding: 12px 14px; overflow-x: auto;
-    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
     font-size: 12.2px; line-height: 1.62;
   }
-  .tok-k { color: #9b72cb; }
-  .tok-s { color: #50a37b; }
-  .tok-p { color: #669df6; }
-  .tok-c { opacity: 0.56; font-style: italic; }
-  html[data-prism-theme="light"] .tok-k { color: #7c3aed; }
-  html[data-prism-theme="light"] .tok-s { color: #059669; }
-  html[data-prism-theme="light"] .tok-p { color: #2563eb; }
+  .tok-k { color: #9b72cb; } .tok-s { color: #50a37b; } .tok-p { color: #669df6; } .tok-c { opacity: 0.56; font-style: italic; }
+  html[data-prism-theme="light"] .tok-k { color: #7c3aed; } html[data-prism-theme="light"] .tok-s { color: #059669; } html[data-prism-theme="light"] .tok-p { color: #2563eb; }
 
-  /* ── Composer Dock (Leaves 76px headroom above card for REAL Clawd/Neko/3-Crabs Stacking!) ── */
+  /* ── Composer Dock (Authentic Obsidian Prism surface-composer-card + circular ↑ send button) ── */
   [data-slot="conversation.composer"] {
     position: relative; z-index: 6;
-    width: 100%; max-width: 788px; margin: 0 auto;
-    padding: 66px 24px 20px;
+    width: 100%; max-width: 768px; margin: 0 auto;
+    padding: 58px 24px 20px;
     flex-shrink: 0;
   }
   [data-composer-card] {
     position: relative; overflow: visible !important;
-    padding: 13px 15px 11px;
-    border-radius: 16px;
-    background: var(--dsw-alias-bg-layer-2, rgba(20, 21, 26, 0.96));
-    border: 1px solid var(--dsw-alias-border-l1, rgba(218,228,255,0.08));
-    display: flex; flex-direction: column; gap: 10px;
+    padding: 12px 12px 9px;
+    border-radius: var(--ag-cs-r-lg, 12px);
+    background-color: var(--dsw-alias-bg-layer-2, rgba(20, 21, 26, 0.96));
+    background-image: var(--ag-cs-composer-sheen, none);
+    border: 1px solid var(--op-kb);
+    display: flex; flex-direction: column; gap: 8px;
   }
   [data-composer-input] {
-    width: 100%; min-height: 44px; max-height: 120px; resize: none;
-    background: transparent; border: none; outline: none;
+    width: 100%; min-height: 42px; max-height: 120px; resize: none;
+    background: transparent; border: none; outline: none; padding: 2px 4px;
     color: var(--dsw-alias-label-primary, #f2f2f5);
     font-family: inherit; font-size: 14px; line-height: 1.55;
   }
-  [data-composer-input]::placeholder { color: var(--dsw-alias-label-secondary, #71717a); opacity: 0.78; }
-  .comp-foot {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  [data-composer-input]::placeholder { color: var(--dsw-alias-label-secondary, #626270); opacity: 0.85; }
+  .comp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .comp-tools { display: flex; align-items: center; gap: 6px; }
+  .comp-icon-btn {
+    width: 28px; height: 28px; border-radius: 999px;
+    border: 1px solid var(--op-kb); background: rgba(128,136,156,0.08);
+    color: var(--dsw-alias-label-secondary, #c4c4ce);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: background-color 130ms ease, color 130ms ease;
   }
-  .comp-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .comp-icon-btn:hover { background: rgba(128,136,156,0.16); color: var(--dsw-alias-label-primary, #fff); }
   .comp-pill {
-    height: 26px; padding: 0 9px; border-radius: 7px;
-    border: 1px solid var(--dsw-alias-border-l1, rgba(255,255,255,0.07));
-    background: rgba(128,136,156,0.07);
-    color: var(--dsw-alias-label-secondary, #a1a1aa);
-    font-size: 11.5px; font-weight: 500;
-    display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
-    transition: background-color 120ms ease, color 120ms ease;
+    height: 28px; padding: 0 10px; border-radius: 999px;
+    border: 1px solid var(--op-kb); background: rgba(128,136,156,0.08);
+    color: var(--dsw-alias-label-secondary, #c4c4ce);
+    font-size: 12px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    transition: background-color 130ms ease, color 130ms ease;
   }
-  .comp-pill:hover { background: rgba(128,136,156,0.14); color: var(--dsw-alias-label-primary, #fff); }
+  .comp-pill:hover { background: rgba(128,136,156,0.16); color: var(--dsw-alias-label-primary, #fff); }
+  .comp-right { display: inline-flex; align-items: center; gap: 10px; }
+  .comp-meta { font-family: var(--ag-cs-mono-stack, monospace); font-size: 11px; color: var(--dsw-alias-label-secondary, #8a8a98); }
+  /* Authentic Obsidian Prism specular circular ↑ send button */
   .comp-send {
-    height: 30px; padding: 0 14px; border-radius: 999px; border: none;
-    background: var(--dsw-alias-brand-primary, #669df6);
-    color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
-    box-shadow: 0 2px 10px rgba(var(--prism-accent-rgb, 102,157,246), 0.34);
-    transition: transform 140ms cubic-bezier(.34,1.4,.64,1), opacity 140ms ease;
+    width: 30px; height: 30px; border-radius: 999px; border: 0; padding: 0;
+    background-color: var(--op-g0);
+    background-image: linear-gradient(var(--op-g2) 0%, rgba(255,255,255,0) 58%);
+    box-shadow: var(--op-g3);
+    color: var(--op-g1);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+    transition: transform 140ms cubic-bezier(.34,1.4,.64,1);
   }
-  .comp-send:hover { opacity: 0.94; }
+  .comp-send:hover { transform: translateY(-1px); }
+  .comp-send:active { transform: scale(0.92); }
 
-  /* ── Obsidian-Prism-Grade Floating Settings Popover Drawer (Hidden by default until clicked) ── */
+  /* ── Authentic Obsidian Prism Control Center Drawer (1:1 ported from style.css lines 588-662) ── */
   #ds-drawer {
-    position: fixed; top: 54px; right: 16px; z-index: 2147483645;
-    width: 392px; max-width: calc(100vw - 28px); max-height: calc(100vh - 72px);
+    position: fixed; top: 52px; right: 16px; z-index: 2147483645;
+    width: 468px; max-width: calc(100vw - 24px); max-height: calc(100vh - 68px);
     overflow-y: auto;
-    padding: 14px; border-radius: 16px;
-    background: rgba(14, 15, 20, 0.92);
-    backdrop-filter: blur(26px) saturate(160%);
-    -webkit-backdrop-filter: blur(26px) saturate(160%);
-    border: 1px solid rgba(218, 228, 255, 0.12);
-    box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255,255,255,0.12);
-    color: #f2f2f5;
-    display: none; flex-direction: column; gap: 13px;
-    animation: dsPopIn 180ms cubic-bezier(.16,1,.3,1);
+    padding: 14px; border-radius: 14px;
+    background-color: var(--op-menu-bg);
+    background-image: var(--op-menu-sheen);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    border: 1px solid var(--op-menu-bd);
+    box-shadow: inset 0 1px 0 rgba(235,243,255,.115), 0 24px 60px -16px rgba(0,0,0,.72);
+    color: var(--dsw-alias-label-primary, #f2f2f5);
+    display: none; flex-direction: column; gap: 11px;
+    animation: opPopIn 170ms cubic-bezier(.16,1,.3,1);
   }
   #ds-drawer.open { display: flex; }
   html[data-prism-theme="light"] #ds-drawer {
-    background: rgba(252, 253, 255, 0.94);
-    border-color: rgba(15, 23, 42, 0.12);
-    box-shadow: 0 24px 60px -14px rgba(15, 23, 42, 0.22), inset 0 1px 0 #fff;
-    color: #0f172a;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.94), 0 24px 56px -14px rgba(15,23,42,.20);
   }
-  @keyframes dsPopIn { from { opacity: 0; transform: translateY(-6px) scale(0.985); } to { opacity: 1; transform: none; } }
+  @keyframes opPopIn { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
 
-  .dr-head { display: flex; align-items: center; justify-content: space-between; }
-  .dr-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
-  .dr-close {
+  .op-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .op-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
+  .op-ver {
+    height: 19px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; font-weight: 500;
+    font-family: var(--ag-cs-mono-stack, monospace);
+    border: 1px solid var(--op-kb); background: rgba(128,136,156,0.08);
+    display: inline-flex; align-items: center; color: var(--dsw-alias-label-secondary, #a1a1aa);
+  }
+  .op-close {
     width: 26px; height: 26px; border-radius: 7px; border: 1px solid transparent;
-    background: rgba(128,136,156,0.12); color: inherit; cursor: pointer; font-size: 13px;
+    background: transparent; color: var(--dsw-alias-label-secondary, #8a8a98);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
   }
-  .dr-sec { display: flex; flex-direction: column; gap: 7px; }
-  .dr-lbl { font-size: 11px; font-weight: 600; opacity: 0.65; letter-spacing: 0.02em; display: flex; justify-content: space-between; }
+  .op-close:hover { background: rgba(128,136,156,0.12); color: inherit; }
 
-  .dr-seg {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
-    padding: 3px; border-radius: 10px;
-    background: rgba(128,136,156,0.10); border: 1px solid rgba(128,136,156,0.14);
+  /* Top 3-mode selector + recessed subtabs */
+  .op-subtabs {
+    display: flex; align-items: center; width: 100%; padding: 2.5px; gap: 2px;
+    border-radius: 9px; border: 1px solid var(--op-kb); background: var(--op-k1); box-shadow: var(--op-kw);
   }
-  .dr-seg-btn {
-    border: 0; border-radius: 8px; padding: 7px 6px;
-    background: transparent; color: inherit; opacity: 0.78;
-    font-size: 11.5px; font-weight: 600; cursor: pointer;
-    transition: all 140ms ease;
+  .op-subtab-btn {
+    flex: 1; height: 26px; padding: 0 8px; border-radius: 6.5px; border: 0;
+    background: transparent; color: var(--dsw-alias-label-secondary, #8a8a98);
+    font-size: 11.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
+    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
   }
-  .dr-seg-btn:hover { opacity: 1; }
-  .dr-seg-btn.active {
-    opacity: 1; background: var(--dsw-alias-brand-primary, #669df6); color: #fff;
-    box-shadow: 0 2px 10px rgba(var(--prism-accent-rgb, 102,157,246), 0.34);
+  .op-subtab-btn:hover { color: inherit; }
+  .op-subtab-btn[aria-selected="true"] {
+    background: var(--op-k2); box-shadow: var(--op-ks2); color: var(--dsw-alias-label-primary, #f2f2f5); font-weight: 600;
   }
 
-  .dr-pal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .dr-pal {
-    display: flex; align-items: center; gap: 7px; padding: 7px 8px;
-    border-radius: 9px; border: 1px solid rgba(128,136,156,0.16);
-    background: rgba(128,136,156,0.06); color: inherit; cursor: pointer;
-    text-align: left; transition: all 130ms ease;
+  /* Authentic Obsidian Prism card list with rows (py-2) */
+  .op-card {
+    border-radius: 12px; border: 1px solid var(--op-kb); background: var(--op-k0);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.045); overflow: hidden;
   }
-  .dr-pal:hover { border-color: rgba(102,157,246,0.45); }
-  .dr-pal.active { border-color: var(--dsw-alias-brand-primary, #669df6); background: rgba(var(--prism-accent-rgb, 102,157,246), 0.14); }
-  .dr-swatch {
-    width: 18px; height: 18px; border-radius: 6px; flex-shrink: 0;
-    border: 1px solid rgba(128,136,156,0.28); position: relative; overflow: hidden;
+  .op-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 12px; padding: 10px 13px;
+    border-bottom: 1px solid var(--op-kb);
   }
-  .dr-swatch::after {
-    content: ""; position: absolute; right: 0; bottom: 0; width: 9px; height: 9px;
-    background: var(--sw-ac); border-top-left-radius: 6px;
-  }
-  .dr-pal-name { font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+  .op-row:last-child { border-bottom: 0; }
+  .op-row-txt { display: flex; flex-direction: column; gap: 2px; flex: 1 1 160px; min-width: 140px; }
+  .op-row-t { font-size: 12.5px; font-weight: 500; }
+  .op-row-d { font-size: 11px; color: var(--dsw-alias-label-secondary, #8a8a98); line-height: 1.38; }
 
-  .dr-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-  .dr-chip {
-    padding: 5px 9px; border-radius: 999px; font-size: 11px; font-weight: 500;
-    border: 1px solid rgba(128,136,156,0.18); background: rgba(128,136,156,0.07);
-    color: inherit; cursor: pointer; transition: all 130ms ease;
+  /* Authentic Obsidian Prism toggle switch */
+  .op-switch {
+    position: relative; width: 38px; height: 21px; padding: 2px; border-radius: 999px;
+    border: 1px solid var(--op-kb); background: var(--op-k1); box-shadow: var(--op-kw);
+    cursor: pointer; display: inline-flex; align-items: center; flex-shrink: 0;
+    transition: background-color 160ms ease, border-color 160ms ease;
+  }
+  .op-switch[data-on="1"] {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary, #669df6) 78%, #1d2230);
+    border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #669df6) 85%, rgba(255,255,255,.2));
+  }
+  .op-switch[data-locked="1"] { opacity: 0.4; cursor: not-allowed; }
+  .op-switch-thumb {
+    width: 15px; height: 15px; border-radius: 999px; background: #9EA4B0;
+    box-shadow: 0 1px 3px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);
+    transform: translate3d(0,0,0); transition: transform 170ms cubic-bezier(.22,1,.36,1), background-color 150ms ease;
+  }
+  .op-switch[data-on="1"] .op-switch-thumb { transform: translate3d(17px,0,0); background: #F4F5F8; }
+
+  /* Segmented inline control */
+  .op-seg {
+    display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+    border-radius: 8px; border: 1px solid var(--op-kb); background: var(--op-k1); box-shadow: var(--op-kw);
+  }
+  .op-seg button {
+    height: 23px; padding: 0 8px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--dsw-alias-label-secondary, #8a8a98);
+    font-size: 11.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
     display: inline-flex; align-items: center; gap: 5px;
   }
-  .dr-chip.active {
-    border-color: var(--dsw-alias-brand-primary, #669df6);
-    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.18);
-    font-weight: 600;
+  .op-seg button[data-active="1"] {
+    background: var(--op-k2); box-shadow: var(--op-ks2); color: var(--dsw-alias-label-primary, #f2f2f5); font-weight: 600;
   }
-  .dr-chip.locked { opacity: 0.42; border-style: dashed; cursor: not-allowed; }
-  .tone-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; }
+  .op-tone-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
 
-  .dr-walls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .dr-wall {
-    position: relative; height: 54px; border-radius: 9px; overflow: hidden;
-    border: 1.5px solid rgba(128,136,156,0.2); cursor: pointer;
-    background: linear-gradient(135deg, #161b2e, #24193a); padding: 0;
+  /* Palette grid */
+  .op-pal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px 12px; }
+  .op-pal {
+    display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 9px;
+    border: 1px solid var(--op-kb); background: rgba(128,136,156,0.04); color: inherit; cursor: pointer; text-align: left;
+    transition: border-color 130ms ease, background-color 130ms ease;
   }
-  .dr-wall.active { border-color: var(--dsw-alias-brand-primary, #669df6); box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary, #669df6); }
-  .dr-wall img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .dr-wall-cap {
-    position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 5px;
-    font-size: 9.5px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,0.78));
+  .op-pal:hover { border-color: rgba(128,136,156,0.34); }
+  .op-pal[data-active="1"] {
+    border-color: var(--dsw-alias-brand-primary, #669df6);
+    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.12);
+  }
+  .op-swatch {
+    width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0; position: relative; overflow: hidden;
+    border: 1px solid rgba(128,136,156,0.28);
+  }
+  .op-swatch-sb { position: absolute; left: 0; top: 0; bottom: 0; width: 7px; }
+  .op-swatch-ac { position: absolute; right: 2px; bottom: 2px; width: 7px; height: 7px; border-radius: 999px; }
+  .op-pal-n { font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+  .op-pal-s { font-size: 10px; opacity: 0.58; }
+
+  /* Live Pixel Mascot Casting Stage (renders REAL mascotArt pixels!) */
+  .op-cast-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 10px 12px; }
+  .op-cast-card {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 8px 4px 7px; border-radius: 10px;
+    border: 1px solid var(--op-kb); background: rgba(128,136,156,0.04);
+    color: inherit; cursor: pointer; transition: all 140ms ease; position: relative;
+  }
+  .op-cast-card:hover { border-color: rgba(128,136,156,0.34); background: rgba(128,136,156,0.08); }
+  .op-cast-card[data-active="1"] {
+    border-color: var(--dsw-alias-brand-primary, #669df6);
+    background: rgba(var(--prism-accent-rgb, 102,157,246), 0.14);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+  }
+  .op-cast-cv { width: 48px; height: 42px; image-rendering: pixelated; display: block; }
+  .op-cast-name { font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+  .op-cast-dot {
+    position: absolute; top: 5px; right: 5px; width: 5.5px; height: 5.5px; border-radius: 999px;
+    background: rgba(128,136,156,0.3);
+  }
+  .op-cast-card[data-active="1"] .op-cast-dot { background: #34d399; box-shadow: 0 0 6px rgba(52,211,153,0.75); }
+
+  /* Wallpapers + Sliders */
+  .op-walls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px 12px; }
+  .op-wall {
+    position: relative; height: 56px; border-radius: 9px; overflow: hidden; padding: 0;
+    border: 1.5px solid var(--op-kb); cursor: pointer; background: linear-gradient(135deg, #13182b, #231938);
+  }
+  .op-wall[data-active="1"] { border-color: var(--dsw-alias-brand-primary, #669df6); }
+  .op-wall img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .op-wall-cap {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px;
+    font-size: 10px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.78));
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
   }
+  .op-slider { width: 132px; accent-color: var(--dsw-alias-brand-primary, #669df6); cursor: pointer; }
 
-  .dr-conflict {
-    padding: 8px 10px; border-radius: 9px; font-size: 11px; line-height: 1.5;
-    background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.28);
-    color: #f59e0b;
+  .op-notice {
+    padding: 8px 11px; border-radius: 9px; font-size: 11px; line-height: 1.45;
+    color: color-mix(in srgb, #F59E0B 78%, currentColor);
+    background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.25);
   }
-  .dr-save {
-    width: 100%; height: 34px; border-radius: 9px; border: none; cursor: pointer;
-    background: linear-gradient(135deg, #3b82f6, #6366f1); color: #fff;
+
+  .op-footer { display: flex; align-items: center; gap: 8px; }
+  .op-btn-primary {
+    flex: 1; height: 33px; border-radius: 9px; border: 0; cursor: pointer;
+    background: var(--dsw-alias-brand-primary, #669df6); color: #fff;
     font-size: 12px; font-weight: 600;
-    box-shadow: 0 6px 18px -4px rgba(59,130,246,0.45);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 4px 14px -4px rgba(var(--prism-accent-rgb, 102,157,246), 0.5);
   }
-  .dr-save:hover { filter: brightness(1.06); }
+  .op-btn-primary:hover { filter: brightness(1.06); }
+  .op-btn-ghost {
+    height: 33px; padding: 0 12px; border-radius: 9px;
+    border: 1px solid var(--op-kb); background: transparent; color: inherit;
+    font-size: 12px; font-weight: 500; cursor: pointer;
+  }
+  .op-btn-ghost:hover { background: rgba(128,136,156,0.10); }
 
   .ds-toast {
     position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
     z-index: 2147483646; padding: 7px 14px; border-radius: 999px;
-    background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(96, 165, 250, 0.45);
-    color: #fff; font-size: 12px; display: none;
+    background: var(--op-menu-bg); border: 1px solid var(--op-menu-bd);
+    color: var(--dsw-alias-label-primary, #fff); font-size: 12px; display: none;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
   }
 </style>
 </head>
-<body>
+<body data-view="conv">
   <div id="root">
     <!-- Left Sidebar -->
     <aside data-slot="sidebar">
       <div class="sb-top">
         <div class="sb-brand">
-          <span class="sb-mark">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2L20.5 7V17L12 22L3.5 17V7L12 2Z" stroke="#8AB4F8" stroke-width="2" fill="rgba(102,157,246,0.18)"/>
-              <circle cx="12" cy="12" r="3" fill="#E0F2FE"/>
-            </svg>
-          </span>
+          <span id="sb-brand-spark"></span>
           <span>DSH NEXT</span>
         </div>
         <span class="sb-ver">2.0.24-next</span>
       </div>
 
-      <button class="sb-new-btn" id="btn-new-chat">
-        <span>＋ 新建对话</span>
+      <button class="sb-nav-btn" id="btn-go-home">
+        <span class="sb-nav-icon" data-icon-slot="sparkles-pen"></span>
+        <span>新建对话</span>
         <span class="sb-kbd">Ctrl+N</span>
+      </button>
+      <button class="sb-nav-btn" id="btn-open-drawer-sb">
+        <span class="sb-nav-icon" data-icon-slot="sliders-tune"></span>
+        <span>外观与光效</span>
       </button>
 
       <div class="sb-sec-lbl">近期对话</div>
@@ -603,99 +759,129 @@ function renderPreviewHtml() {
           <div class="dsh-sess-sub">DeepSeek-R1 · 刚刚</div>
         </div>
         <div data-row-key="session:2">
-          <div class="dsh-sess-title">DSH NEXT 双半体插件架构</div>
+          <div class="dsh-sess-title">DSH NEXT 原生双半体插件</div>
           <div class="dsh-sess-sub">dsh-plugin-dreamskin · 8 分钟前</div>
         </div>
         <div data-row-key="session:3">
-          <div class="dsh-sess-title">14 端自适应发现与冲突退让</div>
+          <div class="dsh-sess-title">14 端适配器自动发现</div>
           <div class="dsh-sess-sub">Velopack + MSIX · 1 小时前</div>
         </div>
         <div data-row-key="session:4">
-          <div class="dsh-sess-title">Obsidian 300Hz 棱镜光带移植</div>
-          <div class="dsh-sess-sub">GPU Canvas + WebGL2 · 今天</div>
+          <div class="dsh-sess-title">WebGL2 地平线与 300Hz 棱镜</div>
+          <div class="dsh-sess-sub">Obsidian Prism Core · 今天</div>
         </div>
       </div>
 
-      <!-- Native dsh-quota-panel coexistence widget -->
       <div class="dsh-quota-card" data-prism-mirror-card="1">
         <div class="dsh-quota-head">
           <span>dsh-quota-panel</span>
-          <span class="dsh-quota-tag">原生和平共存</span>
+          <span class="dsh-quota-tag">和平共存</span>
         </div>
         <div class="dsh-quota-bar"><div class="dsh-quota-fill"></div></div>
-        <div class="dsh-quota-meta"><span>Token 额度健康 · 68%</span><span>--dsw-alias-*</span></div>
+        <div class="dsh-quota-meta"><span>Token 配额健康 · 68%</span><span>--dsw-alias-*</span></div>
       </div>
+
+      <button class="sb-foot-btn" id="btn-foot-settings">
+        <span class="sb-nav-icon" data-icon-slot="settings-gear"></span>
+        <span>外观与偏好设置</span>
+      </button>
     </aside>
 
     <!-- Main Stage -->
     <main data-slot="main">
       <header data-slot="conversation.header">
         <div class="hdr-left">
-          <span class="hdr-title">DreamSkin Prism v${VERSION} · DSH NEXT 实装效果</span>
-          <span class="hdr-model-pill"><span class="hdr-dot"></span>DeepSeek-R1</span>
+          <span class="hdr-crumb-dim">dsh-workspace</span>
+          <span class="hdr-crumb-dim">/</span>
+          <span class="hdr-title" id="hdr-title">DreamSkin Prism 三模式融合</span>
         </div>
-        <button id="ds-studio-trigger" data-dreamskin-control-panel="1" title="切换模式、配色、壁纸与像素桌宠">
-          <span class="trig-badge"></span>
-          <span id="trig-label">◆ 纯黑曜光学 · 调整外观 ▾</span>
-        </button>
+        <div class="hdr-right">
+          <div class="hdr-seg-view" role="tablist">
+            <button class="hdr-seg-btn" id="tab-view-home" aria-selected="false">首页光场</button>
+            <button class="hdr-seg-btn" id="tab-view-conv" aria-selected="true">对话视图</button>
+          </div>
+          <button id="ds-studio-trigger" data-dreamskin-control-panel="1" title="打开 Obsidian x DreamSkin 外观设置中心">
+            <span class="trig-dot"></span>
+            <span id="trig-label">纯黑曜光学</span>
+            <span class="sb-nav-icon" data-icon-slot="sliders-tune" style="width:13px;height:13px"></span>
+          </button>
+        </div>
       </header>
 
       <section data-slot="conversation.view">
         <div data-conversation-scroll>
-          <div data-slot="conversation.chat.flow">
-            <div data-chat-flow-kind="user">
-              <div data-message-bubble>把 Obsidian Prism 真正的 300Hz 棱镜光带、地平线波纹光场和 Clawd 叠叠乐桌宠直接搬到 DSH NEXT，同时还能和 DreamSkin 壁纸、液态玻璃自由混搭。</div>
+          <!-- View A: Studio Home (Showcases FULL WebGL2 Horizon Glow + ASCII Character Matrix) -->
+          <div id="view-home">
+            <div class="home-hello">
+              <span id="home-hello-spark"></span>
+              <span>DeepSeek-R1 · DSH NEXT 2.0.24-next</span>
             </div>
+            <h1 class="home-h1">晚上好，准备构建什么？</h1>
+            <p class="home-sub">鼠标在背景自由划过可激起丝绸字符波纹，点击任意空白处泛起涟漪；下方输入框顶边可拖拽互动 Clawd 与小紫猫。</p>
+            <div class="home-chips">
+              <button class="home-chip" data-quick-mode="optical">切换纯黑曜光学</button>
+              <button class="home-chip" data-quick-mode="wallpaper">切换纯梦境壁纸</button>
+              <button class="home-chip" data-quick-mode="hybrid">切换自由混搭</button>
+              <button class="home-chip" id="btn-home-rainbow">点亮小紫猫彩虹极光</button>
+            </div>
+          </div>
 
-            <div data-chat-group-part="response">
-              <div class="thought-pill">
-                <span class="thought-spark"></span>
-                <span>已完成跨平台光学套件编译 · 零外网 · 零 app.asar 侵入</span>
-              </div>
-              <p class="resp-lead">已完整移植 <strong>Obsidian Prism</strong> 核心前端渲染引擎（保留 GPL-3.0 完整署名）并封装为 DSH NEXT 原生双半体插件 <code>dsh-plugin-dreamskin</code>。下方输入卡顶边即运行着真实的像素桌宠叠叠乐与 300Hz GPU 虹彩棱镜边框，移动鼠标或直接在输入框打字即可触发实时物理互动：</p>
-
-              <div class="resp-grid">
-                <div class="resp-stat">
-                  <div class="resp-stat-k">光学与光场引擎</div>
-                  <div class="resp-stat-v">WebGL2 地平线 + 300Hz 棱镜</div>
-                </div>
-                <div class="resp-stat">
-                  <div class="resp-stat-k">像素桌宠物理引擎</div>
-                  <div class="resp-stat-v">Clawd · 小紫猫 · Deepy · 3小蟹</div>
-                </div>
-                <div class="resp-stat">
-                  <div class="resp-stat-k">当前生效模式</div>
-                  <div class="resp-stat-v" id="live-mode-stat">◆ 纯黑曜光学</div>
-                </div>
+          <!-- View B: Authentic Conversation View -->
+          <div id="view-conv">
+            <div data-slot="conversation.chat.flow">
+              <div data-chat-flow-kind="user">
+                <div data-message-bubble>请把 Obsidian Prism 原版的黑曜光学配色、WebGL2 地平线字符矩阵、300Hz 棱镜追光与像素双宠完整移植到 DSH NEXT，并与 DreamSkin 动态壁纸 / 液态玻璃做成三模式自由搭配。</div>
               </div>
 
-              <div class="md-code-block">
-                <div class="code-hdr">
-                  <span>dsh-plugin-dreamskin / cordis.patch.yml</span>
-                  <span>免重启热更新 · 零外网</span>
+              <div data-chat-group-part="response">
+                <div class="thought-trigger">
+                  <span id="resp-thought-spark"></span>
+                  <span>已完成 Obsidian Prism 核心引擎 1:1 跨平台适配 · 零外网 · 零 app.asar 改动</span>
                 </div>
-                <pre><code><span class="tok-c">// 三模式自由组合，冲突模块自动安全禁配（不抢占 dsh-quota-panel）</span>
-<span class="tok-k">export const</span> <span class="tok-p">dshSkin</span> = {
-  <span class="tok-p">mode</span>: <span class="tok-s">'optical'</span> | <span class="tok-s">'wallpaper'</span> | <span class="tok-s">'hybrid'</span>,
-  <span class="tok-p">optical</span>: [<span class="tok-s">'prism-rim-300hz'</span>, <span class="tok-s">'horizon-ripple-webgl2'</span>, <span class="tok-s">'motion-spring-4tier'</span>],
-  <span class="tok-p">mascot</span>: <span class="tok-s">'minis'</span>, <span class="tok-c">// Clawd + 小紫猫 + 3只迷你蟹，支持拖拽抛掷与打字点头</span>
+                <p class="resp-p">当前页面运行的是 <strong>Obsidian Prism 原版前端引擎</strong>（<code>ripple-core</code> + <code>prism-rim-canvas</code> + <code>dual-mascot-rig</code> + <code>motion-engine</code> + <code>animated-icons</code> + <code>smooth-caret</code>）与 <strong>DreamSkin 动态壁纸/液态玻璃内核</strong> 的双引擎融合体。可在右上角 <strong>外观设置中心</strong> 自由切换三模式、4 套黑曜深浅配色、像素选角舞台、彩虹极光羽衣与壁纸玻璃参数。</p>
+
+                <div class="md-code-block">
+                  <div class="code-hdr">
+                    <span>dsh-plugin-dreamskin / optical-bundle.js</span>
+                    <button class="code-copy-btn" id="btn-copy-code">
+                      <span class="sb-nav-icon" data-icon-slot="copy-check" style="width:13px;height:13px"></span>
+                      <span id="copy-code-lbl">复制</span>
+                    </button>
+                  </div>
+                  <pre><code><span class="tok-c">// 原版 Obsidian Prism 引擎 + DreamSkin 三模式裁决，零外网热更新</span>
+<span class="tok-k">export const</span> <span class="tok-p">dshPrismConfig</span> = {
+  <span class="tok-p">skinMode</span>: <span class="tok-s">'optical'</span> | <span class="tok-s">'wallpaper'</span> | <span class="tok-s">'hybrid'</span>,
+  <span class="tok-p">mascot</span>: <span class="tok-s">'crab'</span>, <span class="tok-c">// 默认纯净双宠 (Clawd + 小紫猫)，可在选角舞台自由增减</span>
+  <span class="tok-p">engines</span>: [<span class="tok-s">'ripple-core-webgl2'</span>, <span class="tok-s">'prism-rim-300hz'</span>, <span class="tok-s">'motion-spring-4tier'</span>],
 };</code></pre>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Composer Dock: Real Dual/Quad+Mini-Crabs Rig stands directly on top of [data-composer-card]! -->
+        <!-- Composer Dock: Authentic Smoked Obsidian surface-composer-card + mascots appended LAST (zero clipping!) -->
         <div data-slot="conversation.composer">
           <div data-composer-card>
-            <textarea data-composer-input id="dsh-input" placeholder="在这里试试输入文字、问号 ? 或感叹号 ! — 上方像素桌宠会点头歪头互动，移动鼠标看边框 300Hz 虹彩棱镜追光…"></textarea>
+            <textarea data-composer-input id="dsh-input" placeholder="输入想法，或键入 ? / ! 与上方 Clawd 和小紫猫互动…"></textarea>
             <div class="comp-foot">
               <div class="comp-tools">
-                <span class="comp-pill">✦ 深度思考</span>
-                <span class="comp-pill">⌘ 联网搜索</span>
-                <span class="comp-pill" id="comp-mascot-hint">🦀 桌宠可拖拽 / 点击互动</span>
+                <button class="comp-icon-btn" id="btn-comp-add" title="添加上下文"><span data-icon-slot="plus-spin"></span></button>
+                <button class="comp-pill" id="btn-comp-model">
+                  <span id="comp-model-spark"></span>
+                  <span>DeepSeek-R1</span>
+                </button>
+                <button class="comp-pill" id="btn-comp-stage">
+                  <span data-icon-slot="layers-stack"></span>
+                  <span>桌宠选角舞台</span>
+                </button>
               </div>
-              <button class="comp-send" id="btn-send-demo">发送 ↵</button>
+              <div class="comp-right">
+                <span class="comp-meta" id="comp-mode-meta">纯黑曜光学</span>
+                <button class="comp-send" id="btn-send-demo" title="发送消息">
+                  <span data-icon-slot="arrow-up-launch"></span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -703,102 +889,215 @@ function renderPreviewHtml() {
     </main>
   </div>
 
-  <!-- Sleek Obsidian-Prism-Style Floating Customization Drawer -->
+  <!-- Authentic Obsidian Prism Control Center Drawer (4 Subtabs + Real Pixel Casting Stage + Glass Sliders) -->
   <aside id="ds-drawer" data-dreamskin-control-panel="1">
-    <div class="dr-head">
-      <div class="dr-title">✦ DreamSkin Prism v${VERSION} 外观调校</div>
-      <button class="dr-close" id="btn-close-drawer" title="收起">✕</button>
+    <div class="op-head">
+      <div class="op-brand">
+        <span id="dr-brand-spark"></span>
+        <span>DreamSkin Prism 控制中心</span>
+        <span class="op-ver">v${VERSION}</span>
+      </div>
+      <button class="op-close" id="btn-close-drawer" title="收起"><span data-icon-slot="x-close"></span></button>
     </div>
 
-    <div class="dr-sec">
-      <div class="dr-lbl"><span>三种换肤模式</span><span id="dr-mode-hint">冲突项自动不做</span></div>
-      <div class="dr-seg" id="dr-mode-seg">
-        <button class="dr-seg-btn" data-mode="optical">◆ 纯黑曜光学</button>
-        <button class="dr-seg-btn" data-mode="wallpaper">✦ 纯梦境壁纸</button>
-        <button class="dr-seg-btn" data-mode="hybrid">❖ 自由混搭</button>
+    <!-- Top 3-Mode Switcher -->
+    <div class="op-subtabs" id="dr-mode-seg" role="tablist">
+      <button class="op-subtab-btn" data-mode="optical" aria-selected="true">纯黑曜光学</button>
+      <button class="op-subtab-btn" data-mode="wallpaper" aria-selected="false">纯梦境壁纸</button>
+      <button class="op-subtab-btn" data-mode="hybrid" aria-selected="false">自由混搭</button>
+    </div>
+
+    <!-- 4 Subtabs (Obsidian Prism Settings Style) -->
+    <div class="op-subtabs" id="dr-subtabs" role="tablist">
+      <button class="op-subtab-btn" data-subtab="appearance" aria-selected="true">外观配色</button>
+      <button class="op-subtab-btn" data-subtab="optics" aria-selected="false">光场动效</button>
+      <button class="op-subtab-btn" data-subtab="mascot" aria-selected="false">桌宠舞台</button>
+      <button class="op-subtab-btn" data-subtab="wallpaper" aria-selected="false">壁纸玻璃</button>
+    </div>
+
+    <!-- Tab 1: Appearance -->
+    <div class="op-tab-pane" data-pane="appearance">
+      <div class="op-card">
+        <div class="op-pal-grid" id="dr-pal-grid"></div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">棱镜光谱色调</span><span class="op-row-d">控制输入卡 300Hz 棱镜光带与地平线光谱</span></div>
+          <div class="op-seg" id="dr-rim-seg"></div>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">全局圆角</span><span class="op-row-d">锐利 / 均衡 / 柔和三档切角</span></div>
+          <div class="op-seg" id="dr-corner-seg"></div>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">代码字体与连字</span><span class="op-row-d">开启编程连字（calt / liga）</span></div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="op-seg" id="dr-font-seg"></div>
+            <button class="op-switch" id="sw-ligatures" data-on="0"><span class="op-switch-thumb"></span></button>
+          </div>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">紧凑侧栏列表</span><span class="op-row-d">收紧会话行距，一屏展示更多对话</span></div>
+          <button class="op-switch" id="sw-sb-compact" data-on="0"><span class="op-switch-thumb"></span></button>
+        </div>
       </div>
     </div>
 
-    <div class="dr-sec">
-      <div class="dr-lbl"><span>黑曜光学配色与深浅</span><span>4套原版 + 经典</span></div>
-      <div class="dr-pal-grid" id="dr-pal-grid"></div>
+    <!-- Tab 2: Optics & Motion -->
+    <div class="op-tab-pane" data-pane="optics" style="display:none">
+      <div class="op-card">
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">场景预设</span><span class="op-row-d">一键切换完整光效 / 专注编码 / 静默省电</span></div>
+          <div class="op-seg" id="dr-scene-seg">
+            <button data-scene="ultra">完整光效</button>
+            <button data-scene="focus">专注编码</button>
+            <button data-scene="eco">静默省电</button>
+          </div>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">300Hz 棱镜光带</span><span class="op-row-d">GPU Canvas 随指针折射虹彩边光</span></div>
+          <button class="op-switch" data-mod-sw="opticalFacet"><span class="op-switch-thumb"></span></button>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">WebGL2 地平线与字符波纹</span><span class="op-row-d">全屏呼吸 ASCII 矩阵与柔和底部地平线光幕</span></div>
+          <button class="op-switch" data-mod-sw="rippleField"><span class="op-switch-thumb"></span></button>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">环境光浓度</span><span class="op-row-d">同时控制地平线与棱镜光带亮度</span></div>
+          <div class="op-seg" id="dr-amb-seg"></div>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">4 档弹簧物理动效</span><span class="op-row-d">驱动按钮微弹压、图标弹簧与丝滑流光光标</span></div>
+          <div class="op-seg" id="dr-motion-seg"></div>
+        </div>
+      </div>
     </div>
 
-    <div class="dr-sec">
-      <div class="dr-lbl"><span>棱镜光带色调</span></div>
-      <div class="dr-chips" id="dr-rim-chips"></div>
+    <!-- Tab 3: Mascot Casting Stage (Real Pixel Canvas Preview!) -->
+    <div class="op-tab-pane" data-pane="mascot" style="display:none">
+      <div class="op-card">
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">桌面像素伙伴</span><span class="op-row-d">站立于输入卡顶边，支持拖拽抛掷、叠叠乐与打字互动</span></div>
+          <button class="op-switch" data-mod-sw="pixelCompanion"><span class="op-switch-thumb"></span></button>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">快捷阵容</span><span class="op-row-d">默认纯净双宠，可一键召唤四宠或迷你蟹</span></div>
+          <div class="op-seg" id="dr-mascot-presets">
+            <button data-mp="crab">双宠经典</button>
+            <button data-mp="quad">四宠同台</button>
+            <button data-mp="quad-minis">全员叠叠乐</button>
+            <button data-mp="off">休息</button>
+          </div>
+        </div>
+        <div class="op-cast-grid" id="dr-cast-grid"></div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">小紫猫 · 彩虹极光羽衣</span><span class="op-row-d">点亮原版隐藏彩蛋，小紫猫披上动态虹彩极光</span></div>
+          <button class="op-switch" id="sw-chroma" data-on="0"><span class="op-switch-thumb"></span></button>
+        </div>
+      </div>
     </div>
 
-    <div class="dr-sec">
-      <div class="dr-lbl"><span>像素桌宠阵容（站立于输入卡顶边）</span></div>
-      <div class="dr-chips" id="dr-mascot-chips"></div>
+    <!-- Tab 4: Wallpaper & Liquid Glass -->
+    <div class="op-tab-pane" data-pane="wallpaper" style="display:none">
+      <div class="op-card">
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">动静态背景壁纸</span><span class="op-row-d">加载本机上传图片/视频或内置动态交互场景</span></div>
+          <button class="op-switch" data-mod-sw="wallpaperLayer"><span class="op-switch-thumb"></span></button>
+        </div>
+        <div class="op-walls" id="dr-wall-grid"></div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">液态玻璃透光层</span><span class="op-row-d">浮岛亚克力磨砂玻璃与护眼对比底线</span></div>
+          <button class="op-switch" data-mod-sw="glassLayer"><span class="op-switch-thumb"></span></button>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">窗口布局</span><span class="op-row-d">圆角浮岛留缝或经典齐边</span></div>
+          <div class="op-seg" id="dr-layout-seg">
+            <button data-lay="islands">浮岛画境</button>
+            <button data-lay="flush">经典齐边</button>
+          </div>
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">玻璃不透明度 <span id="val-glass-op">62%</span></span><span class="op-row-d">越低越通透，越高文字越清晰</span></div>
+          <input class="op-slider" id="sl-glass-op" type="range" min="30" max="95" value="62" />
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">毛玻璃模糊度 <span id="val-glass-blur">14px</span></span><span class="op-row-d">控制面板背后高斯模糊半径</span></div>
+          <input class="op-slider" id="sl-glass-blur" type="range" min="0" max="32" value="14" />
+        </div>
+        <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">护眼暗幕 <span id="val-scrim">16%</span></span><span class="op-row-d">压暗亮色壁纸保护阅读视力</span></div>
+          <input class="op-slider" id="sl-scrim" type="range" min="0" max="65" value="16" />
+        </div>
+      </div>
     </div>
 
-    <div class="dr-sec">
-      <div class="dr-lbl"><span>模块自由开关</span></div>
-      <div class="dr-chips" id="dr-mod-chips"></div>
+    <div class="op-notice" id="dr-conflict-box" style="display:none"></div>
+
+    <div class="op-footer">
+      <button class="op-btn-primary" id="btn-save-live">同步应用到本机 DSH NEXT</button>
+      <button class="op-btn-ghost" id="btn-reset-def">恢复默认</button>
     </div>
-
-    <div class="dr-sec" id="dr-wall-sec">
-      <div class="dr-lbl"><span>动态/本地壁纸（壁纸与混搭模式生效）</span></div>
-      <div class="dr-walls" id="dr-wall-grid"></div>
-    </div>
-
-    <div class="dr-conflict" id="dr-conflict-box" style="display:none"></div>
-
-    <button class="dr-save" id="btn-save-live">✨ 同步应用到本机 DSH NEXT</button>
   </aside>
 
   <div class="ds-toast" id="ds-toast"></div>
 
-  <!-- Load REAL Obsidian Prism cross-platform optical & mascot suite + REAL DreamSkin microkernel -->
+  <!-- Load REAL Obsidian Prism optical/mascot/icon bundle + REAL DreamSkin microkernel -->
   <script src="/optical-bundle.js"></script>
   <script src="/wallpaper-inject.js"></script>
   <script>
     (function () {
       var PALETTES = ${JSON.stringify(palettesMeta)};
-      var EXCLUDED = ${JSON.stringify(excludedMeta)};
-      var RIM_TONES = [
-        { id: 'follow', name: '随主题棱镜', color: 'linear-gradient(135deg,#4285F4,#9B72CB,#EA4335,#FBBC04)' },
-        { id: 'cobalt', name: '极光钴蓝', color: '#4285F4' },
-        { id: 'iris', name: '鸢尾紫光', color: '#A58AF8' },
-        { id: 'amber', name: '琥珀暖金', color: '#F2B84B' },
-        { id: 'mono', name: '极简银辉', color: '#94A3B8' },
-      ];
-      var MASCOTS = [
-        { id: 'minis', name: '🦀 经典叠叠乐 (Clawd+猫+3小蟹)' },
-        { id: 'quad-minis', name: '🐉 四宠全家桶 (+Deepy蓝鲸)' },
-        { id: 'whale', name: '🐋 Deepy 蓝鲸+小紫猫' },
-        { id: 'dual', name: '🐱 Clawd+小紫猫' },
-        { id: 'neko', name: '🐾 单宠小紫猫' },
-      ];
-      var MODS = [
-        { key: 'wallpaperLayer', name: '动态/静态壁纸' },
-        { key: 'glassLayer', name: '液态玻璃' },
-        { key: 'opticalPalette', name: '黑曜光学配色' },
-        { key: 'opticalFacet', name: '300Hz 棱镜光带' },
-        { key: 'rippleField', name: '地平线波纹光场' },
-        { key: 'microMotion', name: '4档弹簧动效' },
-        { key: 'pixelCompanion', name: '像素桌宠叠叠乐' },
+      var CAST_SPECIES = [
+        { key: 'c', kind: 'clawd', name: 'Clawd' },
+        { key: 'k', kind: 'cat', name: '小紫猫' },
+        { key: 'd', kind: 'dragon', name: '银白龙' },
+        { key: 'w', kind: 'whale', name: 'Deepy' },
+        { key: 'm', kind: 'mini', name: '3 迷你蟹' },
       ];
 
+      // Hydrate ALL UI icons with authentic Obsidian Prism animated-icons.js (ZERO system emojis!)
+      function hydrateIcons() {
+        var ai = window.__agAnimatedIcons;
+        if (!ai) return;
+        document.querySelectorAll('[data-icon-slot]').forEach(function (el) {
+          var name = el.getAttribute('data-icon-slot');
+          var sz = Number(el.getAttribute('data-icon-size')) || 15;
+          var inner = ai.renderIcon ? ai.renderIcon(name, { size: sz }) : '';
+          if (inner) {
+            el.innerHTML = '<svg class="ag-anim-icon" data-anim-icon="' + name + '" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+          }
+        });
+        if (ai.renderGoogleSparkOrbitSvg) {
+          var sp16 = ai.renderGoogleSparkOrbitSvg({ size: 17, tier: 'high' });
+          var sp14 = ai.renderGoogleSparkOrbitSvg({ size: 15, tier: 'auto' });
+          ['sb-brand-spark', 'home-hello-spark', 'dr-brand-spark'].forEach(function (id) {
+            var n = document.getElementById(id); if (n) n.innerHTML = sp16;
+          });
+          ['resp-thought-spark', 'comp-model-spark'].forEach(function (id) {
+            var n = document.getElementById(id); if (n) n.innerHTML = sp14;
+          });
+        }
+      }
+
       var qs = new URLSearchParams(window.location.search);
-      var state = {
-        wallpapers: [],
-        selectedWallpaperId: '',
-        config: {
+      function defaultConfig() {
+        return {
           skinEnabled: true,
           skinMode: qs.get('mode') || 'optical',
           themeMode: qs.get('theme') || 'dark',
           colorScheme: qs.get('scheme') || 'prism-default',
-          mascotSpec: qs.get('mascot') || 'minis',
+          mascotSpec: qs.get('mascot') || 'crab',
+          prismaticCoat: qs.get('chroma') === '1',
           rimTone: qs.get('rim') || 'follow',
+          cornerStyle: 'balanced',
           motionTier: 'ultra',
           ambientIntensity: 1,
+          codeFont: 'default',
+          codeLigatures: false,
+          sidebarCompact: false,
           glassOpacity: 0.62,
           glassBlur: 14,
           scrimOpacity: 0.16,
           layoutMode: 'islands',
+          glassSurfaces: false,
           modules: {
             wallpaperLayer: false,
             glassLayer: false,
@@ -808,30 +1107,52 @@ function renderPreviewHtml() {
             microMotion: true,
             pixelCompanion: true,
           },
-        },
+        };
+      }
+
+      var state = {
+        activeSubtab: qs.get('tab') || 'appearance',
+        wallpapers: [],
+        selectedWallpaperId: '',
+        config: defaultConfig(),
         composition: null,
       };
+
+      function presetModulesForMode(mode) {
+        if (mode === 'optical') return { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: true, rippleField: true, microMotion: true, pixelCompanion: true };
+        if (mode === 'wallpaper') return { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false };
+        return { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: true, rippleField: false, microMotion: true, pixelCompanion: true };
+      }
+      if (qs.get('mode')) {
+        state.config.modules = presetModulesForMode(state.config.skinMode);
+        state.config.glassSurfaces = Boolean(state.config.modules.glassLayer);
+      }
+      if (qs.get('view') === 'home') document.body.setAttribute('data-view', 'home');
 
       function toast(msg) {
         var el = document.getElementById('ds-toast');
         el.textContent = msg;
         el.style.display = 'block';
         clearTimeout(el._t);
-        el._t = setTimeout(function () { el.style.display = 'none'; }, 2600);
+        el._t = setTimeout(function () { el.style.display = 'none'; }, 2400);
       }
 
-      function applyPresetModulesForMode(mode) {
-        if (mode === 'optical') {
-          return { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: true, rippleField: true, microMotion: true, pixelCompanion: true };
+      function parseRoster(spec) {
+        var rig = window.__agDualMascotRig;
+        if (rig && rig.parseMascotSpec) {
+          return rig.parseMascotSpec(spec) || { c: 1, k: 1, d: 0, w: 0, minis: false };
         }
-        if (mode === 'wallpaper') {
-          return { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false };
-        }
-        return { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: true, rippleField: false, microMotion: true, pixelCompanion: true };
+        return { c: 1, k: 1, d: 0, w: 0, minis: false };
       }
 
-      if (qs.get('mode')) {
-        state.config.modules = applyPresetModulesForMode(state.config.skinMode);
+      function encodeRoster(r) {
+        var rig = window.__agDualMascotRig;
+        if (rig && rig.encodeMascotSpec) return rig.encodeMascotSpec(r);
+        return 'crab';
+      }
+
+      function modeLabel(m) {
+        return m === 'optical' ? '纯黑曜光学' : m === 'wallpaper' ? '纯梦境壁纸' : '自由混搭';
       }
 
       function syncHtmlThemeClass() {
@@ -841,127 +1162,219 @@ function renderPreviewHtml() {
         document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
       }
 
-      function modeDisplayName(m) {
-        return m === 'optical' ? '◆ 纯黑曜光学' : m === 'wallpaper' ? '✦ 纯梦境壁纸' : '❖ 自由混搭';
+      function paintCastingStageCanvases() {
+        var art = window.__agDualMascotRig && window.__agDualMascotRig.mascotArt;
+        if (!art) return;
+        document.querySelectorAll('.op-cast-cv').forEach(function (cv) {
+          var kind = cv.getAttribute('data-cast-kind');
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          cv.width = Math.round(48 * dpr);
+          cv.height = Math.round(42 * dpr);
+          var ctx = cv.getContext('2d');
+          if (!ctx) return;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, 48, 42);
+          ctx.imageSmoothingEnabled = false;
+          if (kind === 'mini') {
+            art.drawMiniCrab(ctx, 'cowboy', null, 1, 14, 1.45);
+            art.drawMiniCrab(ctx, 'shades', null, 16, 14, 1.45);
+            art.drawMiniCrab(ctx, 'wizard', null, 8.5, 4, 1.45);
+          } else {
+            var ox = kind === 'whale' ? 1 : 4;
+            art.drawMainActor(ctx, kind, 'idle', 0, ox, 6, 2, {});
+          }
+        });
       }
 
       function renderDrawer() {
-        var mode = state.config.skinMode;
-        var eff = (state.composition && state.composition.effectiveModules) || state.config.modules;
+        var cfg = state.config;
+        var mode = cfg.skinMode;
+        var eff = (state.composition && state.composition.effectiveModules) || cfg.modules;
         var disabledList = (state.composition && state.composition.disabledModules) || [];
-        var lockedSet = {};
-        disabledList.forEach(function (d) { lockedSet[d.module] = d.reasonZh; });
+        var locked = {};
+        disabledList.forEach(function (d) { locked[d.module] = d.reasonZh; });
 
-        document.getElementById('trig-label').textContent = modeDisplayName(mode) + ' · 调整外观 ▾';
-        document.getElementById('live-mode-stat').textContent = modeDisplayName(mode);
-        document.getElementById('comp-mascot-hint').textContent = eff.pixelCompanion
-          ? '🦀 桌宠可拖拽 / 叠叠乐 / 打字互动'
-          : '✦ 当前模式已隐藏桌宠';
+        document.getElementById('trig-label').textContent = modeLabel(mode);
+        document.getElementById('comp-mode-meta').textContent = modeLabel(mode);
 
-        document.querySelectorAll('#dr-mode-seg .dr-seg-btn').forEach(function (b) {
-          b.classList.toggle('active', b.getAttribute('data-mode') === mode);
+        // Mode & Subtabs
+        document.querySelectorAll('#dr-mode-seg button').forEach(function (b) {
+          b.setAttribute('aria-selected', b.getAttribute('data-mode') === mode ? 'true' : 'false');
+        });
+        document.querySelectorAll('#dr-subtabs button').forEach(function (b) {
+          b.setAttribute('aria-selected', b.getAttribute('data-subtab') === state.activeSubtab ? 'true' : 'false');
+        });
+        document.querySelectorAll('.op-tab-pane').forEach(function (p) {
+          p.style.display = p.getAttribute('data-pane') === state.activeSubtab ? 'block' : 'none';
         });
 
         // Palettes
         var palEl = document.getElementById('dr-pal-grid');
         palEl.innerHTML = PALETTES.map(function (p) {
-          var act = state.config.colorScheme === p.scheme && state.config.themeMode === p.theme;
-          return '<button class="dr-pal' + (act ? ' active' : '') + '" data-pal="' + p.id + '">' +
-            '<span class="dr-swatch" style="background:' + p.bg + ';--sw-ac:' + p.accent + '"></span>' +
-            '<span class="dr-pal-name">' + p.label + '</span>' +
+          var act = cfg.colorScheme === p.scheme && cfg.themeMode === p.theme;
+          return '<button class="op-pal" data-pal="' + p.id + '" data-active="' + (act ? '1' : '0') + '">' +
+            '<span class="op-swatch" style="background:' + p.bg + '"><span class="op-swatch-sb" style="background:' + p.sb + '"></span><span class="op-swatch-ac" style="background:' + p.accent + '"></span></span>' +
+            '<span><div class="op-pal-n">' + p.label + '</div><div class="op-pal-s">' + p.sub + '</div></span>' +
           '</button>';
         }).join('');
-        palEl.querySelectorAll('.dr-pal').forEach(function (btn) {
+        palEl.querySelectorAll('.op-pal').forEach(function (btn) {
           btn.onclick = function () {
             var p = PALETTES.find(function (x) { return x.id === btn.getAttribute('data-pal'); });
             if (!p) return;
-            state.config.colorScheme = p.scheme;
-            state.config.themeMode = p.theme;
+            cfg.colorScheme = p.scheme; cfg.themeMode = p.theme;
             applyNow();
           };
         });
 
-        // Rim tones
-        var rimEl = document.getElementById('dr-rim-chips');
-        rimEl.innerHTML = RIM_TONES.map(function (r) {
-          var act = (state.config.rimTone || 'follow') === r.id;
-          return '<button class="dr-chip' + (act ? ' active' : '') + '" data-rim="' + r.id + '">' +
-            '<span class="tone-dot" style="background:' + r.color + '"></span>' + r.name +
-          '</button>';
+        // Rim tone segmented bar
+        var rims = [
+          ['follow', '跟随', 'linear-gradient(135deg,#4285F4,#9B72CB,#EA4335)'],
+          ['cobalt', '钴蓝', '#4285F4'],
+          ['iris', '鸢尾', '#A58AF8'],
+          ['amber', '琥珀', '#F2B84B'],
+          ['mono', '纯银', '#94A3B8'],
+        ];
+        var rimEl = document.getElementById('dr-rim-seg');
+        rimEl.innerHTML = rims.map(function (r) {
+          return '<button data-rim="' + r[0] + '" data-active="' + (cfg.rimTone === r[0] ? '1' : '0') + '"><span class="op-tone-dot" style="background:' + r[2] + '"></span>' + r[1] + '</button>';
         }).join('');
-        rimEl.querySelectorAll('.dr-chip').forEach(function (btn) {
-          btn.onclick = function () {
-            state.config.rimTone = btn.getAttribute('data-rim');
-            applyNow();
-          };
+        rimEl.querySelectorAll('button').forEach(function (b) {
+          b.onclick = function () { cfg.rimTone = b.getAttribute('data-rim'); applyNow(); };
         });
 
-        // Mascots
-        var masEl = document.getElementById('dr-mascot-chips');
-        masEl.innerHTML = MASCOTS.map(function (m) {
-          var act = (state.config.mascotSpec || 'minis') === m.id;
-          return '<button class="dr-chip' + (act ? ' active' : '') + '" data-mascot="' + m.id + '">' + m.name + '</button>';
+        // Corners
+        var corners = [['sharp', '锐利'], ['balanced', '均衡'], ['soft', '柔和']];
+        var cEl = document.getElementById('dr-corner-seg');
+        cEl.innerHTML = corners.map(function (c) {
+          return '<button data-cn="' + c[0] + '" data-active="' + (cfg.cornerStyle === c[0] ? '1' : '0') + '">' + c[1] + '</button>';
         }).join('');
-        masEl.querySelectorAll('.dr-chip').forEach(function (btn) {
-          btn.onclick = function () {
-            state.config.mascotSpec = btn.getAttribute('data-mascot');
-            if (!eff.pixelCompanion && state.config.skinMode !== 'wallpaper') {
-              state.config.modules.pixelCompanion = true;
+        cEl.querySelectorAll('button').forEach(function (b) {
+          b.onclick = function () { cfg.cornerStyle = b.getAttribute('data-cn'); applyNow(); };
+        });
+
+        // Code Font + Ligatures + Compact sidebar
+        var fonts = [['default', '默认'], ['jetbrains', 'JetBrains'], ['cascadia', 'Cascadia']];
+        var fEl = document.getElementById('dr-font-seg');
+        fEl.innerHTML = fonts.map(function (f) {
+          return '<button data-cf="' + f[0] + '" data-active="' + (cfg.codeFont === f[0] ? '1' : '0') + '">' + f[1] + '</button>';
+        }).join('');
+        fEl.querySelectorAll('button').forEach(function (b) {
+          b.onclick = function () { cfg.codeFont = b.getAttribute('data-cf'); applyNow(); };
+        });
+        document.getElementById('sw-ligatures').setAttribute('data-on', cfg.codeLigatures ? '1' : '0');
+        document.getElementById('sw-sb-compact').setAttribute('data-on', cfg.sidebarCompact ? '1' : '0');
+
+        // Module toggles
+        document.querySelectorAll('[data-mod-sw]').forEach(function (sw) {
+          var k = sw.getAttribute('data-mod-sw');
+          var isLocked = Boolean(locked[k]);
+          sw.setAttribute('data-on', eff[k] ? '1' : '0');
+          sw.setAttribute('data-locked', isLocked ? '1' : '0');
+          sw.title = locked[k] || '';
+        });
+
+        // Ambient intensity
+        var ambs = [[0, '0%'], [0.35, '35%'], [0.7, '70%'], [1, '100%']];
+        var aEl = document.getElementById('dr-amb-seg');
+        aEl.innerHTML = ambs.map(function (a) {
+          var act = Math.abs(Number(cfg.ambientIntensity) - a[0]) < 0.05;
+          return '<button data-amb="' + a[0] + '" data-active="' + (act ? '1' : '0') + '">' + a[1] + '</button>';
+        }).join('');
+        aEl.querySelectorAll('button').forEach(function (b) {
+          b.onclick = function () { cfg.ambientIntensity = Number(b.getAttribute('data-amb')); applyNow(); };
+        });
+
+        // Motion tier
+        var mts = [['off', '关'], ['subtle', '轻柔'], ['standard', '标准'], ['ultra', '极致']];
+        var mEl = document.getElementById('dr-motion-seg');
+        mEl.innerHTML = mts.map(function (m) {
+          var cur = eff.microMotion ? cfg.motionTier : 'off';
+          return '<button data-mt="' + m[0] + '" data-active="' + (cur === m[0] ? '1' : '0') + '">' + m[1] + '</button>';
+        }).join('');
+        mEl.querySelectorAll('button').forEach(function (b) {
+          b.onclick = function () {
+            var v = b.getAttribute('data-mt');
+            cfg.motionTier = v;
+            if (!locked.microMotion) {
+              cfg.modules = Object.assign({}, eff, { microMotion: v !== 'off' });
             }
             applyNow();
           };
         });
 
-        // Modules
-        var modEl = document.getElementById('dr-mod-chips');
-        modEl.innerHTML = MODS.map(function (m) {
-          var isOn = Boolean(eff[m.key]);
-          var lockReason = lockedSet[m.key] || '';
-          return '<button class="dr-chip' + (isOn ? ' active' : '') + (lockReason ? ' locked' : '') + '" data-mod="' + m.key + '" title="' + lockReason + '">' +
-            (isOn ? '✓ ' : '○ ') + m.name + (lockReason ? ' 🔒' : '') +
+        // Mascot Presets & Real Pixel Casting Stage
+        var roster = parseRoster(eff.pixelCompanion ? cfg.mascotSpec : 'off');
+        document.querySelectorAll('#dr-mascot-presets button').forEach(function (b) {
+          var v = b.getAttribute('data-mp');
+          var cur = eff.pixelCompanion ? cfg.mascotSpec : 'off';
+          b.setAttribute('data-active', cur === v ? '1' : '0');
+        });
+        var castEl = document.getElementById('dr-cast-grid');
+        castEl.innerHTML = CAST_SPECIES.map(function (sp) {
+          var isOn = sp.key === 'm' ? Boolean(roster.minis) : Number(roster[sp.key]) > 0;
+          return '<button class="op-cast-card" data-sp="' + sp.key + '" data-active="' + (isOn ? '1' : '0') + '">' +
+            '<span class="op-cast-dot"></span>' +
+            '<canvas class="op-cast-cv" data-cast-kind="' + sp.kind + '"></canvas>' +
+            '<span class="op-cast-name">' + sp.name + '</span>' +
           '</button>';
         }).join('');
-        modEl.querySelectorAll('.dr-chip').forEach(function (btn) {
+        paintCastingStageCanvases();
+        castEl.querySelectorAll('.op-cast-card').forEach(function (btn) {
           btn.onclick = function () {
-            var key = btn.getAttribute('data-mod');
-            if (lockedSet[key]) {
-              toast('当前模式已自动锁定此项，切到「自由混搭」可任意组合');
+            if (locked.pixelCompanion) {
+              toast('当前为纯梦境壁纸模式，切换到「纯黑曜光学」或「自由混搭」即可启用桌宠');
               return;
             }
-            state.config.modules = Object.assign({}, eff);
-            state.config.modules[key] = !eff[key];
-            if (key === 'glassLayer') state.config.glassSurfaces = state.config.modules[key];
+            var k = btn.getAttribute('data-sp');
+            var next = Object.assign({}, roster);
+            if (k === 'm') next.minis = !next.minis;
+            else next[k] = next[k] > 0 ? 0 : 1;
+            var encoded = encodeRoster(next);
+            cfg.mascotSpec = encoded;
+            cfg.modules = Object.assign({}, eff, { pixelCompanion: encoded !== 'off' });
             applyNow();
           };
         });
+        document.getElementById('sw-chroma').setAttribute('data-on', cfg.prismaticCoat ? '1' : '0');
 
-        // Wallpapers
-        var wallSec = document.getElementById('dr-wall-sec');
-        wallSec.style.display = mode === 'optical' ? 'none' : 'flex';
+        // Wallpapers & Glass Sliders
         var wallEl = document.getElementById('dr-wall-grid');
         wallEl.innerHTML = state.wallpapers.slice(0, 6).map(function (w) {
           var act = state.selectedWallpaperId === w.id;
           var thumb = w.thumbUrl ? '<img src="' + w.thumbUrl + '" alt="" />' : '';
-          return '<button class="dr-wall' + (act ? ' active' : '') + '" data-wid="' + w.id + '">' +
-            thumb + '<span class="dr-wall-cap">' + w.title + '</span>' +
+          return '<button class="op-wall" data-wid="' + w.id + '" data-active="' + (act ? '1' : '0') + '">' +
+            thumb + '<span class="op-wall-cap">' + w.title + '</span>' +
           '</button>';
         }).join('');
-        wallEl.querySelectorAll('.dr-wall').forEach(function (btn) {
+        wallEl.querySelectorAll('.op-wall').forEach(function (btn) {
           btn.onclick = function () {
             state.selectedWallpaperId = btn.getAttribute('data-wid');
+            if (cfg.skinMode === 'optical') {
+              cfg.skinMode = 'hybrid';
+              cfg.modules = presetModulesForMode('hybrid');
+              cfg.glassSurfaces = true;
+            }
             applyNow();
           };
         });
 
-        // Conflict box
+        document.querySelectorAll('#dr-layout-seg button').forEach(function (b) {
+          b.setAttribute('data-active', cfg.layoutMode === b.getAttribute('data-lay') ? '1' : '0');
+        });
+        var gOpPct = Math.round((cfg.glassOpacity || 0.62) * 100);
+        document.getElementById('sl-glass-op').value = String(gOpPct);
+        document.getElementById('val-glass-op').textContent = gOpPct + '%';
+        document.getElementById('sl-glass-blur').value = String(cfg.glassBlur || 14);
+        document.getElementById('val-glass-blur').textContent = (cfg.glassBlur || 14) + 'px';
+        var scPct = Math.round((cfg.scrimOpacity || 0.16) * 100);
+        document.getElementById('sl-scrim').value = String(scPct);
+        document.getElementById('val-scrim').textContent = scPct + '%';
+
+        // Conflict / auto-guard notice
         var cBox = document.getElementById('dr-conflict-box');
         var msgs = ((state.composition && state.composition.conflicts) || []).map(function (c) { return c.reasonZh; });
-        if (msgs.length) {
-          cBox.style.display = 'block';
-          cBox.textContent = '⚡ 冲突自动裁决：' + msgs.join(' ');
-        } else {
-          cBox.style.display = 'none';
-        }
+        if (msgs.length) { cBox.style.display = 'block'; cBox.textContent = msgs.join(' '); }
+        else { cBox.style.display = 'none'; }
       }
 
       function applyNow() {
@@ -981,28 +1394,22 @@ function renderPreviewHtml() {
             }
             renderDrawer();
           })
-          .catch(function (err) { toast('渲染更新失败：' + err.message); });
+          .catch(function (err) { toast('更新失败：' + err.message); });
       }
 
-      // Bind mode buttons
-      document.querySelectorAll('#dr-mode-seg .dr-seg-btn').forEach(function (btn) {
-        btn.onclick = function () {
-          var mode = btn.getAttribute('data-mode');
-          state.config.skinMode = mode;
-          state.config.modules = applyPresetModulesForMode(mode);
-          state.config.glassSurfaces = Boolean(state.config.modules.glassLayer);
-          applyNow();
-        };
-      });
-
-      // Toggle drawer
+      // ── Event Bindings ────────────────────────────────────────────────────
       var drawer = document.getElementById('ds-drawer');
       var trigger = document.getElementById('ds-studio-trigger');
       drawer.addEventListener('click', function (ev) { ev.stopPropagation(); });
-      trigger.onclick = function (ev) {
-        ev.stopPropagation();
-        drawer.classList.toggle('open');
+      var openDrawer = function (subtab) {
+        if (subtab) state.activeSubtab = subtab;
+        drawer.classList.add('open');
+        renderDrawer();
       };
+      trigger.onclick = function (ev) { ev.stopPropagation(); drawer.classList.toggle('open'); if (drawer.classList.contains('open')) renderDrawer(); };
+      document.getElementById('btn-open-drawer-sb').onclick = function (ev) { ev.stopPropagation(); openDrawer('appearance'); };
+      document.getElementById('btn-foot-settings').onclick = function (ev) { ev.stopPropagation(); openDrawer('appearance'); };
+      document.getElementById('btn-comp-stage').onclick = function (ev) { ev.stopPropagation(); openDrawer('mascot'); };
       document.getElementById('btn-close-drawer').onclick = function () { drawer.classList.remove('open'); };
       document.addEventListener('click', function (ev) {
         if (drawer.classList.contains('open') && !drawer.contains(ev.target) && !trigger.contains(ev.target)) {
@@ -1010,7 +1417,122 @@ function renderPreviewHtml() {
         }
       });
 
-      // Sidebar interactive switch
+      // Mode switcher
+      document.querySelectorAll('#dr-mode-seg button').forEach(function (btn) {
+        btn.onclick = function () {
+          var mode = btn.getAttribute('data-mode');
+          state.config.skinMode = mode;
+          state.config.modules = presetModulesForMode(mode);
+          state.config.glassSurfaces = Boolean(state.config.modules.glassLayer);
+          applyNow();
+        };
+      });
+      document.querySelectorAll('[data-quick-mode]').forEach(function (btn) {
+        btn.onclick = function () {
+          var mode = btn.getAttribute('data-quick-mode');
+          state.config.skinMode = mode;
+          state.config.modules = presetModulesForMode(mode);
+          state.config.glassSurfaces = Boolean(state.config.modules.glassLayer);
+          applyNow();
+        };
+      });
+      document.getElementById('btn-home-rainbow').onclick = function () {
+        state.config.prismaticCoat = !state.config.prismaticCoat;
+        if (state.config.skinMode === 'wallpaper') {
+          state.config.skinMode = 'hybrid';
+          state.config.modules = presetModulesForMode('hybrid');
+        }
+        applyNow();
+        toast(state.config.prismaticCoat ? '已点亮小紫猫彩虹极光羽衣' : '已恢复小紫猫经典紫绒毛');
+      };
+
+      // Subtabs
+      document.querySelectorAll('#dr-subtabs button').forEach(function (btn) {
+        btn.onclick = function () { state.activeSubtab = btn.getAttribute('data-subtab'); renderDrawer(); };
+      });
+
+      // Module switches
+      document.querySelectorAll('[data-mod-sw]').forEach(function (sw) {
+        sw.onclick = function () {
+          if (sw.getAttribute('data-locked') === '1') {
+            toast('当前模式已自动锁定此项，切到「自由混搭」可任意组合');
+            return;
+          }
+          var k = sw.getAttribute('data-mod-sw');
+          var eff = (state.composition && state.composition.effectiveModules) || state.config.modules;
+          state.config.modules = Object.assign({}, eff);
+          state.config.modules[k] = !eff[k];
+          if (k === 'glassLayer') state.config.glassSurfaces = state.config.modules[k];
+          applyNow();
+        };
+      });
+
+      // Scene presets (Obsidian Prism Full / Focus / Eco)
+      document.querySelectorAll('#dr-scene-seg button').forEach(function (btn) {
+        btn.onclick = function () {
+          var s = btn.getAttribute('data-scene');
+          if (s === 'ultra') {
+            Object.assign(state.config, { motionTier: 'ultra', ambientIntensity: 1, sidebarCompact: false });
+            state.config.modules = Object.assign({}, state.config.modules, { opticalFacet: true, rippleField: true, microMotion: true, pixelCompanion: true });
+          } else if (s === 'focus') {
+            Object.assign(state.config, { motionTier: 'subtle', ambientIntensity: 0.35, sidebarCompact: true });
+            state.config.modules = Object.assign({}, state.config.modules, { rippleField: false, pixelCompanion: false });
+          } else {
+            Object.assign(state.config, { motionTier: 'off', ambientIntensity: 0, sidebarCompact: false });
+            state.config.modules = Object.assign({}, state.config.modules, { opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false });
+          }
+          applyNow();
+        };
+      });
+
+      // Mascot presets + chroma + code toggles
+      document.querySelectorAll('#dr-mascot-presets button').forEach(function (btn) {
+        btn.onclick = function () {
+          var mp = btn.getAttribute('data-mp');
+          if (state.config.skinMode === 'wallpaper' && mp !== 'off') {
+            toast('当前为纯梦境壁纸模式，切换到「纯黑曜光学」或「自由混搭」即可显示桌宠');
+            return;
+          }
+          state.config.mascotSpec = mp;
+          state.config.modules = Object.assign({}, (state.composition && state.composition.effectiveModules) || state.config.modules, { pixelCompanion: mp !== 'off' });
+          applyNow();
+        };
+      });
+      document.getElementById('sw-chroma').onclick = function () { state.config.prismaticCoat = !state.config.prismaticCoat; applyNow(); };
+      document.getElementById('sw-ligatures').onclick = function () { state.config.codeLigatures = !state.config.codeLigatures; applyNow(); };
+      document.getElementById('sw-sb-compact').onclick = function () { state.config.sidebarCompact = !state.config.sidebarCompact; applyNow(); };
+
+      // Layout + Glass sliders
+      document.querySelectorAll('#dr-layout-seg button').forEach(function (b) {
+        b.onclick = function () { state.config.layoutMode = b.getAttribute('data-lay'); applyNow(); };
+      });
+      document.getElementById('sl-glass-op').oninput = function (e) {
+        state.config.glassOpacity = Number(e.target.value) / 100;
+        document.getElementById('val-glass-op').textContent = e.target.value + '%';
+        applyNow();
+      };
+      document.getElementById('sl-glass-blur').oninput = function (e) {
+        state.config.glassBlur = Number(e.target.value);
+        document.getElementById('val-glass-blur').textContent = e.target.value + 'px';
+        applyNow();
+      };
+      document.getElementById('sl-scrim').oninput = function (e) {
+        state.config.scrimOpacity = Number(e.target.value) / 100;
+        document.getElementById('val-scrim').textContent = e.target.value + '%';
+        applyNow();
+      };
+
+      // Home vs Conversation view switching
+      function setView(v) {
+        document.body.setAttribute('data-view', v);
+        document.getElementById('tab-view-home').setAttribute('aria-selected', v === 'home' ? 'true' : 'false');
+        document.getElementById('tab-view-conv').setAttribute('aria-selected', v === 'conv' ? 'true' : 'false');
+        document.getElementById('btn-go-home').classList.toggle('is-active', v === 'home');
+      }
+      document.getElementById('tab-view-home').onclick = function () { setView('home'); };
+      document.getElementById('tab-view-conv').onclick = function () { setView('conv'); };
+      document.getElementById('btn-go-home').onclick = function () { setView('home'); };
+
       document.querySelectorAll('[data-row-key^="session:"]').forEach(function (row) {
         row.onclick = function () {
           document.querySelectorAll('[data-row-key^="session:"]').forEach(function (r) {
@@ -1018,17 +1540,28 @@ function renderPreviewHtml() {
           });
           row.setAttribute('aria-selected', 'true');
           row.setAttribute('data-selected', 'true');
+          var t = row.querySelector('.dsh-sess-title');
+          if (t) document.getElementById('hdr-title').textContent = t.textContent;
+          setView('conv');
         };
       });
 
-      // Demo send button appends message cleanly
+      // Code copy with animated-icons check morph
+      document.getElementById('btn-copy-code').onclick = function () {
+        var lbl = document.getElementById('copy-code-lbl');
+        lbl.textContent = '已复制';
+        if (window.__agMotionEngine && window.__agMotionEngine.triggerIcon) {
+          window.__agMotionEngine.triggerIcon(this, 'check', { revertAfterMs: 1400 });
+        }
+        setTimeout(function () { lbl.textContent = '复制'; }, 1400);
+      };
+
+      // Send demo message
       var sendDemo = function () {
         var inp = document.getElementById('dsh-input');
         var txt = (inp.value || '').trim();
-        if (!txt) {
-          toast('试试输入内容并发送，上方像素桌宠会跟着互动 🦀');
-          return;
-        }
+        if (!txt) return;
+        setView('conv');
         var flow = document.querySelector('[data-slot="conversation.chat.flow"]');
         var u = document.createElement('div');
         u.setAttribute('data-chat-flow-kind', 'user');
@@ -1046,7 +1579,7 @@ function renderPreviewHtml() {
         if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); sendDemo(); }
       });
 
-      // Save to live DSH NEXT host plugin
+      // Save to live DSH NEXT host plugin & Reset
       document.getElementById('btn-save-live').onclick = function () {
         var activeWp = state.wallpapers.find(function (w) { return w.id === state.selectedWallpaperId; }) || state.wallpapers[0] || null;
         fetch('/api/preview/apply-live', {
@@ -1056,19 +1589,26 @@ function renderPreviewHtml() {
         })
           .then(function (r) { return r.json(); })
           .then(function (d) {
-            if (d && d.ok) toast('已同步写入本机 DSH NEXT（' + modeDisplayName(d.skinMode) + '）');
+            if (d && d.ok) toast('已同步写入本机 DSH NEXT（' + modeLabel(d.skinMode) + '）');
             else toast('写入失败：' + (d && d.error || '未知错误'));
           })
           .catch(function (e) { toast('同步失败：' + e.message); });
       };
+      document.getElementById('btn-reset-def').onclick = function () {
+        state.config = defaultConfig();
+        applyNow();
+        toast('已恢复默认光学配置');
+      };
 
       // Boot
+      hydrateIcons();
       fetch('/api/preview/bootstrap')
         .then(function (r) { return r.json(); })
         .then(function (boot) {
           state.wallpapers = boot.wallpapers || [];
           if (state.wallpapers.length) state.selectedWallpaperId = state.wallpapers[0].id;
           if (qs.get('panel') === 'open') drawer.classList.add('open');
+          setView(qs.get('view') === 'home' ? 'home' : 'conv');
           return applyNow();
         });
     })();
@@ -1142,10 +1682,19 @@ export function startPreviewServer() {
             colorScheme: cleanCfg.colorScheme,
             themeMode: cleanCfg.themeMode,
             mascotSpec: cleanCfg.mascotSpec,
+            prismaticCoat: cleanCfg.prismaticCoat,
             rimTone: cleanCfg.rimTone,
+            cornerStyle: cleanCfg.cornerStyle,
             motionTier: cleanCfg.motionTier,
             ambientIntensity: cleanCfg.ambientIntensity,
+            codeFont: cleanCfg.codeFont,
+            codeLigatures: cleanCfg.codeLigatures,
+            sidebarCompact: cleanCfg.sidebarCompact,
             glassSurfaces: cleanCfg.glassSurfaces,
+            glassOpacity: cleanCfg.glassOpacity,
+            glassBlur: cleanCfg.glassBlur,
+            scrimOpacity: cleanCfg.scrimOpacity,
+            layoutMode: cleanCfg.layoutMode,
           },
         };
         store = sanitizeV4Store(store);
@@ -1175,13 +1724,17 @@ export function startPreviewServer() {
       }
 
       if (p.startsWith('/uploads/')) {
-        const fname = decodeURIComponent(p.slice('/uploads/'.length));
-        if (fname.includes('..') || fname.includes('/') || fname.includes('\\')) {
+        const rel = p
+          .slice('/uploads/'.length)
+          .split('/')
+          .filter(Boolean)
+          .map((seg) => decodeURIComponent(seg));
+        if (!rel.length || rel.length > 2 || rel.some((seg) => seg.includes('..') || seg.includes('/') || seg.includes('\\'))) {
           res.writeHead(403); res.end('Forbidden'); return;
         }
-        const full = join(UPLOADS_DIR, fname);
+        const full = join(UPLOADS_DIR, ...rel);
         if (!existsSync(full)) { res.writeHead(404); res.end('Not found'); return; }
-        const mime = MIME_MAP[extname(fname).toLowerCase()] || 'application/octet-stream';
+        const mime = MIME_MAP[extname(full).toLowerCase()] || 'application/octet-stream';
         res.writeHead(200, { 'content-type': mime, 'cache-control': 'public, max-age=300' });
         res.end(readFileSync(full));
         return;
