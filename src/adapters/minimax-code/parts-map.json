@@ -20,13 +20,16 @@
     "required": true
   },
   "chat.messages": {
-    "selector": "main [class*=\"message\"], main [class*=\"chat\"]"
+    "selector": "[data-testid=\"chat-status-shell\"], main [class*=\"message\"], main [class*=\"chat\"]"
+  },
+  "chat.bubble.user": {
+    "selector": "[data-testid=\"user-message-text\"], [data-testid=\"user-message-genui\"]"
   },
   "chat.composer": {
-    "selector": "form:has(textarea), [class*=\"composer\"]"
+    "selector": "[data-message-input-root], form:has(textarea), [class*=\"composer\"]"
   },
   "code.block": {
-    "selector": "pre:has(> code)"
+    "selector": "[data-testid=\"compact-code-highlight\"], pre:has(> code)"
   },
   "overlay.panel": {
     "selector": "[role=\"dialog\"], [role=\"menu\"]"

@@ -5,11 +5,13 @@
 // dual-mascot-rig with casting stage & prismatic coat, smooth-caret) alongside the REAL
 // DreamSkin wallpaper-inject.js microkernel, DSH NEXT adapter, and local wallpapers.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appRuntimeById, listRuntimeProfiles } from '../src/core/app-runtime.mjs';
+import { findExe } from '../src/core/app-process.mjs';
 import { getFallbackAppIconSvg } from '../src/core/app-icons.mjs';
 import { VERSION } from '../src/core/version.mjs';
 import { compileAdapterPrismCss } from '../src/theme/prism-bridge.mjs';
@@ -129,6 +131,44 @@ function scanLocalWallpapers() {
     });
   }
   return list;
+}
+
+let _liveVersionsCache = null;
+function detectInstalledClientVersions() {
+  if (_liveVersionsCache) return _liveVersionsCache;
+  const out = {};
+  try {
+    const profiles = listRuntimeProfiles();
+    const pairs = [];
+    for (const p of profiles) {
+      const exe = findExe(p, []);
+      if (exe && existsSync(exe)) pairs.push({ id: p.id, exe });
+    }
+    if (pairs.length) {
+      const psLines = pairs
+        .map((x) => `$v=(Get-Item -LiteralPath '${x.exe.replace(/'/g, "''")}' -ErrorAction SilentlyContinue).VersionInfo; [pscustomobject]@{id='${x.id}';ver=if($v.FileVersion){$v.FileVersion}else{$v.ProductVersion}}`)
+        .join(';');
+      const raw = execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', `@(${psLines}) | ConvertTo-Json -Compress`],
+        { encoding: 'utf8', windowsHide: true, timeout: 6000 },
+      ).trim();
+      if (raw) {
+        const arr = JSON.parse(raw);
+        for (const r of (Array.isArray(arr) ? arr : [arr])) {
+          if (r && r.id && r.ver) out[r.id] = String(r.ver).replace(/\.0$/, '');
+        }
+      }
+    }
+    const msixRaw = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', `(Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction SilentlyContinue | Select-Object -First 1).Version`],
+      { encoding: 'utf8', windowsHide: true, timeout: 4000 },
+    ).trim();
+    if (msixRaw) out.codex = msixRaw;
+  } catch {}
+  _liveVersionsCache = out;
+  return out;
 }
 
 function loadCurrentDshConfig() {
@@ -372,26 +412,60 @@ export function renderPreviewHtml() {
     padding: 10px 8px 3px; opacity: 0.76;
   }
   .dsh-session-list {
-    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 1px;
+    position: relative; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding: 2px 1px;
+  }
+  /* 120Hz Silky GPU-Composited Gliding Sidebar Active Pill + Hover Ghost Pill */
+  .sb-hover-pill {
+    position: absolute; left: 1px; right: 1px; top: 0; height: 42px;
+    border-radius: var(--ag-cs-r-md, 7px); pointer-events: none; z-index: 0;
+    background: rgba(128,136,156,0.085);
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+    transition: transform 200ms cubic-bezier(.22,1,.36,1), height 180ms cubic-bezier(.22,1,.36,1), opacity 150ms ease;
+    will-change: transform, height, opacity;
+  }
+  .sb-active-pill {
+    position: absolute; left: 1px; right: 1px; top: 0; height: 44px;
+    border-radius: var(--ag-cs-r-md, 7px); pointer-events: none; z-index: 1;
+    background: color-mix(in srgb, var(--st-accent) 12%, rgba(255,255,255,0.065));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.11), 0 4px 14px -6px rgba(0,0,0,0.45);
+    border: 1px solid color-mix(in srgb, var(--st-accent) 24%, rgba(255,255,255,0.07));
+    transform: translate3d(0, 0, 0);
+    transition: transform 290ms cubic-bezier(.22,1.12,.36,1), height 230ms cubic-bezier(.22,1,.36,1), opacity 180ms ease;
+    will-change: transform, height;
+  }
+  .sb-active-pill::before {
+    content: ""; position: absolute; left: 3px; top: 8px; bottom: 8px; width: 2.5px; border-radius: 999px;
+    background: var(--st-bar-grad);
+    box-shadow: 0 0 9px color-mix(in srgb, var(--st-accent) 72%, transparent);
+  }
+  html[data-prism-theme="light"] .sb-active-pill {
+    background: #FFFFFF;
+    border-color: color-mix(in srgb, var(--st-accent) 26%, rgba(15,23,42,0.08));
+    box-shadow: 0 2px 8px -2px rgba(15,23,42,.10), 0 0 0 1px rgba(15,23,42,.04);
   }
   [data-row-key^="session:"] {
-    position: relative; padding: 7px 10px 7px 12px; border-radius: var(--ag-cs-r-md, 6px); cursor: pointer;
+    position: relative; z-index: 2; padding: 7px 10px 7px 13px; border-radius: var(--ag-cs-r-md, 7px); cursor: pointer;
     display: flex; flex-direction: column; gap: 2px;
+    background: transparent !important; box-shadow: none !important;
     color: var(--dsw-alias-label-secondary, #8a8a98);
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: color 160ms ease, transform 160ms cubic-bezier(.22,1,.36,1);
+    transform-origin: center left;
   }
-  [data-row-key^="session:"]:hover { background: rgba(128,136,156,0.065); color: var(--dsw-alias-label-primary, #f2f2f5); }
+  [data-row-key^="session:"]::after { display: none !important; }
+  [data-row-key^="session:"]:hover { color: var(--dsw-alias-label-primary, #f2f2f5); }
+  [data-row-key^="session:"]:active { transform: scale(0.982); }
   [data-row-key^="session:"][aria-selected="true"] {
-    background: rgba(255,255,255,0.072);
     color: var(--dsw-alias-label-primary, #f2f2f5);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.09);
   }
-  html[data-prism-theme="light"] [data-row-key^="session:"][aria-selected="true"] {
-    background: #FFFFFF;
-    box-shadow: 0 1px 3px rgba(15,23,42,.06), 0 0 0 1px rgba(15,23,42,.065);
-  }
-  .dsh-sess-title { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dsh-sess-title { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform 180ms cubic-bezier(.22,1,.36,1); }
+  [data-row-key^="session:"][aria-selected="true"] .dsh-sess-title { font-weight: 600; transform: translateX(1.5px); }
   .dsh-sess-sub { font-size: 11px; opacity: 0.62; }
+  @keyframes viewSlideIn {
+    from { opacity: 0; transform: translate3d(0, 7px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  .view-anim-enter { animation: viewSlideIn 230ms cubic-bezier(.16,1,.3,1) both; }
 
   .dsh-app-icon {
     width: 20px; height: 20px; border-radius: 5px; display: block; object-fit: cover; flex-shrink: 0;
@@ -1210,6 +1284,8 @@ export function renderPreviewHtml() {
 
       <div class="sb-sec-lbl">近期对话</div>
       <div class="dsh-session-list" id="sb-session-list">
+        <div class="sb-hover-pill" id="sb-hover-pill"></div>
+        <div class="sb-active-pill" id="sb-active-pill"></div>
         <div data-row-key="session:1" aria-selected="true" data-selected="true">
           <div class="dsh-sess-title">DreamSkin Prism 三模式融合</div>
           <div class="dsh-sess-sub">DeepSeek-R1 · 刚刚</div>
@@ -1679,16 +1755,16 @@ export function renderPreviewHtml() {
 
       var ADAPTED_CLIENTS = [
         { id: 'dsh', name: 'DSH NEXT', ver: '2.0.24-next', ws: 'dsh-workspace', channel: '原生双半体', model: 'DeepSeek-R1', sessions: [['DreamSkin Prism 三模式融合', 'DeepSeek-R1 · 刚刚'], ['DSH NEXT 原生双半体插件', 'dsh-plugin-dreamskin · 8 分钟前'], ['14 端适配器自动发现', 'Velopack + MSIX · 1 小时前'], ['WebGL2 地平线与 300Hz 棱镜', 'Obsidian Prism Core · 今天']] },
-        { id: 'cherry', name: 'Cherry Studio', ver: '2.1.6', ws: 'cherry-studio', channel: 'CDP 热注入', model: 'Claude 3.7 Sonnet', sessions: [['Cherry 2.1.6 侧栏与输入卡适配', 'Claude 3.7 Sonnet · 刚刚'], ['知识库多模型对照测试', 'DeepSeek-R1 · 15 分钟前'], ['AntD 浮窗磨砂对比度校验', 'Gemini 2.5 Pro · 今天']] },
-        { id: 'codex', name: 'Codex', ver: '26.1117', ws: 'codex-desktop', channel: 'MSIX 通道', model: 'Codex o3', sessions: [['Codex MSIX 沙盒并行任务', 'Codex o3 · 刚刚'], ['Git Worktree 隔离改动审阅', 'o4-mini · 22 分钟前'], ['Composer 300Hz 棱镜追光', 'MSIX 适配 · 今天']] },
-        { id: 'zcode', name: 'ZCode', ver: '3.16.2', ws: 'zcode-studio', channel: 'CDP 热注入', model: 'GLM-4.6 / Claude', sessions: [['ZCode v4-composer 悬浮卡适配', 'GLM-4.6 · 刚刚'], ['会话流代码块高亮统一', 'Claude Sonnet · 30 分钟前'], ['双宠顶边防裁切自检', 'ZCode 3.16.2 · 今天']] },
-        { id: 'opencode', name: 'OpenCode', ver: '1.18.33', ws: 'opencode-desk', channel: 'CDP 热注入', model: 'Claude Sonnet 4', sessions: [['OpenCode 桌面端侧栏光条', 'Claude Sonnet 4 · 刚刚'], ['多 Agent 会话流与 Prompt 卡', 'GPT-4.1 · 40 分钟前'], ['终端代码片段统一配色', 'OpenCode · 今天']] },
-        { id: 'minimax-code', name: 'MiniMax Code', ver: '3.1.0', ws: 'minimax-code', channel: 'CDP 热注入', model: 'MiniMax-M1', sessions: [['MiniMax Code 侧栏卡片适配', 'MiniMax-M1 · 刚刚'], ['长上下文代码生成工作区', 'MiniMax-M1 · 1 小时前'], ['黑曜光场与双宠协同', '3.1.0 · 今天']] },
-        { id: 'minimax-design', name: 'MiniMax Design', ver: '3.0.13', ws: 'minimax-design', channel: 'CDP 热注入', model: 'MiniMax-Design', sessions: [['设计画布与侧栏统一色调', 'MiniMax-Design · 刚刚'], ['绯樱暮色 × 衬线排版预览', 'Rose Velvet · 今天']] },
-        { id: 'qoder', name: 'Qoder', ver: '0.4.4', ws: 'qoder-ide', channel: 'IDE 融合', model: 'Qwen3-Coder', sessions: [['Qoder AI 聊天输入栏双宠', 'Qwen3-Coder · 刚刚'], ['Monaco 编辑器与终端护眼底色', 'Qoder 0.4.4 · 18 分钟前'], ['侧栏文件树霓虹指示条', 'IDE 适配 · 今天']] },
+        { id: 'zcode', name: 'ZCode', ver: '4.0.0', ws: 'zcode-v4', channel: 'CDP 热注入', model: 'GLM-5 / Claude', sessions: [['ZCode 4.0.0 v4-composer 适配', 'GLM-5 · 刚刚'], ['timeline-message-layer 与气泡核验', 'ZCode 4.0 · 12 分钟前'], ['双宠顶边防裁切与侧栏丝滑轨', 'v4.0.0 · 今天']] },
+        { id: 'cherry', name: 'Cherry Studio', ver: '2.1.6', ws: 'cherry-studio', channel: 'CDP 热注入', model: 'Claude 3.7 Sonnet', sessions: [['Cherry 2.1.6 / 2.2.3 双模式适配', 'Claude 3.7 Sonnet · 刚刚'], ['Agent 模式 agent-chat-main 适配', 'DeepSeek-R1 · 15 分钟前'], ['AntD 浮窗与浮动胶囊输入卡', 'Gemini 2.5 Pro · 今天']] },
+        { id: 'codex', name: 'Codex', ver: '26.1117.4957', ws: 'codex-desktop', channel: 'MSIX 通道', model: 'Codex o3', sessions: [['Codex 26.1117 composer-surface 适配', 'Codex o3 · 刚刚'], ['MSIX 侧栏 thread-selected 光条', 'o4-mini · 22 分钟前'], ['300Hz 棱镜追光与像素双宠', 'MSIX 适配 · 今天']] },
+        { id: 'opencode', name: 'OpenCode', ver: '1.18.33', ws: 'opencode-desk', channel: 'CDP 热注入', model: 'Claude Sonnet 4', sessions: [['OpenCode 1.18 / v2 桌面端适配', 'Claude Sonnet 4 · 刚刚'], ['session-followup-dock 追光输入栏', 'GPT-4.1 · 40 分钟前'], ['侧栏审查树与代码片段统一配色', 'OpenCode · 今天']] },
+        { id: 'minimax-code', name: 'MiniMax Code', ver: '3.1.0', ws: 'minimax-code', channel: 'CDP 热注入', model: 'MiniMax-M1', sessions: [['MiniMax Code 3.1 message-input 适配', 'MiniMax-M1 · 刚刚'], ['compact-code-highlight 统一色调', 'MiniMax-M1 · 1 小时前'], ['黑曜光场与双宠协同', '3.1.0 · 今天']] },
+        { id: 'minimax-design', name: 'MiniMax Design', ver: '3.0.13', ws: 'minimax-design', channel: 'CDP 热注入', model: 'MiniMax-Design', sessions: [['设计画布 chat/canvas 双分栏适配', 'MiniMax-Design · 刚刚'], ['绯樱暮色 × 衬线排版预览', 'Rose Velvet · 今天']] },
+        { id: 'workbuddy', name: 'WorkBuddy', ver: '5.5.6', ws: 'workbuddy', channel: 'CDP 热注入', model: 'DeepSeek-V3', sessions: [['WorkBuddy 5.5.6 conversation-shell 适配', 'DeepSeek-V3 · 刚刚'], ['conversation-input-area 棱镜卡', 'WorkBuddy 5.5.6 · 今天']] },
+        { id: 'qoder', name: 'Qoder', ver: '0.3.3', ws: 'qoder-ide', channel: 'IDE 融合', model: 'Qwen3-Coder', sessions: [['Qoder IDE 聊天输入栏双宠', 'Qwen3-Coder · 刚刚'], ['Monaco 编辑器与终端护眼底色', 'Qoder IDE · 18 分钟前'], ['侧栏文件树丝滑光条', 'IDE 适配 · 今天']] },
         { id: 'vscode', name: 'VS Code', ver: '1.147.0', ws: 'vscode-chat', channel: 'IDE 融合', model: 'Copilot / Claude', sessions: [['Copilot Chat 交互输入栏适配', 'Claude 3.7 · 刚刚'], ['Monaco + xterm 护眼底色', 'VS Code 1.147 · 今天'], ['快捷命令面板液态玻璃', 'IDE 融合 · 今天']] },
-        { id: 'workbuddy', name: 'WorkBuddy', ver: '5.5.6', ws: 'workbuddy', channel: 'CDP 热注入', model: 'DeepSeek-V3', sessions: [['WorkBuddy 办公对话流适配', 'DeepSeek-V3 · 刚刚'], ['文档助手侧栏与代码卡', 'WorkBuddy 5.5.6 · 今天']] },
-        { id: 't3code', name: 'T3 Code', ver: '0.1.11', ws: 't3code-beta', channel: 'CDP 热注入', model: 'Gemini 2.5 Pro', sessions: [['T3 Code Beta 极简对话卡', 'Gemini 2.5 Pro · 刚刚'], ['多模型并发对比视图', 'T3 Code · 今天']] },
+        { id: 't3code', name: 'T3 Code', ver: '0.1.11', ws: 't3code-beta', channel: 'CDP 热注入', model: 'Gemini 2.5 Pro', sessions: [['T3 Code chat-composer-surface 适配', 'Gemini 2.5 Pro · 刚刚'], ['sidebar-wrapper 线程行丝滑切换', 'T3 Code · 今天']] },
       ];
 
       var studioState = {
@@ -2084,19 +2160,69 @@ export function renderPreviewHtml() {
         });
       }
 
+      function syncSidebarActivePill(immediate) {
+        var list = document.getElementById('sb-session-list');
+        var pill = document.getElementById('sb-active-pill');
+        if (!list || !pill) return;
+        var activeRow = list.querySelector('[data-row-key^="session:"][aria-selected="true"]') || list.querySelector('[data-row-key^="session:"]');
+        if (!activeRow) { pill.style.opacity = '0'; return; }
+        if (immediate) pill.style.transition = 'none';
+        pill.style.opacity = '1';
+        pill.style.height = activeRow.offsetHeight + 'px';
+        pill.style.transform = 'translate3d(0,' + activeRow.offsetTop + 'px,0)';
+        if (immediate) {
+          pill.offsetHeight; // force reflow once for instant snap on client switch
+          pill.style.transition = '';
+        }
+      }
+
+      function animateViewSwap(el) {
+        if (!el) return;
+        el.classList.remove('view-anim-enter');
+        void el.offsetWidth;
+        el.classList.add('view-anim-enter');
+      }
+
       function bindSessionRows() {
+        var list = document.getElementById('sb-session-list');
+        var hoverPill = document.getElementById('sb-hover-pill');
+        if (list && hoverPill) {
+          list.onmouseleave = function () { hoverPill.style.opacity = '0'; };
+        }
         document.querySelectorAll('[data-row-key^="session:"]').forEach(function (row) {
+          row.onmouseenter = function () {
+            if (!hoverPill) return;
+            if (row.getAttribute('aria-selected') === 'true') { hoverPill.style.opacity = '0'; return; }
+            hoverPill.style.opacity = '1';
+            hoverPill.style.height = row.offsetHeight + 'px';
+            hoverPill.style.transform = 'translate3d(0,' + row.offsetTop + 'px,0)';
+          };
           row.onclick = function () {
             document.querySelectorAll('[data-row-key^="session:"]').forEach(function (r) {
               r.removeAttribute('aria-selected'); r.removeAttribute('data-selected');
             });
             row.setAttribute('aria-selected', 'true');
             row.setAttribute('data-selected', 'true');
+            if (hoverPill) hoverPill.style.opacity = '0';
+            syncSidebarActivePill(false);
             var t = row.querySelector('.dsh-sess-title');
-            if (t) document.getElementById('hdr-title').textContent = t.textContent;
+            var sub = row.querySelector('.dsh-sess-sub');
+            var titleTxt = t ? t.textContent : '';
+            var subTxt = sub ? sub.textContent : '';
+            if (titleTxt) document.getElementById('hdr-title').textContent = titleTxt;
+            var firstBubble = document.querySelector('[data-chat-flow-kind="user"] [data-message-bubble]');
+            if (firstBubble && titleTxt) {
+              firstBubble.textContent = '【' + currentClient().name + ' ' + currentClient().ver + '】检查任务「' + titleTxt + '」：保持 300Hz 棱镜光带、统一风格化色调与完整桌宠待机动作，切换任务栏如丝般顺滑。';
+            }
+            var thoughtSpan = document.querySelector('.thought-trigger span:last-child');
+            if (thoughtSpan && subTxt) {
+              thoughtSpan.textContent = currentClient().name + ' (' + currentClient().ver + ') · ' + subTxt + ' · 零 app.asar 改动';
+            }
             setView('conv');
+            animateViewSwap(document.querySelector('[data-slot="conversation.chat.flow"]'));
           };
         });
+        requestAnimationFrame(function () { syncSidebarActivePill(true); });
       }
 
       function switchClient(appId) {
@@ -2121,12 +2247,15 @@ export function renderPreviewHtml() {
         if (saveBtn) saveBtn.textContent = '同步应用到本机 ' + c.name;
         var sessList = document.getElementById('sb-session-list');
         if (sessList && c.sessions) {
-          sessList.innerHTML = c.sessions.map(function (s, idx) {
-            return '<div data-row-key="session:' + (idx + 1) + '"' + (idx === 0 ? ' aria-selected="true" data-selected="true"' : '') + '>' +
-              '<div class="dsh-sess-title">' + s[0] + '</div>' +
-              '<div class="dsh-sess-sub">' + s[1] + '</div>' +
-            '</div>';
-          }).join('');
+          sessList.innerHTML =
+            '<div class="sb-hover-pill" id="sb-hover-pill"></div>' +
+            '<div class="sb-active-pill" id="sb-active-pill"></div>' +
+            c.sessions.map(function (s, idx) {
+              return '<div data-row-key="session:' + (idx + 1) + '"' + (idx === 0 ? ' aria-selected="true" data-selected="true"' : '') + '>' +
+                '<div class="dsh-sess-title">' + s[0] + '</div>' +
+                '<div class="dsh-sess-sub">' + s[1] + '</div>' +
+              '</div>';
+            }).join('');
           bindSessionRows();
           var hTitle = document.getElementById('hdr-title');
           if (hTitle && c.sessions[0]) hTitle.textContent = c.sessions[0][0];
@@ -2135,7 +2264,7 @@ export function renderPreviewHtml() {
         renderClientMenu();
         renderStudioHomePanel();
         applyNow();
-        toast('已切换客户端实时适配预览：' + c.name + ' (' + c.channel + ')');
+        toast('已切换客户端实时适配预览：' + c.name + ' v' + c.ver + ' (' + c.channel + ')');
       }
 
       function toast(msg) {
@@ -2607,12 +2736,16 @@ export function renderPreviewHtml() {
         applyNow();
       };
 
-      // Home vs Conversation view switching
+      // Home vs Conversation view switching (with smooth cross-fade + vertical glide)
       function setView(v) {
+        var prev = document.body.getAttribute('data-view');
         document.body.setAttribute('data-view', v);
         document.getElementById('tab-view-home').setAttribute('aria-selected', v === 'home' ? 'true' : 'false');
         document.getElementById('tab-view-conv').setAttribute('aria-selected', v === 'conv' ? 'true' : 'false');
         document.getElementById('btn-go-home').classList.toggle('is-active', v === 'home');
+        if (prev !== v) {
+          animateViewSwap(document.getElementById(v === 'home' ? 'view-home' : 'view-conv'));
+        }
       }
       document.getElementById('tab-view-home').onclick = function () { setView('home'); };
       document.getElementById('tab-view-conv').onclick = function () { setView('conv'); };
@@ -2892,13 +3025,24 @@ export function renderPreviewHtml() {
         .then(function (r) { return r.json(); })
         .then(function (boot) {
           state.wallpapers = boot.wallpapers || [];
+          if (boot.installedVersions && typeof boot.installedVersions === 'object') {
+            ADAPTED_CLIENTS.forEach(function (c) {
+              if (boot.installedVersions[c.id]) c.ver = boot.installedVersions[c.id];
+            });
+            var cur = currentClient();
+            var sbVer = document.getElementById('sb-app-ver');
+            if (sbVer && cur) sbVer.textContent = cur.ver;
+            renderClientMenu();
+          }
           if (state.wallpapers.length) state.selectedWallpaperId = state.wallpapers[0].id;
           if (qs.get('panel') === 'open') drawer.classList.add('open');
           if (qs.get('pop') === 'open') toggleTelPop(true);
           setView(qs.get('view') === 'conv' ? 'conv' : 'home');
+          syncSidebarActivePill(true);
           if (studioState.appId !== 'dsh') { switchClient(studioState.appId); return; }
           return applyNow();
         });
+      window.addEventListener('resize', function () { syncSidebarActivePill(true); });
     })();
   </script>
 </body>
@@ -2946,8 +3090,9 @@ export function startPreviewServer() {
       if (p === '/api/preview/bootstrap') {
         const wallpapers = scanLocalWallpapers();
         const { effective } = loadCurrentDshConfig();
+        const installedVersions = detectInstalledClientVersions();
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-        res.end(JSON.stringify({ ok: true, version: VERSION, wallpapers, effective }));
+        res.end(JSON.stringify({ ok: true, version: VERSION, wallpapers, effective, installedVersions }));
         return;
       }
 

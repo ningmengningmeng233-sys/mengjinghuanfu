@@ -6,22 +6,25 @@
     "required": true
   },
   "app.sidebar": {
-    "selector": "aside, .part.sidebar, [class*=\"sidebar\"]"
+    "selector": "[data-testid=\"sidebar-dock\"], aside, .part.sidebar, [class*=\"sidebar\"]"
   },
   "app.sidebar.item": {
-    "selector": "aside a, aside [role=\"button\"], .monaco-list-row"
+    "selector": "[data-testid=\"sidebar-dock\"] [role=\"button\"], aside a, aside [role=\"button\"], .monaco-list-row"
   },
   "app.topbar": {
-    "selector": "header, .part.titlebar"
+    "selector": "[data-testid=\"sidebar-header\"], header, .part.titlebar"
   },
   "app.content": {
-    "selector": "main, .part.editor"
+    "selector": "[data-testid=\"conversation-shell\"], main, .part.editor"
   },
   "chat.messages": {
-    "selector": "main [role=\"log\"], main [class*=\"message\"], .interactive-list"
+    "selector": "[data-testid=\"conversation-shell\"] [data-message-id], main [role=\"log\"], .interactive-list"
   },
   "chat.composer": {
-    "selector": "form:has(textarea), [class*=\"composer\"], .interactive-input-part"
+    "selector": "[data-testid=\"conversation-input-area\"], form:has(textarea), [class*=\"composer\"], .interactive-input-part"
+  },
+  "chat.composer.input": {
+    "selector": "[data-testid=\"conversation-input\"]"
   },
   "code.block": {
     "selector": "pre:has(> code), .monaco-editor"

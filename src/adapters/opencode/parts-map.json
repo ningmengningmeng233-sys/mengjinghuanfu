@@ -6,27 +6,30 @@
     "required": true
   },
   "app.sidebar": {
-    "selector": "aside, nav[class*=\"sidebar\"]"
+    "selector": "[data-slot=\"session-review-v2-sidebar-tree\"], aside, nav[class*=\"sidebar\"]"
   },
   "app.sidebar.item": {
-    "selector": "aside a, aside [role=\"button\"], nav[class*=\"sidebar\"] a, nav[class*=\"sidebar\"] [role=\"button\"]"
+    "selector": "[data-slot=\"tab-link\"], [data-slot=\"session-title-child\"], aside a, aside [role=\"button\"], nav[class*=\"sidebar\"] [role=\"button\"]"
   },
   "app.topbar": {
-    "selector": "header"
+    "selector": "header, [data-slot=\"tabs-list\"]"
   },
   "app.content": {
-    "selector": "main"
+    "selector": "main, [data-slot=\"session-review-scroll\"]"
   },
   "chat.messages": {
     "selector": "main [role=\"log\"], main [class*=\"message\"], main [class*=\"session\"]"
   },
   "chat.composer": {
-    "selector": "form:has(textarea), [class*=\"prompt\"]"
+    "selector": "[data-component=\"session-followup-dock\"], form:has(textarea), [class*=\"prompt\"]"
+  },
+  "chat.composer.input": {
+    "selector": "[data-slot=\"text-input-v2-input\"]"
   },
   "code.block": {
     "selector": "pre:has(> code)"
   },
   "overlay.panel": {
-    "selector": "[role=\"dialog\"], [role=\"menu\"]"
+    "selector": "[data-slot=\"dialog-content\"], [data-component=\"session-tab-popover\"], [role=\"dialog\"], [role=\"menu\"]"
   }
 }

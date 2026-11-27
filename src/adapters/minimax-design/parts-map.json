@@ -6,7 +6,7 @@
     "required": true
   },
   "app.sidebar": {
-    "selector": "aside, [class*=\"sidebar\"]"
+    "selector": "[data-sidebar-density], aside, [class*=\"sidebar\"]"
   },
   "app.sidebar.item": {
     "selector": "aside a, aside [role=\"button\"], [class*=\"sidebar\"] [role=\"button\"]"
@@ -15,13 +15,13 @@
     "selector": "header, [class*=\"topbar\"]"
   },
   "app.content": {
-    "selector": "main, [class*=\"workspace\"]"
+    "selector": "[data-workspace-pane=\"chat\"], [data-workspace-pane=\"canvas\"], main, [class*=\"workspace\"]"
   },
   "chat.messages": {
-    "selector": "main [role=\"log\"], main [class*=\"message\"]"
+    "selector": "[data-workspace-pane=\"chat\"] [role=\"log\"], main [role=\"log\"], main [class*=\"message\"]"
   },
   "chat.composer": {
-    "selector": "form:has(textarea), [class*=\"composer\"], [class*=\"prompt\"]"
+    "selector": "[data-message-input-root=\"true\"], [data-message-input-composer-body=\"true\"], form:has(textarea), [class*=\"composer\"]"
   },
   "code.block": {
     "selector": "pre:has(> code)"

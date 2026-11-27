@@ -6,22 +6,25 @@
     "required": true
   },
   "app.sidebar": {
-    "selector": "aside, [class*=\"sidebar\"]"
+    "selector": "[data-slot=\"sidebar-wrapper\"], aside, [class*=\"sidebar\"]"
   },
   "app.sidebar.item": {
-    "selector": "aside a, aside [role=\"button\"], [class*=\"sidebar\"] a"
+    "selector": "[data-thread-item], [data-sidebar-row], aside a, aside [role=\"button\"]"
   },
   "app.topbar": {
     "selector": "header"
   },
   "app.content": {
-    "selector": "main"
+    "selector": "[data-slot=\"sidebar-inset\"], main"
   },
   "chat.messages": {
-    "selector": "main [role=\"log\"], main [class*=\"message\"]"
+    "selector": "[data-slot=\"sidebar-inset\"] [role=\"log\"], main [role=\"log\"], main [class*=\"message\"]"
   },
   "chat.composer": {
-    "selector": "form:has(textarea), [class*=\"composer\"]"
+    "selector": "[data-chat-composer-surface=\"true\"], [data-composer-prompt-surface=\"true\"], [data-workspace-area=\"composer\"], form:has(textarea)"
+  },
+  "chat.composer.input": {
+    "selector": "[data-testid=\"composer-editor\"]"
   },
   "code.block": {
     "selector": "pre:has(> code)"

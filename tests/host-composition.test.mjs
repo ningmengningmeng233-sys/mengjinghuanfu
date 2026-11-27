@@ -86,6 +86,12 @@ test('wallpaper-inject.js + optical-bundle.js parse cleanly, expose 4.1.0, and s
   assert.match(src, /prism: horizonPrism/, 'WebGL2 Brand Horizon Glow must enable prism caustics for vibrant colors');
   assert.match(src, /surge: breathSurge/, 'WebGL2 Brand Horizon Glow must breathe vivid prism surge crest');
   assert.match(src, /_ComposerLayoutRoot_/, 'optical-suite must cover Codex composer selector');
+  assert.match(src, /data-composer-surface-variant/, 'optical-suite must cover Codex 26.1117+ composer selector');
+  assert.match(src, /data-ui="chat\.composer-floating-capsule"/, 'optical-suite must cover Cherry 2.1.6/2.2.3 floating capsule composer');
+  assert.match(src, /data-message-input-root/, 'optical-suite must cover MiniMax Code/Design 3.x composer selector');
+  assert.match(src, /conversation-input-area/, 'optical-suite must cover WorkBuddy 5.5.6 composer selector');
+  assert.match(src, /data-chat-composer-surface="true"/, 'optical-suite must cover T3 Code composer selector');
+  assert.match(src, /session-followup-dock/, 'optical-suite must cover OpenCode composer selector');
   assert.match(src, /data-ui="chat\.composer"/, 'optical-suite must cover Cherry Studio composer selector');
   assert.match(src, /v4-composer/, 'optical-suite must cover ZCode composer selector');
   assert.match(src, /interactive-input-part/, 'optical-suite must cover VS Code/Qoder/Kiro/Windsurf chat composer selector');
@@ -138,5 +144,7 @@ test('DSH flagship preview HTML parses with zero JS syntax errors, zero missing 
   assert.match(html, /id="btn-pomo-pill"/, '25m focus Pomodoro micro-pill must exist');
   assert.match(html, /id="btn-client-switch"/, 'multi-client live switcher button must exist');
   assert.match(html, /id="btn-sync-all"/, 'one-click sync-all-clients button must exist');
+  assert.match(html, /id="sb-active-pill"/, 'silky GPU-composited sliding active sidebar pill must exist');
+  assert.match(html, /id="sb-hover-pill"/, 'silky GPU-composited sliding hover sidebar pill must exist');
   assert.match(html, /--st-heading-grad/, 'unified palette CSS token engine must drive harmonized stylized colors');
 });
