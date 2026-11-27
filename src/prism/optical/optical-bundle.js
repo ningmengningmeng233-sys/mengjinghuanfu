@@ -9957,7 +9957,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '/* Full-Viewport WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix Field (Refined Obsidian Atmosphere) */',
       '.ag-cs-ripple-host {',
       '  position: absolute !important; inset: 0 !important; z-index: 0 !important;',
-      '  overflow: hidden !important; pointer-events: none !important;',
+      '  overflow: hidden !important; pointer-events: none !important; contain: layout style paint;',
       '  border-radius: inherit;',
       '  transition: opacity 260ms ease;',
       '}',
@@ -9985,7 +9985,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '[data-dreamskin-ripple-parent="1"] {',
       '  position: relative !important; isolation: isolate !important;',
       '}',
-      '[data-dreamskin-ripple-parent="1"] > :not(.ag-cs-ripple-host):not([role="dialog"]):not([role="menu"]):not([data-radix-popper-content-wrapper]):not(.agy-overlay):not([data-dreamskin-control-panel]) {',
+      '[data-dreamskin-ripple-parent="1"] > :not(.ag-cs-ripple-host):not([role="dialog"]):not([role="menu"]):not([data-radix-popper-content-wrapper]):not(.agy-overlay):not([data-dreamskin-control-panel]):not([data-sidebar-right-panel]):not([data-sidebar-drawer]):not([data-conversation-composer-overlay]):not([data-plugin-detail]):not([data-slot="shell.overlay"]) {',
       '  position: relative; z-index: 1;',
       '}',
       '',
@@ -10011,7 +10011,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       '/* Authentic Obsidian Prism Dual/Quad + Mini-Crab Mascot Stage (APPENDED LAST, z-index 30 above composer border!) */',
       '.ag-cs-crab.ag-cs-dual-stage, .ag-cs-dual-stage {',
       '  position: absolute !important; left: 0 !important; right: 0 !important; width: auto !important;',
-      '  bottom: calc(100% - 9px) !important; height: 84px !important; z-index: 30 !important;',
+      '  bottom: calc(100% - 9px) !important; height: 84px !important; z-index: 30 !important; contain: layout style;',
       '  visibility: visible !important; pointer-events: none !important; user-select: none !important; overflow: visible !important;',
       '}',
       '.ag-cs-dual-stage .ag-v2-mascot-actor {',
@@ -10135,6 +10135,11 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     var lastMascotActAt = 0;
     var spaMo = null;
     var spaRescanTimer = 0;
+    var lastBusyAt = 0;
+    var glassOverlayActive = false;
+    var scrollThrottleBound = false;
+    var onScrollBusy = function () { lastBusyAt = Date.now(); };
+    function isPerfBusy() { return (Date.now() - lastBusyAt) < 420; }
 
     function notifyMascotSafe(eventName, payload) {
       if (!mascotRig || typeof mascotRig.notify !== 'function') return;
@@ -10282,7 +10287,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
           isDestroyed: function () { return destroyed || !active; },
           isDarkTheme: function () { return isDark; },
           motionReduced: function () { return motionTier === 'off'; },
-          getMinFrameGapMs: function () { return 0; },
+          getMinFrameGapMs: function () { return isPerfBusy() ? 80 : 16; },
           getAmbientIntensity: function () { return ambientScale; },
           getAccentTone: function () { return accentTone; },
           canMountRealCanvas: function (el) { return Boolean(el && el.isConnected !== false); },
@@ -10556,7 +10561,9 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         if (!rippleParentEl || !rippleCanvas || !rippleGlowCanvas) return;
         var w = Math.max(120, rippleParentEl.clientWidth || G.innerWidth || 960);
         var h = Math.max(120, rippleParentEl.clientHeight || G.innerHeight || 680);
-        var dpr = Math.min(G.devicePixelRatio || 1, 2);
+        // Cap DPR at 1.25 (1.0 when liquid glass blur is layered above) to cut HiDPI GPU fill-rate by 60-75%
+        var maxDpr = glassOverlayActive ? 1.0 : 1.25;
+        var dpr = Math.min(G.devicePixelRatio || 1, maxDpr);
         if (w === rippleState.width && h === rippleState.height && dpr === rippleState.dpr && rippleField) return;
         rippleState.width = w;
         rippleState.height = h;
@@ -10607,7 +10614,15 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         rippleRaf = 0;
         if (destroyed || !active || !rippleHostEl || !rippleHostEl.isConnected) return;
         if (D.hidden) return;
-        if (now - lastDrawAt >= 26) {
+        // Streaming / scroll / glass adaptive frame pacing: silky 30fps on pointer interaction,
+        // 12fps calm breathing when idle, and immediate yield during rapid scroll or AI token streaming bursts!
+        var pointerActive = (now - rippleState.lastMoveAt) < 1600;
+        var minGap = isPerfBusy()
+          ? 240
+          : glassOverlayActive
+            ? (pointerActive ? 55 : 140)
+            : (pointerActive ? 32 : 84);
+        if (now - lastDrawAt >= minGap) {
           lastDrawAt = now;
           var dt = rippleState.prevMs ? Math.min(0.05, Math.max(0, (now - rippleState.prevMs) / 1000)) : 0.016;
           rippleState.prevMs = now;
@@ -10876,6 +10891,12 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       syncMascot(Boolean(eff.pixelCompanion), cfg, appId);
 
       // 3. WebGL2 Brand Horizon Glow + Interactive ASCII Character Matrix Ripple Field
+      glassOverlayActive = Boolean(eff.glassLayer && eff.wallpaperLayer);
+      if (!scrollThrottleBound) {
+        G.addEventListener('wheel', onScrollBusy, { passive: true, capture: true });
+        D.addEventListener('scroll', onScrollBusy, { passive: true, capture: true });
+        scrollThrottleBound = true;
+      }
       var wantRipple = Boolean(eff.rippleField !== undefined ? eff.rippleField : (skinMode === 'optical' && eff.opticalFacet));
       var rippleOpacity = eff.wallpaperLayer ? 0.45 : 1.0;
       syncRipple(wantRipple, rippleOpacity);
@@ -10883,10 +10904,12 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       // 4. 4-Tier Spring Motion Engine + Smooth Caret
       syncMotionAndCaret(Boolean(eff.microMotion));
 
-      // 5. Lightweight SPA route/session remount observer across all 14 React/Electron hosts
+      // 5. Streaming-safe SPA remount observer (zero layout thrash during AI token streaming!)
       if (typeof G.MutationObserver === 'function' && D.body && !spaMo) {
         spaMo = new G.MutationObserver(function () {
-          if (!active || destroyed || spaRescanTimer) return;
+          if (!active || destroyed) return;
+          lastBusyAt = Date.now();
+          if (spaRescanTimer) return;
           var needMascotRe = Boolean(eff.pixelCompanion) && (!mascotHostEl || !mascotHostEl.isConnected || !mascotStageEl || !mascotStageEl.isConnected || mascotHostEl.id === FALLBACK_ANCHOR_ID);
           var needRippleRe = wantRipple && (!rippleParentEl || !rippleParentEl.isConnected || !rippleHostEl || !rippleHostEl.isConnected);
           if (!needMascotRe && !needRippleRe) return;
@@ -10897,14 +10920,14 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
             var lc = (lp.config && typeof lp.config === 'object') ? lp.config : {};
             var le = (lp.composition && lp.composition.effectiveModules) || {};
             var la = (lp.adapterProfile && lp.adapterProfile.appId) || lc.appId || '';
-            if (le.opticalFacet) syncRim(true);
             if (le.pixelCompanion && (!mascotHostEl || !mascotHostEl.isConnected || !mascotStageEl || !mascotStageEl.isConnected || mascotHostEl.id === FALLBACK_ANCHOR_ID)) {
               syncMascot(true, lc, la);
+              if (le.opticalFacet) syncRim(true);
             }
             if ((le.rippleField !== undefined ? le.rippleField : false) && (!rippleParentEl || !rippleParentEl.isConnected || !rippleHostEl || !rippleHostEl.isConnected)) {
-              syncRipple(true, le.wallpaperLayer ? 0.55 : 1.0);
+              syncRipple(true, le.wallpaperLayer ? 0.45 : 1.0);
             }
-          }, 180);
+          }, 650);
         });
         try { spaMo.observe(D.body, { childList: true, subtree: true }); } catch (_) {}
       }
@@ -10925,6 +10948,11 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       if (domRescanTimer) { clearTimeout(domRescanTimer); domRescanTimer = 0; }
       if (spaRescanTimer) { clearTimeout(spaRescanTimer); spaRescanTimer = 0; }
       if (spaMo) { try { spaMo.disconnect(); } catch (_) {} spaMo = null; }
+      if (scrollThrottleBound) {
+        try { G.removeEventListener('wheel', onScrollBusy, true); } catch (_) {}
+        try { D.removeEventListener('scroll', onScrollBusy, true); } catch (_) {}
+        scrollThrottleBound = false;
+      }
       teardownRim();
       teardownMascot();
       teardownRipple();

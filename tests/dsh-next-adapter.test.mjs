@@ -32,6 +32,10 @@ test('DSH adapter validates cleanly with zero absolute paths, supports DSH NEXT 
   assert.doesNotMatch(pmText, /qZBEgG_selected|fDq-QG_bubble/, 'hashed CSS module class names must be removed');
   assert.match(profile.extraCss, /--dsw-alias-bg-layer-1/);
   assert.match(profile.extraCss, /--dsw-alias-brand-primary/);
+  assert.match(profile.extraCss, /--dsw-specific-sidebar-fill/, 'DSH extra.css must bridge real DSH NEXT sidebar token for full plugin parity');
+  assert.match(profile.extraCss, /--dsw-alias-settings-card-fill/, 'DSH extra.css must bridge official settings/plugin card tokens');
+  assert.match(profile.extraCss, /contain:\s*layout style/, 'DSH extra.css must isolate conversation scroll layout recalcs to prevent streaming lag');
+  assert.doesNotMatch(pmText, /pre:has\(/, 'DSH parts-map must avoid expensive pre:has() during long markdown streaming');
 });
 
 test('multi-exe and multi-uninstall discovery picks live DSH NEXT.exe over stale DSH Desktop 2.0.18 (Review Focus #3)', () => {

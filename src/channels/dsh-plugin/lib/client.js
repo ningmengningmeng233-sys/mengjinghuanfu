@@ -114,7 +114,7 @@
           if (!stage) {
             stage = document.createElement('div');
             stage.id = STAGE_ID;
-            stage.style.cssText = 'position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background-size:cover;background-position:center;background-repeat:no-repeat;';
+            stage.style.cssText = 'position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;contain:strict;background-size:cover;background-position:center;background-repeat:no-repeat;';
             document.body.appendChild(stage);
           }
           if (mediaUrl) {
@@ -224,13 +224,27 @@
           syncOpticalSuite(payload);
         }
 
+        function syncStagePlayback() {
+          var stage = document.getElementById(STAGE_ID);
+          if (!stage) return;
+          var vid = stage.querySelector('video');
+          if (!vid) return;
+          var cfg = (lastState && lastState.payload && lastState.payload.config) || {};
+          if (document.hidden || cfg.paused) {
+            try { vid.pause(); } catch (_) {}
+          } else {
+            try { vid.play(); } catch (_) {}
+          }
+        }
+
         function pollOnce() {
           if (typeof fetch !== 'function') return;
           if (typeof document !== 'undefined' && document.hidden) return;
-          fetch(STATE_ENDPOINT, { cache: 'no-store', credentials: 'same-origin' })
+          var url = lastMtime >= 0 ? (STATE_ENDPOINT + '?since=' + encodeURIComponent(String(lastMtime))) : STATE_ENDPOINT;
+          fetch(url, { cache: 'no-store', credentials: 'same-origin' })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) {
-              if (!data || !data.ok) return;
+              if (!data || !data.ok || data.unchanged) return;
               if (data.mtimeMs === lastMtime && Boolean(data.active) === Boolean(lastState && lastState.active)) {
                 return;
               }
@@ -244,30 +258,61 @@
         exports.inject = ['slots'];
         exports.apply = function applyClient(ctx) {
           pollOnce();
-          var timer = setInterval(pollOnce, 2500);
-          var onVis = function () { if (typeof document !== 'undefined' && !document.hidden) pollOnce(); };
+          // 5s 低开销条件轮询（文件未变时服务端零读盘，切回窗口立即同步）
+          var timer = setInterval(pollOnce, 5000);
+          var onVis = function () {
+            syncStagePlayback();
+            if (typeof document !== 'undefined' && !document.hidden) pollOnce();
+          };
+          var onFocus = function () { pollOnce(); };
           try { if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis); } catch (_) {}
+          try { if (typeof window !== 'undefined') window.addEventListener('focus', onFocus, { passive: true }); } catch (_) {}
           var slotDisp = null;
           try {
             if (react && ctx && ctx.slots && typeof ctx.slots.register === 'function') {
               var h = react.createElement;
-              slotDisp = ctx.slots.register('settings.section', {
-                id: 'dreamskin-prism',
-                title: '梦境换肤 Prism',
-                render: function () {
-                  var mode = (lastState && lastState.payload && lastState.payload.composition && lastState.payload.composition.skinMode) || '未启用';
-                  var modeLabel = mode === 'optical' ? '纯黑曜光学' : mode === 'wallpaper' ? '纯梦境壁纸' : mode === 'hybrid' ? '自由混搭' : '未启用';
-                  return h('div', { style: { padding: '12px', borderRadius: '10px', border: '1px solid var(--dsw-alias-border-l1, rgba(255,255,255,0.12))' } },
-                    h('div', { style: { fontWeight: 600, marginBottom: '6px' } }, '梦境换肤 Prism v' + PLUGIN_VERSION),
-                    h('div', { style: { fontSize: '12px', opacity: 0.8 } }, '当前生效模式：' + modeLabel + '（内置 Obsidian Prism 300Hz 棱镜光带、像素桌宠叠叠乐与地平线光场，支持免重启热更新）'),
-                  );
+              var DreamskinSettingsSection = function DreamskinSettingsSection() {
+                var mode = (lastState && lastState.payload && lastState.payload.composition && lastState.payload.composition.skinMode) || '未启用';
+                var modeLabel = mode === 'optical' ? '纯黑曜光学' : mode === 'wallpaper' ? '纯梦境壁纸' : mode === 'hybrid' ? '自由混搭' : '未启用';
+                return h('div', {
+                  style: {
+                    padding: '14px',
+                    borderRadius: '12px',
+                    background: 'var(--dsw-alias-settings-card-fill, var(--dsw-alias-card-fill, transparent))',
+                    border: '1px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2, rgba(255,255,255,0.12)))',
+                    color: 'var(--dsw-alias-label-primary, inherit)',
+                  },
                 },
-              });
+                  h('div', { style: { fontWeight: 600, fontSize: '14px', marginBottom: '6px' } }, '梦境换肤 Prism v' + PLUGIN_VERSION),
+                  h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary, inherit)', lineHeight: 1.6 } },
+                    '当前生效模式：' + modeLabel + ' · 已启用流式输出防卡顿节流、全量 --dsw-* 插件变量桥接，与插件市场/配额/定时任务/轨迹等全部官方及第三方 DSH 插件和平共存。'
+                  ),
+                );
+              };
+              // DSH NEXT 2.0.24~2.0.28 官方对象式 slots.register 签名（兼容旧字符串签名回退）
+              try {
+                slotDisp = ctx.slots.register(
+                  {
+                    name: 'settings.section',
+                    id: 'dreamskin-prism',
+                    order: 90,
+                    label: function () { return '梦境换肤 Prism'; },
+                  },
+                  DreamskinSettingsSection,
+                );
+              } catch (_) {
+                slotDisp = ctx.slots.register('settings.section', {
+                  id: 'dreamskin-prism',
+                  title: '梦境换肤 Prism',
+                  render: DreamskinSettingsSection,
+                });
+              }
             }
           } catch (_) {}
           return function disposeClient() {
             clearInterval(timer);
             try { if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis); } catch (_) {}
+            try { if (typeof window !== 'undefined') window.removeEventListener('focus', onFocus); } catch (_) {}
             try { if (typeof slotDisp === 'function') slotDisp(); } catch (_) {}
             teardownAll();
           };

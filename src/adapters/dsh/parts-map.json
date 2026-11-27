@@ -1,13 +1,13 @@
 {
   "app.root": {
-    "scope": "html:has([data-slot=\"sidebar\"]), html:has([data-slot=\"main\"])",
-    "scopeBody": "body:has([data-slot=\"sidebar\"]), body:has([data-slot=\"main\"])",
+    "scope": "html",
+    "scopeBody": "body",
     "selector": "body #root",
     "required": true
   },
   "app.sidebar": {
-    "selector": "[data-slot=\"sidebar\"]",
-    "pane": "[data-slot=\"sidebar\"]",
+    "selector": "[data-slot=\"sidebar\"], [data-sidebar-right-panel]",
+    "pane": "[data-slot=\"sidebar\"], [data-sidebar-right-panel]",
     "required": true
   },
   "app.sidebar.item": {
@@ -44,9 +44,9 @@
     "selector": "[data-composer-input]"
   },
   "code.block": {
-    "selector": ".md-code-block, pre:has(> code)"
+    "selector": ".md-code-block, pre"
   },
   "overlay.panel": {
-    "selector": "[role=\"dialog\"], [role=\"menu\"], [data-radix-popper-content-wrapper] > *"
+    "selector": "[role=\"dialog\"], [role=\"menu\"], [data-radix-popper-content-wrapper] > *, [data-sidebar-drawer], [data-conversation-composer-overlay], [data-plugin-detail]"
   }
 }

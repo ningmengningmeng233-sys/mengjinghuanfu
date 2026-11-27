@@ -62,6 +62,9 @@
     "urlPattern": "^https?://(?:127[.]0[.]0[.]1|localhost):[0-9]+/"
   },
   "testedVersions": [
+    "2.0.28",
+    "2.0.26-next",
+    "2.0.25-next",
     "2.0.24-next",
     "2.0.18"
   ]
