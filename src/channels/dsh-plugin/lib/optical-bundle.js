@@ -13609,6 +13609,10 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
     '[data-testid="step-plan"]',
   ];
 
+  // Full cross-client Stop / Cancel generation orb coverage (never restyle control-panel descendants)
+  var STOP_ORB_SEL =
+    ':is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"], button[data-streaming="1"], button[data-testid*="stop" i], button[aria-label*="停止"], button[aria-label*="中止"], button[aria-label*="Stop generating" i], button[aria-label*="Stop response" i], button[aria-label*="Cancel generation" i], button[data-chat-streaming="1"]):not([data-dreamskin-control-panel] *)';
+
   function resolvePaletteAttr(scheme) {
     if (scheme === 'warm-carbon' || scheme === 'gruvbox') return 'warm';
     if (scheme === 'host-native') return 'host';
@@ -13929,25 +13933,39 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       '}',
       'html[data-ag-cs-style="1"] [data-ag-cs-row-running="1"]::after { display: none !important; }',
       'html[data-ag-cs-style="1"] [data-ag-cs-sonar="1"] { animation: ag-cs-sonar-pulse 720ms ease-out forwards !important; }',
-      '/* Original Rotating Prism Cancel / Stop Orb Button */',
-      'html[data-ag-cs-style="1"] :is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"]) {',
+      '/* Original Rotating Prism Cancel / Stop Orb Button (60–144Hz silky linear spin, full client coverage) */',
+      'html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + ' {',
       '  position: relative !important; overflow: hidden !important;',
       '  background-color: var(--ag-cs-cancel-bg) !important; background-image: none !important;',
       '  box-shadow: 0 0 12px -2px rgba(66,133,244,.44), 0 2px 6px rgba(0,0,0,.4) !important;',
       '}',
-      'html[data-ag-cs-style="1"] :is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"])::before {',
+      'html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + '::before {',
       '  content: ""; position: absolute; inset: -38%; background: var(--ag-cs-cancel-ring);',
-      '  will-change: transform; animation: ag-cs-orbit-spin 1.9s steps(38) infinite; pointer-events: none;',
+      '  will-change: transform; pointer-events: none;',
       '}',
-      'html[data-ag-cs-style="1"] :is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"])::after {',
+      'html[data-ag-cs-style="1"][data-ag-cs-motion!="off"] ' + STOP_ORB_SEL + '::before {',
+      '  animation: ag-cs-orbit-spin 1.8s linear infinite;',
+      '}',
+      '@media (prefers-reduced-motion: reduce) {',
+      '  html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + '::before { animation: none !important; }',
+      '}',
+      'html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + '::after {',
       '  content: ""; position: absolute; inset: 2px; border-radius: 999px;',
       '  background: var(--ag-cs-cancel-core); z-index: 1; pointer-events: none;',
       '}',
-      'html[data-ag-cs-style="1"] :is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"]) > :is(div, span) {',
+      'html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + ' > :is(div, span, svg) {',
       '  position: relative !important; z-index: 2 !important; display: block !important;',
       '  width: 8.5px !important; height: 8.5px !important; border-radius: 2.2px !important;',
       '  background-color: var(--ag-cs-cancel-sq) !important;',
       '  box-shadow: 0 0 6px rgba(255,255,255,.32) !important;',
+      '  color: transparent !important; fill: transparent !important; stroke: transparent !important;',
+      '}',
+      'html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + ' > svg * { opacity: 0 !important; }',
+      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"] ' + STOP_ORB_SEL + ' {',
+      '  box-shadow: 0 0 12px -2px rgba(37,99,235,.32), 0 2px 6px rgba(15,23,42,.12) !important;',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"] ' + STOP_ORB_SEL + ' > :is(div, span, svg) {',
+      '  box-shadow: 0 0 4px rgba(15,23,42,.15) !important;',
       '}',
       '/* Streaming Composer Top Prism Shimmer + Thought Comet Tip + Stream Chunk */',
       'html[data-ag-cs-style="1"][data-ag-cs-streaming="1"] :is([data-composer-card], .surface-composer-card, [data-testid="agent-input-box"]) {',

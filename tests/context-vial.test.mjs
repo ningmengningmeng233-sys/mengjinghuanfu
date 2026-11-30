@@ -218,3 +218,14 @@ test('context-vial update() re-mounts after a yielding host disappears', () => {
   api.stop();
   assert.equal(doc.getElementById(ROOT_ID), null);
 });
+
+test('optical-bundle ships polished Stop Orb: silky linear spin, motion gating, svg-safe core, multi-client selectors', () => {
+  const { outOptical } = buildOpticalBundle();
+  const bundle = readFileSync(outOptical, 'utf8');
+
+  assert.match(bundle, /1\.8s linear infinite/, 'Stop Orb must spin with a continuous linear rotation');
+  assert.match(bundle, /data-ag-cs-motion!="off"/, 'Stop Orb spin must be gated behind the motion switch');
+  assert.match(bundle, /> :is\(div, span, svg\)/, 'Stop Orb core must cover div, span and svg children');
+  assert.match(bundle, /Stop generating/, 'Stop Orb must cover the Stop generating client selector');
+  assert.match(bundle, /停止/, 'Stop Orb must cover Chinese 停止 cancel buttons');
+});
