@@ -17,7 +17,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace DreamSkin;
 
-// True native standalone Windows desktop application for DreamSkin Prism v4.0.0.
+// True native standalone Windows desktop application for DreamSkin Prism v4.1.0.
 // - Instant dark-titlebar window (<50ms) with smooth 60fps breathing Obsidian Prism splash & live progress cues
 // - Background async bootstrap (extracts payload / starts or reuses daemon / prepares WebView2 in parallel)
 // - Custom high-DPI Prism icon on exe, titlebar, taskbar, Alt+Tab, and system tray
@@ -48,24 +48,33 @@ internal static class StudioTrayApp
 
 	public static void Run()
 	{
-		// Single-instance check: if the desktop app is already open (or in tray), bring it to front immediately.
+		string dataRoot = MainForm.DataRootPath;
+
+		// Single-instance arbitration:
+		// - Same exe double-clicked again: bring the running window to the front and exit.
+		// - A different (newer/hotfixed) exe double-clicked while an old build sits in the tray:
+		//   gracefully end the old instance and take over the mutex so the new build actually starts.
 		bool createdNew = false;
 		using Mutex instanceMutex = new Mutex(true, SingleInstanceMutexName, out createdNew);
-		if (!createdNew)
+		if (!createdNew && !TryReplaceOrActivateExisting(instanceMutex))
 		{
-			try
-			{
-				using EventWaitHandle showEvt = EventWaitHandle.OpenExisting(ShowWindowEventName);
-				showEvt.Set();
-				return;
-			}
-			catch
-			{
-				// Existing mutex holder had no event yet; continue gracefully
-			}
+			return;
 		}
 
-		string dataRoot = MainForm.DataRootPath;
+		// We own the single-instance mutex as the primary process now.
+		WriteRunningInstance(dataRoot);
+		try
+		{
+			RunPrimary(dataRoot);
+		}
+		finally
+		{
+			ClearRunningInstance(dataRoot);
+		}
+	}
+
+	private static void RunPrimary(string dataRoot)
+	{
 		// Prepare WebView2 helper DLLs before constructing WebView2 types (fast no-op after first run)
 		bool webViewDllReady = TryPrepareEmbeddedWebView2(dataRoot);
 		if (webViewDllReady)
@@ -85,22 +94,23 @@ internal static class StudioTrayApp
 		DaemonBootResult boot = StartDaemonSync(dataRoot, null);
 		if (!string.IsNullOrEmpty(boot.Error) || string.IsNullOrEmpty(boot.Url))
 		{
-			MessageBox.Show(string.IsNullOrEmpty(boot.Error) ? "无法启动梦境换肤后台管家。" : boot.Error, "梦境换肤 Prism", MessageBoxButtons.OK, MessageBoxIcon.Error);
+			MessageBox.Show(string.IsNullOrEmpty(boot.Error) ? "无法启动梦境换肤后台管家。" : boot.Error, AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
 			return;
 		}
 		OpenFallbackBrowserWindow(boot.Url);
 		if (!boot.OwnsDaemon) return;
 
 		using NotifyIcon tray = new NotifyIcon();
-		tray.Text = "梦境换肤 Prism 4.0";
+		tray.Text = AppTitle;
 		tray.Icon = LoadTrayIcon();
 		ContextMenuStrip menu = new ContextMenuStrip();
-		menu.Items.Add("打开梦境换肤 Prism", null, (_, _) => OpenFallbackBrowserWindow(boot.Url));
+		menu.Items.Add("打开" + AppTitle, null, (_, _) => OpenFallbackBrowserWindow(boot.Url));
 		menu.Items.Add(new ToolStripSeparator());
 		menu.Items.Add("退出梦境换肤管家", null, (_, _) =>
 		{
 			tray.Visible = false;
-			try { if (boot.DaemonProcess != null && !boot.DaemonProcess.HasExited) boot.DaemonProcess.Kill(); } catch { }
+			KillProcessTree(boot.DaemonProcess);
+			TryKillReusedDaemonFromLock();
 			Application.Exit();
 		});
 		tray.ContextMenuStrip = menu;
@@ -108,7 +118,272 @@ internal static class StudioTrayApp
 		tray.Visible = true;
 
 		Application.Run();
-		try { if (boot.DaemonProcess != null && !boot.DaemonProcess.HasExited) boot.DaemonProcess.Kill(); } catch { }
+		KillProcessTree(boot.DaemonProcess);
+	}
+
+	internal static string InformationalVersion
+	{
+		get
+		{
+			try
+			{
+				object[] attrs = Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(AssemblyInformationalVersionAttribute), false);
+				if (attrs.Length > 0 && attrs[0] is AssemblyInformationalVersionAttribute iv && !string.IsNullOrWhiteSpace(iv.InformationalVersion))
+				{
+					string v = iv.InformationalVersion;
+					int plus = v.IndexOf('+');
+					return plus >= 0 ? v.Substring(0, plus) : v;
+				}
+				Version asm = Assembly.GetExecutingAssembly().GetName().Version;
+				if (asm != null) return asm.ToString();
+			}
+			catch { }
+			return "4.1.0";
+		}
+	}
+
+	internal static string DisplayVersion
+	{
+		get
+		{
+			string full = InformationalVersion;
+			string[] parts = full.Split('.');
+			if (parts.Length >= 2 && parts[0].Length > 0 && parts[1].Length > 0) return parts[0] + "." + parts[1];
+			return full;
+		}
+	}
+
+	internal static string AppTitle => "梦境换肤 Prism " + DisplayVersion;
+
+	private sealed class RunningInstance
+	{
+		public int pid;
+		public string version = "";
+		public string exePath = "";
+		public long exeLen;
+	}
+
+	private static string RunningInstancePath => Path.Combine(MainForm.DataRootPath, "v4", "running-instance.json");
+
+	private static RunningInstance CurrentInstance()
+	{
+		RunningInstance inst = new RunningInstance { pid = Process.GetCurrentProcess().Id, version = InformationalVersion };
+		try
+		{
+			string exePath = Process.GetCurrentProcess().MainModule?.FileName ?? "";
+			inst.exePath = exePath;
+			if (!string.IsNullOrEmpty(exePath)) inst.exeLen = new FileInfo(exePath).Length;
+		}
+		catch { }
+		return inst;
+	}
+
+	private static void WriteRunningInstance(string dataRoot)
+	{
+		try
+		{
+			string path = Path.Combine(dataRoot, "v4", "running-instance.json");
+			Directory.CreateDirectory(Path.GetDirectoryName(path));
+			File.WriteAllText(path, Json.Serialize(CurrentInstance()));
+		}
+		catch { }
+	}
+
+	private static void ClearRunningInstance(string dataRoot)
+	{
+		try
+		{
+			string path = Path.Combine(dataRoot, "v4", "running-instance.json");
+			if (!File.Exists(path)) return;
+			RunningInstance existing = Json.Deserialize<RunningInstance>(File.ReadAllText(path));
+			if (existing != null && existing.pid > 0 && existing.pid != Process.GetCurrentProcess().Id) return;
+			File.Delete(path);
+		}
+		catch { }
+	}
+
+	private static RunningInstance ReadRunningInstance()
+	{
+		try
+		{
+			if (!File.Exists(RunningInstancePath)) return null;
+			return Json.Deserialize<RunningInstance>(File.ReadAllText(RunningInstancePath));
+		}
+		catch { return null; }
+	}
+
+	private static bool SameExecutable(RunningInstance a, RunningInstance b)
+	{
+		if (a == null || b == null) return false;
+		return string.Equals(a.exePath ?? "", b.exePath ?? "", StringComparison.OrdinalIgnoreCase)
+			&& string.Equals(a.version ?? "", b.version ?? "", StringComparison.Ordinal)
+			&& a.exeLen == b.exeLen;
+	}
+
+	private static bool IsDreamSkinLauncherProcess(Process proc, string expectedExePath)
+	{
+		if (proc == null) return false;
+		try
+		{
+			if (proc.Id == Process.GetCurrentProcess().Id) return false;
+			string name = proc.ProcessName ?? "";
+			string file = "";
+			try { file = proc.MainModule?.FileName ?? ""; } catch { }
+			if (!string.IsNullOrEmpty(expectedExePath) && !string.IsNullOrEmpty(file))
+			{
+				return string.Equals(file, expectedExePath, StringComparison.OrdinalIgnoreCase);
+			}
+			return name.IndexOf("梦境换肤", StringComparison.OrdinalIgnoreCase) >= 0
+				|| name.IndexOf("DreamSkin", StringComparison.OrdinalIgnoreCase) >= 0;
+		}
+		catch { return false; }
+	}
+
+	private static Process FindLegacyDifferentLauncher(RunningInstance current)
+	{
+		try
+		{
+			foreach (Process p in Process.GetProcesses())
+			{
+				try
+				{
+					if (p.Id == current.pid) continue;
+					string name = p.ProcessName ?? "";
+					bool isDs = name.IndexOf("梦境换肤", StringComparison.OrdinalIgnoreCase) >= 0
+						|| name.IndexOf("DreamSkin", StringComparison.OrdinalIgnoreCase) >= 0;
+					if (!isDs) continue;
+					string file = "";
+					try { file = p.MainModule?.FileName ?? ""; } catch { }
+					if (string.IsNullOrEmpty(file) || !string.Equals(file, current.exePath, StringComparison.OrdinalIgnoreCase))
+					{
+						return p;
+					}
+				}
+				catch { }
+			}
+		}
+		catch { }
+		return null;
+	}
+
+	// Returns true when this process should continue as the primary instance.
+	private static bool TryReplaceOrActivateExisting(Mutex instanceMutex)
+	{
+		RunningInstance running = ReadRunningInstance();
+		RunningInstance current = CurrentInstance();
+		Process oldProcess = null;
+
+		if (running != null && running.pid > 0 && !SameExecutable(running, current))
+		{
+			try
+			{
+				Process candidate = Process.GetProcessById(running.pid);
+				if (IsDreamSkinLauncherProcess(candidate, running.exePath)) oldProcess = candidate;
+			}
+			catch { }
+		}
+		else if (running == null)
+		{
+			// Upgrade from legacy v4.0 exe that never wrote running-instance.json
+			oldProcess = FindLegacyDifferentLauncher(current);
+		}
+
+		if (oldProcess != null)
+		{
+			// A different (newer/hotfixed) build is running in the tray. End its process tree and take over.
+			try
+			{
+				KillProcessTree(oldProcess);
+				TryKillReusedDaemonFromLock();
+			}
+			catch { }
+
+			DateTime deadline = DateTime.UtcNow.AddSeconds(2);
+			while (DateTime.UtcNow < deadline)
+			{
+				try
+				{
+					if (instanceMutex.WaitOne(200)) return true;
+				}
+				catch (AbandonedMutexException)
+				{
+					return true;
+				}
+				catch
+				{
+					return false;
+				}
+			}
+			return false;
+		}
+
+		// Same exe (or an unknown legacy instance): bring the existing window to the front, then exit.
+		if (!SignalExistingWindow())
+		{
+			// Rapid double-click race: the holder may not have created its event yet.
+			Thread.Sleep(200);
+			SignalExistingWindow();
+		}
+		return false;
+	}
+
+	private static bool SignalExistingWindow()
+	{
+		try
+		{
+			using EventWaitHandle showEvt = EventWaitHandle.OpenExisting(ShowWindowEventName);
+			showEvt.Set();
+			return true;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	internal static void KillProcessTree(Process process)
+	{
+		if (process == null) return;
+		try { if (process.HasExited) return; } catch { return; }
+		try
+		{
+			ProcessStartInfo psi = new ProcessStartInfo
+			{
+				FileName = "taskkill",
+				Arguments = "/PID " + process.Id + " /T /F",
+				UseShellExecute = false,
+				CreateNoWindow = true,
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+			};
+			using Process killer = Process.Start(psi);
+			if (killer != null)
+			{
+				try { killer.WaitForExit(4000); } catch { }
+			}
+		}
+		catch { }
+		try { if (!process.HasExited) process.Kill(); } catch { }
+	}
+
+	// When this session merely reused a daemon started elsewhere, clean it up from the lock file
+	// on an explicit full exit so no zombie node.exe is left behind.
+	internal static void TryKillReusedDaemonFromLock()
+	{
+		try
+		{
+			string lockPath = Path.Combine(MainForm.DataRootPath, "v4", "daemon.lock.json");
+			if (!File.Exists(lockPath)) return;
+			var obj = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(lockPath));
+			if (obj == null || !obj.TryGetValue("pid", out var pidObj)) return;
+			if (pidObj == null || !int.TryParse(pidObj.ToString(), out int pid) || pid <= 0) return;
+			Process proc = Process.GetProcessById(pid);
+			string name = "";
+			try { name = proc.ProcessName ?? ""; } catch { }
+			if (!name.StartsWith("node", StringComparison.OrdinalIgnoreCase)) return;
+			KillProcessTree(proc);
+		}
+		catch { }
 	}
 
 	internal static DaemonBootResult StartDaemonSync(string dataRoot, Action<string, int> reportStep)
@@ -167,7 +442,7 @@ internal static class StudioTrayApp
 				string err = "";
 				try { err = proc.StandardError.ReadToEnd(); } catch { }
 				try { if (!proc.HasExited) proc.Kill(); } catch { }
-				res.Error = "后台启动失败：\n" + err;
+				res.Error = "后台管家未能正常启动，请尝试重新打开或关闭安全软件拦截后重试。\n\n诊断详情：\n" + err;
 				return res;
 			}
 
@@ -213,7 +488,7 @@ internal static class StudioTrayApp
 		using EventWaitHandle showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowWindowEventName);
 		using StudioNativeWindow mainWin = new StudioNativeWindow(dataRoot, appIcon);
 		using NotifyIcon tray = new NotifyIcon();
-		tray.Text = "梦境换肤 Prism 4.0";
+		tray.Text = AppTitle;
 		tray.Icon = appIcon;
 
 		bool realExit = false;
@@ -366,7 +641,7 @@ internal static class StudioTrayApp
 		return SystemIcons.Application;
 	}
 
-	private static void OpenFallbackBrowserWindow(string url)
+	internal static void OpenFallbackBrowserWindow(string url)
 	{
 		string browser = FindAppModeBrowser();
 		if (!string.IsNullOrEmpty(browser))
@@ -512,7 +787,7 @@ internal sealed class PrismSplashCanvas : Panel
 		using var footBrush = new SolidBrush(Color.FromArgb(110, 128, 160));
 
 		var sf = new StringFormat { Alignment = StringAlignment.Center };
-		g.DrawString("梦境换肤 Prism 4.0", titleFont, titleBrush, cx, cy + 78f, sf);
+		g.DrawString(StudioTrayApp.AppTitle, titleFont, titleBrush, cx, cy + 78f, sf);
 		g.DrawString(statusText, subFont, subBrush, cx, cy + 114f, sf);
 
 		// Sleek prismatic progress track
@@ -586,17 +861,19 @@ internal sealed class StudioNativeWindow : Form
 
 	public void KillOwnedDaemon()
 	{
-		try { if (ownedDaemon != null && !ownedDaemon.HasExited) ownedDaemon.Kill(); } catch { }
+		StudioTrayApp.KillProcessTree(ownedDaemon);
+		StudioTrayApp.TryKillReusedDaemonFromLock();
 	}
 
 	private async Task BootstrapParallelAsync()
 	{
+		Task<StudioTrayApp.DaemonBootResult> daemonTask = null;
 		try
 		{
 			Directory.CreateDirectory(userDataFolder);
 
 			// Run daemon startup & WebView2 environment creation IN PARALLEL while user sees smooth 60fps Prism splash!
-			Task<StudioTrayApp.DaemonBootResult> daemonTask = Task.Run(() =>
+			daemonTask = Task.Run(() =>
 				StudioTrayApp.StartDaemonSync(dataRoot, (msg, pct) => splash.UpdateStatus(msg, pct)));
 
 			Task<CoreWebView2Environment> envTask = CoreWebView2Environment.CreateAsync(null, userDataFolder);
@@ -661,7 +938,24 @@ internal sealed class StudioNativeWindow : Form
 		}
 		catch (Exception ex)
 		{
-			MessageBox.Show("原生界面引擎初始化失败。\n" + ex.Message, "梦境换肤 Prism", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			StudioTrayApp.DaemonBootResult boot = null;
+			if (daemonTask != null)
+			{
+				try { boot = await daemonTask; } catch { }
+			}
+			if (boot != null && boot.DaemonProcess != null) ownedDaemon = boot.DaemonProcess;
+			string fallbackUrl = studioUrl;
+			if (string.IsNullOrEmpty(fallbackUrl) && boot != null) fallbackUrl = boot.Url;
+			string message = !string.IsNullOrEmpty(fallbackUrl)
+				? "原生窗口引擎异常，已自动切换到默认浏览器打开控制台。\n\n" + ex.Message
+				: "原生窗口引擎异常，且后台管家未能正常启动。\n\n" + ex.Message;
+			MessageBox.Show(message, StudioTrayApp.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			if (!string.IsNullOrEmpty(fallbackUrl))
+			{
+				studioUrl = fallbackUrl;
+				StudioTrayApp.OpenFallbackBrowserWindow(fallbackUrl);
+			}
+			Hide();
 		}
 	}
 

@@ -58,6 +58,7 @@
     { key: 'rippleField', name: '地平线波纹光场' },
     { key: 'microMotion', name: '4档弹簧与光标' },
     { key: 'pixelCompanion', name: '像素桌宠叠叠乐' },
+    { key: 'contextVial', name: '上下文液柱试管' },
   ];
 
   var COMPANION_OPTIONS = [
@@ -111,6 +112,7 @@
     galleryLoading: false,
     galleryError: '',
     shortcutInfo: null,
+    connectionError: '',
     toast: '',
     toastTimer: 0,
     advOpen: false,
@@ -305,6 +307,7 @@
       state.apps = Array.isArray(data.apps) ? data.apps : [];
       state.v4Store = data.v4Store || state.v4Store;
       state.items = Array.isArray(data.items) ? data.items : [];
+      state.connectionError = '';
       if (Array.isArray(data.excludedHostFeatures)) state.excludedHostFeatures = data.excludedHostFeatures;
       if (Array.isArray(data.dynamicThemes) && data.dynamicThemes.length && !BUILTIN_DYN.length) {
         state.dynamicThemes = data.dynamicThemes;
@@ -320,6 +323,7 @@
     }).catch(function (err) {
       var app = document.getElementById('app');
       if (app) app.setAttribute('data-prism-ready', 'true');
+      state.connectionError = '暂时没能连上背景服务（' + (err && err.message ? err.message : err) + '）。你的壁纸和外观设置都还在，点击下方按钮重新连接即可。';
       showToast('连接管家失败：' + (err && err.message ? err.message : err));
       render();
     });
@@ -337,10 +341,10 @@
     var mode = (cfg && (cfg.skinMode === 'optical' || cfg.skinMode === 'hybrid')) ? cfg.skinMode : 'wallpaper';
     var raw = (cfg && cfg.modules) || {};
     var def = mode === 'optical'
-      ? { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: true, rippleField: true, microMotion: true, pixelCompanion: true }
+      ? { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: true, rippleField: true, microMotion: true, pixelCompanion: true, contextVial: true }
       : mode === 'hybrid'
-        ? { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: true, rippleField: false, microMotion: true, pixelCompanion: true }
-        : { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false };
+        ? { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: true, rippleField: false, microMotion: true, pixelCompanion: true, contextVial: true }
+        : { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false, contextVial: false };
     var eff = {
       wallpaperLayer: raw.wallpaperLayer != null ? Boolean(raw.wallpaperLayer) : def.wallpaperLayer,
       glassLayer: raw.glassLayer != null ? Boolean(raw.glassLayer) : def.glassLayer,
@@ -349,6 +353,7 @@
       rippleField: raw.rippleField != null ? Boolean(raw.rippleField) : def.rippleField,
       microMotion: raw.microMotion != null ? Boolean(raw.microMotion) : def.microMotion,
       pixelCompanion: raw.pixelCompanion != null ? Boolean(raw.pixelCompanion) : def.pixelCompanion,
+      contextVial: raw.contextVial != null ? Boolean(raw.contextVial) : def.contextVial,
     };
     var locked = {};
     var notes = [];
@@ -427,7 +432,7 @@
       var enabled = Boolean(st && st.enabled);
       dshBar = '<div class="ds-dsh-plugin-bar">' +
         '<div><b>🧩 DSH NEXT 原生双半体插件通道：</b>' +
-          (installed ? (enabled ? '已安装并开启（免重启热生效，不改 app.asar）' : '已安装但已暂停') : '未安装（安装后可免 CDP 免重启热切换三模式）') +
+          (installed ? (enabled ? '已安装并开启（免重启热生效，不修改软件原文件）' : '已安装但已暂停') : '未安装（安装后可无需调试模式、免重启即可热切换三模式）') +
         '</div>' +
         '<div class="ds-toolbar" style="gap:6px">' +
           (!installed
@@ -1070,8 +1075,16 @@
     '</div>';
   }
 
+  function renderConnectionErrorBanner() {
+    if (!state.connectionError) return '';
+    return '<div class="ds-compact-bar danger">' +
+      '<div class="ds-compact-bar-left"><span>🔌</span><span>' + esc(state.connectionError) + '</span></div>' +
+      '<button class="ds-btn sm primary" data-action="reconnect">重新连接</button>' +
+    '</div>';
+  }
+
   function renderHome(app, cfg) {
-    var topStrips = renderHelpPopover() + renderCompatCompactStrip(app, cfg);
+    var topStrips = renderConnectionErrorBanner() + renderHelpPopover() + renderCompatCompactStrip(app, cfg);
     if (app.canary && app.canary.state === 'tripped') {
       topStrips += '<div class="ds-compact-bar"><span>🛡 <b>' + esc(app.name) + '</b> 已进入保护模式</span><button class="ds-btn primary sm" data-action="reset-canary">解除保护</button></div>';
     }
@@ -1130,6 +1143,7 @@
           '</div>' +
           '<div class="ds-toolbar">' +
             '<button class="ds-btn sm" data-action="import-dsskin">导入 .dsskin</button>' +
+            '<button class="ds-btn sm" data-action="reset-appearance" title="仅重置颜色/透明度/模块开关，不会删除你的壁纸库">恢复默认外观</button>' +
             '<button class="ds-btn sm" data-action="disable-shortcut">恢复原图标参数</button>' +
           '</div>' +
         '</div>' +
@@ -1726,6 +1740,15 @@
           applyAppNow(state.selectedAppId, { force: true });
         } else if (act === 'apply-cur') {
           applyAppNow(state.selectedAppId, { force: false });
+        } else if (act === 'reconnect') {
+          state.connectionError = '';
+          showToast('正在重新连接…');
+          loadState();
+        } else if (act === 'reset-appearance') {
+          apiJson('/api/reset-appearance', { method: 'POST', body: {} }).then(function () {
+            showToast('已恢复默认外观（壁纸库与软件设置未受影响）');
+            loadState();
+          }).catch(function (err) { showToast(err.message || '恢复默认外观失败'); });
         } else if (act === 'reload-gallery') {
           loadGallery();
         } else if (act === 'scan-lib') {

@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { dirname } from 'node:path';
+import { VERSION } from './version.mjs';
 
 export function readDaemonLock(lockFile) {
   try {
@@ -85,7 +86,7 @@ export async function acquireOrReuseDaemonLock({
   port,
   token,
   mediaPort = 0,
-  version = '4.0.0',
+  version = VERSION,
   mode = 'daemon',
   pid = process.pid,
   probeFn = defaultProbeDaemon,

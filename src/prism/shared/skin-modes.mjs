@@ -45,6 +45,7 @@ export const MODULE_KEYS = Object.freeze([
   'rippleField',
   'microMotion',
   'pixelCompanion',
+  'contextVial',
 ]);
 
 export const DEFAULT_SKIN_MODULES = Object.freeze({
@@ -55,6 +56,7 @@ export const DEFAULT_SKIN_MODULES = Object.freeze({
   rippleField: false,
   microMotion: false,
   pixelCompanion: false,
+  contextVial: false,
 });
 
 export const MODE_PRESET_MODULES = Object.freeze({
@@ -66,6 +68,7 @@ export const MODE_PRESET_MODULES = Object.freeze({
     rippleField: true,
     microMotion: true,
     pixelCompanion: true,
+    contextVial: true,
   }),
   wallpaper: Object.freeze({
     wallpaperLayer: true,
@@ -75,6 +78,7 @@ export const MODE_PRESET_MODULES = Object.freeze({
     rippleField: false,
     microMotion: false,
     pixelCompanion: false,
+    contextVial: false,
   }),
   hybrid: Object.freeze({
     wallpaperLayer: true,
@@ -84,17 +88,12 @@ export const MODE_PRESET_MODULES = Object.freeze({
     rippleField: false,
     microMotion: true,
     pixelCompanion: true,
+    contextVial: true,
   }),
 });
 
 /** Single-host tightly-coupled features explicitly excluded from cross-platform injection to avoid conflicts/fragility. */
 export const EXCLUDED_HOST_FEATURES = Object.freeze([
-  Object.freeze({
-    id: 'context-vial',
-    host: 'antigravity',
-    nameZh: '512K 上下文试管',
-    reasonZh: '强耦合 Antigravity 私有 LS RPC 与会话内部状态，跨端不做；反重力端可与 Obsidian Prism 和平共存。',
-  }),
   Object.freeze({
     id: 'effort-slider',
     host: 'antigravity',

@@ -28,6 +28,7 @@ import {
   EXCLUDED_HOST_FEATURES,
   SKIN_MODES,
   SKIN_MODE_DEFS,
+  applyResetScope,
   resolveAppEffectiveConfig,
   resolveSkinComposition,
   sanitizeConfig,
@@ -78,13 +79,29 @@ const PRELOAD_SHIM_JS = `(function() {
   }
 })();`;
 
+// Local-only CORS whitelist: only same-machine UI origins (or token-less WebView/app://
+// contexts) may read responses. External websites get no Access-Control-Allow-Origin header,
+// so browsers block them from stealing /api/state or the local wallpaper library.
+const LOCAL_ORIGIN_RE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i;
+
+function resolveAllowOrigin(req) {
+  const raw = req && req.headers ? req.headers.origin : undefined;
+  if (raw === undefined) return '*';
+  const origin = String(raw).trim();
+  if (!origin || origin === 'app://' || origin.startsWith('app://')) return '*';
+  if (LOCAL_ORIGIN_RE.test(origin)) return origin;
+  return null;
+}
+
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload);
-  res.writeHead(status, {
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
-  });
+  };
+  const allowOrigin = resolveAllowOrigin(res.__req);
+  if (allowOrigin) headers['Access-Control-Allow-Origin'] = allowOrigin;
+  res.writeHead(status, headers);
   res.end(body);
 }
 
@@ -276,17 +293,20 @@ export async function startStudioDaemon(opts = {}) {
   }
 
   const server = createServer(async (req, res) => {
+    res.__req = req;
     try {
       const u = new URL(req.url || '/', 'http://127.0.0.1');
       const pathname = u.pathname;
       const method = (req.method || 'GET').toUpperCase();
 
       if (method === 'OPTIONS') {
-        res.writeHead(204, {
-          'Access-Control-Allow-Origin': '*',
+        const allowOrigin = resolveAllowOrigin(req);
+        const headers = {
           'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
           'Access-Control-Allow-Headers': 'Content-Type, X-Sidecar-Token, X-Filename',
-        });
+        };
+        if (allowOrigin) headers['Access-Control-Allow-Origin'] = allowOrigin;
+        res.writeHead(204, headers);
         res.end();
         return;
       }
@@ -460,6 +480,23 @@ export async function startStudioDaemon(opts = {}) {
         return;
       }
 
+      if (method === 'POST' && pathname === '/api/reset-appearance') {
+        // Non-destructively reset colors/opacity/module switches to schema defaults while
+        // preserving the wallpaper library, uploads and app paths.
+        v4Store = sanitizeV4Store({
+          ...v4Store,
+          global: applyResetScope(v4Store.global, 'all'),
+        });
+        saveV4Store();
+        await engine.updateConfig(v4Store.global);
+        focusArbiter.setOptions({
+          enabled: v4Store.global.focusFreezeEnabled !== false,
+          pauseOnBattery: v4Store.global.pauseOnBattery !== false,
+        });
+        sendJson(res, 200, { ok: true, global: v4Store.global, focus: focusArbiter.snapshot() });
+        return;
+      }
+
       if (method === 'POST' && pathname === '/api/config') {
         const patch = await readJsonBody(req);
         v4Store = sanitizeV4Store({
@@ -528,11 +565,13 @@ export async function startStudioDaemon(opts = {}) {
         if (action === 'icon' && method === 'GET') {
           const appRow = guardian.listAppsFast().find((a) => a.id === appId) || { id: appId };
           const iconRes = await resolveAppIcon({ app: appRow, dataDir, legacyRoot });
-          res.writeHead(200, {
+          const iconHeaders = {
             'Content-Type': iconRes.contentType,
             'Cache-Control': 'public, max-age=3600',
-            'Access-Control-Allow-Origin': '*',
-          });
+          };
+          const iconAllowOrigin = resolveAllowOrigin(req);
+          if (iconAllowOrigin) iconHeaders['Access-Control-Allow-Origin'] = iconAllowOrigin;
+          res.writeHead(200, iconHeaders);
           res.end(iconRes.body);
           return;
         }

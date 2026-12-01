@@ -33,8 +33,27 @@ test('skin mode constants and excluded single-host features are well defined', (
   assert.deepEqual(COMPANION_POSITIONS, ['bottom-right', 'bottom-left', 'top-right']);
   assert.equal(typeof DEFAULT_SKIN_MODULES.wallpaperLayer, 'boolean');
   assert.ok(Array.isArray(EXCLUDED_HOST_FEATURES) && EXCLUDED_HOST_FEATURES.length >= 3);
-  assert.ok(EXCLUDED_HOST_FEATURES.some((f) => f.id === 'context-vial'));
+  assert.equal(EXCLUDED_HOST_FEATURES.some((f) => f.id === 'context-vial'), false);
   assert.ok(EXCLUDED_HOST_FEATURES.some((f) => f.id === 'effort-slider'));
+  assert.ok(EXCLUDED_HOST_FEATURES.some((f) => f.id === 'thought-translator'));
+  assert.ok(EXCLUDED_HOST_FEATURES.some((f) => f.id === 'dsh-quota-panel'));
+  assert.equal('contextVial' in DEFAULT_SKIN_MODULES, true);
+});
+
+test('wallpaper mode allows user to manually enable contextVial', () => {
+  const cfg = sanitizeConfig({ skinMode: 'wallpaper', modules: { contextVial: true } });
+  const comp = resolveSkinComposition(cfg, { appId: 'cherry', hasWallpaper: true });
+  assert.equal(comp.skinMode, 'wallpaper');
+  assert.equal(comp.effectiveModules.contextVial, true);
+  assert.equal(comp.disabledModules.some((d) => d.module === 'contextVial'), false);
+});
+
+test('optical mode allows user to manually disable contextVial', () => {
+  const cfg = sanitizeConfig({ skinMode: 'optical', modules: { contextVial: false } });
+  const comp = resolveSkinComposition(cfg, { appId: 'dsh' });
+  assert.equal(comp.skinMode, 'optical');
+  assert.equal(comp.effectiveModules.contextVial, false);
+  assert.equal(comp.disabledModules.some((d) => d.module === 'contextVial'), false);
 });
 
 test('optical mode enables optical layers & companion and disables conflicting wallpaper/glass layers', () => {

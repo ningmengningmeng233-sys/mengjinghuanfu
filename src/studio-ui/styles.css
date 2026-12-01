@@ -101,25 +101,15 @@ body::after {
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
 
-/* Boot splash */
+/* Boot splash (base layout + text; motion-specific bits live in the v4 splash block below) */
 .ds-boot {
   height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-}
-.ds-boot-icon {
-  width: 72px;
-  height: 72px;
-  border-radius: 18px;
-  box-shadow: 0 14px 36px rgba(92, 225, 230, 0.25);
-  animation: ds-float 2.4s ease-in-out infinite;
-}
-@keyframes ds-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
+  gap: 14px;
+  background: radial-gradient(circle at 50% 42%, rgba(92, 225, 230, 0.08), rgba(167, 139, 250, 0.05) 38%, transparent 70%);
 }
 .ds-boot-title { font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
 .ds-boot-sub { font-size: 12.5px; color: var(--fg-muted); }
@@ -335,6 +325,10 @@ body::after {
 .ds-compact-bar.accent {
   border-color: rgba(104, 164, 255, 0.32);
   background: rgba(104, 164, 255, 0.09);
+}
+.ds-compact-bar.danger {
+  border-color: rgba(248, 113, 113, 0.42);
+  background: rgba(248, 113, 113, 0.1);
 }
 .ds-compact-bar-left {
   display: flex;
@@ -1476,10 +1470,6 @@ details.prism-adv-drawer > summary::-webkit-details-marker { display: none; }
   100% { box-shadow: 0 0 0 16px rgba(92, 225, 230, 0), 0 18px 46px rgba(0, 0, 0, 0.42); }
 }
 
-.ds-boot {
-  gap: 14px;
-  background: radial-gradient(circle at 50% 42%, rgba(92, 225, 230, 0.08), rgba(167, 139, 250, 0.05) 38%, transparent 70%);
-}
 .ds-boot-halo {
   position: relative;
   width: 112px;
@@ -1751,4 +1741,20 @@ details.prism-adv-drawer > summary::-webkit-details-marker { display: none; }
   font-size: 15px;
   pointer-events: none;
   z-index: 4;
+}
+
+/* Accessibility: honor reduced-motion by disabling decorative looping animations */
+@media (prefers-reduced-motion: reduce) {
+  .ds-boot-ring,
+  .ds-boot-ring.r2,
+  .ds-boot-icon,
+  .ds-boot-bar-fill,
+  .ds-prism-sweep.run,
+  .ds-stage-wrap.ds-applied-pulse,
+  .ds-stage-wrap.ds-media-entering .ds-stage-bg,
+  .ds-stage-wrap.ds-media-entering .ds-stage-video,
+  .ds-stage-wrap.ds-media-entering .ds-stage-iframe,
+  .ds-body.ds-tab-enter > * {
+    animation: none !important;
+  }
 }

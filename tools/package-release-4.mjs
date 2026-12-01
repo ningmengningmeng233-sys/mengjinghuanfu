@@ -1,6 +1,8 @@
-// Build dual-platform v4.0.0 release packages into ../发布包/
-// - 梦境换肤-Windows-4.0.0.zip (exe + release notes + SHA256SUMS)
-// - 梦境换肤-macOS-4.0.0.zip (darwin payload + dual-arch Node v22.23.4 + pure-LF 启动控制台.command + README-macOS.md)
+// Build dual-platform DreamSkin Prism release packages into ../发布包/
+// - 梦境换肤-Windows-<VERSION>.zip (exe + release notes + SHA256SUMS)
+// - 梦境换肤-macOS-<VERSION>.zip (darwin payload + dual-arch Node v22.23.4 + pure-LF 启动控制台.command + README-macOS.md)
+// 默认先跑 tools/check-version.mjs，并在重建 Studio UI 后自动重编 launcher（可用 --skip-launcher 跳过），
+// 彻底避免“重编了 UI 却把旧 payload exe 打进发布包”的构建期旧缓存 Bug。
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +12,8 @@ import { VERSION } from '../src/core/version.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const releaseOutDir = resolve(root, '..', '发布包');
-const stageRoot = join(root, 'build', 'release-4.0.0');
+const stageRoot = join(root, 'build', `release-${VERSION}`);
+const skipLauncher = process.argv.slice(2).includes('--skip-launcher');
 
 function sha256File(fp) {
   return createHash('sha256').update(readFileSync(fp)).digest('hex').toUpperCase();
@@ -28,10 +31,22 @@ function zipDirWindows(srcDir, destZip) {
 mkdirSync(releaseOutDir, { recursive: true });
 rmSync(stageRoot, { recursive: true, force: true });
 
+// 0. Version guard (hardcoded old user-visible versions fail the release)
+execFileSync(process.execPath, [join(root, 'tools', 'check-version.mjs')], { cwd: root, stdio: 'inherit' });
+
 // 1. Rebuild Studio UI bundle
 execFileSync(process.execPath, [join(root, 'tools', 'build-studio-ui.mjs')], { cwd: root, stdio: 'inherit' });
 
-// 2. Verify Windows 4.0.0 exe exists
+// 1b. Rebuild the launcher from the fresh UI payload so the release never ships a stale exe.
+if (!skipLauncher) {
+  execFileSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(root, 'tools', 'build-launcher.ps1'), '-Configuration', 'Release'],
+    { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] },
+  );
+}
+
+// 2. Verify Windows exe exists
 const winExeSrc = join(root, 'src', 'launcher', 'bin', 'Release', 'net48', `梦境换肤-${VERSION}-Windows.exe`);
 if (!existsSync(winExeSrc)) {
   throw new Error(`Missing built Windows exe: ${winExeSrc}. Run tools/build-launcher.ps1 first.`);
@@ -103,8 +118,8 @@ const commandSh = [
   '  echo "未找到内置或系统 Node 运行时，请先执行 chmod +x runtime/node-darwin-*/bin/node 启动控制台.command"',
   '  exit 1',
   'fi',
-  'INFO="$("$NODE_BIN" "$DIR/payload/studio-daemon.mjs" &)"',
-  'echo "梦境换肤 Prism 4.0 正在后台启动，请在浏览器打开控制台..."',
+  '"$NODE_BIN" "$DIR/payload/studio-daemon.mjs" &',
+  `echo "梦境换肤 Prism ${VERSION} 正在后台启动，请在浏览器打开控制台..."`,
   'wait',
   '',
 ].join('\n');

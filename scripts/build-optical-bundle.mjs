@@ -4,7 +4,7 @@
 // Produces zero-external-URL, zero-localStorage, single-file browser bundles at:
 //   - src/prism/optical/optical-bundle.js
 //   - src/channels/dsh-plugin/lib/optical-bundle.js
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -99,7 +99,7 @@ export function syncUpstreamFromObsidian() {
   return synced;
 }
 
-export function buildOpticalBundle({ syncUpstream = false } = {}) {
+export function buildOpticalBundle({ syncUpstream = false, dryRun = false } = {}) {
   if (syncUpstream) syncUpstreamFromObsidian();
   mkdirSync(OPTICAL_DIR, { recursive: true });
   mkdirSync(DSH_PLUGIN_LIB_DIR, { recursive: true });
@@ -142,13 +142,20 @@ export function buildOpticalBundle({ syncUpstream = false } = {}) {
 
   const outOptical = join(OPTICAL_DIR, 'optical-bundle.js');
   const outDsh = join(DSH_PLUGIN_LIB_DIR, 'optical-bundle.js');
-  writeFileSync(outOptical, bundle, 'utf8');
-  writeFileSync(outDsh, bundle, 'utf8');
-  return { bytes: Buffer.byteLength(bundle, 'utf8'), outOptical, outDsh };
+  if (!dryRun) {
+    const writeAtomic = (target, content) => {
+      const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
+      writeFileSync(tmp, content, 'utf8');
+      renameSync(tmp, target);
+    };
+    writeAtomic(outOptical, bundle);
+    writeAtomic(outDsh, bundle);
+  }
+  return { bytes: Buffer.byteLength(bundle, 'utf8'), bundle, outOptical, outDsh };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const syncUpstream = process.argv.includes('--sync') || !existsSync(join(OPTICAL_DIR, 'dual-mascot-rig.js'));
   const res = buildOpticalBundle({ syncUpstream });
-  console.log(JSON.stringify({ ok: true, syncUpstream, ...res }, null, 2));
+  console.log(JSON.stringify({ ok: true, syncUpstream, bytes: res.bytes, outOptical: res.outOptical, outDsh: res.outDsh }, null, 2));
 }
