@@ -30,6 +30,14 @@ for (const id of ['cherry', 'zcode']) {
   if (p.rules.includes('{{version}}')) bad(id + ' 的运行时规则段残留 {{version}} 占位');
 }
 
+// 用户可见的旧版本号守卫：防止后续发版再次把 4.0 写死进总控台/发布脚本。
+const forbiddenUserVersion = '梦境换肤 Prism 4.0';
+for (const p of ['src/launcher/DreamSkin/StudioTrayApp.cs', 'tools/package-release-4.mjs']) {
+  if (!existsSync(new URL('../' + p, import.meta.url))) continue;
+  if (read(p).includes(forbiddenUserVersion)) bad(p + ' 仍写死用户可见旧版本号 "' + forbiddenUserVersion + '"');
+  else ok(p + ' 无写死的 "' + forbiddenUserVersion + '"');
+}
+
 // 注意：必须用 fileURLToPath 取本地路径——URL.pathname 在 Windows 上带前导斜杠且中文被百分号编码，
 // 直接拼给 readdirSync 会得到 C:\C:\... 的坏路径（launcher 分支第一次真正执行时实测踩到）。
 const launcherDir = fileURLToPath(new URL('../src/launcher/', import.meta.url));

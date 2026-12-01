@@ -18,6 +18,18 @@ In short: Cherry Studio and ZCode have fully mapped part layers; Codex (MSIX),
 DeepSeek Harness, MiniMax Code and MiniMax Design have adapters and launch
 channels ready, with part maps pending real DOM anchors.
 
+## Downloads
+
+Grab the latest build from the Releases page:
+
+- `DreamSkin-Prism-4.1.0-Windows.exe` - single file, double-click to run (bundled portable Node runtime).
+- `DreamSkin-Prism-4.1.0-Windows.zip` - bundle with release notes and a `SHA256SUMS` checksum file.
+- `DreamSkin-Prism-4.1.0-macOS.zip` - macOS bundle with a dual-arch Node runtime.
+
+Highlights include the cross-client glowing 512K context vial (independent toggle,
+drag to fine-tune, auto-yields to the app's original vial) and the 60-144Hz silky
+rainbow stop orb.
+
 ## Quick start (GUI)
 
 1. Download or build `梦境换肤-*-Windows.exe` and open the console.

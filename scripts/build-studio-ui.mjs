@@ -20,11 +20,12 @@ export function buildStudioUi() {
   const iconDataUri = `data:image/png;base64,${iconBuf.toString('base64')}`;
 
   const safeJson = (val) => JSON.stringify(val).replace(/<\/script>/gi, '<\\/script>');
+  const safeAppJs = appJs.replace(/<\/script>/gi, '<\\/script>');
   const inlineScript = [
     '<script>',
     `window.__PRISM_ICON_URI__=${safeJson(iconDataUri)};`,
     `window.__PRISM_DYNAMIC_THEMES__=${safeJson(BUILTIN_DYNAMIC_THEMES)};`,
-    appJs,
+    safeAppJs,
     '</script>',
   ].join('\n');
 

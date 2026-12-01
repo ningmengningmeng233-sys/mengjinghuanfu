@@ -16,9 +16,14 @@
 | minimax-design | MiniMax Design | exe（Velopack 安装） | 3.0.13 | 真机验证通过：主窗口 app://./workspace；部件地图已按真机快照回填 9 部件（命中 9/9、mode full）；带参启动稳定性差为已知风险项 |
 | windsurf | Windsurf | exe | —（未安装） | **未实测**：按方案与 S-6 写好，发现口径为 VS Code 系默认布局，部件地图为共享骨架（`adapters/vscode-base/`）整份复制；装机后先抓 DOM 快照订正再用 |
 | kiro | Kiro | exe | —（未安装） | **未实测**：同 windsurf，按方案与 S-6 写好，部件地图为共享骨架整份复制；装机后先抓 DOM 快照订正再用 |
+| opencode | OpenCode Desktop | exe | 2.4.2 / 1.19.6 / 1.18.33 | 适配器已接入，部件地图已就绪 |
+| qoder | Qoder | exe | 0.5.16 / 0.4.4 / 0.3.3 | 适配器已接入，部件地图已就绪 |
+| t3code | T3 Code | exe | 0.1.11 | 适配器已接入，部件地图已就绪 |
+| vscode | VS Code | exe | 1.147.0 | 适配器已接入，部件地图已就绪 |
+| workbuddy | WorkBuddy | exe | 5.5.6 | 适配器已接入，部件地图已就绪 |
 
 「已测版本」指该适配器数据经过核对的应用版本（`testedVersions` 字段）。
-现行适配器共 9 个（含 4.0 新增的 `antigravity`）；VS Code 系另有共享骨架目录 `src/adapters/vscode-base/`（非适配器，加载器跳过），windsurf / kiro 两家的骨架条目以它为准、防漂移由单测守住。
+现行适配器共 **14** 个，覆盖全量主流桌面 AI 客户端；VS Code 系另有共享骨架目录 `src/adapters/vscode-base/`（非适配器，加载器跳过），windsurf / kiro / vscode 的骨架条目以它为准、防漂移由单测守住。
 
 > 注记：2026-11-02 主人决定移除 Claude/Cursor/Trae（应用已卸载）。
 

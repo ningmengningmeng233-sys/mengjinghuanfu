@@ -1873,8 +1873,37 @@ public class MainForm : Form
 		catch
 		{
 		}
+		CleanupOldPayloadDirs(dataRoot, path);
 		source = "内置资源";
 		return text;
+	}
+
+	// 自动清理旧版解压缓存目录：保留当前目录与最近 1 个备份，删除更早的哈希目录，
+	// 防止用户长期更新把 %LOCALAPPDATA%\DreamSkin\app 占满。失败静默，不影响启动。
+	private static void CleanupOldPayloadDirs(string dataRoot, string currentHash)
+	{
+		try
+		{
+			string appDir = Path.Combine(dataRoot, "app");
+			if (!Directory.Exists(appDir)) return;
+			var candidates = new List<DirectoryInfo>();
+			foreach (string dir in Directory.GetDirectories(appDir))
+			{
+				string name = Path.GetFileName(dir);
+				if (name.Length != 12) continue;
+				if (string.Equals(name, currentHash, StringComparison.OrdinalIgnoreCase)) continue;
+				if (!File.Exists(Path.Combine(dir, ".complete"))) continue;
+				candidates.Add(new DirectoryInfo(dir));
+			}
+			candidates.Sort((a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+			for (int i = 1; i < candidates.Count; i++)
+			{
+				try { candidates[i].Delete(true); } catch { }
+			}
+		}
+		catch
+		{
+		}
 	}
 
 	private string ResolveNode()

@@ -22,6 +22,11 @@ function createMockElement(tag) {
     get firstChild() {
       return this.childNodes[0] || null;
     },
+    get isConnected() {
+      let p = this;
+      while (p.parentNode) p = p.parentNode;
+      return p.tagName === 'html';
+    },
     get textContent() {
       return this._text;
     },
@@ -123,9 +128,9 @@ function loadVial(document) {
   const sandbox = {
     document,
     MutationObserver: createMockObserver(),
-    setTimeout,
+    setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; },
     clearTimeout,
-    setInterval,
+    setInterval: (fn, ms) => { const t = setInterval(fn, ms); t.unref?.(); return t; },
     clearInterval,
     Date,
     Math,
@@ -137,11 +142,13 @@ function loadVial(document) {
 }
 
 test('buildOpticalBundle parses, passes privacy audit, and ships __dreamSkinContextVial before optical-suite', () => {
-  const res = buildOpticalBundle();
-  const bundle = readFileSync(res.outOptical, 'utf8');
+  const res = buildOpticalBundle({ dryRun: true });
+  const bundle = res.bundle;
+  const onDiskOptical = readFileSync(res.outOptical, 'utf8');
   const dshBundle = readFileSync(res.outDsh, 'utf8');
 
   assert.doesNotThrow(() => new vm.Script(bundle, { filename: 'optical-bundle.js' }));
+  assert.equal(onDiskOptical, bundle, 'on-disk optical-bundle.js must match fresh build output');
   assert.equal(bundle, dshBundle, 'optical and DSH plugin bundles must stay identical');
   assert.match(bundle, /__dreamSkinContextVial/);
   assert.match(bundle, /__dreamSkinOptical/);
@@ -220,12 +227,52 @@ test('context-vial update() re-mounts after a yielding host disappears', () => {
 });
 
 test('optical-bundle ships polished Stop Orb: silky linear spin, motion gating, svg-safe core, multi-client selectors', () => {
-  const { outOptical } = buildOpticalBundle();
-  const bundle = readFileSync(outOptical, 'utf8');
+  const { bundle } = buildOpticalBundle({ dryRun: true });
 
   assert.match(bundle, /1\.8s linear infinite/, 'Stop Orb must spin with a continuous linear rotation');
-  assert.match(bundle, /data-ag-cs-motion!="off"/, 'Stop Orb spin must be gated behind the motion switch');
+  assert.match(bundle, /:not\(\[data-ag-cs-motion="off"\]\)/, 'Stop Orb spin must be gated with valid CSS :not([data-ag-cs-motion="off"])');
+  assert.doesNotMatch(bundle, /\[[a-zA-Z0-9_-]+!="/, 'CSS must never contain invalid [attr!="val"] selectors');
   assert.match(bundle, /> :is\(div, span, svg\)/, 'Stop Orb core must cover div, span and svg children');
   assert.match(bundle, /Stop generating/, 'Stop Orb must cover the Stop generating client selector');
   assert.match(bundle, /停止/, 'Stop Orb must cover Chinese 停止 cancel buttons');
+  assert.match(bundle, /buildComposerScope\(\)/, 'Generic stop buttons must be scoped inside composer ancestors to avoid breaking text buttons');
+  assert.match(bundle, /:not\(:has\(> span:not\(:empty\)\)\)/, 'Stop Orb must guard against collapsing buttons with visible text spans');
+  assert.match(bundle, /visibilitychange/, 'Horizon ripple loop must revive on visibilitychange after tab backgrounding');
+  assert.doesNotMatch(readFileSync(new URL('../src/prism/optical/context-vial.js', import.meta.url), 'utf8'), /\.innerText\b/, 'context-vial must never read innerText (avoids 500ms forced layout reflow)');
+});
+
+test('context-vial avoids DOM flicker on repeated start(), formats integer %, and lights up 128k tick at >=25%', () => {
+  const doc = createMockDocument();
+  const main = doc.createElement('main');
+  // 25% of 512000 tokens * 2.4 chars/token = 307200 chars; use 340000 chars (~27.7% -> 28%)
+  main.textContent = 'x'.repeat(340000);
+  doc.body.appendChild(main);
+
+  const api = loadVial(doc);
+  try {
+    assert.equal(api.start(), true);
+    const firstNode = doc.getElementById(ROOT_ID);
+    assert.ok(firstNode);
+
+    // Calling start() again must reuse the same DOM node (no teardown/rebuild flicker)
+    assert.equal(api.start(), true);
+    assert.strictEqual(doc.getElementById(ROOT_ID), firstNode);
+
+    // Integer percentage & active 128k tick
+    const findByClass = (node, cls) => {
+      const out = [];
+      if (node.className === cls) out.push(node);
+      for (const c of node.childNodes || []) out.push(...findByClass(c, cls));
+      return out;
+    };
+    const pctNodes = findByClass(firstNode, 'ds-vial-pct');
+    assert.equal(pctNodes[0]?.textContent, '28%');
+    const ticks = findByClass(firstNode, 'ds-vial-scale-tick');
+    const tick128 = ticks.find((t) => t.textContent === '128k');
+    const tick256 = ticks.find((t) => t.textContent === '256k');
+    assert.equal(tick128?.getAttribute('data-active'), '1');
+    assert.equal(tick256?.getAttribute('data-active'), '0');
+  } finally {
+    api.stop();
+  }
 });

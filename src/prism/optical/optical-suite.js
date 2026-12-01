@@ -72,9 +72,24 @@
     '[data-testid="step-plan"]',
   ];
 
-  // Full cross-client Stop / Cancel generation orb coverage (never restyle control-panel descendants)
+  // Compact composer ancestor scope generated from COMPOSER_SELECTORS: only simple selectors
+  // are safe inside a single :is() list (descendant combinators and :has() are dropped).
+  var COMPOSER_SCOPE_SELECTORS = COMPOSER_SELECTORS.filter(function (sel) {
+    return sel.indexOf('>') < 0 && sel.indexOf(':has(') < 0;
+  });
+  function buildComposerScope() {
+    return ':is(' + COMPOSER_SCOPE_SELECTORS.join(', ') + ')';
+  }
+
+  // Full cross-client Stop / Cancel generation orb coverage.
+  // Precise streaming cancel markers may match globally, but every generic stop/cancel button is
+  // strictly scoped inside the composer ancestor so settings / terminal / sidebar / modal rectangular
+  // text buttons are NEVER collapsed into the 8.5px orb (and never mis-detected as streaming).
   var STOP_ORB_SEL =
-    ':is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"], button[data-streaming="1"], button[data-testid*="stop" i], button[aria-label*="停止"], button[aria-label*="中止"], button[aria-label*="Stop generating" i], button[aria-label*="Stop response" i], button[aria-label*="Cancel generation" i], button[data-chat-streaming="1"]):not([data-dreamskin-control-panel] *)';
+    ':is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"], button[data-streaming="1"], button[data-chat-streaming="1"], ' +
+    buildComposerScope() +
+    ' :is(button[data-testid*="stop" i], button[aria-label*="停止"], button[aria-label*="中止"], button[aria-label*="Stop generating" i], button[aria-label*="Stop response" i], button[aria-label*="Cancel generation" i]):not(:has(> span:not(:empty))))' +
+    ':not([data-dreamskin-control-panel] *)';
 
   function resolvePaletteAttr(scheme) {
     if (scheme === 'warm-carbon' || scheme === 'gruvbox') return 'warm';
@@ -406,7 +421,7 @@
       '  content: ""; position: absolute; inset: -38%; background: var(--ag-cs-cancel-ring);',
       '  will-change: transform; pointer-events: none;',
       '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-motion!="off"] ' + STOP_ORB_SEL + '::before {',
+      'html[data-ag-cs-style="1"]:not([data-ag-cs-motion="off"]) ' + STOP_ORB_SEL + '::before {',
       '  animation: ag-cs-orbit-spin 1.8s linear infinite;',
       '}',
       '@media (prefers-reduced-motion: reduce) {',
@@ -434,7 +449,7 @@
       'html[data-ag-cs-style="1"][data-ag-cs-streaming="1"] :is([data-composer-card], .surface-composer-card, [data-testid="agent-input-box"]) {',
       '  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 46%, transparent), 0 10px 34px -8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 32%, transparent) !important;',
       '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-streaming="1"][data-ag-cs-motion!="off"] :is([data-composer-card], .surface-composer-card, [data-testid="agent-input-box"])::before {',
+      'html[data-ag-cs-style="1"][data-ag-cs-streaming="1"]:not([data-ag-cs-motion="off"]) :is([data-composer-card], .surface-composer-card, [data-testid="agent-input-box"])::before {',
       '  content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 2px; border-radius: 999px; pointer-events: none; z-index: 26;',
       '  background: linear-gradient(90deg, transparent 0%, #64D2FF 22%, #6EA8FF 48%, #A78BFA 74%, transparent 100%);',
       '  background-size: 220% 100%; animation: ag-stream-shimmer 2.1s linear infinite;',
@@ -468,7 +483,7 @@
       'html[data-ag-cs-style="1"] :is([data-row-key^="session:"], [data-testid="conversation-row-sidebar"], [data-app-action-sidebar-thread-row], [data-testid="agent-session-row"], [data-purpose-section-list], [data-thread-item], [data-sidebar-row], .monaco-list-row) {',
       '  transition: background-color 180ms cubic-bezier(.22,1,.36,1), color 150ms ease, transform 160ms cubic-bezier(.22,1,.36,1), box-shadow 180ms ease;',
       '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-motion!="off"] :is([data-row-key^="session:"], [data-testid="conversation-row-sidebar"], [data-app-action-sidebar-thread-row], [data-testid="agent-session-row"], [data-thread-item]):active {',
+      'html[data-ag-cs-style="1"]:not([data-ag-cs-motion="off"]) :is([data-row-key^="session:"], [data-testid="conversation-row-sidebar"], [data-app-action-sidebar-thread-row], [data-testid="agent-session-row"], [data-thread-item]):active {',
       '  transform: scale(0.985);',
       '}',
       '@keyframes ag-sb-bar-in { from { transform: scaleY(0.25); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }',
@@ -582,18 +597,20 @@
     var onScrollBusy = function () { lastBusyAt = Date.now(); };
     function isPerfBusy() { return isStreaming || (Date.now() - lastBusyAt) < 420; }
 
+    // Generic stop / cancel buttons are scoped inside the composer ancestor (mirrors STOP_ORB_SEL)
+    // so sidebar / settings / terminal / modal text buttons are never mistaken for a streaming state.
     var STREAM_DETECT_SEL = [
       'button[data-streaming="1"]',
       'button[data-testid="input-cancel-button"]',
-      'button[data-testid*="stop" i]',
-      'button[aria-label*="停止"]',
-      'button[aria-label*="中止"]',
-      'button[aria-label*="Stop generating" i]',
-      'button[aria-label*="Stop response" i]',
-      'button[aria-label*="Cancel generation" i]',
       '[data-testid="agent-loading"]',
       '[data-chat-streaming="1"]',
       '[data-streaming="true"]',
+      buildComposerScope() + ' button[data-testid*="stop" i]',
+      buildComposerScope() + ' button[aria-label*="停止"]',
+      buildComposerScope() + ' button[aria-label*="中止"]',
+      buildComposerScope() + ' button[aria-label*="Stop generating" i]',
+      buildComposerScope() + ' button[aria-label*="Stop response" i]',
+      buildComposerScope() + ' button[aria-label*="Cancel generation" i]',
     ].join(', ');
 
     function detectHostStreaming() {
@@ -1178,6 +1195,15 @@
       }
 
       function readPaletteTokens() {
+        // Re-evaluate light/dark every frame so a live host theme toggle immediately re-colors the
+        // horizon ripple instead of leaving it stuck on the palette captured at mount time.
+        var html = D.documentElement;
+        if (html) {
+          var hostTheme = html.getAttribute('data-prism-theme') || html.getAttribute('data-ag-cs-theme') || html.getAttribute('data-theme');
+          if (hostTheme) isDark = hostTheme !== 'light';
+          else if (html.classList.contains('light')) isDark = false;
+          else if (html.classList.contains('dark')) isDark = true;
+        }
         var cs = typeof G.getComputedStyle === 'function' ? G.getComputedStyle(rippleCanvas) : null;
         var sp = resolveSpectrumName();
         var defWave = isDark
@@ -1313,6 +1339,23 @@
         parent.removeEventListener('pointerdown', onPress);
       });
 
+      // Revive the ripple + horizon glow after the tab is backgrounded / minimized: tick() bails out
+      // while D.hidden and never reschedules its RAF, so without this the animation freezes forever
+      // once the user switches away and comes back. Reset the delta clock and restart the loop.
+      var onVisibilityChange = function () {
+        if (D.hidden || destroyed || !active || rippleRaf) return;
+        rippleState.prevMs = 0;
+        if (typeof G.requestAnimationFrame === 'function') {
+          rippleRaf = G.requestAnimationFrame(tick);
+        }
+      };
+      if (typeof D.addEventListener === 'function') {
+        D.addEventListener('visibilitychange', onVisibilityChange, { passive: true });
+        rippleCleanups.push(function () {
+          D.removeEventListener('visibilitychange', onVisibilityChange);
+        });
+      }
+
       if (typeof G.ResizeObserver === 'function') {
         rippleRo = new G.ResizeObserver(function () {
           layoutRipple();
@@ -1432,7 +1475,7 @@
       var skinMode = comp.skinMode || cfg.skinMode || 'wallpaper';
       var appId = (p.adapterProfile && p.adapterProfile.appId) || cfg.appId || '';
 
-      var needOpticalCss = Boolean(eff.opticalPalette || eff.opticalFacet || eff.microMotion || eff.pixelCompanion || eff.rippleField);
+      var needOpticalCss = Boolean(eff.opticalPalette || eff.opticalFacet || eff.microMotion || eff.pixelCompanion || eff.rippleField || eff.contextVial);
       if (!needOpticalCss) {
         teardownAll();
         return;
@@ -1485,12 +1528,16 @@
       syncMotionAndCaret(Boolean(eff.microMotion));
 
       // 4a. Cross-platform dynamic context vial (context-vial.js) — auto-yields to host-native vials
+      // Independent `eff.contextVial` switch; start()/update() reuse the existing DOM so repeated
+      // apply() calls never tear down and rebuild the vial (no flicker).
       try {
         var vial = G.__dreamSkinContextVial;
         if (vial && typeof vial.start === 'function') {
-          var wantVial = Boolean(eff.opticalFacet || eff.microMotion) && !comp.yielded;
-          if (wantVial) vial.start();
-          else if (typeof vial.stop === 'function') vial.stop();
+          var wantVial = (eff.contextVial !== undefined ? Boolean(eff.contextVial) : Boolean(eff.opticalFacet || eff.microMotion)) && !comp.yielded;
+          if (wantVial) {
+            if (typeof vial.isRunning === 'function' && vial.isRunning()) vial.update({});
+            else vial.start({});
+          } else if (typeof vial.stop === 'function') vial.stop();
         }
       } catch (_) {}
 
