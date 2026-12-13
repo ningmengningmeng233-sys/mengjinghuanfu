@@ -20,6 +20,24 @@
   "id": "codex",
   "name": "Codex",
   "partsMap": "parts-map.json",
+  "probes": [
+    [
+      "#app-shell-sidebar",
+      "侧边栏"
+    ],
+    [
+      "[data-app-shell-tab-row], .app-shell-header",
+      "顶栏"
+    ],
+    [
+      "[data-app-shell-focus-area=\"main\"], main",
+      "主内容区"
+    ],
+    [
+      "[data-composer-surface-variant], [data-composer-layout]",
+      "输入框"
+    ]
+  ],
   "process": {
     "gracefulCloseMs": 8000
   },
@@ -30,6 +48,7 @@
     "urlPattern": "^app://.*/index\\.html"
   },
   "testedVersions": [
+    "26.1201.5006.0",
     "26.1117.4957.0",
     "26.1021.3705.0"
   ]

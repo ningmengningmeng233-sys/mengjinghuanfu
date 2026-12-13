@@ -1,22 +1,58 @@
 // Host injection script loader & client skin payload builder for agy-wallpaper-prism.
 // Consumed by `sidecars/prism_studio/main.mjs`, `cdp-bridge.mjs`, and `test/verify-all.mjs`.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_CONFIG,
+  DEFAULT_LIQUID_GLASS,
+  DEFAULT_V5_GLOBAL_EXT,
   PRISM_DOM,
   resolveEffectiveConfig,
   resolveSchemeTokens,
   resolveSkinComposition,
   sanitizeConfig,
 } from '../shared/schema.mjs';
+import {
+  buildAutoRefractionRuntimeScript,
+  buildLiquidGlassCss,
+  buildLiquidGlassSvgFilter,
+  buildLiquidGlassSvgMountScript,
+} from '../../theme/liquid-glass.mjs';
+import { buildOpticsTokensCss } from '../../theme/optics-tokens.mjs';
+import { buildFontRulesCss } from '../../theme/font-rules.mjs';
+import { assembleHostChannelsScript, selectActiveChannels } from './channels/index.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SKIN_SCRIPT_PATH = join(__dirname, 'wallpaper-inject.js');
 const PANEL_SCRIPT_PATH = join(__dirname, 'panel-inject.js');
 const OPTICAL_BUNDLE_PATH = join(__dirname, '..', 'optical', 'optical-bundle.js');
+
+// M4 / M6 实际落地前端模块清单（严格使用 existsSync 按需探测，区分可直接拼入 IIFE 的浏览器 .js 与 ESM .mjs）
+const OPTIONAL_FEATURE_SCRIPTS = [
+  { id: 'm4-capsule-engine', path: join(__dirname, '..', 'telemetry', 'capsule-engine.mjs'), browserIife: false },
+  { id: 'm4-timeline', path: join(__dirname, '..', 'timeline', 'conversation-timeline.mjs'), browserIife: false },
+  { id: 'm4-launch-panel', path: join(__dirname, '..', 'launch', 'launch-panel.mjs'), browserIife: false },
+  { id: 'm4-activity-view', path: join(__dirname, '..', 'efficiency', 'activity-view.js'), browserIife: true },
+  { id: 'm4-ag-settings-ui', path: join(__dirname, '..', 'efficiency', 'ag-settings-ui.js'), browserIife: true },
+  { id: 'm4-deadlock-zoom-guards', path: join(__dirname, '..', 'efficiency', 'deadlock-zoom-guards.js'), browserIife: true },
+  { id: 'm4-i18n-engine', path: join(__dirname, '..', 'efficiency', 'i18n-engine.js'), browserIife: true },
+  { id: 'm6-micro-engine', path: join(__dirname, '..', 'micro', 'engine.mjs'), browserIife: false },
+  { id: 'm6-host-overlay', path: join(__dirname, '..', 'micro', 'host-overlay.mjs'), browserIife: false },
+  { id: 'm6-prism-dock', path: join(__dirname, 'prism-dock.js'), browserIife: true },
+];
+
+export function extractLiquidGlassConfig(cfg = {}) {
+  const src = cfg && typeof cfg === 'object' ? cfg : {};
+  if (src.appearance && typeof src.appearance === 'object' && src.appearance.liquidGlass) {
+    return src.appearance.liquidGlass;
+  }
+  if (src.liquidGlass && typeof src.liquidGlass === 'object') {
+    return src.liquidGlass;
+  }
+  return { ...DEFAULT_LIQUID_GLASS };
+}
 
 let cachedSkinScript = null;
 let cachedPanelScript = null;
@@ -34,14 +70,71 @@ export function getHostOpticalScript({ reload = false } = {}) {
   return cachedOpticalScript;
 }
 
-/** Return the raw ES2020 IIFE source of `wallpaper-inject.js` (`window.__agyPrism`) bundled with Obsidian Optical Suite. */
-export function getHostSkinScript({ reload = false, includeOptical = true } = {}) {
+/** Return optional M4/M6 host scripts present on disk using strict existsSync guard. */
+export function getOptionalFeatureScripts({ browserOnly = false } = {}) {
+  const loaded = [];
+  for (const entry of OPTIONAL_FEATURE_SCRIPTS) {
+    if (browserOnly && !entry.browserIife) continue;
+    if (existsSync(entry.path)) {
+      try {
+        loaded.push({
+          id: entry.id,
+          path: entry.path,
+          browserIife: Boolean(entry.browserIife),
+          source: readFileSync(entry.path, 'utf8'),
+        });
+      } catch {}
+    }
+  }
+  return loaded;
+}
+
+/** Assemble M3 host channels script filtered by config flags & DSH guard. */
+export function getHostChannelsScript(config = DEFAULT_CONFIG, { reload = false } = {}) {
+  const clean = sanitizeConfig(config || {});
+  return assembleHostChannelsScript(clean, { reload });
+}
+
+/** Return the raw ES2020 IIFE source of `wallpaper-inject.js` (`window.__agyPrism`) bundled with Obsidian Optical Suite + M3 channels. */
+export function getHostSkinScript({
+  reload = false,
+  includeOptical = true,
+  includeChannels = true,
+  includeAutoRefraction = true,
+  includeObservability = true,
+  includeLiquidGlassSvg = true,
+  config = DEFAULT_CONFIG,
+} = {}) {
   if (!cachedSkinScript || reload) {
     cachedSkinScript = readFileSync(SKIN_SCRIPT_PATH, 'utf8');
   }
-  if (!includeOptical) return cachedSkinScript;
-  const opt = getHostOpticalScript({ reload });
-  return opt ? `${opt}\n;\n${cachedSkinScript}` : cachedSkinScript;
+  const cleanCfg = sanitizeConfig(config || {});
+  const lgCfg = extractLiquidGlassConfig(cleanCfg);
+  const chunks = [];
+  if (includeOptical) {
+    const opt = getHostOpticalScript({ reload });
+    if (opt) chunks.push(opt);
+  }
+  if (includeAutoRefraction) {
+    chunks.push(buildAutoRefractionRuntimeScript());
+  }
+  if (includeLiquidGlassSvg) {
+    chunks.push(buildLiquidGlassSvgMountScript(lgCfg));
+  }
+  chunks.push(cachedSkinScript);
+  if (includeChannels) {
+    const { script: chScript } = getHostChannelsScript(cleanCfg, { reload });
+    if (chScript) chunks.push(chScript);
+  }
+  if (includeObservability) {
+    for (const optMod of getOptionalFeatureScripts({ browserOnly: true })) {
+      // M4/M6 某些 .js 若内部包含 ES module import/export 语法，避免在普通 IIFE vm.Script 中产生 SyntaxError
+      if (!/^\s*(import|export)\s/m.test(optMod.source)) {
+        chunks.push(`/* [optional:${optMod.id}] */\n${optMod.source}`);
+      }
+    }
+  }
+  return chunks.join('\n;\n');
 }
 
 /** Return the raw ES2020 IIFE source of `panel-inject.js` (`window.__agyPrismPanel`). */
@@ -140,6 +233,32 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
     composition,
     activeItem: normalizedItem,
     mediaOrigin: String(mediaOrigin || ''),
+    activeChannels: selectActiveChannels(effective).map((c) => c.id),
+    v5: {
+      liquidGlass: extractLiquidGlassConfig(effective),
+      optics: {
+        scrimCurve: effective.scrimCurve || DEFAULT_V5_GLOBAL_EXT.scrimCurve || 'bezier-13stop',
+        blueNoiseGrain: (effective.blueNoiseGrain ?? DEFAULT_V5_GLOBAL_EXT.blueNoiseGrain) !== false,
+        apcaTargetLc: effective.apcaTargetLc ?? DEFAULT_V5_GLOBAL_EXT.apcaTargetLc ?? 85,
+        admireMode: Boolean(effective.admireMode ?? DEFAULT_V5_GLOBAL_EXT.admireMode),
+      },
+      fonts: {
+        fontsMode: effective.fontsMode || DEFAULT_V5_GLOBAL_EXT.fontsMode || 'default',
+        fontFamily: effective.fontFamily || DEFAULT_V5_GLOBAL_EXT.fontFamily || 'sourceHan',
+        customLatinFont: effective.customLatinFont || '',
+        customCjkFont: effective.customCjkFont || '',
+        uiFont: effective.uiFont || 'default',
+        uiFontCustom: effective.uiFontCustom || '',
+        chatFont: effective.chatFont || 'default',
+        chatFontCustom: effective.chatFontCustom || '',
+        codeFont: effective.codeFont || 'default',
+        codeFontCustom: effective.codeFontCustom || '',
+        terminalFont: effective.terminalFont || 'auto',
+        terminalFontCustom: effective.terminalFontCustom || '',
+        uiFontSize: effective.uiFontSize || 0,
+      },
+      workbench: effective.workbench || baseClean.workbench || { ...DEFAULT_V5_GLOBAL_EXT.workbench },
+    },
     ...(slides ? { slides } : {}),
     ...(adapterProfile ? { adapterProfile } : {}),
     tokensPreview: {
@@ -147,6 +266,33 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
       light: resolveSchemeTokens(effective, 'light'),
     },
   };
+}
+
+export function buildV5SupplementalCss(config = DEFAULT_CONFIG, isDark = true) {
+  const cfg = sanitizeConfig(config || {});
+  const lgCfg = extractLiquidGlassConfig(cfg);
+  const parts = [
+    buildOpticsTokensCss({
+      isDark,
+      scrimCurve: cfg.scrimCurve || 'bezier-13stop',
+      blueNoiseGrain: cfg.blueNoiseGrain !== false,
+      apcaTargetLc: cfg.apcaTargetLc ?? 85,
+      glassOpacity: cfg.glassOpacity ?? 0.72,
+      admireMode: Boolean(cfg.admireMode),
+    }),
+    buildLiquidGlassCss({
+      appearance: lgCfg,
+      isDark,
+    }),
+  ];
+  const fontCss = buildFontRulesCss(cfg);
+  if (fontCss) parts.push(fontCss);
+  return parts.join('\n\n');
+}
+
+export function getLiquidGlassSvgMarkup(config = DEFAULT_CONFIG) {
+  const cfg = sanitizeConfig(config || {});
+  return buildLiquidGlassSvgFilter(extractLiquidGlassConfig(cfg));
 }
 
 function escapeCssUrl(rawUrl) {
@@ -438,6 +584,8 @@ ${
   --color-background: var(--prism-surface-popover) !important;
   --content: var(--prism-surface-popover) !important;
 }
+
+${buildV5SupplementalCss(cfg, cfg.themeMode !== 'light')}
 `;
 }
 

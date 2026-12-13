@@ -9,7 +9,7 @@
 (function agyPrismSkinKernelMain() {
   'use strict';
 
-  var VERSION = '4.1.0';
+  var VERSION = '5.0.0';
   var W = typeof window !== 'undefined' ? window : null;
   if (!W || !W.document) return { installed: false, reason: 'no-window' };
   if (W.top && W !== W.top) return { installed: false, reason: 'subframe' };
@@ -114,6 +114,30 @@
         accent: '#C25934',
         link: '#B54D28',
       },
+    },
+    codex: {
+      dark: { pt: '243, 244, 246', shade: '14, 17, 23', base: '16, 18, 22', tint1: '22, 25, 32', tint2: '30, 34, 44', popover: '22, 25, 32', fg: '#F3F4F6', fg2: '#D1D5DB', muted: '#9CA3AF', faint: '#6B7280', accent: '#38BDF8', link: '#7DD3FC' },
+      light: { pt: '17, 24, 39', shade: '238, 240, 244', base: '247, 247, 248', tint1: '255, 255, 255', tint2: '243, 244, 246', popover: '255, 255, 255', fg: '#111827', fg2: '#374151', muted: '#6B7280', faint: '#9CA3AF', accent: '#10A37F', link: '#059669' },
+    },
+    'codex-pure-white': {
+      dark: { pt: '248, 250, 252', shade: '15, 23, 42', base: '15, 23, 42', tint1: '30, 41, 59', tint2: '51, 65, 85', popover: '30, 41, 59', fg: '#F8FAFC', fg2: '#CBD5E1', muted: '#94A3B8', faint: '#64748B', accent: '#38BDF8', link: '#7DD3FC' },
+      light: { pt: '15, 23, 42', shade: '244, 246, 250', base: '255, 255, 255', tint1: '250, 250, 250', tint2: '241, 245, 249', popover: '255, 255, 255', fg: '#0F172A', fg2: '#334155', muted: '#64748B', faint: '#94A3B8', accent: '#0F172A', link: '#2563EB' },
+    },
+    'codex-light': {
+      dark: { pt: '243, 244, 246', shade: '16, 18, 22', base: '16, 18, 22', tint1: '24, 27, 34', tint2: '32, 36, 46', popover: '24, 27, 34', fg: '#F3F4F6', fg2: '#D1D5DB', muted: '#9CA3AF', faint: '#6B7280', accent: '#38BDF8', link: '#7DD3FC' },
+      light: { pt: '20, 24, 32', shade: '235, 238, 244', base: '245, 246, 248', tint1: '255, 255, 255', tint2: '238, 242, 247', popover: '255, 255, 255', fg: '#141820', fg2: '#334155', muted: '#636D7D', faint: '#8C96A6', accent: '#2563EB', link: '#1D4ED8' },
+    },
+    'codex-dark': {
+      dark: { pt: '243, 244, 246', shade: '12, 14, 18', base: '16, 18, 22', tint1: '22, 25, 32', tint2: '28, 32, 40', popover: '22, 25, 32', fg: '#F3F4F6', fg2: '#D1D5DB', muted: '#9CA3AF', faint: '#6B7280', accent: '#38BDF8', link: '#7DD3FC' },
+      light: { pt: '17, 24, 39', shade: '238, 240, 244', base: '247, 247, 248', tint1: '255, 255, 255', tint2: '243, 244, 246', popover: '255, 255, 255', fg: '#111827', fg2: '#374151', muted: '#6B7280', faint: '#9CA3AF', accent: '#0284C7', link: '#0369A1' },
+    },
+    'daylight-crystal': {
+      dark: { pt: '224, 242, 254', shade: '12, 20, 32', base: '15, 23, 42', tint1: '22, 33, 54', tint2: '30, 41, 59', popover: '20, 30, 48', fg: '#F0F9FF', fg2: '#BAE6FD', muted: '#7DD3FC', faint: '#38BDF8', accent: '#38BDF8', link: '#7DD3FC' },
+      light: { pt: '15, 23, 42', shade: '226, 236, 248', base: '238, 244, 251', tint1: '255, 255, 255', tint2: '224, 235, 248', popover: '252, 254, 255', fg: '#0F172A', fg2: '#334155', muted: '#475569', faint: '#64748B', accent: '#0284C7', link: '#0369A1' },
+    },
+    'warm-alabaster': {
+      dark: { pt: '245, 236, 224', shade: '24, 20, 16', base: '28, 23, 18', tint1: '38, 32, 25', tint2: '48, 40, 32', popover: '34, 28, 22', fg: '#FAF5EE', fg2: '#E7DDD0', muted: '#B8AA98', faint: '#847664', accent: '#D97706', link: '#F59E0B' },
+      light: { pt: '41, 34, 26', shade: '238, 231, 219', base: '247, 243, 236', tint1: '253, 251, 247', tint2: '242, 235, 223', popover: '255, 253, 249', fg: '#29221A', fg2: '#4A3E31', muted: '#786B5C', faint: '#9C8F7E', accent: '#B45309', link: '#92400E' },
     },
     catppuccin: {
       dark: {
@@ -930,8 +954,16 @@
       fxTrailMode: String(c.fxTrailMode || 'dust').toLowerCase(),
       parallaxEnabled: bool(c.parallaxEnabled, false),
       parallaxStrength: clamp(num(c.parallaxStrength, 12), 0, 40),
-      skinMode: c.skinMode === 'optical' || c.skinMode === 'hybrid' ? c.skinMode : 'wallpaper',
+      skinMode: (c.skinMode === 'optical' || c.skinMode === 'hybrid' || c.skinMode === 'codex-minimal') ? c.skinMode : 'wallpaper',
       modules: c.modules && typeof c.modules === 'object' ? c.modules : null,
+      liquidGlass: (c.appearance && c.appearance.liquidGlass && typeof c.appearance.liquidGlass === 'object')
+        ? c.appearance.liquidGlass
+        : (c.liquidGlass && typeof c.liquidGlass === 'object' ? c.liquidGlass : null),
+      scrimCurve: String(c.scrimCurve || 'bezier-13stop'),
+      blueNoiseGrain: bool(c.blueNoiseGrain, true),
+      apcaTargetLc: clamp(num(c.apcaTargetLc, 85), 30, 106),
+      admireMode: bool(c.admireMode, false),
+      codexNativeGeometry: bool(c.codexNativeGeometry, c.skinMode === 'codex-minimal'),
       companionStyle: ['clawd', 'neko', 'crabs', 'orb'].indexOf(String(c.companionStyle || '')) >= 0 ? String(c.companionStyle) : 'clawd',
       companionPosition: ['bottom-right', 'bottom-left', 'top-right'].indexOf(String(c.companionPosition || '')) >= 0 ? String(c.companionPosition) : 'bottom-right',
       mascotSpec: String(c.mascotSpec || 'crab'),
@@ -2091,7 +2123,11 @@
       stage = doc.createElement('div');
       stage.id = STAGE_ID;
       stage.setAttribute('data-agy-prism-layer', '1');
+      stage.setAttribute('data-prism-backdrop', '');
       doc.body.insertBefore(stage, doc.body.firstChild);
+    }
+    if (!stage.hasAttribute('data-prism-backdrop')) {
+      stage.setAttribute('data-prism-backdrop', '');
     }
     stage.inert = true;
     stage.setAttribute('inert', '');
@@ -2549,6 +2585,7 @@
     if (effKind === 'image') {
       var img = doc.createElement('img');
       img.className = 'agy-prism-media-el';
+      img.setAttribute('data-prism-backdrop', '');
       img.crossOrigin = 'anonymous';
       img.decoding = 'async';
       img.alt = '';
@@ -2609,6 +2646,8 @@
       var imgB = doc.createElement('img');
       imgA.className = 'agy-prism-media-el';
       imgB.className = 'agy-prism-media-el';
+      imgA.setAttribute('data-prism-backdrop', '');
+      imgB.setAttribute('data-prism-backdrop', '');
       imgA.crossOrigin = 'anonymous';
       imgB.crossOrigin = 'anonymous';
       imgA.style.transition = 'opacity 680ms ease';
@@ -2685,6 +2724,7 @@
     if (effKind === 'video') {
       var video = doc.createElement('video');
       video.className = 'agy-prism-media-el';
+      video.setAttribute('data-prism-backdrop', '');
       // Always start muted & connected in DOM BEFORE setting video.src so Chromium autoplay never blocks (#31/#32).
       video.defaultMuted = true;
       video.muted = true;
@@ -3293,7 +3333,13 @@
       ['data-prism-glass', effMods.glassLayer ? 'on' : 'off'],
       ['data-prism-code-mode', state.cfg.codeReadabilityMode],
       ['data-prism-kind', effKind],
+      ['data-prism-refraction', (state.cfg.liquidGlass && state.cfg.liquidGlass.refraction === 'off') ? 'off' : ((root.getAttribute('data-prism-refraction') === 'off' && (!state.cfg.liquidGlass || state.cfg.liquidGlass.refraction !== 'on')) ? 'off' : 'on')],
+      ['data-prism-blue-noise', state.cfg.blueNoiseGrain === false ? 'off' : 'on'],
+      ['data-prism-admire', state.cfg.admireMode ? 'on' : 'off'],
     ];
+    if (W.__PRISM_REFRACTION_CTRL__ && typeof W.__PRISM_REFRACTION_CTRL__.setMode === 'function') {
+      W.__PRISM_REFRACTION_CTRL__.setMode((state.cfg.liquidGlass && state.cfg.liquidGlass.refraction) || 'auto');
+    }
     for (var i = 0; i < rootAttrs.length; i += 1) {
       if (root.getAttribute(rootAttrs[i][0]) !== rootAttrs[i][1]) {
         root.setAttribute(rootAttrs[i][0], rootAttrs[i][1]);
@@ -3391,6 +3437,9 @@
         COMPANION_ATTR,
         'data-prism-theme',
         'data-prism-scheme',
+        'data-prism-refraction',
+        'data-prism-blue-noise',
+        'data-prism-admire',
         'data-prism-accent-mode',
         'data-prism-layout',
         'data-prism-corners',

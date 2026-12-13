@@ -1,4 +1,6 @@
-// Gentle Fail-Open Ephemeral Chrome DevTools Protocol (CDP) Client (DreamSkin Prism v4).
+// Gentle Fail-Open Ephemeral Chrome DevTools Protocol (CDP) Client (DreamSkin Prism v5).
+// Strictly ephemeral short-lived probe for the 12 non-Antigravity/non-DSH clients:
+// connects on demand, executes, and releases socket immediately on disconnect (never persistent, never auto-relaunches).
 // Zero Page.enable, zero Runtime.enable, zero addScriptToEvaluateOnNewDocument, zero app.asar writes.
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -39,6 +41,25 @@ const APP_DEFAULT_PORTS = Object.freeze({
   t3code: 9352,
   vscode: 9353,
 });
+
+export const GENTLE_CDP_APPS = Object.freeze([
+  'cherry',
+  'codex',
+  'kiro',
+  'minimax-code',
+  'minimax-design',
+  'opencode',
+  'qoder',
+  't3code',
+  'vscode',
+  'windsurf',
+  'workbuddy',
+  'zcode',
+]);
+
+export function isGentleCdpOnlyApp(appId = '') {
+  return GENTLE_CDP_APPS.includes(String(appId || '').trim().toLowerCase());
+}
 
 export function defaultPortForApp(appId = '') {
   const id = String(appId || '').trim().toLowerCase();
@@ -226,7 +247,12 @@ export class CdpSession {
       this.closed = true;
       for (const [, p] of this.pending) p.reject(new Error('CDP socket closed'));
       this.pending.clear();
-      for (const fn of this.closeHandlers) {
+      const handlers = this.closeHandlers.slice();
+      this.closeHandlers.length = 0;
+      this.handlers.clear();
+      this._fragChunks = [];
+      this._rxBuf = Buffer.alloc(0);
+      for (const fn of handlers) {
         try { fn(); } catch {}
       }
     };
@@ -410,19 +436,37 @@ export class CdpSession {
   close() {
     if (this.closed) return;
     this.closed = true;
+    for (const [, p] of this.pending) p.reject(new Error('CDP session closed'));
+    this.pending.clear();
+    const handlers = this.closeHandlers.slice();
+    this.closeHandlers.length = 0;
+    this.handlers.clear();
+    this._fragChunks = [];
+    this._rxBuf = Buffer.alloc(0);
     try { this.socket.write(encodeWsClientCloseFrame()); } catch {}
     try {
       this.socket.end();
       setTimeout(() => { try { this.socket.destroy(); } catch {} }, 40).unref?.();
     } catch {}
+    for (const fn of handlers) {
+      try { fn(); } catch {}
+    }
   }
 }
 
 export async function evaluateTargetEphemeral(wsUrl, expression, opts = {}) {
-  const session = await CdpSession.connect(wsUrl, opts.connectTimeoutMs || 2800);
+  const connectFn = typeof opts.connectFn === 'function' ? opts.connectFn : CdpSession.connect;
+  const session = await connectFn(wsUrl, opts.connectTimeoutMs || 2800);
   try {
     return await session.evaluate(expression, opts);
   } finally {
-    session.close();
+    try { session.close(); } catch {}
   }
+}
+
+export async function probeAppEphemeral(appId, wsUrl, expression, opts = {}) {
+  if (String(appId || '').trim().toLowerCase() === 'antigravity') {
+    throw new Error('antigravity 应使用专用持久双向 CDP 通道 (antigravity-cdp.mjs)');
+  }
+  return evaluateTargetEphemeral(wsUrl, expression, opts);
 }

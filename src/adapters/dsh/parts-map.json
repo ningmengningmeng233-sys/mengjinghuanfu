@@ -17,7 +17,9 @@
     "selector": "[data-row-key^=\"session:\"][aria-selected=\"true\"], [data-row-key^=\"session:\"][data-selected=\"true\"], [data-row-key^=\"session:\"][data-active=\"true\"]"
   },
   "app.topbar": {
-    "selector": "[data-slot=\"conversation.header\"]"
+    "selector": "[data-slot=\"conversation.header\"]",
+    "bar": "[data-slot=\"conversation.header\"]",
+    "foot": "[data-slot=\"conversation.footer\"], [data-composer-card] footer, [data-slot=\"conversation.composer\"] footer"
   },
   "app.content": {
     "selector": "[data-slot=\"main\"]",
@@ -26,7 +28,8 @@
   "chat.messages": {
     "selector": "[data-conversation-scroll]",
     "list": "[data-slot=\"conversation.chat.flow\"]",
-    "shell": "[data-slot=\"conversation.view\"]"
+    "shell": "[data-slot=\"conversation.view\"]",
+    "timeline": "[data-slot=\"conversation.chat.flow\"], [data-conversation-scroll]"
   },
   "chat.bubble.user": {
     "selector": "[data-chat-flow-kind=\"user\"] > div, [data-chat-flow-kind=\"user\"] [data-message-bubble]"

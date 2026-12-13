@@ -5,6 +5,51 @@
 // - hybrid: user-picked combination respecting deterministic conflict resolution
 
 import { resolveSkinComposition } from '../prism/shared/skin-modes.mjs';
+import { buildLiquidGlassCss } from './liquid-glass.mjs';
+import { buildOpticsTokensCss } from './optics-tokens.mjs';
+import { buildFontRulesCss } from './font-rules.mjs';
+
+/**
+ * Codex 原厂几何参数（20px 输入托盘 + 10px 侧栏激活胶囊 + 原厂 1px 极简边框）
+ */
+export const CODEX_NATIVE_GEOMETRY = Object.freeze({
+  composerRadius: '20px',
+  sidebarActiveRadius: '10px',
+  cardRadius: '14px',
+  bubbleRadius: '16px',
+  hairlineWidth: '1px',
+});
+
+export const V5_PORCELAIN_BRIDGE_THEMES = Object.freeze({
+  'daylight-crystal': {
+    floor: '#eef4fb',
+    sidebar: 'rgba(255, 255, 255, 0.78)',
+    composer: 'rgba(255, 255, 255, 0.88)',
+    fg: '#0f172a',
+    border: 'rgba(15, 23, 42, 0.08)',
+  },
+  'warm-alabaster': {
+    floor: '#f7f3ec',
+    sidebar: 'rgba(253, 251, 247, 0.86)',
+    composer: 'rgba(255, 253, 249, 0.94)',
+    fg: '#29221a',
+    border: 'rgba(41, 34, 26, 0.09)',
+  },
+  codex: {
+    floor: '#f7f7f8',
+    sidebar: '#ffffff',
+    composer: '#ffffff',
+    fg: '#111827',
+    border: 'rgba(17, 24, 39, 0.09)',
+  },
+  'codex-pure-white': {
+    floor: '#ffffff',
+    sidebar: '#fafafa',
+    composer: '#ffffff',
+    fg: '#0f172a',
+    border: 'rgba(15, 23, 42, 0.08)',
+  },
+});
 
 function splitSelectors(sel) {
   return String(sel || '')
@@ -41,6 +86,12 @@ export function compileAdapterPrismCss({
   extraCss = '',
   mode = 'full',
   composition = null,
+  codexNativeGeometry = false,
+  colorScheme = '',
+  liquidGlass = null,
+  optics = null,
+  fonts = null,
+  isDark = true,
 } = {}) {
   const map = partsMap && typeof partsMap === 'object' ? partsMap : {};
   const isCompat = mode === 'compat';
@@ -50,16 +101,31 @@ export function compileAdapterPrismCss({
       : resolveSkinComposition({ skinMode: 'wallpaper' }, { appId, adapterMode: mode, hasWallpaper: true });
   const skinMode = comp.skinMode || 'wallpaper';
   const eff = comp.effectiveModules || {};
-  const useWallpaper = Boolean(eff.wallpaperLayer);
+  const isCodexMinimal = skinMode === 'codex-minimal';
+  const useCodexGeo = Boolean(codexNativeGeometry || isCodexMinimal);
+  const useWallpaper = Boolean(eff.wallpaperLayer) && !isCodexMinimal;
   const useGlass = Boolean(eff.glassLayer) && useWallpaper && !isCompat;
   const useOpticalFacet = Boolean(eff.opticalFacet);
   const useMicroMotion = Boolean(eff.microMotion);
 
   const rootPrefix = `html[data-agy-prism-skin][data-prism-skin-mode="${skinMode}"]`;
   const blocks = [
-    `/* DreamSkin Prism v4.1 Adapter Bridge (${appId || 'generic'}, mode=${isCompat ? 'compat' : 'full'}, skinMode=${skinMode}) */`,
+    `/* DreamSkin Prism v5.0 Adapter Bridge (${appId || 'generic'}, mode=${isCompat ? 'compat' : 'full'}, skinMode=${skinMode}, codexGeo=${useCodexGeo}) */`,
   ];
   const coveredParts = [];
+
+  if (colorScheme && V5_PORCELAIN_BRIDGE_THEMES[colorScheme]) {
+    const t = V5_PORCELAIN_BRIDGE_THEMES[colorScheme];
+    blocks.push(
+      `/* v5 porcelain scheme: ${colorScheme} */\n${rootPrefix} {\n  --prism-native-floor: ${t.floor};\n  --prism-surface-sidebar: ${t.sidebar};\n  --prism-surface-composer: ${t.composer};\n  --prism-fg: ${t.fg};\n  --prism-border-hairline: ${t.border};\n}`,
+    );
+  }
+
+  if (useCodexGeo) {
+    blocks.push(
+      `/* codexNativeGeometry */\n${rootPrefix} {\n  --prism-r-card: ${CODEX_NATIVE_GEOMETRY.composerRadius};\n  --prism-r-ctl: ${CODEX_NATIVE_GEOMETRY.sidebarActiveRadius};\n  --prism-r-island: ${CODEX_NATIVE_GEOMETRY.cardRadius};\n}`,
+    );
+  }
 
   // 1. app.root
   const rootEntry = map['app.root'];
@@ -228,9 +294,21 @@ export function compileAdapterPrismCss({
     blocks.push(`/* adapter extra css */\n${String(extraCss).trim()}`);
   }
 
+  if (liquidGlass) {
+    blocks.push(buildLiquidGlassCss({ appearance: liquidGlass, isDark }));
+  }
+  if (optics) {
+    blocks.push(buildOpticsTokensCss({ isDark, ...(typeof optics === 'object' ? optics : {}) }));
+  }
+  if (fonts) {
+    const fCss = buildFontRulesCss(fonts);
+    if (fCss) blocks.push(fCss);
+  }
+
   return {
     mode: isCompat ? 'compat' : 'full',
     skinMode,
+    codexNativeGeometry: useCodexGeo,
     coveredParts,
     adapterCss: blocks.join('\n\n') + '\n',
   };

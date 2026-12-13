@@ -4,10 +4,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { listRuntimeProfiles, appRuntimeById } from './app-runtime.mjs';
-import { collectAppsStatus } from './apps-status.mjs';
+import { collectAppsStatusAsync } from './apps-status.mjs';
+import { debugPortOf, listProcessesAsync } from './app-process.mjs';
 import { conflictToolsOf, detectForeignStyles, detectInstalledPluginConflicts, pageStyleIdsExpr } from './conflicts.mjs';
 import { evaluateHealth, partChecksOf, partsProbeExpr } from './health.mjs';
-import { writeCompatRecord } from '../store/compat.mjs';
+import { compatRecordOf, writeCompatRecord } from '../store/compat.mjs';
 import { compileAdapterPrismCss } from '../theme/prism-bridge.mjs';
 import { buildClientSkinPayload, buildStaticCssSheet, getHostPanelScript, getHostSkinScript } from '../prism/host/index.mjs';
 import { createDshPluginChannel, dshPluginChannel } from '../channels/dsh-plugin.mjs';
@@ -24,14 +25,35 @@ import { resolveAppEffectiveConfig, resolveSkinComposition } from '../prism/shar
 
 export function createMultiAppGuardian({
   dataDir,
+  v5Dir = '',
   legacyRootDir = '',
   dshPlugin = null,
+  antigravityCdp = null,
   getV4Store,
+  getV5Store,
   getActiveItemForApp,
   getMediaOrigin,
   focusArbiter,
+  guardianHooks = [],
   skipInitialScan = false,
 } = {}) {
+  const readStore = typeof getV5Store === 'function' ? getV5Store : getV4Store;
+  const effectiveV5Dir = v5Dir || dataDir;
+  let cachedAgCdp = antigravityCdp;
+  async function getAntigravityCdp() {
+    if (cachedAgCdp) return cachedAgCdp;
+    try {
+      const mod = await import('../prism/cdp/antigravity-cdp.mjs');
+      if (typeof mod.createAntigravityCdpController === 'function') {
+        cachedAgCdp = mod.createAntigravityCdpController({ dataDir: effectiveV5Dir });
+      } else {
+        cachedAgCdp = mod;
+      }
+    } catch {
+      cachedAgCdp = null;
+    }
+    return cachedAgCdp;
+  }
   const dshChannel =
     dshPlugin ||
     (legacyRootDir
@@ -92,16 +114,17 @@ export function createMultiAppGuardian({
   }
 
   function listAppsFast() {
-    const store = getV4Store();
+    const store = readStore();
     return appsCache.map((row) => {
       const appCfg = store.apps?.[row.id];
       const eff = resolveAppEffectiveConfig(store, row.id);
       const skinEnabled = appCfg ? appCfg.skinEnabled !== false : true;
+      const hasPluginConflict = Boolean(row.pluginConflicts && row.pluginConflicts.length > 0);
       const composition = resolveSkinComposition(eff, {
         appId: row.id,
         adapterMode: row.mode || 'full',
         hasWallpaper: Boolean(eff.activeWallpaperId),
-        hasPluginConflict: Boolean(row.pluginConflicts && row.pluginConflicts.length > 0),
+        hasPluginConflict,
         forceTakeover: false,
       });
       return {
@@ -111,7 +134,9 @@ export function createMultiAppGuardian({
         activeWallpaperId: eff.activeWallpaperId || '',
         colorScheme: eff.colorScheme,
         preset: eff.preset,
-        skinMode: eff.skinMode || 'wallpaper',
+        skinMode: eff.skinMode || 'hybrid',
+        effectiveMode: composition.effectiveMode || (hasPluginConflict ? 'coexist-yield' : 'active'),
+        coexistYield: Boolean(composition.yielded),
         modules: eff.modules,
         composition,
         canary: canary.status(row.id),
@@ -124,7 +149,7 @@ export function createMultiAppGuardian({
     if (refreshing) return refreshing;
     refreshing = (async () => {
       try {
-        const res = await collectAppsStatus();
+        const res = await collectAppsStatusAsync();
         appsCache = mergeProfilesWithCached(res.apps || []);
         try {
           mkdirSync(dataDir, { recursive: true });
@@ -153,6 +178,16 @@ export function createMultiAppGuardian({
         if (p.ok) return p;
       }
     }
+    try {
+      const running = await listProcessesAsync(profile);
+      for (const proc of running) {
+        const dp = debugPortOf(proc);
+        if (dp > 0) {
+          const p = await probeCdpPort(dp, '', 600);
+          if (p.ok) return p;
+        }
+      }
+    } catch {}
     const defPort = profile.prism?.defaultDebugPort || defaultPortForApp(profile.id);
     const p = await probeCdpPort(defPort, '', 700);
     if (p.ok) return p;
@@ -176,7 +211,7 @@ export function createMultiAppGuardian({
       return { ok: false, appId, reason: 'unknown-app', message: err.message };
     }
 
-    const store = getV4Store();
+    const store = readStore();
     const entry = store.apps?.[appId];
     const skinEnabled = entry ? entry.skinEnabled !== false : true;
     if (!skinEnabled && !force) {
@@ -185,12 +220,86 @@ export function createMultiAppGuardian({
 
     const pluginConflicts = detectInstalledPluginConflicts({ app: profile });
     if (pluginConflicts.length > 0 && !force) {
-      return { ok: false, appId, reason: 'plugin-conflict', conflicts: pluginConflicts, message: pluginConflicts[0].message };
+      attachedTargets.delete(appId);
+      return {
+        ok: true,
+        appId,
+        yielded: true,
+        effectiveMode: 'coexist-yield',
+        reason: 'coexist-yield',
+        conflicts: pluginConflicts,
+        message: pluginConflicts[0].message,
+      };
     }
 
     const effCfgPre = resolveAppEffectiveConfig(store, appId);
     const activeItemPre = getActiveItemForApp(appId, effCfgPre);
     const mediaOriginPre = getMediaOrigin();
+
+    // Antigravity: persistent bidirectional CDP strictly via antigravity-cdp.mjs (never gentle-cdp)
+    if (appId === 'antigravity') {
+      const agCdp = await getAntigravityCdp();
+      if (!agCdp || typeof agCdp.onGuardianTick !== 'function') {
+        return { ok: false, appId, reason: 'antigravity-cdp-unavailable', message: 'Antigravity CDP 控制器未就绪' };
+      }
+      const agComp = resolveSkinComposition(effCfgPre, {
+        appId: 'antigravity',
+        adapterMode: 'full',
+        hasWallpaper: Boolean(activeItemPre),
+        hasPluginConflict: pluginConflicts.length > 0,
+        forceTakeover: force,
+      });
+      const agCompiled = compileAdapterPrismCss({
+        appId: 'antigravity',
+        partsMap: profile.partsMap,
+        extraCss: profile.extraCss,
+        mode: 'full',
+        composition: agComp,
+      });
+      const agPayload = buildClientSkinPayload(effCfgPre, activeItemPre, mediaOriginPre, {
+        skinEnabled: true,
+        composition: agComp,
+        adapterProfile: {
+          appId: 'antigravity',
+          mode: agCompiled.mode,
+          adapterCss: profile.extraCss,
+          browserHoleSupport: Boolean(profile.prism?.browserHoleSupport),
+        },
+      });
+      const prePaintSource = [
+        getHostSkinScript({
+          includeChannels: true,
+          includeAutoRefraction: true,
+          includeObservability: true,
+          config: effCfgPre,
+        }),
+        getHostPanelScript(),
+      ].filter(Boolean).join('\n;\n');
+      const payloadExpr = `window.__agyPrism ? window.__agyPrism.applyPayload(${JSON.stringify(agPayload)}) : null`;
+      const res = await agCdp.onGuardianTick({
+        store,
+        dataDir: effectiveV5Dir,
+        prePaintSource,
+        payloadExpr,
+        attachedTargets,
+        forceTakeover: force,
+        coexistMode: store?.global?.startupMode === 'coexist-yield' ? 'coexist-yield' : 'standalone',
+      });
+      if (res?.attached) {
+        const isDynamic = ['video', 'web', 'scene', 'slideshow'].includes(String(activeItemPre?.kind || ''));
+        attachedTargets.set('antigravity', { port: 0, host: '127.0.0.1', wsUrl: '', sessionId: 'antigravity-persistent', dynamic: isDynamic });
+      } else {
+        attachedTargets.delete('antigravity');
+      }
+      return {
+        ok: Boolean(res?.ok !== false),
+        appId: 'antigravity',
+        via: 'antigravity-cdp',
+        yielded: Boolean(res?.yielded),
+        attached: Boolean(res?.attached),
+        reason: res?.reason || '',
+      };
+    }
 
     // DSH NEXT native dual-half plugin channel: hot-apply without requiring CDP debug port
     let dshPluginApplied = false;
@@ -292,16 +401,11 @@ export function createMultiAppGuardian({
       const checks = partChecksOf(profile.partsMap);
       if (checks.length > 0) {
         const hits = await evaluateTargetEphemeral(wsUrl, partsProbeExpr(checks), { timeoutMs: 2500 });
-        const verdict = evaluateHealth(checks, hits || {});
+        const verdict = evaluateHealth({ partStates: hits || {}, checks, contrast: null });
         mode = verdict.mode === 'compat' ? 'compat' : 'full';
         if (legacyRootDir) {
           try {
-            writeCompatRecord(legacyRootDir, appId, {
-              mode,
-              partsOk: verdict.partsOk,
-              partsMissing: verdict.partsMissing,
-              checkedAt: new Date().toISOString(),
-            });
+            writeCompatRecord(compatRecordOf(verdict, { adapterId: appId }), legacyRootDir);
           } catch {}
         }
       }
@@ -342,7 +446,16 @@ export function createMultiAppGuardian({
       // 1. Ensure microkernel mounted
       const hasKernel = await evaluateTargetEphemeral(wsUrl, `Boolean(window.__agyPrism && window.__agyPrism.alive && window.__agyPrism.alive())`, { timeoutMs: 2500 });
       if (!hasKernel) {
-        await evaluateTargetEphemeral(wsUrl, getHostSkinScript(), { timeoutMs: 6000 });
+        await evaluateTargetEphemeral(
+          wsUrl,
+          getHostSkinScript({
+            includeChannels: true,
+            includeAutoRefraction: true,
+            includeObservability: true,
+            config: effCfg,
+          }),
+          { timeoutMs: 6000 },
+        );
       }
       // 2. Apply payload
       const status = await evaluateTargetEphemeral(
@@ -370,6 +483,13 @@ export function createMultiAppGuardian({
   async function restoreApp(appId) {
     attachedTargets.delete(appId);
     focusArbiter?.unregisterWindow(appId);
+    if (appId === 'antigravity') {
+      const agCdp = await getAntigravityCdp();
+      if (agCdp && typeof agCdp.disconnectAll === 'function') {
+        await agCdp.disconnectAll().catch(() => {});
+      }
+      return { ok: true, appId, detached: true };
+    }
     let profile;
     try {
       profile = appRuntimeById(appId);
@@ -419,12 +539,21 @@ export function createMultiAppGuardian({
 
   async function pollOnce() {
     if (stopped) return;
-    const store = getV4Store();
+    const store = readStore();
     for (const p of profiles) {
       if (stopped) return;
       const entry = store.apps?.[p.id];
       const enabled = entry ? entry.skinEnabled !== false : false;
       if (!enabled) continue;
+      if (detectInstalledPluginConflicts({ app: p }).length > 0) {
+        attachedTargets.delete(p.id);
+        continue;
+      }
+      // Antigravity uses persistent antigravity-cdp controller only (never gentle-cdp)
+      if (p.id === 'antigravity') {
+        await applyApp('antigravity').catch(() => {});
+        continue;
+      }
       // Only silently attach if port is already reachable (never force-restart user's app)
       const probe = await resolveDebugPortForApp(p);
       if (!probe) {
@@ -434,6 +563,15 @@ export function createMultiAppGuardian({
       if (!attachedTargets.has(p.id)) {
         await applyApp(p.id).catch(() => {});
       }
+      await new Promise((r) => setImmediate(r));
+    }
+    for (const hook of guardianHooks || []) {
+      if (stopped) return;
+      // Avoid running antigravity-cdp's onGuardianTick twice in the same pollOnce tick
+      if (hook.id === 'antigravity-cdp') continue;
+      try {
+        await hook.fn({ store, dataDir: effectiveV5Dir, attachedTargets });
+      } catch {}
     }
   }
 

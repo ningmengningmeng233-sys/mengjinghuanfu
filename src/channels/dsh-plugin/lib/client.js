@@ -1,8 +1,9 @@
-// dsh-plugin-dreamskin 前端半体（DreamSkin Prism v4.1）：
+// dsh-plugin-dreamskin 前端半体（DreamSkin Prism v5.0）：
 // 走 DSH NEXT 官方 window.__ModuleLoader__ 协议挂载，无需 CDP、无需重启、零改动 app.asar。
-// 完整加载跨平台 Obsidian Prism 光学与桌宠套件（300Hz 虹彩棱镜光带 + 像素桌宠叠叠乐 + 地平线光场 + 4档弹簧），
-// 并与 DreamSkin 动静态壁纸 / 液态玻璃三模式协同。
-// 严格红线：仅请求同源只读端点 /dsh-plugin-dreamskin/{state,optical.js}，零外网、不碰 Cookie 与业务存储。
+// 支持四起手模式热同步、壁纸底图舞台、通用时间轴/气泡标色、按 active-payload.json mtime 热加载微交互片段、
+// glisse Liquid Glass --lg-* 变量透传与流式输出自动设置 data-prism-refraction="off" 防卡顿。
+// 严格红线：仅请求同源只读端点 /dsh-plugin-dreamskin/{state,optical.js,micro.js}，
+// 零外网请求、零读取会话/凭证/Cookie/浏览器存储，默认关闭 6x6 配额胶囊礼让 dsh-quota-panel。
 (() => {
   try {
     if (typeof window === 'undefined' || !window.__ModuleLoader__ || typeof window.__ModuleLoader__.load !== 'function') {
@@ -18,20 +19,38 @@
         var react = null;
         try { react = require('react'); } catch (_) {}
 
-        var PLUGIN_VERSION = '{{version}}';
+        var PLUGIN_VERSION = '{{version}}'.indexOf('{{') === 0 ? '5.0.0' : '{{version}}';
         var STATE_ENDPOINT = '/dsh-plugin-dreamskin/state';
         var OPTICAL_ENDPOINT = '/dsh-plugin-dreamskin/optical.js';
+        var MICRO_ENDPOINT = '/dsh-plugin-dreamskin/micro.js';
         var OPTICAL_SCRIPT_ID = 'dsh-dreamskin-optical-script';
+        var MICRO_SCRIPT_ID = 'dsh-dreamskin-micro-script';
         var STYLE_IDS = {
           parts: 'dream-skin-2-dsh',
           vars: 'dream-skin-2-dsh-vars',
           extra: 'dream-skin-2-dsh-extra',
         };
         var STAGE_ID = 'agy-prism-dsh-stage';
+        var TIMELINE_HOST_ID = 'ds-dsh-timeline-host';
+        var QUOTA_CAPSULE_ID = 'ds-dsh-quota-capsule';
+        var LG_VARS = {
+          tint: '--lg-glass',
+          blur: '--lg-blur',
+          bend: '--lg-glass-bend',
+          depth: '--lg-glass-depth',
+          dispersion: '--lg-glass-dispersion',
+          zoom: '--lg-glass-zoom',
+          rimShine: '--lg-rim-shine',
+          cornerShape: '--lg-corner-shape',
+          pressStretch: '--lg-press-stretch',
+        };
 
         var lastMtime = -1;
+        var lastPayloadMtime = -1;
         var lastState = null;
         var opticalLoading = false;
+        var domObserver = null;
+        var rafSyncPending = false;
 
         function setStyleText(id, css) {
           var head = document.head || document.documentElement;
@@ -67,8 +86,76 @@
             'data-prism-optical-facet',
             'data-prism-motion',
             'data-prism-companion',
+            'data-prism-refraction',
+            'data-ds-timeline-enabled',
           ];
           for (var i = 0; i < attrs.length; i += 1) root.removeAttribute(attrs[i]);
+          if (root.style && typeof root.style.removeProperty === 'function') {
+            for (var k in LG_VARS) {
+              if (Object.prototype.hasOwnProperty.call(LG_VARS, k)) {
+                root.style.removeProperty(LG_VARS[k]);
+              }
+            }
+          }
+        }
+
+        function isDshStreaming() {
+          if (typeof document === 'undefined') return false;
+          if (document.querySelector('[data-streaming="true"], [data-testid="input-cancel-button"], [data-chat-streaming="true"]')) {
+            return true;
+          }
+          var flow = document.querySelector('[data-slot="conversation.chat.flow"][aria-busy="true"]');
+          return Boolean(flow);
+        }
+
+        function prefersReducedFlag(query) {
+          try {
+            return typeof window.matchMedia === 'function' && Boolean(window.matchMedia(query).matches);
+          } catch (_) {
+            return false;
+          }
+        }
+
+        function formatLgValue(key, rawVal) {
+          if (rawVal === undefined || rawVal === null || rawVal === '') return '';
+          if (key === 'blur') {
+            if (typeof rawVal === 'number') return String(rawVal) + 'px';
+            var s = String(rawVal).trim();
+            return /^-?\d+(?:\.\d+)?$/.test(s) ? (s + 'px') : s;
+          }
+          if (key === 'pressStretch') {
+            if (rawVal === 'none') return '1';
+            if (rawVal === 'normal') return '1.018';
+          }
+          return String(rawVal);
+        }
+
+        function syncGlisseOptics(payload) {
+          var root = document.documentElement;
+          if (!root) return;
+          var cfg = (payload && payload.config) || {};
+          var lg = (cfg.appearance && cfg.appearance.liquidGlass) || cfg.liquidGlass || {};
+          if (root.style && typeof root.style.setProperty === 'function') {
+            for (var key in LG_VARS) {
+              if (Object.prototype.hasOwnProperty.call(LG_VARS, key)) {
+                var formatted = formatLgValue(key, lg[key]);
+                if (formatted) {
+                  root.style.setProperty(LG_VARS[key], formatted);
+                }
+              }
+            }
+          }
+          var mode = String(lg.refraction || cfg.refraction || 'auto').toLowerCase();
+          var streaming = Boolean(cfg.streaming) || isDshStreaming();
+          var hidden = typeof document !== 'undefined' && Boolean(document.hidden);
+          var reduced = (!cfg.ignoreReducedMotion && prefersReducedFlag('(prefers-reduced-motion: reduce)'))
+            || prefersReducedFlag('(prefers-reduced-transparency: reduce)');
+          var disableRefraction = mode === 'off' || (mode === 'auto' && (streaming || hidden)) || reduced;
+          if (disableRefraction) {
+            root.setAttribute('data-prism-refraction', 'off');
+          } else {
+            root.removeAttribute('data-prism-refraction');
+          }
         }
 
         function ensureOpticalSuiteLoaded(onReady) {
@@ -97,6 +184,117 @@
           }
         }
 
+        function teardownMicroScript() {
+          try {
+            if (window.__dreamSkinMicro && typeof window.__dreamSkinMicro.teardown === 'function') {
+              window.__dreamSkinMicro.teardown();
+            }
+          } catch (_) {}
+          removeNode(MICRO_SCRIPT_ID);
+        }
+
+        function syncMicroScript(payload, payloadMtime) {
+          var eff = (payload && payload.composition && payload.composition.effectiveModules) || {};
+          var cfg = (payload && payload.config) || {};
+          var microCfg = cfg.microInteractions || {};
+          var enabled = Boolean(eff.microMotion) && microCfg.enabled !== false && cfg.motionTier !== 'off';
+          if (!enabled) {
+            lastPayloadMtime = -1;
+            teardownMicroScript();
+            return;
+          }
+          var ver = Number(payloadMtime) || 0;
+          var existing = document.getElementById(MICRO_SCRIPT_ID);
+          if (existing && ver === lastPayloadMtime) {
+            return;
+          }
+          lastPayloadMtime = ver;
+          if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+          if (!document.head) return;
+          var script = document.createElement('script');
+          script.id = MICRO_SCRIPT_ID;
+          script.src = MICRO_ENDPOINT + '?v=' + encodeURIComponent(String(ver));
+          script.async = true;
+          document.head.appendChild(script);
+        }
+
+        function syncTimelineAndBubbles(payload) {
+          var cfg = (payload && payload.config) || {};
+          var eff = (payload && payload.composition && payload.composition.effectiveModules) || {};
+          var timelineCfg = cfg.timeline || {};
+          var enabled = Boolean(timelineCfg.enabled || eff.timelineAndBubbles);
+          var root = document.documentElement;
+          if (!enabled || !document.body) {
+            if (root) root.removeAttribute('data-ds-timeline-enabled');
+            removeNode(TIMELINE_HOST_ID);
+            return;
+          }
+          root.setAttribute('data-ds-timeline-enabled', 'on');
+          var perMsg = cfg.perMessageBubbleColors || {};
+          var themeAccent = cfg.bubbleThemeColor || '';
+          var bubbles = document.querySelectorAll('[data-chat-flow-kind="user"], [data-chat-group-part="response"]');
+          var host = document.getElementById(TIMELINE_HOST_ID);
+          if (bubbles.length === 0) {
+            if (host && host.parentNode) host.parentNode.removeChild(host);
+            return;
+          }
+          if (!host) {
+            host = document.createElement('div');
+            host.id = TIMELINE_HOST_ID;
+            host.setAttribute('data-ds-timeline-host', '1');
+            host.setAttribute('aria-label', '对话时间轴');
+            document.body.appendChild(host);
+          }
+          var frag = document.createDocumentFragment();
+          var maxNodes = Math.min(bubbles.length, 60);
+          for (var i = 0; i < maxNodes; i += 1) {
+            var nodeEl = bubbles[i];
+            var msgId = nodeEl.getAttribute('data-message-id') || nodeEl.getAttribute('data-row-key') || String(i);
+            var customColor = perMsg[msgId] || '';
+            if (customColor) {
+              nodeEl.setAttribute('data-ds-bubble-color', String(customColor));
+              nodeEl.style.setProperty('--ds-bubble-accent', String(customColor));
+            } else if (themeAccent) {
+              nodeEl.style.setProperty('--ds-bubble-accent', String(themeAccent));
+            }
+            var dot = document.createElement('button');
+            dot.type = 'button';
+            dot.setAttribute('data-ds-timeline-node', String(i));
+            dot.title = '跳转至消息 #' + (i + 1);
+            if (customColor) dot.style.setProperty('--ds-timeline-dot', String(customColor));
+            dot.addEventListener('click', (function (target) {
+              return function () {
+                try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+              };
+            })(nodeEl), { passive: true });
+            frag.appendChild(dot);
+          }
+          host.textContent = '';
+          host.appendChild(frag);
+        }
+
+        function syncQuotaCapsuleDeference(payload) {
+          var cfg = (payload && payload.config) || {};
+          var telemetry = cfg.telemetry || {};
+          // 严格礼让 DSH 原生 dsh-quota-panel：仅显式开启且存在本地只读 quotaSnapshot 时才渲染
+          var show = telemetry.showQuotaCapsule === true && payload && payload.quotaSnapshot && typeof payload.quotaSnapshot === 'object';
+          if (!show || !document.body) {
+            removeNode(QUOTA_CAPSULE_ID);
+            return;
+          }
+          var snap = payload.quotaSnapshot;
+          var cap = document.getElementById(QUOTA_CAPSULE_ID);
+          if (!cap) {
+            cap = document.createElement('div');
+            cap.id = QUOTA_CAPSULE_ID;
+            cap.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:35;padding:4px 10px;border-radius:999px;font-size:11px;pointer-events:none;background:var(--prism-surface-popover,rgba(22,22,28,0.92));color:var(--prism-fg,#f2f2f5);border:1px solid var(--prism-border-card,rgba(255,255,255,0.12));';
+            document.body.appendChild(cap);
+          }
+          var label = String(snap.label || '配额快照');
+          var pct = typeof snap.remainingPct === 'number' ? (' ' + Math.round(snap.remainingPct) + '%') : '';
+          cap.textContent = label + pct;
+        }
+
         function syncStage(payload) {
           var eff = payload && payload.composition && payload.composition.effectiveModules;
           var activeItem = payload && payload.activeItem;
@@ -114,6 +312,7 @@
           if (!stage) {
             stage = document.createElement('div');
             stage.id = STAGE_ID;
+            stage.setAttribute('data-prism-backdrop', '1');
             stage.style.cssText = 'position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;contain:strict;background-size:cover;background-position:center;background-repeat:no-repeat;';
             document.body.appendChild(stage);
           }
@@ -183,11 +382,41 @@
           else ensureOpticalSuiteLoaded(applyNow);
         }
 
+        function stopDomObserver() {
+          if (domObserver) {
+            try { domObserver.disconnect(); } catch (_) {}
+            domObserver = null;
+          }
+        }
+
+        function startDomObserver() {
+          if (domObserver || typeof MutationObserver !== 'function' || !document.body) return;
+          domObserver = new MutationObserver(function () {
+            if (rafSyncPending || !lastState || !lastState.active) return;
+            rafSyncPending = true;
+            var sched = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function (fn) { setTimeout(fn, 16); };
+            sched(function () {
+              rafSyncPending = false;
+              if (!lastState || !lastState.active) return;
+              syncGlisseOptics(lastState.payload || {});
+            });
+          });
+          try {
+            domObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-streaming', 'aria-busy'] });
+          } catch (_) {
+            stopDomObserver();
+          }
+        }
+
         function teardownAll() {
+          stopDomObserver();
           setStyleText(STYLE_IDS.parts, '');
           setStyleText(STYLE_IDS.vars, '');
           setStyleText(STYLE_IDS.extra, '');
           removeNode(STAGE_ID);
+          removeNode(TIMELINE_HOST_ID);
+          removeNode(QUOTA_CAPSULE_ID);
+          teardownMicroScript();
           try { if (window.__dreamSkinOptical && window.__dreamSkinOptical.teardown) window.__dreamSkinOptical.teardown(); } catch (_) {}
           clearRootAttrs();
         }
@@ -220,8 +449,13 @@
           setStyleText(STYLE_IDS.parts, layers.parts || '');
           setStyleText(STYLE_IDS.vars, layers.vars || '');
           setStyleText(STYLE_IDS.extra, layers.extra || '');
+          syncGlisseOptics(payload);
           syncStage(payload);
           syncOpticalSuite(payload);
+          syncMicroScript(payload, data.payloadMtimeMs || data.mtimeMs || 0);
+          syncTimelineAndBubbles(payload);
+          syncQuotaCapsuleDeference(payload);
+          startDomObserver();
         }
 
         function syncStagePlayback() {
@@ -245,7 +479,12 @@
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) {
               if (!data || !data.ok || data.unchanged) return;
-              if (data.mtimeMs === lastMtime && Boolean(data.active) === Boolean(lastState && lastState.active)) {
+              var curPayloadMtime = data.payloadMtimeMs || data.mtimeMs || 0;
+              if (
+                data.mtimeMs === lastMtime
+                && curPayloadMtime === lastPayloadMtime
+                && Boolean(data.active) === Boolean(lastState && lastState.active)
+              ) {
                 return;
               }
               lastMtime = data.mtimeMs;
@@ -262,6 +501,7 @@
           var timer = setInterval(pollOnce, 5000);
           var onVis = function () {
             syncStagePlayback();
+            if (lastState && lastState.active) syncGlisseOptics(lastState.payload || {});
             if (typeof document !== 'undefined' && !document.hidden) pollOnce();
           };
           var onFocus = function () { pollOnce(); };
@@ -273,7 +513,15 @@
               var h = react.createElement;
               var DreamskinSettingsSection = function DreamskinSettingsSection() {
                 var mode = (lastState && lastState.payload && lastState.payload.composition && lastState.payload.composition.skinMode) || '未启用';
-                var modeLabel = mode === 'optical' ? '纯黑曜光学' : mode === 'wallpaper' ? '纯梦境壁纸' : mode === 'hybrid' ? '自由混搭' : '未启用';
+                var modeLabel = mode === 'optical'
+                  ? '纯黑曜光学'
+                  : mode === 'wallpaper'
+                    ? '纯梦境壁纸'
+                    : mode === 'hybrid'
+                      ? '自由混搭'
+                      : mode === 'codex-minimal'
+                        ? 'Codex 极简'
+                        : '未启用';
                 return h('div', {
                   style: {
                     padding: '14px',
@@ -285,11 +533,10 @@
                 },
                   h('div', { style: { fontWeight: 600, fontSize: '14px', marginBottom: '6px' } }, '梦境换肤 Prism v' + PLUGIN_VERSION),
                   h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary, inherit)', lineHeight: 1.6 } },
-                    '当前生效模式：' + modeLabel + ' · 已启用流式输出防卡顿节流、全量 --dsw-* 插件变量桥接，与插件市场/配额/定时任务/轨迹等全部官方及第三方 DSH 插件和平共存。'
+                    '当前生效模式：' + modeLabel + ' · 已启用流式防卡顿折射退让、全量 --dsw-* 与 --lg-* 桥接，默认礼让 dsh-quota-panel，零外网、零读取会话与浏览器存储。'
                   ),
                 );
               };
-              // DSH NEXT 2.0.24~2.0.28 官方对象式 slots.register 签名（兼容旧字符串签名回退）
               try {
                 slotDisp = ctx.slots.register(
                   {

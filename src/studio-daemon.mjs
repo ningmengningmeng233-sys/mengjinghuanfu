@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Unified Authoritative Single-Daemon Backend for DreamSkin Prism v4.
+// Unified Authoritative Single-Daemon Backend for DreamSkin Prism v5.0.0.
 // Shared by Windows/macOS standalone shell and Antigravity Sidecar (zero split-brain).
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { VERSION } from './core/version.mjs';
@@ -13,6 +13,9 @@ import { acquireOrReuseDaemonLock } from './core/daemon-lock.mjs';
 import { createFocusArbiter } from './core/focus-arbiter.mjs';
 import { createMultiAppGuardian } from './core/multi-app-guardian.mjs';
 import { resolveAppIcon } from './core/app-icons.mjs';
+import { buildObsidianTakeoverGuidance, detectObsidianPrismActive } from './core/conflicts.mjs';
+import { loadServiceRegistry } from './core/service-registry.mjs';
+import { applySafeUpdate, rollbackSafeUpdate, verifyTargetWritable } from './core/services/updater.mjs';
 import {
   getBuiltinDynamicTheme,
   listBuiltinDynamicThemes,
@@ -24,18 +27,19 @@ import {
   COLOR_SCHEME_IDS,
   COMPANION_POSITIONS,
   COMPANION_STYLES,
-  DEFAULT_V4_STORE,
+  DEFAULT_V5_STORE,
   EXCLUDED_HOST_FEATURES,
   SKIN_MODES,
   SKIN_MODE_DEFS,
+  projectV5ToV4Store,
   resolveAppEffectiveConfig,
   resolveSkinComposition,
   sanitizeConfig,
-  sanitizeV4Store,
+  sanitizeV5Store,
   SCENE_PRESETS,
   SCENE_PRESET_IDS,
 } from './prism/shared/schema.mjs';
-import { createDshPluginChannel } from './channels/dsh-plugin.mjs';
+import { createDshPluginChannel, resolveDshDataDir } from './channels/dsh-plugin.mjs';
 import { createWallpaperPrismEngine, resolveDefaultPrismDataDir } from './prism/engine/index.mjs';
 import {
   disableAppShortcutAutoLoad,
@@ -43,6 +47,8 @@ import {
   inspectAppShortcuts,
 } from './prism/cdp/shortcuts.mjs';
 import { migrateV3DataIfNeeded } from './store/migrate-v3.mjs';
+import { migrateV4ToV5IfNeeded, resolveV5DataDir } from './store/migrate-v4.mjs';
+import { exportV5Preset, importV5Preset } from './store/presets.mjs';
 import { importLegacyDsskin } from './theme/dsskin-compat.mjs';
 import { fetchTheme, listGallery } from './store/gallery.mjs';
 
@@ -50,6 +56,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const STUDIO_DIST_HTML = join(__dirname, 'studio-ui', 'dist', 'index.html');
 const MAX_JSON_BYTES = 16 * 1024 * 1024;
 const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
+const DEFAULT_STANDALONE_PORT = 17420;
 
 const PRELOAD_SHIM_JS = `(function() {
   var params = new URLSearchParams(window.location.search);
@@ -138,22 +145,62 @@ function tokenEquals(expected, actual) {
 }
 
 function renderStudioHtml(token) {
-  const fallback = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>梦境换肤 Prism</title><script src="/preload.js"></script></head><body><div id="app">梦境换肤 Prism Studio 加载中…</div></body></html>`;
+  const fallback = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>梦境换肤 Prism v5</title><script src="/preload.js"></script></head><body><div id="app">梦境换肤 Prism Studio v5 加载中…</div></body></html>`;
   const raw = existsSync(STUDIO_DIST_HTML) ? readFileSync(STUDIO_DIST_HTML, 'utf8') : fallback;
-  const bootTag = `<script>window.__SIDECAR_BOOT__=${JSON.stringify({ token })};</script>`;
+  const bootTag = `<script>window.__SIDECAR_BOOT__=${JSON.stringify({ token, version: VERSION })};</script>`;
   let html = raw.includes('</head>') ? raw.replace('</head>', `${bootTag}\n</head>`) : `${bootTag}\n${raw}`;
   if (token) html = html.replace(/src=(["'])\/preload\.js\1/g, `src=$1/preload.js?token=${encodeURIComponent(token)}$1`);
   return html;
 }
 
-export async function startStudioDaemon(opts = {}) {
-  const dataDir = resolveDefaultPrismDataDir(opts.dataDir || '');
-  mkdirSync(dataDir, { recursive: true });
-  const legacyRoot = opts.legacyRoot || rootDir();
-  const lockFile = join(dataDir, 'daemon.lock.json');
-  const v4StoreFile = join(dataDir, 'v4-store.json');
+function writeJsonAtomic(targetPath, data) {
+  mkdirSync(dirname(targetPath), { recursive: true });
+  const tmp = `${targetPath}.tmp.${process.pid}.${Date.now()}`;
+  writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  try {
+    renameSync(tmp, targetPath);
+  } catch {
+    writeFileSync(targetPath, JSON.stringify(data, null, 2) + '\n', 'utf8');
+    try { if (existsSync(tmp)) unlinkSync(tmp); } catch {}
+  }
+}
 
-  // 1. Check if another live primary daemon already owns this dataDir (prevent split-brain)
+function listenWithFallback(server, preferredPort) {
+  return new Promise((resolvePromise, reject) => {
+    const onError = (err) => {
+      if (err && err.code === 'EADDRINUSE' && preferredPort === DEFAULT_STANDALONE_PORT) {
+        server.removeListener('error', onError);
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', () => resolvePromise(server.address().port));
+        return;
+      }
+      reject(err);
+    };
+    server.once('error', onError);
+    server.listen(preferredPort, '127.0.0.1', () => {
+      server.removeListener('error', onError);
+      resolvePromise(server.address().port);
+    });
+  });
+}
+
+export async function startStudioDaemon(opts = {}) {
+  // Media/cache root inherits existing %LOCALAPPDATA%\DreamSkin\v4 cleanly
+  const mediaDir = resolveDefaultPrismDataDir(opts.dataDir || '');
+  const v5Dir = opts.v5DataDir
+    ? resolve(opts.v5DataDir)
+    : opts.dataDir
+      ? (basename(mediaDir).toLowerCase() === 'v4' ? join(dirname(mediaDir), 'v5') : mediaDir)
+      : resolveV5DataDir();
+
+  mkdirSync(mediaDir, { recursive: true });
+  mkdirSync(v5Dir, { recursive: true });
+
+  const legacyRoot = opts.legacyRoot || rootDir();
+  const lockFile = join(v5Dir, 'daemon.lock.json');
+  const v5StoreFile = join(v5Dir, 'v5-store.json');
+
+  // 1. Check if another live primary daemon already owns this v5 dataDir (prevent split-brain)
   const preCheck = await acquireOrReuseDaemonLock({
     lockFile,
     port: 0,
@@ -175,22 +222,31 @@ export async function startStudioDaemon(opts = {}) {
       close: async () => {},
     };
   }
-  // Release placeholder lock until actual server port is bound
   preCheck?.release?.();
 
-  // 2. Read-only one-time migration from DreamSkin v3 legacy data (never touches v3 files)
-  const uploadsDir = join(dataDir, 'uploads');
+  // 2. Read-only one-time migration from DreamSkin v3 legacy data
+  const uploadsDir = join(mediaDir, 'uploads');
   if (!opts.skipV3Migration) {
     try {
-      migrateV3DataIfNeeded({ legacyRoot, v4DataDir: dataDir, uploadDir: uploadsDir });
+      migrateV3DataIfNeeded({ legacyRoot, v4DataDir: mediaDir, uploadDir: uploadsDir });
     } catch {
       // non-fatal
     }
   }
 
-  // 3. Boot Prism media & wallpaper engine
+  // 3. Lossless v4-store.json -> v4-store.v4.bak.json + v5-store.json migration
+  let v4Migration = { migrated: false, mediaRoot: mediaDir };
+  if (!opts.skipV4Migration) {
+    try {
+      v4Migration = migrateV4ToV5IfNeeded({ v4Dir: mediaDir, v5Dir });
+    } catch {
+      // non-fatal
+    }
+  }
+
+  // 4. Boot Prism media & wallpaper engine on preserved mediaDir
   const engine = await createWallpaperPrismEngine({
-    dataDir,
+    dataDir: mediaDir,
     mediaPort: opts.mediaPort ?? 0,
     steamRoot: opts.steamRoot,
     includeDefaultPictures: opts.includeDefaultPictures,
@@ -198,27 +254,28 @@ export async function startStudioDaemon(opts = {}) {
     disableDeferredScan: opts.disableDeferredScan,
   });
 
-  // 4. Load or initialize v4 multi-app store
-  let v4Store = sanitizeV4Store(DEFAULT_V4_STORE);
+  // 5. Load or initialize v5 modular multi-app store
+  let v5Store = sanitizeV5Store(DEFAULT_V5_STORE);
   try {
-    if (existsSync(v4StoreFile)) {
-      v4Store = sanitizeV4Store(JSON.parse(readFileSync(v4StoreFile, 'utf8').replace(/^\uFEFF/, '')));
+    if (existsSync(v5StoreFile)) {
+      v5Store = sanitizeV5Store(JSON.parse(readFileSync(v5StoreFile, 'utf8').replace(/^\uFEFF/, '')));
+    } else if (v4Migration?.v5Store) {
+      v5Store = sanitizeV5Store(v4Migration.v5Store);
     } else {
-      v4Store = sanitizeV4Store({ version: 4, global: engine.getConfig(), apps: {} });
+      v5Store = sanitizeV5Store({ version: 5, global: { ...DEFAULT_V5_STORE.global, ...engine.getConfig() }, apps: DEFAULT_V5_STORE.apps });
     }
   } catch {
-    v4Store = sanitizeV4Store({ version: 4, global: engine.getConfig(), apps: {} });
+    v5Store = sanitizeV5Store({ version: 5, global: { ...DEFAULT_V5_STORE.global, ...engine.getConfig() }, apps: DEFAULT_V5_STORE.apps });
   }
 
-  function saveV4Store() {
-    mkdirSync(dataDir, { recursive: true });
-    writeFileSync(v4StoreFile, JSON.stringify(v4Store, null, 2) + '\n', 'utf8');
+  function saveV5Store() {
+    writeJsonAtomic(v5StoreFile, v5Store);
   }
-  saveV4Store();
+  saveV5Store();
 
   const focusArbiter = createFocusArbiter({
-    enabled: v4Store.global.focusFreezeEnabled !== false,
-    pauseOnBattery: v4Store.global.pauseOnBattery !== false,
+    enabled: v5Store.global.focusFreezeEnabled !== false,
+    pauseOnBattery: v5Store.global.pauseOnBattery !== false,
   });
 
   let cachedLibItems = [];
@@ -229,34 +286,92 @@ export async function startStudioDaemon(opts = {}) {
 
   const dshChannel = createDshPluginChannel({
     dataDir: (id) => {
+      if (id === 'dsh' && !opts.isolateDshDir && !opts.legacyRoot) {
+        const d = resolveDshDataDir();
+        mkdirSync(d, { recursive: true });
+        return d;
+      }
       const d = join(legacyRoot, id);
       mkdirSync(d, { recursive: true });
       return d;
     },
   });
 
+  const token = String(opts.token || randomBytes(24).toString('hex'));
+  const pluginRoot = opts.pluginRoot || resolve(__dirname, '..');
+  const i18nOverrideFile = join(v5Dir, 'i18n.override.json');
+
+  function resolveCoexistMode() {
+    if (!v5Store.global.skinEnabled || v5Store.global.startupMode === 'disabled') return 'disabled';
+    const obs = detectObsidianPrismActive();
+    if (obs.active) return 'coexist-yield';
+    return 'standalone';
+  }
+
+  const daemonCloseHooks = [];
+
+  // 6. Dynamically mount downstream M2~M6 services without static coupling
+  const serviceRegistry = await loadServiceRegistry({
+    rootDir: pluginRoot,
+    ctx: {
+      dataDir: mediaDir,
+      v5Dir,
+      get coexistMode() {
+        return resolveCoexistMode();
+      },
+      getV5Store: () => v5Store,
+      setV5Store: (next) => {
+        v5Store = sanitizeV5Store(next);
+        saveV5Store();
+        return v5Store;
+      },
+      updateConfig: async (patch = {}) => {
+        v5Store = sanitizeV5Store({
+          ...v5Store,
+          global: sanitizeConfig(patch, v5Store.global),
+        });
+        saveV5Store();
+        await engine.updateConfig(v5Store.global);
+        return v5Store.global;
+      },
+      saveV5Store,
+      engine,
+      focusArbiter,
+      token,
+      onClose: (fn) => {
+        if (typeof fn === 'function') daemonCloseHooks.push(fn);
+      },
+    },
+  });
+
   const guardian = createMultiAppGuardian({
-    dataDir,
+    dataDir: mediaDir,
+    v5Dir,
     legacyRootDir: legacyRoot,
     dshPlugin: dshChannel,
-    getV4Store: () => v4Store,
+    getV5Store: () => v5Store,
+    getV4Store: () => projectV5ToV4Store(v5Store),
     getActiveItemForApp,
     getMediaOrigin: () => engine.getMediaOrigin(),
     focusArbiter,
+    guardianHooks: serviceRegistry.guardianHooks,
     skipInitialScan: Boolean(opts.skipInitialAppsScan),
   });
-
-  const token = String(opts.token || randomBytes(24).toString('hex'));
 
   async function buildFullState() {
     const lib = await engine.listLibrary();
     cachedLibItems = Array.isArray(lib?.items) ? lib.items : [];
+    const coexistMode = resolveCoexistMode();
     return {
       ok: true,
       version: VERSION,
       pid: process.pid,
       mediaOrigin: engine.getMediaOrigin(),
-      v4Store,
+      coexistMode,
+      takeoverGuidance: buildObsidianTakeoverGuidance(),
+      loadedServices: serviceRegistry.loaded,
+      v5Store,
+      v4Store: projectV5ToV4Store(v5Store),
       apps: guardian.listAppsFast(),
       items: cachedLibItems,
       dynamicThemes: listBuiltinDynamicThemes(),
@@ -296,6 +411,21 @@ export async function startStudioDaemon(opts = {}) {
         return;
       }
 
+      if (method === 'GET' && pathname === '/api/health') {
+        const mem = process.memoryUsage();
+        sendJson(res, 200, {
+          ok: true,
+          pid: process.pid,
+          version: VERSION,
+          coexistMode: resolveCoexistMode(),
+          obsidianPrismActive: detectObsidianPrismActive().active,
+          memoryMb: Math.round((mem.rss / (1024 * 1024)) * 10) / 10,
+          cpuDegrade: false,
+          loadedServices: serviceRegistry.loaded,
+        });
+        return;
+      }
+
       if (method === 'GET' && pathname === '/preload.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(PRELOAD_SHIM_JS);
@@ -319,6 +449,159 @@ export async function startStudioDaemon(opts = {}) {
 
       if (method === 'GET' && pathname === '/api/state') {
         sendJson(res, 200, await buildFullState());
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/v5/config') {
+        sendJson(res, 200, { ok: true, version: VERSION, v5Store, v4Store: projectV5ToV4Store(v5Store) });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/v5/config') {
+        const body = await readJsonBody(req);
+        let nextGlobal = v5Store.global;
+        if (body.global && typeof body.global === 'object') {
+          nextGlobal = sanitizeConfig(body.global, v5Store.global);
+        } else if (!body.appId && !body.apps && Object.keys(body).length > 0) {
+          nextGlobal = sanitizeConfig(body, v5Store.global);
+        }
+        const nextApps = { ...(v5Store.apps || {}) };
+        if (body.appId && body.patch && typeof body.patch === 'object') {
+          const prev = nextApps[body.appId] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
+          nextApps[body.appId] = {
+            skinEnabled: typeof body.patch.skinEnabled === 'boolean' ? body.patch.skinEnabled : prev.skinEnabled,
+            inheritGlobal: typeof body.patch.inheritGlobal === 'boolean' ? body.patch.inheritGlobal : false,
+            overrides: { ...(prev.overrides || {}), ...body.patch },
+          };
+        }
+        if (body.apps && typeof body.apps === 'object') {
+          for (const [aid, entry] of Object.entries(body.apps)) {
+            if (entry && typeof entry === 'object') nextApps[aid] = entry;
+          }
+        }
+        v5Store = sanitizeV5Store({ ...v5Store, global: nextGlobal, apps: nextApps });
+        saveV5Store();
+        await engine.updateConfig(v5Store.global);
+        focusArbiter.setOptions({
+          enabled: v5Store.global.focusFreezeEnabled !== false,
+          pauseOnBattery: v5Store.global.pauseOnBattery !== false,
+        });
+        sendJson(res, 200, { ok: true, v5Store, v4Store: projectV5ToV4Store(v5Store) });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/v5/presets/export') {
+        const body = await readJsonBody(req);
+        const preset = exportV5Preset(v5Store.global, {
+          name: body.name || 'DreamSkin v5 Preset',
+          author: body.author || '',
+        });
+        sendJson(res, 200, { ok: true, preset });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/v5/presets/import') {
+        const body = await readJsonBody(req);
+        try {
+          const payload = body.preset || body;
+          const imported = importV5Preset(payload, v5Store.global, { targetAppId: body.targetAppId || '' });
+          if (body.apply !== false) {
+            v5Store = sanitizeV5Store({ ...v5Store, global: imported.config });
+            saveV5Store();
+            await engine.updateConfig(v5Store.global);
+          }
+          sendJson(res, 200, { ok: true, imported, v5Store });
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: err?.message || String(err) });
+        }
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/v5/takeover/obsidian-prism') {
+        // Strictly never mutates ~/.gemini/config/config.json automatically; returns explicit safe guidance
+        const guidance = buildObsidianTakeoverGuidance();
+        sendJson(res, 200, guidance);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/mirror/active-payload') {
+        sendJson(res, 200, {
+          ok: true,
+          version: VERSION,
+          payload: engine.getActivePayload(),
+          v5Store,
+        });
+        return;
+      }
+
+      if (pathname === '/api/i18n/override') {
+        if (method === 'GET') {
+          let fileOverrides = {};
+          try {
+            if (existsSync(i18nOverrideFile)) {
+              const raw = JSON.parse(readFileSync(i18nOverrideFile, 'utf8').replace(/^\uFEFF/, ''));
+              fileOverrides = raw?.overrides && typeof raw.overrides === 'object' ? raw.overrides : (raw && typeof raw === 'object' ? raw : {});
+            }
+          } catch {}
+          const merged = { ...(v5Store.global.i18nOverrides || {}), ...fileOverrides };
+          sendJson(res, 200, { ok: true, overrides: merged, filePath: i18nOverrideFile });
+          return;
+        }
+        if (method === 'POST') {
+          const body = await readJsonBody(req);
+          let current = { ...(v5Store.global.i18nOverrides || {}) };
+          try {
+            if (existsSync(i18nOverrideFile)) {
+              const raw = JSON.parse(readFileSync(i18nOverrideFile, 'utf8').replace(/^\uFEFF/, ''));
+              const fromDisk = raw?.overrides && typeof raw.overrides === 'object' ? raw.overrides : (raw && typeof raw === 'object' ? raw : {});
+              current = { ...current, ...fromDisk };
+            }
+          } catch {}
+          let nextOverrides = current;
+          if (body.overrides && typeof body.overrides === 'object' && !Array.isArray(body.overrides)) {
+            nextOverrides = body.replace ? { ...body.overrides } : { ...current, ...body.overrides };
+          } else if (typeof body.key === 'string' && body.key.trim()) {
+            if (body.value === null || body.value === undefined) {
+              nextOverrides = { ...current };
+              delete nextOverrides[body.key.trim()];
+            } else {
+              nextOverrides = { ...current, [body.key.trim()]: String(body.value) };
+            }
+          }
+          v5Store = sanitizeV5Store({
+            ...v5Store,
+            global: { ...v5Store.global, i18nOverrides: nextOverrides },
+          });
+          saveV5Store();
+          writeJsonAtomic(i18nOverrideFile, { version: 1, updatedAt: new Date().toISOString(), overrides: v5Store.global.i18nOverrides });
+          sendJson(res, 200, { ok: true, overrides: v5Store.global.i18nOverrides, filePath: i18nOverrideFile });
+          return;
+        }
+      }
+
+      if (method === 'GET' && pathname === '/api/updater/status') {
+        const target = u.searchParams.get('targetDir') || pluginRoot;
+        const guard = verifyTargetWritable(target);
+        sendJson(res, 200, { ok: true, version: VERSION, targetDir: resolve(target), ...guard });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/updater/apply') {
+        const body = await readJsonBody(req);
+        const resUp = await applySafeUpdate({
+          targetDir: body.targetDir || pluginRoot,
+          stagingSourceDir: body.stagingSourceDir || '',
+          expectedChecksums: body.expectedChecksums || {},
+          entryRelativePaths: body.entryRelativePaths || [],
+        });
+        sendJson(res, resUp.ok ? 200 : (resUp.blocked ? 403 : 400), resUp);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/updater/rollback') {
+        const body = await readJsonBody(req);
+        const resRb = await rollbackSafeUpdate({ targetDir: body.targetDir || pluginRoot });
+        sendJson(res, resRb.ok ? 200 : (resRb.blocked ? 403 : 400), resRb);
         return;
       }
 
@@ -462,17 +745,17 @@ export async function startStudioDaemon(opts = {}) {
 
       if (method === 'POST' && pathname === '/api/config') {
         const patch = await readJsonBody(req);
-        v4Store = sanitizeV4Store({
-          ...v4Store,
-          global: sanitizeConfig(patch, v4Store.global),
+        v5Store = sanitizeV5Store({
+          ...v5Store,
+          global: sanitizeConfig(patch, v5Store.global),
         });
-        saveV4Store();
-        await engine.updateConfig(v4Store.global);
+        saveV5Store();
+        await engine.updateConfig(v5Store.global);
         focusArbiter.setOptions({
-          enabled: v4Store.global.focusFreezeEnabled !== false,
-          pauseOnBattery: v4Store.global.pauseOnBattery !== false,
+          enabled: v5Store.global.focusFreezeEnabled !== false,
+          pauseOnBattery: v5Store.global.pauseOnBattery !== false,
         });
-        sendJson(res, 200, { ok: true, global: v4Store.global, focus: focusArbiter.snapshot() });
+        sendJson(res, 200, { ok: true, global: v5Store.global, focus: focusArbiter.snapshot() });
         return;
       }
 
@@ -527,7 +810,7 @@ export async function startStudioDaemon(opts = {}) {
         const [, appId, action] = appMatch;
         if (action === 'icon' && method === 'GET') {
           const appRow = guardian.listAppsFast().find((a) => a.id === appId) || { id: appId };
-          const iconRes = await resolveAppIcon({ app: appRow, dataDir, legacyRoot });
+          const iconRes = await resolveAppIcon({ app: appRow, dataDir: mediaDir, legacyRoot });
           res.writeHead(200, {
             'Content-Type': iconRes.contentType,
             'Cache-Control': 'public, max-age=3600',
@@ -538,8 +821,8 @@ export async function startStudioDaemon(opts = {}) {
         }
         if (action === 'config' && method === 'POST') {
           const patch = await readJsonBody(req);
-          const prevEntry = v4Store.apps[appId] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
-          const prevEff = resolveAppEffectiveConfig(v4Store, appId);
+          const prevEntry = v5Store.apps[appId] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
+          const prevEff = resolveAppEffectiveConfig(v5Store, appId);
           const sanitizedNext = sanitizeConfig(patch || {}, prevEff);
           const nextOverrides = { ...(prevEntry.overrides || {}), ...(patch || {}) };
           delete nextOverrides.inheritGlobal;
@@ -549,13 +832,14 @@ export async function startStudioDaemon(opts = {}) {
           }
           const nextSkinEnabled = typeof patch.skinEnabled === 'boolean' ? patch.skinEnabled : prevEntry.skinEnabled;
           const inheritGlobal = typeof patch.inheritGlobal === 'boolean' ? patch.inheritGlobal : false;
-          v4Store.apps[appId] = {
+          v5Store.apps[appId] = {
             skinEnabled: nextSkinEnabled,
             inheritGlobal,
             overrides: inheritGlobal ? {} : nextOverrides,
           };
-          saveV4Store();
-          const effective = resolveAppEffectiveConfig(v4Store, appId);
+          v5Store = sanitizeV5Store(v5Store);
+          saveV5Store();
+          const effective = resolveAppEffectiveConfig(v5Store, appId);
           const appRow = guardian.listAppsFast().find((a) => a.id === appId);
           const composition = resolveSkinComposition(effective, {
             appId,
@@ -563,31 +847,31 @@ export async function startStudioDaemon(opts = {}) {
             hasWallpaper: Boolean(effective.activeWallpaperId),
             hasPluginConflict: Boolean(appRow?.pluginConflicts?.length),
           });
-          sendJson(res, 200, { ok: true, appId, entry: v4Store.apps[appId], effective, composition });
+          sendJson(res, 200, { ok: true, appId, entry: v5Store.apps[appId], effective, composition });
           return;
         }
         if (action === 'apply' && method === 'POST') {
           const body = await readJsonBody(req);
-          if (!v4Store.apps[appId]) v4Store.apps[appId] = { skinEnabled: true, inheritGlobal: true, overrides: {} };
-          else v4Store.apps[appId].skinEnabled = true;
-          saveV4Store();
+          if (!v5Store.apps[appId]) v5Store.apps[appId] = { skinEnabled: true, inheritGlobal: true, overrides: {} };
+          else v5Store.apps[appId].skinEnabled = true;
+          saveV5Store();
           const result = await guardian.applyApp(appId, { force: Boolean(body.force) });
           sendJson(res, 200, result);
           return;
         }
         if (action === 'wake' && method === 'POST') {
           guardian.resetCanary(appId);
-          if (!v4Store.apps[appId]) v4Store.apps[appId] = { skinEnabled: true, inheritGlobal: true, overrides: {} };
-          else v4Store.apps[appId].skinEnabled = true;
-          saveV4Store();
+          if (!v5Store.apps[appId]) v5Store.apps[appId] = { skinEnabled: true, inheritGlobal: true, overrides: {} };
+          else v5Store.apps[appId].skinEnabled = true;
+          saveV5Store();
           const result = await guardian.applyApp(appId, { force: true });
           sendJson(res, 200, result);
           return;
         }
         if (action === 'restore' && method === 'POST') {
-          const prevEntry = v4Store.apps[appId] || { skinEnabled: false, inheritGlobal: true, overrides: {} };
-          v4Store.apps[appId] = { ...prevEntry, skinEnabled: false };
-          saveV4Store();
+          const prevEntry = v5Store.apps[appId] || { skinEnabled: false, inheritGlobal: true, overrides: {} };
+          v5Store.apps[appId] = { ...prevEntry, skinEnabled: false };
+          saveV5Store();
           const result = await guardian.restoreApp(appId);
           sendJson(res, 200, result);
           return;
@@ -599,19 +883,19 @@ export async function startStudioDaemon(opts = {}) {
         }
         if (action === 'shortcuts' && method === 'GET') {
           const profile = appRuntimeById(appId);
-          const info = await inspectAppShortcuts({ app: profile, dataDir });
+          const info = await inspectAppShortcuts({ app: profile, dataDir: mediaDir });
           sendJson(res, 200, { ok: true, ...info });
           return;
         }
         if (action === 'shortcuts/enable' && method === 'POST') {
           const profile = appRuntimeById(appId);
-          const info = await enableAppShortcutAutoLoad({ app: profile, dataDir });
+          const info = await enableAppShortcutAutoLoad({ app: profile, dataDir: mediaDir });
           sendJson(res, 200, info);
           return;
         }
         if (action === 'shortcuts/disable' && method === 'POST') {
           const profile = appRuntimeById(appId);
-          const info = await disableAppShortcutAutoLoad({ app: profile, dataDir });
+          const info = await disableAppShortcutAutoLoad({ app: profile, dataDir: mediaDir });
           sendJson(res, 200, info);
           return;
         }
@@ -620,7 +904,7 @@ export async function startStudioDaemon(opts = {}) {
       if (method === 'POST' && pathname === '/api/sync') {
         const body = await readJsonBody(req);
         const fromId = String(body.from || 'antigravity');
-        const sourceEff = resolveAppEffectiveConfig(v4Store, fromId);
+        const sourceEff = resolveAppEffectiveConfig(v5Store, fromId);
         const allIds = listRuntimeProfiles().map((p) => p.id);
         const targets = Array.isArray(body.targets) && body.targets.length > 0
           ? body.targets.filter((id) => allIds.includes(id) && id !== fromId)
@@ -632,19 +916,21 @@ export async function startStudioDaemon(opts = {}) {
           'preset', 'activeWallpaperId', 'layoutMode', 'themeMode', 'colorScheme',
           'accentMode', 'customAccent', 'glassOpacity', 'glassBlur', 'scrimOpacity',
           'cornerStyle', 'borders', 'shadows', 'codeReadabilityMode', 'vignette',
+          'appearance', 'codexNativeGeometry', 'lightPreset', 'darkAuraStyle',
         ];
         const snap = {};
         for (const k of syncFields) snap[k] = sourceEff[k];
         for (const tid of targets) {
-          const prev = v4Store.apps[tid] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
-          v4Store.apps[tid] = {
+          const prev = v5Store.apps[tid] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
+          v5Store.apps[tid] = {
             skinEnabled: prev.skinEnabled,
             inheritGlobal: false,
             overrides: { ...(prev.overrides || {}), ...snap },
           };
         }
-        v4Store.syncTargets = targets;
-        saveV4Store();
+        v5Store.syncTargets = targets;
+        v5Store = sanitizeV5Store(v5Store);
+        saveV5Store();
         sendJson(res, 200, { ok: true, from: fromId, syncedApps: targets });
         return;
       }
@@ -653,11 +939,11 @@ export async function startStudioDaemon(opts = {}) {
         const allIds = listRuntimeProfiles().map((p) => p.id);
         const results = [];
         for (const id of allIds) {
-          const prev = v4Store.apps[id] || { skinEnabled: false, inheritGlobal: true, overrides: {} };
-          v4Store.apps[id] = { ...prev, skinEnabled: false };
+          const prev = v5Store.apps[id] || { skinEnabled: false, inheritGlobal: true, overrides: {} };
+          v5Store.apps[id] = { ...prev, skinEnabled: false };
           results.push(await guardian.restoreApp(id));
         }
-        saveV4Store();
+        saveV5Store();
         sendJson(res, 200, { ok: true, results });
         return;
       }
@@ -687,18 +973,33 @@ export async function startStudioDaemon(opts = {}) {
         return;
       }
 
+      // Dynamic service-registry route dispatch (M2~M6)
+      for (const route of serviceRegistry.routes) {
+        if (route.method === method && route.path === pathname) {
+          const helpers = {
+            url: u,
+            readJsonBody: () => readJsonBody(req),
+            sendJson: (s, p) => sendJson(res, s, p),
+          };
+          const result = route.handler.length <= 1
+            ? await route.handler(method === 'POST' ? await readJsonBody(req) : Object.fromEntries(u.searchParams), res, helpers)
+            : await route.handler(req, res, helpers);
+          if (!res.headersSent && !res.writableEnded && result && typeof result === 'object' && ('body' in result || 'status' in result)) {
+            sendJson(res, Number(result.status) || 200, result.body !== undefined ? result.body : result);
+          }
+          return;
+        }
+      }
+
       sendJson(res, 404, { ok: false, error: `Route not found: ${method} ${pathname}` });
     } catch (err) {
       sendJson(res, 500, { ok: false, error: err?.message || String(err) });
     }
   });
 
-  await new Promise((resolvePromise, reject) => {
-    server.once('error', reject);
-    server.listen(Number(opts.port) || 0, '127.0.0.1', () => resolvePromise());
-  });
-
-  const boundPort = server.address().port;
+  const hasExplicitPort = opts.port !== undefined && opts.port !== null && opts.port !== '';
+  const preferredPort = hasExplicitPort ? (Number(opts.port) || 0) : DEFAULT_STANDALONE_PORT;
+  const boundPort = await listenWithFallback(server, preferredPort);
   const mediaOrigin = engine.getMediaOrigin();
   const mediaPort = mediaOrigin ? Number(new URL(mediaOrigin).port || 0) : 0;
 
@@ -722,6 +1023,10 @@ export async function startStudioDaemon(opts = {}) {
     if (closed) return;
     closed = true;
     guardian.stopPolling();
+    await serviceRegistry.shutdownAll?.();
+    for (const fn of [...daemonCloseHooks].reverse()) {
+      try { await fn(); } catch {}
+    }
     lockHandle.release();
     try { server.closeIdleConnections?.(); server.closeAllConnections?.(); } catch {}
     await new Promise((r) => server.close(() => r()));
@@ -734,7 +1039,9 @@ export async function startStudioDaemon(opts = {}) {
     token,
     mediaPort,
     mediaOrigin,
-    dataDir,
+    dataDir: mediaDir,
+    v5Dir,
+    loadedServices: serviceRegistry.loaded,
     url: `http://127.0.0.1:${boundPort}/?token=${encodeURIComponent(token)}`,
     close,
   };
@@ -745,8 +1052,9 @@ const isMain = process.argv[1] && pathToFileURL(resolve(process.argv[1])).href =
 if (isMain) {
   const args = process.argv.slice(2);
   const argAt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined; };
+  const rawPort = argAt('--port') ?? process.env.DREAMSKIN_STUDIO_PORT ?? process.env.DREAMSKIN_PORT;
   const daemon = await startStudioDaemon({
-    port: Number(argAt('--port') || process.env.DREAMSKIN_STUDIO_PORT || 0),
+    ...(rawPort !== undefined ? { port: Number(rawPort) } : {}),
     token: argAt('--token') || process.env.DREAMSKIN_STUDIO_TOKEN || '',
     dataDir: argAt('--data-dir') || '',
   });

@@ -1,68 +1,87 @@
 # Third-Party Notices
 
-本项目（DreamSkin Prism v4.1+）复用了以下开源项目的代码、数据或设计。由于合并并跨平台适配了 **Obsidian Prism**（`GPL-3.0-only`）的光学渲染与像素桌宠引擎，本项目整体及派生分发遵循 **GNU General Public License v3.0 (`GPL-3.0-only`)**（见根目录 [`LICENSE`](./LICENSE)），并完整保留以下全部上游版权与许可声明。
+本项目（DreamSkin Prism v5.0+）复用了以下开源项目的代码、数据或设计理念。由于合并并跨平台适配了 **Obsidian Prism**（`GPL-3.0-only`）的光学渲染、工作台通道与像素桌宠引擎，本项目整体及派生分发遵循 **GNU General Public License v3.0 (`GPL-3.0-only`)**（见根目录 [`LICENSE`](./LICENSE)），并完整保留以下全部上游版权与许可声明。
 
-## RMvdesi/obsidian-prism（GPL-3.0-only, Copyright (C) 2026 RMvdesi）
+## 1. RMvdesi/obsidian-prism（GPL-3.0-only, Copyright (C) 2026 RMvdesi）
 https://github.com/RMvdesi/obsidian-prism
-- 跨平台光学与像素桌宠套件（`src/prism/optical/` 及随 DSH 插件分发的 `optical-bundle.js`）直接复用并跨平台适配了 Obsidian Prism 的核心前端引擎：
-  - `motion-engine.js`：统一 4 档弹簧物理微交互编排引擎（`off / subtle / standard / ultra`）
-  - `prism-rim-canvas.js`：零回流 300Hz GPU Canvas 虹彩棱镜随光标流光边框引擎
-  - `ripple-core.js`：WebGL2 / 2D 地平线氛围光晕（Brand Horizon Glow）与交互字符矩阵波纹场
-  - `dual-mascot-rig.js`：Clawd、小紫猫、GPT 银白龙、DeepSeek 蓝鲸（Deepy）与三只迷你蟹叠叠乐物理像素桌宠引擎（适配跨平台输入卡锚点，并去除 `localStorage` 读写以遵循零存储访问隐私边界）
-  - `smooth-caret.js`：FastDOM 丝滑流光光标引擎（扩展兼容 `<textarea>` 与 `[contenteditable]`）
-  - 4 套黑曜光学深浅配色体系（深空黑曜 / 暖炭玄岩 / 白昼冷晶 / 暖白画册）与 Smoked Obsidian 层次语言。
-- 同步保留 Obsidian Prism 吸收的上游 MIT 项目署名：
-  - `0DNANCY/agy-claude-style`（MIT, Copyright (c) 2026 0DNANCY）：光学主题基础、4 档弹簧基础、WebGL2 地平线光场与像素桌宠基础
-  - `wp3171216237/dsh-TUI`（MIT, Copyright (c) 2026 chimney / @wp3171216237）：Deepy 蓝鲸桌宠配色与喷水形态灵感
-  - `Nwflower/dsh-claude-style`：极简排版与输入卡美学参考
+- DreamSkin Prism v5.0 全量吸收并模块化跨平台适配了 `obsidian-prism`（含 v1.0.9）核心能力：
+  - 光学与渲染内核：`motion-engine.js`（4 档弹簧物理编排）、`prism-rim-canvas.js`（300Hz GPU Canvas 虹彩棱镜流光边框）、`ripple-core.js`（WebGL2 / 2D 地平线氛围光晕与交互字符矩阵波纹场）、`smooth-caret.js`、`animated-icons.js`、`optics-tokens`（13-stop 三次贝塞尔熔融 Scrim、128×128 0fps 静态蓝噪声 Blue Noise、APCA Lc 动态阅读护眼透明度、Admire 欣赏模式）
+  - 主题与桌面生态：`Daylight Crystal`（日光水晶）与 `Warm Alabaster`（暖雪花石膏）双浅色瓷感主题、`dual-mascot-rig.js`（保留提交 `73db54d` 自研双猫自主待机小剧场增强并移除 `localStorage` 读写）、`mascot-bond` / `mascot-winter-decor` / `holiday-snow`
+  - 全工作台通道（`Ch2~Ch26`）：Omni 文件浏览器、Sidebar Studio、Thought Stream Translator、Inline Diff、Vial Core & `⚡` 路由徽章、水晶推理条（`crystal-prism-core.js`）、Workbench 增强（含 `PR #368` / `PR #376`）、`/btw` 旁路对话、Project Partitions、Side Panel Vertical Tabs、Custom Assets & 终端字体同步、Unified Prism Dock、Visual Accents、Prompt Enhancer、Context Guard、Composer Drafts、Host Perf & `GOMEMLIMIT` 守护、`conv-aura`、`stream-choreography`、`usage-core`、以及 Antigravity `2.37~2.40+` 弹性回退选择器链与 `data-browser-hole` 避让（落地于 `src/adapters/antigravity/parts-map.json` 与 `src/adapters/antigravity/extra.css`）。
 
-## azwosile/agy-wallpaper-prism（MIT，已获原作者授权直接使用）
+## 2. 0DNANCY/agy-claude-style（MIT, Copyright (c) 2026 0DNANCY）
+- 光学主题基础、4 档弹簧基础、WebGL2 地平线光场与像素桌宠基础。
+
+## 3. LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider（MIT）
+- 推理强度滑条（Effort Slider）样式与交互基础（同步承接自 `obsidian-prism` 与 `agy-capsule` 上游致谢）。
+
+## 4. wp3171216237/dsh-TUI（MIT, Copyright (c) 2026 chimney / @wp3171216237）
+- Deepy 蓝鲸桌宠配色与喷水形态参考。
+
+## 5. antigravity-codex-theme（v1.5.11, MIT）
+- 全量吸收其 8 大核心模块架构与实现理念：Codex 昼夜纯白/炭灰主题（`10-light-codex.css` / `20-dark-codex.css`）与三区系统字体扫描、2,400+ 词条及 Electron 原生右键菜单 `WeakMap` 原地汉化拦截架构（`60-i18n-engine.js`）、侧栏与面板 `5h/7d` 6×6 模型额度条、182 天只读 SQLite 用量分析大屏（含分叉去重、子代理归并、SSH Remote 只读脱敏采集）、实时四态状态栏与分屏多模型拆分、侧栏活动视图（`Ctrl+Alt+U` 两行预览）、`agy` CLI 输入框下一句预测与防子进程泄漏清理、防死锁/缩放快捷键/原生设置页嵌入及 `core.prev/` 安全热更新回滚。
+
+## 6. ui-moments（MIT）
+- 吸收其 36 款零依赖原创物理交互控件与 18 款原创可调参加载动效设计实现（跳过外围展示壳与第三方 UI 库），并吸收其 `4× CPU` 降速压测与离屏暂停性能标准。
+
+## 7. DavidHDev/react-bits · Micro（MIT + Commons Clause v1.0）
+- **仅作 35 种微交互（`rb-*`）UX 与弹簧动效灵感原型参考**。
+- **零源码拷贝与零再分发声明**：本项目**未复制任何原版 React / Framer Motion JSX 源码**，**不提供**任何组件源码导出或独立组件库再分发功能；全部 35 种微交互体验均基于主仓自有零依赖物理弹簧内核 `src/prism/optical/motion-engine.js` 独立原生重构。
+
+## 8. Lumidarin/agy-capsule（MIT）
+https://github.com/Lumidarin/agy-capsule
+- 模块化解耦吸收其核心能力：右侧对话时间轴（`conversation_timeline`）与单条气泡标色同步（`bubble_colors`）、新对话启动面板（`launch_panel`，含按天轮换问候语、匀速消耗参考刻度线、53 周活动图与四角图文分割）、底栏精细可观测胶囊（缓存过期黄红倒计时、四段上下文明细、三色速度动效点、全对话加权均值±标准差、第三胶囊请求失败与首字排队分段告警）、增强模型菜单、只读 `?mode=ro&immutable=1` + 闲置闭库 + 读前/读后 DB/WAL 双指纹 SQLite 策略、14 天/12 周/12 月模型堆叠柱状图、双语/双字体分离与面板交互规范、多态输入框桌宠引擎与 Windows 独立透明桌面悬浮桌宠架构。
+- **美术版权与零素材再分发声明**：原帖明确注明其 Gemini 娘像素猫美术形象版权归原作者 `@ZipZipPipe`（https://space.bilibili.com/4168597 ）所有。本项目**严禁且未打包、未分发任何 `@ZipZipPipe` 的专有像素猫美术素材**，多态桌宠引擎默认仅展示主仓已有合规自绘/开源精灵形象，并支持用户自行绑定本地图片/GIF/APNG/WebP。
+
+## 9. @小月月horiuchi（推理条样式与 3D 动效引擎致谢）
+- 感谢 `@小月月horiuchi` 开源的推理条样式与 3D 动效引擎（Bilibili: `BV1Krs363EAu`），用于本项目的推理滑条多模型系专属主题与 9 种指挥舱 3D 动效风格实现参考。
+
+## 10. RMvdesi/prism-periodic-console（All Rights Reserved，视觉设计出处声明）
+- 3D 元素周期表键盘模型选择器（`periodic-picker`）的视觉与交互设计出处归属 `RMvdesi/prism-periodic-console`（`All Rights Reserved`），本项目按上游 `RMvdesi/obsidian-prism`（`GPL-3.0-only`）协议口径在 `src/prism/optical/model-picker-enhanced.js` 与 `src/prism/optical/model-glyph-crystal.js` 中集成实现并保留完整出处声明。
+
+## 11. glisse（Apple Liquid Glass 光学材质规范参考，零依赖独立原生实现）
+- 仅作 Apple Liquid Glass 光学材质语义（`--lg-*` 变量命名规范、`regular`/`clear` 双态透光层级、`refraction` 折射旁路机制及 `prefers-reduced-transparency` / `prefers-contrast` / `prefers-reduced-motion` 无障碍降级规范）的参考。
+- **零依赖与零源码拷贝声明**：本项目**未安装 `glisse` npm 包、未引入 React、未拷贝任何 `glisse` 源码**，全部能力均通过纯原生 CSS + SVG 滤镜（`feDisplacementMap` / `feColorMatrix`）+ 自研 `motion-engine.js` 独立实现。
+
+---
+
+## 其他延续保留的上游致谢与数据声明
+
+### azwosile/agy-wallpaper-prism（MIT，已获原作者授权直接使用）
 https://github.com/azwosile/agy-wallpaper-prism
-- 梦境换肤 4.0 全面吸收其 Obsidian Prism 6 层液态玻璃光学皮肤内核（`src/prism/host/`、`src/prism/shared/`）、全能动态壁纸引擎（`src/prism/engine/`：Steam Workshop 431960 扫描、MP4 虚拟 faststart、HTTP 206 Range 媒体服、PKGV/LZ4 Scene 提取、Web 交互壁纸沙盒与播放列表）、温和 Fail-Open CDP 桥、两阶段 Boot Canary、纯 Node `[MS-SHLLINK]` 快捷方式补丁与 Antigravity `2.34.0` `[data-browser-hole]` GPU 挖洞机制。
+- 梦境换肤 4.0 吸收其 Obsidian Prism 6 层液态玻璃光学皮肤内核（`src/prism/host/`、`src/prism/shared/`）、全能动态壁纸引擎（`src/prism/engine/`）、温和 Fail-Open CDP 桥、两阶段 Boot Canary、纯 Node `[MS-SHLLINK]` 快捷方式补丁与 Antigravity `2.34.0` `[data-browser-hole]` GPU 挖洞机制。
 
-## Fei-Away/Codex-Dream-Skin（MIT, Copyright (c) 2026 Codex Dream Skin Studio contributors）
+### Fei-Away/Codex-Dream-Skin（MIT, Copyright (c) 2026 Codex Dream Skin Studio contributors）
 https://github.com/Fei-Away/Codex-Dream-Skin
-- 早期的 ZCode 托盘版（原 `src/zcode/payload/`，2.1 已移除）整体源自其 Windows 版本；当时的 `docs/zcode-dom-map.md` 是 ZCode DOM 实测清单，该批锚点现维护在 `src/adapters/zcode/`（parts-map 与 extra.css）。
-- `src/core/cdp-core.mjs` 的 `CdpSession`、`validatedDebuggerUrl` 取自其 Windows 版 `scripts/injector.mjs`。
-- `src/core/app-process.mjs` 的启动流程（优雅关闭 → 空闲端口 → 带调试端口启动 → 轮询主窗口）参照其 `start-dream-skin.ps1` / `common-windows.ps1`。
-- `src/theme/cherry-skin-css.mjs` 的遮罩强度取自其 `assets/dream-skin.css` 的 immersive 档。
+- `src/adapters/zcode/`、`src/core/cdp-core.mjs`、`src/core/app-process.mjs` 启动流程及 `src/theme/cherry-skin-css.mjs` 遮罩强度的早期基础参考。
 
-## boilcy/CherryCSS（MIT, Copyright (c) 2025 Caiyun Liu）
-https://github.com/boilcy/CherryCSS
-- Cherry Studio v2 的 `data-ui` 语义锚点清单与 Shadcn 变量配对规则（`lib/themes/v2Compatibility.ts`）用于核对 `cherry-skin-css.mjs` 的选择器与变量。
+### boilcy/CherryCSS（MIT, Copyright (c) 2025 Caiyun Liu） & CherryHQ/cherry-studio（AGPL-3.0，仅参考，未复制代码）
+https://github.com/boilcy/CherryCSS · https://github.com/CherryHQ/cherry-studio
+- Cherry Studio 语义锚点、主窗口路径与调试参数核对参考。
 
-## CherryHQ/cherry-studio（AGPL-3.0，仅参考，未复制代码）
-https://github.com/CherryHQ/cherry-studio
-- 选择器、主窗口路径（`windows/main/index.html`）、CSP 与 `--remote-debugging-port` 用法均按 v2.1.4 源码核对。
+### Nwflower/dsh-claude-style
+- 极简排版与输入卡美学参考。
 
-## tinted-theming/schemes（MIT, Copyright (c) 2022 Tinted Theming）
+### tinted-theming/schemes（MIT, Copyright (c) 2022 Tinted Theming）
 https://github.com/tinted-theming/schemes
-- `src/theme/data/base16-palettes.json` 由其 `base16/*.yaml`（360 套配色）在开发期转换生成（生成工具不随包发布），保留每套配色的名称与作者字段。
+- `src/theme/data/base16-palettes.json` 由其 `base16/*.yaml`（360 套配色）在开发期转换生成（生成工具不随包发布）。
 
-## material-foundation/material-color-utilities（Apache-2.0, Copyright 2021 Google LLC）
+### material-foundation/material-color-utilities（Apache-2.0, Copyright 2021 Google LLC）
 https://github.com/material-foundation/material-color-utilities
-- `src/theme/mcu-palette.bundle.mjs` 是 npm 包 `@material/material-color-utilities` 0.4.0 在开发期用 esbuild 打成的单文件（打包入口不随包发布），文件内保留原许可证头。用于“从壁纸取色”（Celebi 量化 + Score + Material You 动态配色）。
+- `src/theme/mcu-palette.bundle.mjs` 由 `@material/material-color-utilities` 0.4.0 在开发期打包用于本地壁纸动态取色，文件内保留原许可证头。
 
-## obsidian-community/obsidian-style-settings（MIT，仅借用声明格式，未复制代码）
+### obsidian-community/obsidian-style-settings（MIT，仅借用声明格式，未复制代码）
 https://github.com/obsidian-community/obsidian-style-settings
-- `cherry-skin-css.mjs` 的 `SETTINGS` 使用其字段格式（id / title / type / min / max / step / default / format，类型 heading / variable-number-slider / class-toggle / variable-color），总控台据此自动生成调节控件。
+- `cherry-skin-css.mjs` 的 `SETTINGS` 使用其字段格式生成调节控件。
 
-## DreamSkin 主题库（dreamskin.cc）
+### DreamSkin 主题库（dreamskin.cc）
+- 来源：https://dreamskin.cc （公开 API `api.dreamskin.cc/v1/themes`），仅在用户主动浏览下载时写入本机 `%LOCALAPPDATA%\DreamSkin\gallery\`，仓库不包含也不分发任何主题库图片或配色。
 
-- 来源：https://dreamskin.cc （Codex Dream Skin 社区主题站，公开 API `api.dreamskin.cc/v1/themes`）
-- 用途：总控台「主题库」直接浏览社区主题、下载到用户本机 `%LOCALAPPDATA%\DreamSkin\gallery\` 自用。
-- 仓库**不包含也不分发**任何主题库的图片或配色；每套主题的作者与许可证（MIT、CC BY-NC 4.0、个人使用许可等）
-  在总控台选中时显示，以各主题自己的许可证为准。
+### Node.js（随包发布的便携运行时）
+- 发布包的 payload 内置便携 Node.js 运行时（`runtime/node.exe` 及同目录 `LICENSE`），未做修改。
 
-## Node.js（随包发布的便携运行时）
+### 预设配色灵感（仅配色数值，未复制代码）
+- Catppuccin、Rosé Pine、Tokyo Night、Nord、Kanagawa、Everforest、Gruvbox Material、Dracula、Ayu、Oxocarbon（均为 MIT）。
 
-- 发布包的 payload 内置便携 Node.js 运行时（`runtime/node.exe` 及同目录 LICENSE），由 `tools/fetch-node-runtime.ps1` 从 nodejs.org 官方发布获取，未做修改。Node.js 及其依赖的许可证见运行时自带的 LICENSE 文件。
-
-## 预设配色灵感（仅配色数值，未复制代码）
-
-- 引擎内置预设的配色参考了以下开源主题的公开配色（均为 MIT）：Catppuccin、Rosé Pine、Tokyo Night、Nord、Kanagawa、Everforest、Gruvbox Material、Dracula、Ayu、Oxocarbon。出处标注保留在 `src/theme/cherry-skin-css.mjs` 的注释中。
-
-## 主题库风格分类（开发期工具，不随程序分发）
-
-- src/theme/data/gallery-styles.json 在开发期用 OpenCLIP（MIT，https://github.com/mlfoundations/open_clip）ViT-B-32 laion2b_s34b_b79k 权重对 dreamskin.cc 缩略图零样本分类得到（生成脚本不随包发布），只含主题 id 与风格名，不含图片。
-
+### 主题库风格分类（开发期工具，不随程序分发）
+- `src/theme/data/gallery-styles.json` 在开发期用 OpenCLIP（MIT，https://github.com/mlfoundations/open_clip ）ViT-B-32 零样本分类得到，只含主题 id 与风格名，不含图片。

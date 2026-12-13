@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Antigravity Sidecar Entrypoint for DreamSkin Prism v4.0.0.
+// Antigravity Sidecar Entrypoint for DreamSkin Prism v5.0.0.
 // Uses single-daemon arbitration: becomes primary if none running, or transparently proxies
 // to an existing standalone primary daemon so both UIs share one state with zero split-brain.
 import { createServer, request as httpRequest } from 'node:http';

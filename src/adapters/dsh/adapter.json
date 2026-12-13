@@ -34,6 +34,20 @@
     "defaultDebugPort": 9343,
     "browserHoleSupport": false
   },
+  "probes": [
+    [
+      "[data-slot=\"sidebar\"], [data-sidebar-right-panel]",
+      "侧边栏"
+    ],
+    [
+      "[data-slot=\"main\"], [data-conversation-scroll]",
+      "主内容区"
+    ],
+    [
+      "[data-composer-card]",
+      "输入框"
+    ]
+  ],
   "readySelector": "[data-slot=\"sidebar\"], #root",
   "restartNote": "开启 DSH 原生插件通道后免重启热生效；若使用 CDP 通道重开则不会丢失历史会话",
   "shells": [

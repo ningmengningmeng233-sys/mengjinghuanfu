@@ -1,15 +1,14 @@
-// dsh-plugin 通道（DreamSkin Prism v4.1）：DSH NEXT 原生双半体插件通道。
+// dsh-plugin 通道（DreamSkin Prism v5.0）：DSH NEXT 原生双半体插件通道。
 // 形态：安装 dsh-plugin-dreamskin 到 DSH NEXT 的 plugin-packages 目录，
-// 后端半体（lib/main.js）首屏注入 CSS 并提供只读本地状态路由，
-// 前端半体（lib/client.js）通过 window.__ModuleLoader__ 热同步三模式样式、底图与像素伙伴，
-// 免 CDP、免重启、免改 app.asar。
-// 红线：仅在 consent === true 时安装；仅读写 %LOCALAPPDATA%\DreamSkin\dsh\ 本地皮肤文件；
-// 卸载按清单精确清理，绝不误删其他插件。
+// 后端半体（lib/main.js）首屏注入 CSS 并提供只读同源路由（state / optical.js / micro.js），
+// 前端半体（lib/client.js）通过 window.__ModuleLoader__ 热同步样式、底图、微交互与时间轴。
+// 红线：仅在 consent === true 时安装；统一仅读写 %LOCALAPPDATA%\DreamSkin\dsh\ 本地皮肤文件；
+// 零外网请求、零读取会话/凭证/Cookie/浏览器存储；6x6 配额胶囊默认 false 礼让 dsh-quota-panel。
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dataDir } from '../core/env.mjs';
 import { VERSION } from '../core/version.mjs';
 import { serializeSkinFile } from '../theme/layers.mjs';
@@ -29,6 +28,17 @@ const SWITCH_FILE = 'plugin-channel.json';
 const MANIFEST_FILE = 'plugin-install.json';
 const SKIN_FILE = 'active-skin.css';
 const PAYLOAD_FILE = 'active-payload.json';
+const MICRO_FILE = 'active-micro.js';
+const MICRO_COMPILER_PATH = fileURLToPath(new URL('../prism/micro/dsh-micro-compiler.mjs', import.meta.url));
+const EMPTY_MICRO_FALLBACK = '/* dsh-plugin-dreamskin: micro-interactions idle (safe empty fallback) */\n';
+const LOOPBACK_URL_RE = /^(?:data:|blob:|https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/)/i;
+const SENSITIVE_PAYLOAD_KEY_RE = /^(?:cookie|cookies|token|auth|authorization|session|credentials|password|secret)$/i;
+
+export function resolveDshDataDir({ env = process.env, home = homedir() } = {}) {
+  const local = (env && env.LOCALAPPDATA && String(env.LOCALAPPDATA).trim())
+    || join(home || homedir(), 'AppData', 'Local');
+  return join(local, 'DreamSkin', 'dsh');
+}
 
 // 自动探测 DSH NEXT 插件包目录：
 // 1) DREAMSKIN_DSH_PLUGINS_DIR 环境变量覆盖
@@ -70,7 +80,7 @@ export function buildPluginFiles(version = VERSION) {
 }
 
 const defaultDeps = {
-  dataDir: (id) => dataDir(id),
+  dataDir: (id) => (id === 'dsh' && !process.env.DREAMSKIN_DATA_DIR ? resolveDshDataDir() : dataDir(id)),
   pluginsDir: () => resolveDefaultDshPluginsDir(),
   version: () => VERSION,
   now: () => new Date().toISOString(),
@@ -85,6 +95,67 @@ function readJson(path) {
   try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; }
 }
 
+function stripSensitiveFields(obj) {
+  if (Array.isArray(obj)) return obj.map(stripSensitiveFields);
+  if (!obj || typeof obj !== 'object') return obj;
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (SENSITIVE_PAYLOAD_KEY_RE.test(k)) continue;
+    out[k] = stripSensitiveFields(v);
+  }
+  return out;
+}
+
+function sanitizeSafeLocalUrl(rawUrl) {
+  const u = String(rawUrl || '').trim();
+  if (!u) return '';
+  return LOOPBACK_URL_RE.test(u) ? u : '';
+}
+
+export function sanitizeDshPayload(rawPayload) {
+  if (!rawPayload || typeof rawPayload !== 'object') return null;
+  const clean = stripSensitiveFields(rawPayload);
+  const cfg = clean.config && typeof clean.config === 'object' ? { ...clean.config } : {};
+  const telemetry = cfg.telemetry && typeof cfg.telemetry === 'object' ? { ...cfg.telemetry } : {};
+  // DSH 端默认礼让 dsh-quota-panel：未显式开启时强制 false
+  telemetry.showQuotaCapsule = telemetry.showQuotaCapsule === true;
+  cfg.telemetry = telemetry;
+  clean.config = cfg;
+
+  // 本地只读配额快照镜像（若传入则保留脱敏后的数值快照）
+  if (clean.quotaSnapshot && typeof clean.quotaSnapshot === 'object') {
+    clean.quotaSnapshot = stripSensitiveFields(clean.quotaSnapshot);
+  } else if (telemetry.quotaSnapshot && typeof telemetry.quotaSnapshot === 'object') {
+    clean.quotaSnapshot = stripSensitiveFields(telemetry.quotaSnapshot);
+  }
+
+  if (clean.activeItem && typeof clean.activeItem === 'object') {
+    const item = { ...clean.activeItem };
+    for (const k of ['mediaUrl', 'thumbUrl', 'webUrl', 'sceneVideoUrl', 'sceneLiveUrl', 'audioUrl', 'slidesUrl']) {
+      if (k in item) item[k] = sanitizeSafeLocalUrl(item[k]);
+    }
+    clean.activeItem = item;
+  }
+  return clean;
+}
+
+export async function compileDshMicroScript(v5Config = {}, { compilerPath = MICRO_COMPILER_PATH } = {}) {
+  try {
+    if (compilerPath && existsSync(compilerPath)) {
+      const mod = await import(pathToFileURL(compilerPath).href);
+      if (mod && typeof mod.compileDshMicroFragment === 'function') {
+        const compiled = mod.compileDshMicroFragment(v5Config || {});
+        if (typeof compiled === 'string' && compiled.trim()) {
+          return compiled;
+        }
+      }
+    }
+  } catch {
+    // fallback safely to empty comment
+  }
+  return EMPTY_MICRO_FALLBACK;
+}
+
 export function createDshPluginChannel(deps = {}) {
   const d = { ...defaultDeps, ...deps };
   const dirOf = (adapter) => d.dataDir(adapter.id);
@@ -92,10 +163,11 @@ export function createDshPluginChannel(deps = {}) {
   const readManifest = (dir) => readJson(join(dir, MANIFEST_FILE));
   const skinPath = (dir) => join(dir, SKIN_FILE);
   const payloadPath = (dir) => join(dir, PAYLOAD_FILE);
+  const microPath = (dir) => join(dir, MICRO_FILE);
 
   function removeSkinFiles(dir) {
     let removed = false;
-    for (const p of [skinPath(dir), payloadPath(dir)]) {
+    for (const p of [skinPath(dir), payloadPath(dir), microPath(dir)]) {
       if (existsSync(p)) {
         rmSync(p);
         removed = true;
@@ -136,7 +208,9 @@ export function createDshPluginChannel(deps = {}) {
       const hostDir = m ? m.hostDir : d.pluginsDir();
       const targetExists = Boolean(hostDir && existsSync(join(hostDir, PLUGIN_NAME, 'package.json')));
       let skinBytes = 0;
+      let microBytes = 0;
       try { skinBytes = readFileSync(skinPath(dir), 'utf8').length; } catch {}
+      try { microBytes = readFileSync(microPath(dir), 'utf8').length; } catch {}
       const installed = Boolean(m && targetExists);
       return {
         installed,
@@ -148,10 +222,12 @@ export function createDshPluginChannel(deps = {}) {
         enabled,
         pluginInstalled: installed,
         pluginsDir: hostDir || '',
+        dataDir: dir,
+        microBytes,
       };
     },
 
-    async launch(adapter, { layers, css, payload } = {}) {
+    async launch(adapter, { layers, css, payload, v5Config } = {}) {
       assertAdapter(adapter);
       const dir = dirOf(adapter);
       const sw = readSwitch(dir);
@@ -167,10 +243,15 @@ export function createDshPluginChannel(deps = {}) {
       } else if (typeof css === 'string') {
         writeFileSync(skinPath(dir), serializeSkinFile({ vars: '', parts: css, extra: '' }), 'utf8');
       }
-      if (payload && typeof payload === 'object') {
-        writeFileSync(payloadPath(dir), JSON.stringify(payload, null, 2) + '\n', 'utf8');
+      const cleanPayload = sanitizeDshPayload(payload);
+      if (cleanPayload) {
+        writeFileSync(payloadPath(dir), JSON.stringify(cleanPayload, null, 2) + '\n', 'utf8');
       }
-      return { port: 0, via: 'dsh-plugin' };
+      const microJs = await compileDshMicroScript(v5Config || (cleanPayload && cleanPayload.config) || {}, {
+        compilerPath: d.microCompilerPath || MICRO_COMPILER_PATH,
+      });
+      writeFileSync(microPath(dir), microJs, 'utf8');
+      return { port: 0, via: 'dsh-plugin', dataDir: dir };
     },
 
     async stop(adapter) {
@@ -242,3 +323,26 @@ export function createDshPluginChannel(deps = {}) {
 }
 
 export const dshPluginChannel = createDshPluginChannel();
+
+export function registerRoutes(ctx = {}) {
+  const routes = [
+    {
+      method: 'GET',
+      path: '/api/dsh/mirror',
+      handler: async (_req, _res, helpers) => {
+        const status = await dshPluginChannel.status({ id: 'dsh', name: 'DeepSeek Harness (DSH NEXT)' });
+        const payload = { ok: true, dataDir: resolveDshDataDir(), ...status };
+        if (helpers && typeof helpers.sendJson === 'function') {
+          return helpers.sendJson(200, payload);
+        }
+        return { status: 200, body: payload };
+      },
+    },
+  ];
+  if (typeof ctx.addRoute === 'function') {
+    for (const r of routes) ctx.addRoute(r.method, r.path, r.handler);
+  } else if (typeof ctx.route === 'function') {
+    for (const r of routes) ctx.route(r.method, r.path, r.handler);
+  }
+  return { available: true, routes };
+}

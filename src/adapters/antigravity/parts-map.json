@@ -1,33 +1,57 @@
 {
   "app.root": {
-    "scope": "html:has(#root), html:has(.monaco-workbench)",
-    "scopeBody": "body:has(#root), body:has(.monaco-workbench)",
-    "selector": "#root, .agy-shell, .monaco-workbench",
+    "scope": "html:has(#root), html:has(.agy-shell), html:has(.monaco-workbench)",
+    "scopeBody": "body:has(#root), body:has(.agy-shell), body:has(.monaco-workbench)",
+    "selector": "#root, .agy-shell, .agy-inset-shell, [data-testid=\"chat-backdrop-root\"], .monaco-workbench",
+    "browserHole": "[data-browser-hole]:not([data-browser-hole=\"false\"])",
     "required": true
   },
   "app.sidebar": {
-    "selector": ".agy-sidebar, [class*=\"bg-sidebar\"], .part.sidebar",
-    "pane": ".agy-sidebar, [class*=\"bg-sidebar\"], .part.sidebar",
+    "selector": "[data-testid=\"sidebar-split\"], [data-testid=\"conversation-list-sidebar\"], .agy-sidebar, [class*=\"bg-sidebar\"], .part.sidebar",
+    "pane": "[data-testid=\"sidebar-split\"], [data-testid=\"conversation-list-sidebar\"], .agy-sidebar, [class*=\"bg-sidebar\"], .part.sidebar",
     "required": true
   },
+  "app.sidebar.item": {
+    "selector": "[data-testid=\"conversation-row-sidebar\"], [data-testid=\"conversation-list-sidebar\"] [role=\"button\"]"
+  },
+  "app.sidebar.item.active": {
+    "selector": "[data-testid=\"conversation-row-sidebar\"]:is([data-selected=\"true\"], [aria-selected=\"true\"], [data-active=\"true\"])"
+  },
   "app.topbar": {
-    "selector": ".part.titlebar, header"
+    "selector": "[data-testid=\"title-menu-bar\"], [data-testid=\"pane-titlebar-toolbar\"], .part.titlebar, header",
+    "bar": "[data-testid=\"title-menu-bar\"], [data-main-content-header=\"true\"], .part.titlebar",
+    "foot": ".agy-composer-footer, [data-testid=\"composer-footer\"], [data-testid=\"agent-input-footer\"], [data-testid=\"input-box-bottom-toolbar\"]"
   },
   "app.content": {
-    "selector": "[data-testid=\"conversation-view\"], .part.editor",
+    "selector": "[data-testid=\"main-content-body\"], [data-main-content-body=\"true\"], [data-testid=\"conversation-view\"], [data-cascade-id], .part.editor",
+    "wrap": "[data-testid=\"aux-pane-split\"], [data-testid=\"overview-panel-host\"], [data-side-panel-body]",
     "required": true
   },
   "chat.messages": {
-    "selector": "[data-testid=\"conversation-view\"]"
+    "selector": "[data-testid=\"conversation-view\"], [data-cascade-id], .agy-conversation",
+    "list": "[data-testid=\"autoscroll-viewport\"], [data-ag-autoscroll=\"true\"], .agy-scroll-viewport, [data-testid=\"conversation-view\"] [data-radix-scroll-area-viewport]",
+    "shell": "[data-testid=\"conversation-view\"], [data-tiling-pane]",
+    "timeline": "[data-testid=\"conversation-navigator\"], [data-testid=\"conversation-view\"]"
+  },
+  "chat.bubble.user": {
+    "selector": "[data-testid=\"user-message-bubble\"], .agy-user-bubble"
+  },
+  "chat.bubble.assistant": {
+    "selector": "[data-testid=\"assistant-message-bubble\"], [data-testid=\"step-plan-chip\"], [data-testid=\"thinking-collapsible-trigger\"]"
   },
   "chat.composer": {
-    "selector": "[data-testid=\"agent-input-box\"], .surface-composer-card",
+    "selector": "[data-testid=\"agent-input-box\"], [data-testid=\"composer-editor\"], [data-testid=\"subagent-tab-composer\"], .surface-composer-card, .agy-composer, .surface-composer",
+    "dock": ".agy-composer-footer, [data-testid=\"composer-footer\"], [data-testid=\"agent-input-footer\"], [data-testid=\"input-box-bottom-toolbar\"]",
+    "radius": "[data-testid=\"agent-input-box\"], [data-testid=\"composer-editor\"], .surface-composer-card",
     "required": true
+  },
+  "chat.composer.input": {
+    "selector": "[data-testid=\"composer-editor\"] [contenteditable=\"true\"], [data-testid=\"agent-input-box\"] [contenteditable=\"true\"], [data-testid=\"agent-input-box\"] textarea, .ProseMirror[contenteditable=\"true\"], #antigravity\\.agentSidePanelInputBox"
   },
   "code.block": {
     "selector": ".monaco-editor-background, pre"
   },
   "overlay.panel": {
-    "selector": ".agy-dialog, .agy-popover, .agy-menu, [role=\"dialog\"], [role=\"menu\"], [data-radix-popper-content-wrapper]"
+    "selector": ".agy-dialog, .agy-popover, .agy-menu, .agy-overlay, .agy-fastpick, .agy-sheet, [data-testid=\"model-selector-panel\"], [data-testid=\"permissions-menu\"], [data-testid=\"context-menu-popup\"], [data-testid=\"context-menu-submenu-popup\"], [data-hover-card-popup], [data-base-ui-portal] [role=\"menu\"], [role=\"dialog\"], [role=\"menu\"], [data-radix-popper-content-wrapper]"
   }
 }

@@ -127,6 +127,11 @@
 
   var SCHEMES = [
     { id: 'prism-default', zh: '黑曜', en: 'Obsidian', c1: '#09090B', c2: '#141418', acc: '#669DF6' },
+    { id: 'codex', zh: 'Codex 浅', en: 'Codex', c1: '#F7F7F8', c2: '#FFFFFF', acc: '#10A37F' },
+    { id: 'codex-pure-white', zh: '纯白极简', en: 'Pure White', c1: '#FFFFFF', c2: '#FAFAFA', acc: '#0F172A' },
+    { id: 'codex-dark', zh: 'Codex 暗', en: 'Codex Dark', c1: '#101216', c2: '#161920', acc: '#38BDF8' },
+    { id: 'daylight-crystal', zh: '白昼水晶', en: 'Daylight Crystal', c1: '#EEF4FB', c2: '#FFFFFF', acc: '#0284C7' },
+    { id: 'warm-alabaster', zh: '暖雪花石膏', en: 'Warm Alabaster', c1: '#F7F3EC', c2: '#FDFBF7', acc: '#B45309' },
     { id: 'warm-carbon', zh: '暖炭', en: 'Warm', c1: '#10100F', c2: '#1B1A18', acc: '#D97757' },
     { id: 'catppuccin', zh: '猫布', en: 'Mocha', c1: '#181825', c2: '#313244', acc: '#CBA6F7' },
     { id: 'nord', zh: '极地', en: 'Nord', c1: '#242933', c2: '#3B4252', acc: '#88C0D0' },

@@ -188,6 +188,21 @@ export function resolveDefaultPrismDataDir(explicitDir = '') {
   return join(base, 'DreamSkin', 'v4');
 }
 
+export function resolveDefaultV5DataDir(explicitDir = '') {
+  if (explicitDir && String(explicitDir).trim()) return resolve(String(explicitDir).trim());
+  if (process.env.DREAMSKIN_V5_DATA_DIR && process.env.DREAMSKIN_V5_DATA_DIR.trim()) {
+    return resolve(process.env.DREAMSKIN_V5_DATA_DIR.trim());
+  }
+  if (process.env.DREAMSKIN_DATA_DIR && process.env.DREAMSKIN_DATA_DIR.trim()) {
+    return join(resolve(process.env.DREAMSKIN_DATA_DIR.trim()), 'v5');
+  }
+  if (process.platform === 'darwin') {
+    return join(homedir(), 'Library', 'Application Support', 'DreamSkin', 'v5');
+  }
+  const base = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local');
+  return join(base, 'DreamSkin', 'v5');
+}
+
 /**
  * Non-destructively migrate user config, presets, shortcut backups & uploads from legacy
  * `~/.agy-wallpaper-prism` into `ANTIGRAVITY_EXECUTABLE_DATA_DIR` on first v2.0 boot.
@@ -749,7 +764,9 @@ export async function createPrismStore(opts = {}) {
       ? raw.patch
       : raw.config && typeof raw.config === 'object'
         ? raw.config
-        : raw;
+        : payload.config && typeof payload.config === 'object'
+          ? payload.config
+          : raw;
 
     const patch = extractPresetPatch(rawPatch);
     if (Object.keys(patch).length === 0) {
@@ -757,7 +774,7 @@ export async function createPrismStore(opts = {}) {
     }
 
     const existingNames = new Set(listPresets().map((p) => p.name.toLowerCase()));
-    const baseName = String(raw.name || raw.title || 'Imported Preset').trim().slice(0, 72) || 'Imported Preset';
+    const baseName = String(raw.name || raw.title || payload.meta?.name || 'Imported Preset').trim().slice(0, 72) || 'Imported Preset';
     let finalName = baseName;
     let suffix = 2;
     while (existingNames.has(finalName.toLowerCase())) {

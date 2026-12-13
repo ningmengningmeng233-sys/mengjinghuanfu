@@ -1,12 +1,30 @@
-/* ===== OpenAI Codex DreamSkin Prism {{version}} · 额外层 ===== */
+/* ===== OpenAI Codex (MSIX 26.1201+) DreamSkin Prism {{version}} · 额外层 ===== */
 html[data-agy-prism-skin] {
   --surface-primary: var(--prism-surface-chat, #0e0e11);
   --surface-secondary: var(--prism-surface-sidebar, #09090b);
   --border-default: var(--prism-border-card, rgba(255, 255, 255, 0.12));
+  --ds-bubble-bg: var(--prism-surface-card, #141418);
+  --ds-bubble-accent: var(--prism-accent, #669df6);
+  --ds-timeline-anchor: var(--prism-accent, #669df6);
 }
 html[data-agy-prism-skin] ::-webkit-scrollbar { width: 7px; height: 7px; }
 html[data-agy-prism-skin] ::-webkit-scrollbar-track { background: transparent; }
 html[data-agy-prism-skin] ::-webkit-scrollbar-thumb { background: rgba(var(--prism-accent-rgb, 102, 157, 246), 0.28); border-radius: 999px; }
+
+/* Codex 26.1201 顶栏标签行与输入卡标准锚点保护（溢出可见以承接非侵入特效层） */
+html[data-agy-prism-skin] [data-app-shell-tab-row] {
+  border-color: var(--prism-border-hairline, rgba(255, 255, 255, 0.08)) !important;
+}
+html[data-agy-prism-skin] [data-composer-surface-variant] {
+  position: relative !important;
+  overflow: visible !important;
+}
+
+/* 对话气泡独立标色与时间轴非侵入挂载 */
+html[data-agy-prism-skin] [data-message-author-role="user"] {
+  --ds-bubble-bg: var(--prism-surface-card, #141418);
+  border-color: rgba(var(--prism-accent-rgb, 102, 157, 246), 0.22);
+}
 
 /* Codex 原生模型选择、推理档位与 Approval Mode 浮层黑曜美化 */
 html[data-agy-prism-skin][data-ag-cs-style="1"] [data-radix-popper-content-wrapper] :is([role="menu"], [role="listbox"]) {

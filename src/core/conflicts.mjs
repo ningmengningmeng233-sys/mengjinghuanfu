@@ -125,3 +125,44 @@ export function detectInstalledPluginConflicts({ app, pluginsDir, configPath } =
   }
   return hits;
 }
+
+export function detectObsidianPrismActive({ pluginsDir, configPath } = {}) {
+  const hits = detectInstalledPluginConflicts({
+    app: { conflicts: ['obsidian-prism'] },
+    pluginsDir,
+    configPath,
+  });
+  return {
+    active: hits.length > 0,
+    hit: hits[0] || null,
+  };
+}
+
+export function isDshLiquidGlassConflict(cfg = {}) {
+  const mods = cfg?.modules && typeof cfg.modules === 'object' ? cfg.modules : {};
+  const lg = cfg?.appearance?.liquidGlass && typeof cfg.appearance.liquidGlass === 'object'
+    ? cfg.appearance.liquidGlass
+    : {};
+  const glassMaterial = String(lg.glassMaterial || 'liquid-glass');
+  const refraction = String(lg.refraction || 'auto');
+  return Boolean(mods.glassLayer) && glassMaterial !== 'classic-frost' && refraction !== 'off';
+}
+
+export function buildObsidianTakeoverGuidance({ pluginsDir, configPath } = {}) {
+  const geminiCfgDir = process.env.ANTIGRAVITY_CONFIG_DIR || join(homedir(), '.gemini', 'config');
+  const cPath = configPath || join(geminiCfgDir, 'config.json');
+  const pDir = pluginsDir || join(geminiCfgDir, 'plugins');
+  const status = detectObsidianPrismActive({ pluginsDir: pDir, configPath: cPath });
+  return {
+    ok: true,
+    executed: false,
+    obsidianPrismActive: status.active,
+    effectiveMode: status.active ? 'coexist-yield' : 'standalone',
+    configPath: cPath,
+    steps: [
+      '1. 当前检测到 Obsidian Prism 正在运行，DreamSkin 已自动进入 coexist-yield 零注入避让模式（不会修改 Obsidian Prism 任何文件）。',
+      '2. 如需改用 DreamSkin Prism 接管 Antigravity，请在 Antigravity 插件管理中停用 obsidian-prism，或确认执行接管后再启用 Antigravity 换肤开关。',
+      '3. 在避让期间，DreamSkin Studio 的 182 天 / 14 天 SQLite 用量分析大屏与其余 13 端（DSH NEXT / Codex / Cherry 等）均可正常使用。',
+    ],
+  };
+}

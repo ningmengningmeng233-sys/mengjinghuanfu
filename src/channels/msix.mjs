@@ -15,12 +15,15 @@
 //   按「检测到就提示二选一、不抢」拒绝启动。style id 本来就按适配器 id 推导（dream-skin-2-<id>），与对方不同。
 // - 进程侧（状态 / 关闭 / 主窗口列表）转调 core/app-process.mjs，不复制第二份进程逻辑。
 // 全部系统操作可注入（deps），单测用假实现，不真启应用。
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listProcesses, debugPortOf, portAlive, stopApp, listMainTargets, waitForMainTargets } from '../core/app-process.mjs';
+import { promisify } from 'node:util';
+import { listProcesses, listProcessesAsync, debugPortOf, portAlive, stopApp, listMainTargets, waitForMainTargets } from '../core/app-process.mjs';
+
+const execFileAsync = promisify(execFile);
 
 // 梦境换肤给 MSIX 应用分配的调试端口段（与 exe 通道的系统随机端口区分；段内端口视为本工具启动）。
 export const MSIX_PORT_RANGE = [9340, 9399];
@@ -30,7 +33,16 @@ const SRC_DIR = fileURLToPath(new URL('..', import.meta.url));
 function ps(script, timeout = 15000) {
   return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
     '[Console]::OutputEncoding=[Text.Encoding]::UTF8;' + script],
-  { encoding: 'utf8', windowsHide: true, timeout }).trim();
+  { encoding: 'utf8', windowsHide: true, timeout, maxBuffer: 16 * 1024 * 1024 }).trim();
+}
+
+async function psAsync(script, timeout = 15000) {
+  const { stdout } = await execFileAsync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8;' + script],
+    { encoding: 'utf8', windowsHide: true, timeout, maxBuffer: 16 * 1024 * 1024 },
+  );
+  return String(stdout || '').trim();
 }
 
 // Get-AppxPackage 的 Version 在 PS 5.1 里可能序列化成对象，统一成字符串。
@@ -122,6 +134,55 @@ export function queryPackageDefault(packageFamily, exeName = '', io = {}) {
   return (io.queryPs || queryPackageViaPs)(packageFamily);
 }
 
+const MSIX_CACHE_TTL_MS = 5000;
+const msixPkgCache = new Map();
+
+export async function queryPackageViaLauncherAsync(packageFamily, exeName, launcherPath) {
+  if (!launcherPath || !packageFamily) return null;
+  try {
+    const argv = ['--resolve-aumid', String(packageFamily)];
+    if (exeName) argv.push('--exe', String(exeName));
+    const { stdout } = await execFileAsync(launcherPath, argv, { encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 4 * 1024 * 1024 });
+    const line = String(stdout || '').split(/\r?\n/).map((s) => s.trim()).filter((s) => s.startsWith('{')).pop();
+    const info = parsePackageInfo(line || null);
+    return info && info.apps.length > 0 ? info : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function queryMsixPackagesAsync(packageFamily) {
+  const fam = String(packageFamily || '').replace(/'/g, "''");
+  if (!fam) return null;
+  const cached = msixPkgCache.get(fam);
+  if (cached && Date.now() - cached.at < MSIX_CACHE_TTL_MS) return cached.info;
+  try {
+    const out = await psAsync("$pkg = Get-AppxPackage | Where-Object { $_.PackageFamilyName -eq '" + fam + "' } | Select-Object -First 1; " +
+      'if ($pkg) { $apps = @(); try { $m = Get-AppxPackageManifest -Package $pkg; ' +
+      '$apps = @($m.Package.Applications.Application | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Executable = $_.Executable } }) } catch {} ' +
+      '[pscustomobject]@{ Name = $pkg.Name; PackageFamilyName = $pkg.PackageFamilyName; Version = [string]$pkg.Version; ' +
+      'InstallLocation = $pkg.InstallLocation; Apps = $apps } | ConvertTo-Json -Compress -Depth 4 }');
+    const info = parsePackageInfo(out || null);
+    msixPkgCache.set(fam, { at: Date.now(), info });
+    return info;
+  } catch {
+    msixPkgCache.set(fam, { at: Date.now(), info: null });
+    return null;
+  }
+}
+
+export async function queryPackageDefaultAsync(packageFamily, exeName = '', io = {}) {
+  const via = await queryPackageViaLauncherAsync(packageFamily, exeName, (io.findLauncher || findLauncherDefault)());
+  if (via) return via;
+  return (io.queryPsAsync || queryMsixPackagesAsync)(packageFamily);
+}
+
+export async function findMsixAppAsync(packageFamily, exeName = '') {
+  const pkg = await queryPackageDefaultAsync(packageFamily, exeName);
+  if (!pkg) return { pkg: null, aumid: '' };
+  return { pkg, aumid: aumidOf(pkg.packageFamilyName, pickAppId(pkg.apps, exeName)) };
+}
+
 // 总控台位置：环境变量 DREAMSKIN_LAUNCHER 优先，其次 payload 根目录与上一级（分发时的相对位置）。
 function findLauncherDefault() {
   const env = process.env.DREAMSKIN_LAUNCHER;
@@ -194,18 +255,24 @@ function assertAdapter(adapter) {
 }
 
 export function createMsixChannel(deps = {}) {
+  const hasCustomQueryPackage = typeof deps.queryPackage === 'function';
+  const hasCustomListProcesses = typeof deps.listProcesses === 'function';
   const d = { ...defaultDeps, ...deps };
   const launchedPorts = new Set(); // 本通道实例亲手激活过的端口（跨进程的归属看端口段，见文件头）
   const activate = d.activate || ((aumid, args) => activateDefault(aumid, args, d.findLauncher));
 
   async function resolve(adapter) {
-    const pkg = await d.queryPackage(adapter.packageFamily, adapter.exeName);
+    const pkg = hasCustomQueryPackage
+      ? await d.queryPackage(adapter.packageFamily, adapter.exeName)
+      : await queryPackageDefaultAsync(adapter.packageFamily, adapter.exeName);
     if (!pkg) return { pkg: null, aumid: '' };
     return { pkg, aumid: aumidOf(pkg.packageFamilyName, pickAppId(pkg.apps, adapter.exeName)) };
   }
 
   async function liveDebugPort(adapter) {
-    const running = d.listProcesses(adapter);
+    const running = hasCustomListProcesses
+      ? await d.listProcesses(adapter)
+      : await listProcessesAsync(adapter);
     for (const p of running) {
       const dp = d.debugPortOf(p);
       if (dp && await d.portAlive(dp)) return { running, debugPort: dp };

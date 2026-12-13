@@ -1,4 +1,11 @@
-/* Dream Skin {{version}} · Antigravity (2.34+/2.35+ Hub + IDE Workbench) Prism & Restrained Optical Guardrails */
+/* Dream Skin {{version}} · Antigravity (2.34+ ~ 2.40+ Hub + IDE Workbench) Prism & Restrained Optical Guardrails */
+html[data-agy-prism-skin] {
+  --ds-bubble-bg: var(--prism-surface-card, #141418);
+  --ds-bubble-accent: var(--prism-accent, #669df6);
+  --ds-timeline-anchor: var(--prism-accent, #669df6);
+}
+
+/* 2.34~2.40+ WebContentsView data-browser-hole GPU 挖洞与透光退让保护 */
 html[data-agy-prism-skin][data-has-browser-hole="true"],
 html[data-agy-prism-skin][data-has-browser-hole="true"] body {
   background: transparent !important;
@@ -8,6 +15,24 @@ html[data-agy-prism-skin] [data-browser-hole]:not([data-browser-hole="false"]) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+/* 2.37~2.40+ 顶栏、输入底栏与用户气泡非侵入适配 */
+html[data-agy-prism-skin] :is([data-testid="agent-input-box"], [data-testid="composer-editor"], .surface-composer-card) {
+  position: relative !important;
+  overflow: visible !important;
+}
+html[data-agy-prism-skin] :is([data-testid="user-message-bubble"], .agy-user-bubble) {
+  --ds-bubble-bg: var(--prism-surface-card, #141418);
+  border-color: rgba(var(--prism-accent-rgb, 102, 157, 246), 0.22);
+}
+
+/* 2.38~2.40 Base UI Portal / HoverCard / 模型选择器与右键菜单层次和谐 */
+html[data-agy-prism-skin][data-ag-cs-style="1"] :is([data-testid="model-selector-panel"], [data-testid="permissions-menu"], [data-testid="context-menu-popup"], [data-testid="context-menu-submenu-popup"], [data-hover-card-popup], [data-base-ui-portal] [role="menu"]) {
+  border-radius: 12px !important;
+  border-color: var(--prism-border-popover, rgba(218, 228, 255, 0.12)) !important;
+  box-shadow: inset 0 1px 0 rgba(235, 243, 255, 0.10), 0 20px 48px -14px rgba(0, 0, 0, 0.68) !important;
+}
+
 /* Restrained Antigravity sidebar row & model-selector harmony */
 html[data-agy-prism-skin][data-ag-cs-style="1"] [data-testid="conversation-row-sidebar"] {
   border-radius: 7px !important;

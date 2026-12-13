@@ -251,6 +251,13 @@ export const DICT = Object.freeze({
     syncAllApps: '同步到全部软件',
     upgradeShortcutBtn: '让原图标自动生效（不打断对话）',
     restoreShortcutBtn: '恢复原图标默认方式',
+    'mode.codexMinimal': 'Codex 极简昼夜纯净',
+    'glass.liquidMaterial': '液态玻璃材质',
+    'glass.material.classicFrost': '经典磨砂',
+    'glass.material.liquidGlass': 'Apple 液态玻璃',
+    'glass.material.clearLens': '通透高折透镜',
+    'coexist.bannerTitle': '已检测到 Obsidian Prism 正在运行 — 自动安全避让 (coexist-yield)',
+    'coexist.takeoverGuide': '查看接管引导',
   }),
 
   en: Object.freeze({
@@ -502,6 +509,13 @@ export const DICT = Object.freeze({
     syncAllApps: 'Sync to All Apps',
     upgradeShortcutBtn: 'Auto-Enable on Normal Icon (No Restart Needed)',
     restoreShortcutBtn: 'Restore Normal Icon',
+    'mode.codexMinimal': 'Codex Minimal Dual-Tone',
+    'glass.liquidMaterial': 'Liquid Glass Material',
+    'glass.material.classicFrost': 'Classic Frost',
+    'glass.material.liquidGlass': 'Apple Liquid Glass',
+    'glass.material.clearLens': 'Clear Lens',
+    'coexist.bannerTitle': 'Obsidian Prism Active — Safely Yielding (coexist-yield)',
+    'coexist.takeoverGuide': 'View Takeover Guide',
   }),
 });
 

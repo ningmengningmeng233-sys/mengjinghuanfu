@@ -667,6 +667,14 @@
           });
         } catch (_) {}
       }
+      if (inputPetCtl && typeof inputPetCtl.setState === 'function') {
+        try {
+          inputPetCtl.setState(next ? 'running' : o.hasError ? 'failed' : (prev && !next && !o.silent ? 'completed' : 'idle'), { streaming: next });
+        } catch (_) {}
+      }
+      if (snowCtl && typeof snowCtl.syncPowerState === 'function') {
+        try { snowCtl.syncPowerState(); } catch (_) {}
+      }
       if (prev && !next && !o.hasError && !o.silent) {
         notifyMascotSafe('complete', {});
       }
@@ -723,6 +731,8 @@
     var mascotHostEl = null;
     var mascotSig = '';
     var inputCleanup = null;
+    var inputPetCtl = null;
+    var snowCtl = null;
 
     var motionBinding = null;
     var caretCtl = null;
@@ -925,6 +935,14 @@
         try { mascotRig.dispose(); } catch (_) {}
         mascotRig = null;
       }
+      if (inputPetCtl) {
+        try { inputPetCtl.dispose(); } catch (_) {}
+        inputPetCtl = null;
+      }
+      if (snowCtl) {
+        try { snowCtl.dispose(); } catch (_) {}
+        snowCtl = null;
+      }
       if (mascotStageEl && mascotStageEl.parentNode) {
         mascotStageEl.parentNode.removeChild(mascotStageEl);
       }
@@ -950,9 +968,62 @@
     }
 
     function syncMascot(enable, cfg, appId) {
+      var companions = (cfg && cfg.companions && typeof cfg.companions === 'object') ? cfg.companions : {};
+      var compMode = String(companions.mode || cfg?.companionMode || 'dual-theater').toLowerCase();
+      var seasonalOn = companions.seasonalDecor !== false && cfg?.seasonalDecor !== false;
+
+      if (!enable || compMode === 'off') {
+        teardownMascot();
+        return;
+      }
+
+      if (compMode === 'input-pet') {
+        if (mascotRig) {
+          unbindComposerInput();
+          try { mascotRig.dispose(); } catch (_) {}
+          mascotRig = null;
+          if (mascotStageEl && mascotStageEl.parentNode) mascotStageEl.parentNode.removeChild(mascotStageEl);
+          mascotStageEl = null;
+          mascotHostEl = null;
+          mascotSig = '';
+        }
+        var ipMod = G.__dreamSkinInputPet;
+        var ipAnchor = resolveMascotAnchor();
+        if (!ipMod || !ipAnchor || !ipAnchor.host) {
+          teardownMascot();
+          return;
+        }
+        if (!inputPetCtl) {
+          inputPetCtl = ipMod.createInputPetRuntime({
+            doc: D,
+            config: {
+              inputPetKind: companions.inputPetKind || cfg?.inputPetKind || 'sprite',
+              inputPetSize: companions.inputPetSize || cfg?.inputPetSize || 64,
+              inputPetImages: companions.inputPetImages || cfg?.inputPetImages || {},
+              language: cfg?.language || 'zh-CN',
+            },
+          });
+        } else {
+          inputPetCtl.updateConfig({
+            inputPetKind: companions.inputPetKind || cfg?.inputPetKind || 'sprite',
+            inputPetSize: companions.inputPetSize || cfg?.inputPetSize || 64,
+            inputPetImages: companions.inputPetImages || cfg?.inputPetImages || {},
+            language: cfg?.language || 'zh-CN',
+          });
+        }
+        inputPetCtl.mount(ipAnchor.host);
+        setAttrIfChanged(D.documentElement, 'data-ag-cs-has-crab', '1');
+        return;
+      }
+
+      if (inputPetCtl) {
+        try { inputPetCtl.dispose(); } catch (_) {}
+        inputPetCtl = null;
+      }
+
       var rigMod = G.__agDualMascotRig;
       var mCfg = resolveMascotConfig(cfg, appId);
-      if (!enable || mCfg.mascot === 'off' || !rigMod || typeof rigMod.mountDualMascotStage !== 'function') {
+      if (mCfg.mascot === 'off' || !rigMod || typeof rigMod.mountDualMascotStage !== 'function') {
         teardownMascot();
         return;
       }
@@ -960,7 +1031,7 @@
       if (!anchor || !anchor.host) return;
       var targetHost = anchor.host;
       var chromaOn = Boolean(cfg && cfg.prismaticCoat);
-      var nextSig = mCfg.mascot + '|' + mCfg.camp + '|' + (mCfg.miniPileEnabled ? '1' : '0') + '|ch:' + (chromaOn ? '1' : '0');
+      var nextSig = mCfg.mascot + '|' + mCfg.camp + '|' + (mCfg.miniPileEnabled ? '1' : '0') + '|ch:' + (chromaOn ? '1' : '0') + '|w:' + (seasonalOn ? '1' : '0');
 
       // Sync rainbow chroma coat easter-egg state via in-memory storage before mount
       if (chromaOn) memoryStorage.setItem('__op_chroma_v1', '1');
@@ -970,6 +1041,9 @@
         if (mascotSig !== nextSig) {
           teardownMascot();
         } else {
+          if (typeof mascotRig.setState === 'function') {
+            try { mascotRig.setState({ winter: seasonalOn }); } catch (_) {}
+          }
           if (cfg && cfg.habitatMode && typeof mascotRig.setHabitatPreview === 'function') {
             try { mascotRig.setHabitatPreview(cfg.habitatMode); } catch (_) {}
           }
@@ -1011,6 +1085,7 @@
           popoverRightWidth: 0,
           miniPileEnabled: mCfg.miniPileEnabled,
           orchestrator: false,
+          winter: seasonalOn,
           storage: memoryStorage,
           reducedMotion: motionTier === 'off',
           keepAliveWhileVisible: true,
@@ -1018,6 +1093,16 @@
           dozeAfterNightMs: 120000,
           firstTheaterDelayMs: 2200,
         });
+        if (seasonalOn && G.__agPrismHolidaySnow && typeof G.__agPrismHolidaySnow.mountHolidaySnowEnhancer === 'function' && !snowCtl) {
+          snowCtl = G.__agPrismHolidaySnow.mountHolidaySnowEnhancer({
+            doc: D,
+            getMotionTier: function () { return motionTier; },
+            isStreaming: function () { return isStreaming; },
+          });
+        } else if (!seasonalOn && snowCtl) {
+          try { snowCtl.dispose(); } catch (_) {}
+          snowCtl = null;
+        }
         bindComposerInput(targetHost);
         if (cfg && cfg.habitatMode && typeof mascotRig.setHabitatPreview === 'function') {
           try { mascotRig.setHabitatPreview(cfg.habitatMode); } catch (_) {}
@@ -1565,7 +1650,9 @@
         accentTone: accentTone,
         motionTier: motionTier,
         rimMounted: Boolean(rimCtl),
-        mascotMounted: Boolean(mascotRig),
+        mascotMounted: Boolean(mascotRig || inputPetCtl),
+        inputPetMounted: Boolean(inputPetCtl),
+        snowMounted: Boolean(snowCtl),
         mascotSpec: mascotSig,
         streaming: isStreaming,
         rippleMounted: Boolean(rippleField),

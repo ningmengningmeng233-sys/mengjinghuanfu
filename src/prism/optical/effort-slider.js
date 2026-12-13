@@ -105,7 +105,13 @@ if (!raw.motion && raw.reducedMotion === true) base.motion = "quick";
 return base;
 }
 function _win(w) { return w || (typeof window !== "undefined" ? window : globalRoot); }
-function resolveStorage(win) { try { var w = _win(win); return w && w.localStorage || null; } catch (e) { return null; } }
+var _injectedStorage = null;
+function setSliderStorage(storageObj) { _injectedStorage = storageObj || null; _invCfg(); }
+function resolveStorage(win, opts) {
+  if (opts && opts.storage) return opts.storage;
+  if (_injectedStorage) return _injectedStorage;
+  try { var w = _win(win); return (w && w.__dsEffortSliderStorage) || null; } catch (e) { return null; }
+}
 var _cfgCache = null, _cfgStorage = null;
 function _invCfg() { _cfgCache = _cfgStorage = null; }
 function readSettings(win) {
@@ -534,6 +540,7 @@ function _isZhLang(lk) { var n = _normSliderLang(lk); return n === "zh-CN" || n 
 function openSettingsPanel(options) {
 var o = options || {}, d = o.document || (typeof document !== "undefined" ? document : null);
 var w = o.window || d?.defaultView || (typeof window !== "undefined" ? window : globalRoot);
+if (o.storage) setSliderStorage(o.storage);
 if (!d?.body) return () => {};
 installStyles(d);
 var lk = _normSliderLang(getPrismRootAttr(d, w, "data-ag-cs-lang"), w);
@@ -585,6 +592,22 @@ mb(zh ? "复制诊断" : "Copy Debug", (b) => { try { w?.navigator?.clipboard?.w
 mb(zh ? "恢复默认" : "Reset", () => { resetSettings(w); ref(); });
 mb(zh ? "关闭" : "Close", () => cls());
 p.appendChild(acts);
+var m9 = w?.__dsMotionThemes9 || globalRoot?.__dsMotionThemes9;
+var themeIds = (m9 && Array.isArray(m9.MOTION_THEMES_9)) ? m9.MOTION_THEMES_9.map((t) => t.id) : ["chamber", "helix", "orbital", "c-matrix", "c-louver", "c-spark", "nebula", "beam", "orb"];
+var tg = mk("div", "ces-set-group");
+tg.appendChild(mk("div", "ces-set-label", zh ? "3D 风格与模型系主题" : "3D Motion & Family Themes"));
+var tr = mk("div", "ces-set-opts");
+themeIds.forEach((tid) => {
+  var tb = mk("button", "ces-set-opt", tid);
+  tb.type = "button";
+  tb.setAttribute("data-motion-theme", tid);
+  tb.addEventListener("click", (ev) => { ev.stopPropagation(); applyMotionThemePreset(tid); });
+  tr.appendChild(tb);
+});
+tg.appendChild(tr);
+p.appendChild(tg);
+var creditTxt = (m9?.CREDIT_NOTICE || (zh ? "致谢 @小月月horiuchi（3D 推理调参灵感）" : "Credit @小月月horiuchi"));
+p.appendChild(mk("div", "ces-set-credit", creditTxt));
 ref();
 var offS = onSettingsChange(ref, w);
 var onPd = (ev) => { if (!p.contains(ev.target)) cls(); };
@@ -2519,5 +2542,13 @@ document.addEventListener("DOMContentLoaded", boot, { once: true });
 boot();
 }
 }
-return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,installEffortMemoryGuard,installCodexEffortSlider,findAntigravityTrigger,findAntigravityPanel,resolveModelEffortProfile,normalizeEffortIndex,motionMode,openSettingsPanel,fillColorFor,fillBackgroundFor,valueColorFor,paintDither,surfaceIsDark,markNoTranslate};
+function applyMotionThemePreset(themeId, overrides) {
+var m9 = (typeof window !== "undefined" && window.__dsMotionThemes9) || (globalRoot && globalRoot.__dsMotionThemes9);
+if (m9 && m9.createOrchestratorDock) {
+var dock = m9.createOrchestratorDock({ document: typeof document !== "undefined" ? document : null, themeId: themeId });
+return dock.setTheme(themeId, overrides);
+}
+return null;
+}
+return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,installEffortMemoryGuard,installCodexEffortSlider,findAntigravityTrigger,findAntigravityPanel,resolveModelEffortProfile,normalizeEffortIndex,motionMode,openSettingsPanel,applyMotionThemePreset,setSliderStorage,fillColorFor,fillBackgroundFor,valueColorFor,paintDither,surfaceIsDark,markNoTranslate};
 });

@@ -50,15 +50,16 @@ test('compileAdapterPrismCss preserves liquid glass blur in wallpaper and hybrid
   assert.match(res.adapterCss, /data-prism-motion="on"/);
 });
 
-test('buildClientSkinPayload attaches resolved composition and version 4.1.0', () => {
+test('buildClientSkinPayload attaches resolved composition and version 5.0.0', () => {
   const cfg = applySkinModePreset(DEFAULT_CONFIG, 'optical');
   const payload = buildClientSkinPayload(cfg, null, 'http://127.0.0.1:40000', {
     adapterProfile: { appId: 'dsh', mode: 'full', adapterCss: '' },
   });
-  assert.equal(payload.version, '4.1.0');
+  assert.equal(payload.version, '5.0.0');
   assert.equal(payload.composition.skinMode, 'optical');
   assert.equal(payload.composition.effectiveModules.wallpaperLayer, false);
   assert.equal(payload.composition.effectiveModules.pixelCompanion, true);
+  assert.ok(payload.v5 && payload.v5.liquidGlass && payload.v5.optics);
 });
 
 test('buildStaticCssSheet omits wallpaper ::before and keeps solid surfaces in optical mode', () => {
@@ -70,10 +71,11 @@ test('buildStaticCssSheet omits wallpaper ::before and keeps solid surfaces in o
   assert.match(css, /--prism-surface-sidebar/);
 });
 
-test('wallpaper-inject.js + optical-bundle.js parse cleanly, expose 4.1.0, and ship real Obsidian Prism optical & mascot rig', () => {
+test('wallpaper-inject.js + optical-bundle.js parse cleanly, expose 5.0.0, and ship real Obsidian Prism optical & mascot rig', () => {
   const src = getHostSkinScript({ reload: true });
   assert.doesNotThrow(() => new vm.Script(src, { filename: 'wallpaper-inject-with-optical.js' }));
-  assert.match(src, /var VERSION = '4\.1\.0'/);
+  assert.match(src, /var VERSION = '5\.0\.0'/);
+  assert.match(src, /data-prism-backdrop/);
   assert.match(src, /__dreamSkinOptical/);
   assert.match(src, /__agDualMascotRig/);
   assert.match(src, /__agPrismRimCanvas/);
@@ -149,4 +151,55 @@ test('DSH flagship preview HTML parses with zero JS syntax errors, zero missing 
   assert.match(html, /id="sb-active-pill"/, 'silky GPU-composited sliding active sidebar pill must exist');
   assert.match(html, /id="sb-hover-pill"/, 'silky GPU-composited sliding hover sidebar pill must exist');
   assert.match(html, /--st-heading-grad/, 'unified palette CSS token engine must drive harmonized stylized colors');
+});
+
+test('host/index.mjs supports conditional M4/M6 script loading via existsSync and exposes M3 v5 channels/optics/SVG/4xCPU', async () => {
+  const {
+    getHostSkinScript,
+    getOptionalFeatureScripts,
+    buildV5SupplementalCss,
+    getLiquidGlassSvgMarkup,
+    extractLiquidGlassConfig,
+  } = await import('../src/prism/host/index.mjs');
+
+  const optScripts = getOptionalFeatureScripts();
+  assert.ok(Array.isArray(optScripts));
+  assert.ok(optScripts.some((s) => s.id === 'm4-capsule-engine' || s.id === 'm6-prism-dock'));
+
+  // 默认 getHostSkinScript({ reload: true }) 必须默认包含 channels、autoRefraction、observability、SVG filter mount
+  const defaultBundle = getHostSkinScript({
+    reload: true,
+    config: {
+      ...DEFAULT_CONFIG,
+      appearance: {
+        liquidGlass: { glassMaterial: 'clear-lens', blur: 18, bend: 0.42, refraction: 'auto' },
+      },
+    },
+  });
+  assert.doesNotThrow(() => new vm.Script(defaultBundle, { filename: 'host-skin-default-v5.js' }));
+  assert.match(defaultBundle, /__PRISM_REFRACTION_CTRL__/);
+  assert.match(defaultBundle, /prism-liquid-glass-svg-defs/);
+  assert.match(defaultBundle, /__PRISM_CH15_WORKBENCH_ENHANCER__/);
+
+  const extractedLg = extractLiquidGlassConfig({
+    appearance: { liquidGlass: { glassMaterial: 'clear-lens', blur: 14, bend: 0.5 } },
+  });
+  assert.equal(extractedLg.glassMaterial, 'clear-lens');
+  assert.equal(extractedLg.blur, 14);
+
+  const v5Css = buildV5SupplementalCss(
+    { appearance: { liquidGlass: { glassMaterial: 'liquid-glass', cornerShape: 'squircle' } } },
+    true,
+  );
+  assert.match(v5Css, /--lg-glass/);
+  assert.match(v5Css, /data-prism-refraction="off"/);
+  assert.match(v5Css, /@supports \(corner-shape: squircle\)/);
+  assert.match(v5Css, /prefers-reduced-transparency: reduce/);
+  assert.match(v5Css, /prefers-contrast: more/);
+  assert.match(v5Css, /prefers-reduced-motion: reduce/);
+
+  const svg = getLiquidGlassSvgMarkup({ appearance: { liquidGlass: { bend: 0.35, dispersion: 0.25 } } });
+  assert.match(svg, /<filter id="prism-liquid-glass-filter"/);
+  assert.match(svg, /feDisplacementMap/);
+  assert.match(svg, /feColorMatrix/);
 });
