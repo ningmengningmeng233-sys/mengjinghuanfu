@@ -9,14 +9,7 @@
   <!-- PRISM_INLINE_STYLE -->
 </head>
 <body>
-  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:fixed;width:0;height:0;pointer-events:none" aria-hidden="true">
-    <defs>
-      <filter id="prism-liquid-glass-filter" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="2" result="lgNoise"/>
-        <feDisplacementMap in="SourceGraphic" in2="lgNoise" scale="14" xChannelSelector="R" yChannelSelector="G"/>
-      </filter>
-    </defs>
-  </svg>
+  <!-- PRISM_LIQUID_GLASS_SVG -->
   <div id="app" data-prism-ready="false">
     <div class="ds-boot" id="ds-boot-screen">
       <div class="ds-boot-halo">
@@ -25,22 +18,10 @@
         <img class="ds-boot-icon" src="<!-- PRISM_ICON_DATA_URI -->" alt="梦境换肤 Prism" />
       </div>
       <div class="ds-boot-title">梦境换肤 Prism v5.0</div>
-      <div class="ds-boot-sub" id="ds-boot-tip">正在唤醒棱镜光学引擎…</div>
+      <div class="ds-boot-sub" id="ds-boot-tip" role="status">正在读取软件和外观设置…</div>
       <div class="ds-boot-bar"><div class="ds-boot-bar-fill"></div></div>
     </div>
   </div>
-  <script>
-    (function () {
-      var tips = ['正在唤醒棱镜光学引擎…', '正在加载 12 域自由模块与 Liquid Glass…', '正在准备 89 款原生微交互工坊…', '马上就好，静候光影落入界面…'];
-      var idx = 0;
-      var timer = setInterval(function () {
-        var el = document.getElementById('ds-boot-tip');
-        if (!el) { clearInterval(timer); return; }
-        idx = (idx + 1) % tips.length;
-        el.textContent = tips[idx];
-      }, 1150);
-    })();
-  </script>
   <!-- PRISM_INLINE_SCRIPT -->
 </body>
 </html>

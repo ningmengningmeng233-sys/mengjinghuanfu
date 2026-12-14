@@ -187,6 +187,165 @@ export function normalizeModelFamily(modelName = '') {
   return 'other';
 }
 
+/**
+ * Antigravity 真实 SQLite `gen_metadata` / `steps` 线协议 Map 解析器
+ * （保留原 decodeFields / extractConversationMetrics 100% 兼容，新增真实 .db 行解码）
+ */
+export function parseProtoMap(buf) {
+  const out = new Map();
+  if (!buf || typeof buf.length !== 'number' || buf.length === 0) return out;
+  const raw = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
+  let i = 0;
+  while (i < raw.length) {
+    let tag = 0;
+    let shift = 0;
+    while (i < raw.length) {
+      const b = raw[i++];
+      tag |= (b & 0x7f) << shift;
+      if (!(b & 0x80)) break;
+      shift += 7;
+      if (shift > 35) return out;
+    }
+    const fn = tag >>> 3;
+    const wt = tag & 7;
+    if (fn <= 0 || fn > 10000) break;
+    if (wt === 0) {
+      let val = 0;
+      let s = 0;
+      while (i < raw.length) {
+        const b = raw[i++];
+        val += (b & 0x7f) * (2 ** s);
+        if (!(b & 0x80)) break;
+        s += 7;
+        if (s > 63) break;
+      }
+      out.set(fn, val);
+    } else if (wt === 2) {
+      let len = 0;
+      let s = 0;
+      while (i < raw.length) {
+        const b = raw[i++];
+        len |= (b & 0x7f) << s;
+        if (!(b & 0x80)) break;
+        s += 7;
+        if (s > 35) break;
+      }
+      if (len < 0 || i + len > raw.length) break;
+      out.set(fn, raw.subarray(i, i + len));
+      i += len;
+    } else if (wt === 1) {
+      if (i + 8 > raw.length) break;
+      out.set(fn, raw.subarray(i, i + 8));
+      i += 8;
+    } else if (wt === 5) {
+      if (i + 4 > raw.length) break;
+      out.set(fn, raw.subarray(i, i + 4));
+      i += 4;
+    } else {
+      break;
+    }
+  }
+  return out;
+}
+
+export function extractMaxStepIdx(raw) {
+  if (typeof raw === 'number') return raw >= 0 ? raw : -1;
+  if (!raw || typeof raw.length !== 'number' || raw.length === 0) return -1;
+  let i = 0;
+  let maxVal = -1;
+  while (i < raw.length) {
+    let val = 0;
+    let s = 0;
+    while (i < raw.length) {
+      const b = raw[i++];
+      val += (b & 0x7f) * (2 ** s);
+      if (!(b & 0x80)) break;
+      s += 7;
+      if (s > 63) break;
+    }
+    if (val > maxVal) maxVal = val;
+  }
+  return maxVal;
+}
+
+export function formatDisplayModelName(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  return s
+    .replace(/\(\s*(?:x[\s_-]*high|extra[\s_-]*high)\s*\)/gi, '(Extra High)')
+    .replace(/\bx[\s_-]*high\b/gi, 'Extra High');
+}
+
+export function extractStepStartMs(metaBuf) {
+  if (!metaBuf || typeof metaBuf.length !== 'number' || metaBuf.length === 0) return 0;
+  const meta = parseProtoMap(metaBuf);
+  const ts = meta.has(1) ? parseProtoMap(meta.get(1)) : null;
+  if (!ts) return 0;
+  const sec = Number(ts.get(1) || 0);
+  const nanos = Number(ts.get(2) || 0);
+  return sec > 0 ? sec * 1000 + Math.floor(nanos / 1e6) : 0;
+}
+
+export function parseParentReferenceBlob(buf) {
+  if (!buf || typeof buf.length !== 'number' || buf.length === 0) return null;
+  const top = parseProtoMap(buf);
+  const rawId = top.get(1);
+  const refCascadeId = rawId && typeof rawId.length === 'number' ? Buffer.from(rawId).toString('utf8').trim() : '';
+  const forkStepIdx = Number(top.get(2) ?? -1);
+  if (!refCascadeId) return null;
+  return { refCascadeId, forkStepIdx: Number.isFinite(forkStepIdx) ? forkStepIdx : -1 };
+}
+
+export function parseGenMetadataRow(row) {
+  if (!row || !row.data) return null;
+  const top = parseProtoMap(row.data);
+  const chat = top.has(1) ? parseProtoMap(top.get(1)) : new Map();
+  const usage = chat.has(4) ? parseProtoMap(chat.get(4)) : new Map();
+  const chatStart = chat.has(9) ? parseProtoMap(chat.get(9)) : new Map();
+  const ctxMeta = chatStart.has(10) ? parseProtoMap(chatStart.get(10)) : new Map();
+  const ttftMap = chat.has(11) ? parseProtoMap(chat.get(11)) : new Map();
+  const streamMap = chat.has(12) ? parseProtoMap(chat.get(12)) : new Map();
+  const planner = top.has(3) ? parseProtoMap(top.get(3)) : new Map();
+
+  const inTok = Number(usage.get(2) || 0);
+  const outTok = Number(usage.get(3) || 0);
+  const cacheWrite = Number(usage.get(4) || 0);
+  const cacheRead = Number(usage.get(5) || 0);
+  const maxCtx = Number(ctxMeta.get(4) || 0);
+  const maxStepIdx = extractMaxStepIdx(top.get(2));
+  const thinkTok = Number(usage.get(9) || 0);
+  const respTok = Number(usage.get(10) || 0);
+  const ttft = Number(ttftMap.get(1) || 0) + Number(ttftMap.get(2) || 0) / 1e9;
+  const stream = Number(streamMap.get(1) || 0) + Number(streamMap.get(2) || 0) / 1e9;
+  const rawModelName =
+    (chat.has(21) ? Buffer.from(chat.get(21)).toString('utf8').trim() : '') ||
+    (chat.has(19) ? Buffer.from(chat.get(19)).toString('utf8').trim() : '') ||
+    (planner.has(28) ? Buffer.from(planner.get(28)).toString('utf8').trim() : '');
+  const modelName = formatDisplayModelName(rawModelName);
+  const meta17 = chat.has(17) ? parseProtoMap(chat.get(17)) : null;
+  const errCode = meta17 && meta17.has(5) ? Number(meta17.get(5) || 0) : 0;
+  const errMsg = meta17 && meta17.has(3) ? Buffer.from(meta17.get(3)).toString('utf8').trim().slice(0, 140) : '';
+
+  return {
+    idx: Number(row.idx || 0),
+    inTok,
+    outTok,
+    cacheWrite,
+    cacheRead,
+    ctx: inTok + cacheWrite + cacheRead,
+    maxCtx,
+    maxStepIdx,
+    modelName,
+    thinkTok,
+    respTok,
+    ttft: Number.isFinite(ttft) && ttft >= 0 ? ttft : 0,
+    stream: Number.isFinite(stream) && stream >= 0 ? stream : 0,
+    totDur: (Number.isFinite(ttft) && ttft >= 0 ? ttft : 0) + (Number.isFinite(stream) && stream >= 0 ? stream : 0),
+    errCode,
+    errMsg,
+  };
+}
+
 export function splitMultiModelSteps(steps = []) {
   const map = {};
   for (const s of steps) {

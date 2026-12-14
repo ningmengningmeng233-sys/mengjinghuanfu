@@ -267,7 +267,28 @@ export function createNativeSpringInstance(id, container = null, opts = {}) {
     container.appendChild(rootEl);
   }
 
-  return {
+  let localRaf = 0;
+  function pumpSpring() {
+    if (disposed || reducedMotion || typeof requestAnimationFrame !== 'function') return;
+    if (localRaf) return;
+    let lastTs = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+    const tick = (now) => {
+      localRaf = 0;
+      if (disposed) return;
+      const dt = Math.min(64, Math.max(4, now - lastTs));
+      lastTs = now;
+      const res = stepper.step(dt, { reducedMotion });
+      const s2 = stepSpring({ value: stretch, velocity: 0 }, dt, { to: 1, stiffness: 440, damping: 26, reducedMotion });
+      stretch = s2.value;
+      syncDom();
+      if (!res.done || Math.abs(stretch - 1) > 0.002) {
+        localRaf = requestAnimationFrame(tick);
+      }
+    };
+    localRaf = requestAnimationFrame(tick);
+  }
+
+  const inst = {
     id,
     source: 'native-spring',
     mode: profile.mode,
@@ -284,6 +305,7 @@ export function createNativeSpringInstance(id, container = null, opts = {}) {
       if (pressStretch === 'normal' && !reducedMotion) stretch = 1.045;
       if (reducedMotion) stepper.snap(target);
       syncDom();
+      pumpSpring();
       return this.snapshot();
     },
     setValue(nextVal) {
@@ -292,6 +314,7 @@ export function createNativeSpringInstance(id, container = null, opts = {}) {
       stepper.setTarget(value, { reducedMotion });
       if (reducedMotion) stepper.snap(value);
       syncDom();
+      pumpSpring();
       return this.snapshot();
     },
     step(dtMs = 16.667, overrideOpts = {}) {
@@ -323,10 +346,51 @@ export function createNativeSpringInstance(id, container = null, opts = {}) {
     },
     dispose() {
       disposed = true;
+      if (localRaf && typeof cancelAnimationFrame === 'function') {
+        try { cancelAnimationFrame(localRaf); } catch {}
+        localRaf = 0;
+      }
       if (rootEl && rootEl.parentNode) {
         try { rootEl.parentNode.removeChild(rootEl); } catch {}
       }
       rootEl = null;
     },
   };
+
+  if (rootEl && typeof rootEl.addEventListener === 'function' && profile.mode !== 'loader') {
+    if (profile.mode === 'tabs') {
+      rootEl.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('.ds-lg-seg-item') : null;
+        if (!btn) return;
+        const siblings = rootEl.querySelectorAll ? rootEl.querySelectorAll('.ds-lg-seg-item') : [];
+        siblings.forEach((b, i) => {
+          const hit = b === btn;
+          b.classList?.toggle?.('is-active', hit);
+          if (hit) inst.setValue(i * 50);
+        });
+      });
+    } else if (profile.mode === 'range') {
+      const updateFromX = (clientX) => {
+        const rect = rootEl.getBoundingClientRect ? rootEl.getBoundingClientRect() : null;
+        if (!rect || rect.width <= 0) return;
+        inst.setValue(Math.round(clamp((clientX - rect.left) / rect.width, 0, 1) * 100));
+      };
+      let dragging = false;
+      rootEl.addEventListener('pointerdown', (ev) => {
+        dragging = true;
+        updateFromX(ev.clientX);
+        try { rootEl.setPointerCapture?.(ev.pointerId); } catch {}
+      });
+      rootEl.addEventListener('pointermove', (ev) => {
+        if (dragging) updateFromX(ev.clientX);
+      });
+      const stop = () => { dragging = false; };
+      rootEl.addEventListener('pointerup', stop);
+      rootEl.addEventListener('pointercancel', stop);
+    } else {
+      rootEl.addEventListener('click', () => inst.trigger());
+    }
+  }
+
+  return inst;
 }

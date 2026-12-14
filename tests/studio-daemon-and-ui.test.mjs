@@ -217,7 +217,137 @@ test('Studio UI dist/index.html matches build-studio-ui.mjs output with 4 modes,
     'enable-shortcut',
     'refresh-apps',
     'disable-shortcut',
+    'data-font-zone',
+    'data-heat-view',
+    'data-req-filter',
+    '#ds-req-search',
+    'reset-lg',
+    'toggle-light-dark',
   ]) {
     assert.ok(bindBody.includes(token), `bindEvents() must bind listener for ${token}`);
+  }
+
+  // Verify v5 detail polish contracts: live micro runtime, true RGB dispersion SVG, 6 LG sliders, 4-chart analytics
+  assert.match(builtAfter, /window\.__PRISM_MICRO_RUNTIME__/);
+  assert.match(builtAfter, /prism-liquid-glass-filter-r/);
+  assert.doesNotMatch(builtAfter, /<feTurbulence/);
+  for (const prop of ['blur', 'bend', 'depth', 'dispersion', 'zoom', 'rimShine']) {
+    assert.match(builtAfter, new RegExp(`data-lg-range="${prop}"`), `must render LG range slider for ${prop}`);
+  }
+  assert.match(builtAfter, /ds-donut-svg/);
+  assert.match(builtAfter, /ds-heat-26w/);
+  assert.match(builtAfter, /ds-heat-7x24/);
+  assert.match(builtAfter, /ds-req-table/);
+  assert.match(builtAfter, /ds-font-preview-strip/);
+});
+
+test('v5 detail polish: negative Liquid Glass bend reverses SVG scale, partial v5 config preserves siblings, and Antigravity SQLite scan builds 26w/7x24/recent', async () => {
+  const { buildLiquidGlassSvgFilter } = await import('../src/theme/liquid-glass.mjs');
+  const negSvg = buildLiquidGlassSvgFilter({ bend: -0.6, depth: 0.35, dispersion: 0.4, zoom: 1.1 });
+  assert.match(negSvg, /id="prism-liquid-glass-filter-g"[^>]*scale="-/);
+  assert.match(negSvg, /data-sign%3D%22-1%22/);
+  assert.match(negSvg, /operator="in" result="lgRefracted"/);
+
+  const tmp = mkdtempSync(join(tmpdir(), 'ds-polish-v5-'));
+  const v4Dir = join(tmp, 'v4');
+  const v5Dir = join(tmp, 'v5');
+  const agConvDir = join(tmp, 'ag-convs');
+  mkdirSync(v4Dir, { recursive: true });
+  mkdirSync(v5Dir, { recursive: true });
+  mkdirSync(agConvDir, { recursive: true });
+
+  // Build a real Antigravity-shaped SQLite DB to verify gen_metadata + steps PK lookup + cache hit
+  const { DatabaseSync } = await import('node:sqlite');
+  const { encodeVarint } = await import('../src/analytics/ag-protobuf.mjs');
+  const fVarint = (fn, val) => Buffer.concat([encodeVarint((fn << 3) | 0), encodeVarint(val)]);
+  const fBytes = (fn, buf) => {
+    const b = Buffer.isBuffer(buf) ? buf : Buffer.from(String(buf), 'utf8');
+    return Buffer.concat([encodeVarint((fn << 3) | 2), encodeVarint(b.length), b]);
+  };
+  const usageBuf = Buffer.concat([fVarint(2, 1200), fVarint(3, 450), fVarint(4, 300), fVarint(5, 8500), fVarint(9, 120), fVarint(10, 330)]);
+  const ttftBuf = fVarint(1, 2);
+  const streamBuf = fVarint(1, 3);
+  const chatBuf = Buffer.concat([fBytes(4, usageBuf), fBytes(11, ttftBuf), fBytes(12, streamBuf), fBytes(21, 'Gemini 4 Neon (High)')]);
+  const genData = Buffer.concat([fBytes(1, chatBuf), fBytes(2, encodeVarint(5))]);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const stepMeta = fBytes(1, fVarint(1, nowSec));
+
+  const cid = '11111111-2222-3333-4444-555555555555';
+  const dbFile = join(agConvDir, `${cid}.db`);
+  const db = new DatabaseSync(dbFile);
+  db.exec('CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB); CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, metadata BLOB);');
+  db.prepare('INSERT INTO gen_metadata (idx, data) VALUES (?, ?)').run(0, genData);
+  db.prepare('INSERT INTO steps (idx, step_type, metadata) VALUES (?, ?, ?)').run(5, 15, stepMeta);
+  db.prepare('INSERT INTO steps (idx, step_type, metadata) VALUES (?, ?, ?)').run(6, 23, stepMeta);
+  db.close();
+
+  const { scanAntigravityConversationDbs, aggregateUsage } = await import('../src/analytics/usage-aggregator.mjs');
+  const cacheFile = join(v5Dir, 'usage-cache-v1.json');
+  const r1 = scanAntigravityConversationDbs(agConvDir, { cacheFile });
+  assert.equal(r1.sourceStats.parsedDbs, 1);
+  assert.equal(r1.compactionCount, 1);
+  const agg = aggregateUsage({
+    days182: r1.days182,
+    hourlyMap: r1.hourlyMap,
+    modelMap: r1.modelMap,
+    recentRequests: r1.recentRequests,
+    extraCompactions: r1.compactionCount,
+    sourceStats: r1.sourceStats,
+  });
+  assert.equal(agg.totalTokens, 10450);
+  assert.equal(agg.totalCalls, 1);
+  assert.equal(agg.avgSpeedTps, 150);
+  assert.equal(agg.avgTtftSec, 2);
+  assert.equal(agg.heatmap26w.length, 182);
+  assert.equal(agg.hourly7x24.matrix.length, 7);
+  assert.equal(agg.topModels[0].model, 'Gemini 4 Neon');
+  assert.equal(agg.recentRequests.length, 1);
+
+  const r2 = scanAntigravityConversationDbs(agConvDir, { cacheFile });
+  assert.equal(r2.sourceStats.cachedDbs, 1);
+  assert.equal(r2.sourceStats.parsedDbs, 0);
+
+  // Verify partial POST /api/v5/config preserves sibling fields for fonts, workbench, telemetry, and liquidGlass
+  const daemon = await startStudioDaemon({
+    port: 0,
+    dataDir: v4Dir,
+    v5DataDir: v5Dir,
+    legacyRoot: join(tmp, 'legacy'),
+    skipV3Migration: true,
+    skipStartupScan: true,
+    disableDeferredScan: true,
+    skipInitialAppsScan: true,
+    autoPoll: false,
+  });
+  try {
+    const base = `http://127.0.0.1:${daemon.port}`;
+    const p1 = await fetchJson(base, '/api/v5/config', {
+      method: 'POST',
+      token: daemon.token,
+      body: { global: { fontsMode: 'split', uiFont: 'custom', uiFontCustom: 'Microsoft YaHei UI', codeFontCustom: 'Cascadia Code' } },
+    });
+    assert.equal(p1.status, 200);
+    assert.equal(p1.data.v5Store.global.uiFontCustom, 'Microsoft YaHei UI');
+    assert.equal(p1.data.v5Store.global.codeFontCustom, 'Cascadia Code');
+
+    const p2 = await fetchJson(base, '/api/v5/config', {
+      method: 'POST',
+      token: daemon.token,
+      body: { global: { workbench: { hostLocalization: 'on', promptSuggester: true }, activityView: { enabled: true }, telemetry: { showCacheWarnings: false }, appearance: { liquidGlass: { bend: -0.5, dispersion: 0.7 } } } },
+    });
+    assert.equal(p2.status, 200);
+    const g = p2.data.v5Store.global;
+    assert.equal(g.uiFontCustom, 'Microsoft YaHei UI');
+    assert.equal(g.workbench.hostLocalization, 'on');
+    assert.equal(g.workbench.promptSuggester, true);
+    assert.equal(g.workbench.nativeContextMenuI18n, true);
+    assert.equal(g.activityView.enabled, true);
+    assert.equal(g.telemetry.showCacheWarnings, false);
+    assert.equal(g.telemetry.showQueueWarnings, true);
+    assert.equal(g.appearance.liquidGlass.bend, -0.5);
+    assert.equal(g.appearance.liquidGlass.dispersion, 0.7);
+  } finally {
+    await daemon.close();
+    rmSync(tmp, { recursive: true, force: true });
   }
 });

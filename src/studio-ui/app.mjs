@@ -1,11 +1,31 @@
 (function bootDreamSkinPrismStudio() {
   'use strict';
 
+  var STUDIO_ICONS = {
+    'optical': 'M12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8',
+    'wallpaper': 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 16l5-5 4 4 3-3 6 6M16 8h.1',
+    'hybrid': 'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9M12 6a2 2 0 1 0-4 0 2 2 0 1 0 4 0M18 12a2 2 0 1 0-4 0 2 2 0 1 0 4 0M11 18a2 2 0 1 0-4 0 2 2 0 1 0 4 0',
+    'codex-minimal': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18m0-9 6-6m-6 11 8-8',
+    'crystal': 'M3 9l4-5h10l4 5-9 11Zm0 0h18M9 9l3 11 3-11-3-5Z',
+    'islands': 'm12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5',
+    'focus': 'M4 9V5h5m6 0h5v4M4 15v4h5m6 0h5v-4M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
+    'eco': 'M20 3C15 6 4 4 4 13a7 7 0 0 0 7 7c8 0 10-10 9-17ZM3 21l11-11',
+    'refresh': 'M20 9A8 8 0 1 0 20 15M20 4v5h-5',
+    'shuffle': 'M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3',
+    'eye': 'M2 12Q12-3 22 12 12 27 2 12Zm13 0a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
+    'chevron': 'm6 9 6 6 6-6',
+    'check': 'm5 12 4 4L19 6',
+  };
+
+  function studioIcon(name) {
+    return '<svg class="ds-line-icon" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="' + STUDIO_ICONS[name] + '"/></svg>';
+  }
+
   var SCENE_CARDS = [
-    { id: 'crystal', icon: '✦', name: '水晶超清', desc: '超清透亮，壁纸锐利', patch: { preset: 'crystal', layoutMode: 'islands', glassOpacity: 0.30, scrimOpacity: 0.04, glassBlur: 0, mediaBlur: 0, glassSurfaces: true, paused: false } },
-    { id: 'islands', icon: '◈', name: '日常平衡', desc: '壁纸清晰又护眼', patch: { preset: 'islands', layoutMode: 'islands', glassOpacity: 0.56, scrimOpacity: 0.14, glassBlur: 8, mediaBlur: 0, glassSurfaces: true, paused: false } },
-    { id: 'focus', icon: '◐', name: '专注护眼', desc: '柔焦压暗，看字轻松', patch: { preset: 'focus', layoutMode: 'flush', glassOpacity: 0.76, scrimOpacity: 0.34, glassBlur: 18, mediaBlur: 4, glassSurfaces: true, paused: false } },
-    { id: 'eco', icon: '🍃', name: '省电静音', desc: '极简定格，几乎不耗电', patch: { preset: 'eco', layoutMode: 'flush', glassOpacity: 0.88, scrimOpacity: 0.26, glassBlur: 0, mediaBlur: 0, glassSurfaces: false, paused: true } },
+    { id: 'crystal', name: '水晶超清', desc: '超清透亮，壁纸锐利', patch: { preset: 'crystal', layoutMode: 'islands', glassOpacity: 0.30, scrimOpacity: 0.04, glassBlur: 0, mediaBlur: 0, glassSurfaces: true, paused: false } },
+    { id: 'islands', name: '日常平衡', desc: '壁纸清晰又护眼', patch: { preset: 'islands', layoutMode: 'islands', glassOpacity: 0.56, scrimOpacity: 0.14, glassBlur: 8, mediaBlur: 0, glassSurfaces: true, paused: false } },
+    { id: 'focus', name: '专注护眼', desc: '柔焦压暗，看字轻松', patch: { preset: 'focus', layoutMode: 'flush', glassOpacity: 0.76, scrimOpacity: 0.34, glassBlur: 18, mediaBlur: 4, glassSurfaces: true, paused: false } },
+    { id: 'eco', name: '省电静音', desc: '暂停动画与玻璃效果', patch: { preset: 'eco', layoutMode: 'flush', glassOpacity: 0.88, scrimOpacity: 0.26, glassBlur: 0, mediaBlur: 0, glassSurfaces: false, paused: true } },
   ];
 
   var SCHEMES = [
@@ -49,10 +69,10 @@
   };
 
   var SKIN_MODE_CARDS = [
-    { id: 'optical', badge: '◆', name: '纯黑曜光学', desc: '深浅光学配色 + 切面边框 + 微交互 + 像素伙伴（起手推荐，仍可任意叠加）' },
-    { id: 'wallpaper', badge: '✦', name: '纯梦境壁纸', desc: '动静态壁纸 + Liquid Glass + 浮岛透光（起手推荐，仍可任意叠加）' },
-    { id: 'hybrid', badge: '❖', name: '自由混搭', desc: '全 12 域模块自由拼装（仅保留物理互斥护栏）' },
-    { id: 'codex-minimal', badge: '◈', name: 'Codex 极简昼夜纯净', desc: 'Codex 纯白/炭灰昼夜配色 + 原生几何，轻量化起手且可随时叠加任意模块' },
+    { id: 'optical', name: '纯黑曜光学', desc: '光带、动效与桌宠' },
+    { id: 'wallpaper', name: '纯梦境壁纸', desc: '壁纸与液态玻璃' },
+    { id: 'hybrid', name: '自由混搭', desc: '自行选择功能模块' },
+    { id: 'codex-minimal', name: 'Codex 极简昼夜纯净', desc: '浅色或炭灰，保留原生布局' },
   ];
 
   var MODE_PRESET_MODULES = {
@@ -95,9 +115,43 @@
     { id: 'mono', name: '极简银辉' },
   ];
 
-  var QUOTA_STYLES = ['segments', 'bar', 'rings', 'gauge', 'dots', 'compact'];
-  var QUOTA_OTHER_STYLES = ['lines', 'text', 'segments', 'rings', 'rows', 'hidden'];
-  var ORCHESTRATOR_3D_STYLES = ['chamber', 'helix', 'orbital', 'c-matrix', 'c-louver', 'c-spark', 'nebula', 'beam', 'orb'];
+  var QUOTA_STYLES = [
+    { id: 'segments', name: '分段格' },
+    { id: 'bar', name: '细长条' },
+    { id: 'rings', name: '双环' },
+    { id: 'gauge', name: '仪表盘' },
+    { id: 'dots', name: '点阵' },
+    { id: 'compact', name: '极简' },
+  ];
+  var QUOTA_OTHER_STYLES = [
+    { id: 'lines', name: '标签细线' },
+    { id: 'text', name: '纯文字' },
+    { id: 'segments', name: '迷你分段' },
+    { id: 'rings', name: '迷你环' },
+    { id: 'rows', name: '两行' },
+    { id: 'hidden', name: '不显示' },
+  ];
+  var ORCHESTRATOR_3D_STYLES = [
+    { id: 'chamber', name: '指挥舱' },
+    { id: 'helix', name: '双螺旋' },
+    { id: 'orbital', name: '轨道环' },
+    { id: 'c-matrix', name: '晶格矩阵' },
+    { id: 'c-louver', name: '百叶光栅' },
+    { id: 'c-spark', name: '星火电弧' },
+    { id: 'nebula', name: '星云流光' },
+    { id: 'beam', name: '光束导轨' },
+    { id: 'orb', name: '能量光球' },
+  ];
+  var MICRO_CAT_LABELS = {
+    controls: '物理控件',
+    loaders: '加载动效',
+    gestures: '手势交互',
+    visuals: '视觉特效',
+    ambient: '氛围微动',
+    'native-spring': '原生弹簧',
+  };
+  var LIVE_MICRO_INSTANCES = [];
+  var LIVE_MICRO_IO = null;
 
   var BUILTIN_DYN = Array.isArray(window.__PRISM_DYNAMIC_THEMES__) ? window.__PRISM_DYNAMIC_THEMES__ : [];
   var MICRO_META = window.__PRISM_MICRO_CATALOG__ || { categories: [], slotNames: [], slotMeta: {}, items: [] };
@@ -119,8 +173,13 @@
     microPreviewGlass: true,
     microButtonState: 'glass',
     analyticsRange: '14d',
+    analyticsHeatView: '26w', // '26w' | '7x24'
+    analyticsDateFilter: '',
+    analyticsReqFilter: 'all', // 'all' | 'slow' | 'error'
+    analyticsSearch: '',
     analyticsData: null,
     analyticsLoading: false,
+    analyticsRefreshTimer: 0,
     systemFonts: null,
     apps: [],
     v5Store: { version: 5, global: {}, apps: {}, presets: [] },
@@ -137,7 +196,8 @@
     toast: '',
     toastTimer: 0,
     advOpen: false,
-    v5DrawerOpen: true,
+    v5DrawerOpen: false,
+    modulesOpen: false,
     showHelp: false,
     showUninstalled: true,
     showTakeoverSteps: false,
@@ -261,12 +321,31 @@
     return f ? f.css : '';
   }
 
+  function updateLiveLiquidGlassSvg(lg) {
+    var bend = lg.bend != null ? Number(lg.bend) : 0.45;
+    var depth = lg.depth != null ? Number(lg.depth) : 0.35;
+    var disp = lg.dispersion != null ? Number(lg.dispersion) : 0.35;
+    var zoom = lg.zoom != null ? Number(lg.zoom) : 1.0;
+    var dir = bend < 0 ? -1 : 1;
+    var zoomBoost = Math.min(10, Math.abs(zoom - 1) * 14);
+    var mag = Math.max(1.5, Math.min(44, Math.abs(bend) * 26 + depth * 16 + zoomBoost));
+    var baseScale = Number((dir * mag).toFixed(2));
+    var dispDelta = Number(Math.max(0, Math.min(10, disp * 8)).toFixed(2));
+    var elR = document.getElementById('prism-liquid-glass-filter-r');
+    var elG = document.getElementById('prism-liquid-glass-filter-g');
+    var elB = document.getElementById('prism-liquid-glass-filter-b');
+    if (elR) elR.setAttribute('scale', String(Number((baseScale + dir * dispDelta).toFixed(2))));
+    if (elG) elG.setAttribute('scale', String(baseScale));
+    if (elB) elB.setAttribute('scale', String(Number((baseScale - dir * dispDelta).toFixed(2))));
+  }
+
   function applyAmbientAccent(cfg) {
     var s = schemeInfoOf(cfg && cfg.colorScheme);
     var root = document.documentElement;
-    root.style.setProperty('--accent', s.dot);
-    root.style.setProperty('--accent-2', s.accent2);
-    root.setAttribute('data-prism-theme', (cfg && cfg.themeMode === 'light') ? 'light' : 'dark');
+    root.style.setProperty('--skin-accent', s.dot);
+    root.style.setProperty('--skin-accent-2', s.accent2);
+    var isLightScheme = cfg && (cfg.themeMode === 'light' || cfg.colorScheme === 'codex-pure-white' || cfg.colorScheme === 'daylight-crystal' || cfg.colorScheme === 'warm-alabaster');
+    root.setAttribute('data-prism-theme', isLightScheme ? 'light' : 'dark');
     var lg = (cfg && cfg.appearance && cfg.appearance.liquidGlass) || {};
     root.style.setProperty('--lg-blur', (lg.blur != null ? lg.blur : 12) + 'px');
     root.style.setProperty('--lg-glass-bend', String(lg.bend != null ? lg.bend : 0.45));
@@ -281,6 +360,7 @@
     } else {
       root.setAttribute('data-prism-refraction', 'on');
     }
+    updateLiveLiquidGlassSvg(lg);
   }
 
   function hasPluginConflict(app) {
@@ -359,6 +439,7 @@
       render();
       loadShortcutStatus();
       loadDshPluginStatus();
+      loadFonts();
     }).catch(function (err) {
       var appEl = document.getElementById('app');
       if (appEl) appEl.setAttribute('data-prism-ready', 'true');
@@ -367,15 +448,23 @@
     });
   }
 
-  function loadAnalytics(rangeOverride) {
+  function loadAnalytics(rangeOverride, silent) {
     var range = rangeOverride || state.analyticsRange || '14d';
     state.analyticsRange = range;
-    state.analyticsLoading = true;
-    renderMainOnly({ preserveScroll: true });
+    if (!silent) {
+      state.analyticsLoading = true;
+      renderMainOnly({ preserveScroll: true });
+    }
+    clearTimeout(state.analyticsRefreshTimer);
     apiJson('/api/analytics/usage?range=' + encodeURIComponent(range)).then(function (res) {
       state.analyticsLoading = false;
       state.analyticsData = res && res.usage ? res.usage : null;
       if (state.activeTab === 'analytics') renderMainOnly({ preserveScroll: true });
+      if (state.analyticsData && state.analyticsData.sourceStats && state.analyticsData.sourceStats.scanning) {
+        state.analyticsRefreshTimer = setTimeout(function () {
+          if (state.activeTab === 'analytics') loadAnalytics(state.analyticsRange, true);
+        }, 1800);
+      }
     }).catch(function () {
       state.analyticsLoading = false;
       if (state.activeTab === 'analytics') renderMainOnly({ preserveScroll: true });
@@ -437,7 +526,7 @@
     var cardsHtml = SKIN_MODE_CARDS.map(function (m) {
       var act = comp.skinMode === m.id ? ' active' : '';
       return '<button class="ds-mode-card' + act + '" data-skin-mode="' + m.id + '">' +
-        '<div class="ds-mode-card-head"><span>' + m.badge + ' ' + esc(m.name) + '</span>' + (act ? '<span class="ds-muted">使用中</span>' : '') + '</div>' +
+        '<div class="ds-mode-card-head"><span>' + studioIcon(m.id) + ' ' + esc(m.name) + '</span>' + (act ? '<span class="ds-mode-active-tag">' + studioIcon('check') + '</span>' : '') + '</div>' +
         '<div class="ds-mode-card-desc">' + esc(m.desc) + '</div>' +
       '</button>';
     }).join('');
@@ -446,8 +535,8 @@
       var isLocked = Boolean(comp.locked[ml.key]);
       var checked = Boolean(comp.effective[ml.key]);
       return '<div class="ds-mod-pill' + (isLocked ? ' locked' : '') + '">' +
-        '<span>' + esc(ml.name) + (isLocked ? ' ⚡' : '') + '</span>' +
-        '<label class="ds-switch"><input type="checkbox" data-module-toggle="' + ml.key + '"' + (checked ? ' checked' : '') + (isLocked ? ' disabled' : '') + ' /><span class="ds-switch-track"></span></label>' +
+        '<span>' + esc(ml.name) + (isLocked ? '（锁定）' : '') + '</span>' +
+        '<label class="ds-switch"><input type="checkbox" aria-label="' + esc(ml.name) + '" data-module-toggle="' + ml.key + '"' + (checked ? ' checked' : '') + (isLocked ? ' disabled' : '') + ' /><span class="ds-switch-track"></span></label>' +
       '</div>';
     }).join('');
 
@@ -472,7 +561,7 @@
     }
 
     var notesHtml = comp.notes.length
-      ? '<div class="ds-conflict-note">⚡ 物理互斥护栏：' + esc(comp.notes.join(' ')) + '</div>'
+      ? '<div class="ds-conflict-note">模块冲突：' + esc(comp.notes.join(' ')) + '</div>'
       : '';
 
     var dshBar = '';
@@ -481,7 +570,7 @@
       var installed = Boolean(st && st.installed);
       var enabled = Boolean(st && st.enabled);
       dshBar = '<div class="ds-dsh-plugin-bar">' +
-        '<div><b>🧩 DSH NEXT 原生双半体插件通道 (v5.0 零外网)：</b>' +
+        '<div><b>DSH NEXT 本地插件：</b>' +
           (installed ? (enabled ? '已安装并开启（含 active-micro.js，默认礼让 dsh-quota-panel）' : '已安装但已暂停') : '未安装（安装后免 CDP 免重启热生效）') +
         '</div>' +
         '<div class="ds-toolbar" style="gap:6px">' +
@@ -495,18 +584,45 @@
 
     return dshBar +
       '<div class="ds-mode-panel">' +
-        '<div class="ds-sec-title" style="margin-bottom:0"><span>四种起手模式 × 12 域自由模块拼装（完全松绑 · 仅保留物理互斥）</span>' +
+        '<div class="ds-sec-title" style="margin-bottom:0"><span>外观模式</span>' +
           '<div class="ds-toolbar" style="gap:6px">' +
             '<button class="ds-btn sm" data-action="export-preset">导出预设</button>' +
             '<button class="ds-btn sm" data-action="import-preset">导入预设</button>' +
-            '<span class="ds-muted">v' + esc(state.version) + '</span>' +
           '</div>' +
         '</div>' +
         '<div class="ds-mode-grid">' + cardsHtml + '</div>' +
-        '<div class="ds-modules-grid">' + modsHtml + '</div>' +
-        petBarHtml +
+        '<details class="ds-modules-details"' + (state.modulesOpen ? ' open' : '') + '>' +
+          '<summary>功能模块<span class="ds-muted">已启用 ' +
+            MODULE_LABELS.filter(function (m) { return comp.effective[m.key]; }).length + ' / ' + MODULE_LABELS.length +
+          '</span>' + studioIcon('chevron') + '</summary>' +
+          '<div class="ds-modules-grid">' + modsHtml + '</div>' + petBarHtml +
+        '</details>' +
         notesHtml +
       '</div>';
+  }
+
+  function renderFontSelectOptions(fonts, selectedVal, monoPreferred) {
+    var list = Array.isArray(fonts) ? fonts.slice() : [];
+    if (monoPreferred) {
+      list.sort(function (a, b) {
+        var am = a.category === 'mono' ? 0 : 1;
+        var bm = b.category === 'mono' ? 0 : 1;
+        return am !== bm ? am - bm : String(a.family || '').localeCompare(String(b.family || ''));
+      });
+    }
+    var cur = String(selectedVal || 'default');
+    var seenCur = cur === 'default' || !cur;
+    var html = '<option value="default"' + (cur === 'default' || !cur ? ' selected' : '') + '>跟随系统默认</option>';
+    list.slice(0, 80).forEach(function (f) {
+      var fam = String(f.family || '');
+      if (!fam) return;
+      if (fam === cur) seenCur = true;
+      html += '<option value="' + esc(fam) + '"' + (fam === cur ? ' selected' : '') + '>' + esc(fam) + (f.category === 'mono' ? ' (等宽)' : '') + '</option>';
+    });
+    if (!seenCur && cur) {
+      html += '<option value="' + esc(cur) + '" selected>' + esc(cur) + '</option>';
+    }
+    return html;
   }
 
   function renderLiquidGlassAndV5Panel(cfg) {
@@ -517,109 +633,213 @@
     var stretch = lg.pressStretch || 'normal';
     var lgBlur = lg.blur != null ? Number(lg.blur) : 12;
     var lgBend = lg.bend != null ? Number(lg.bend) : 0.45;
+    var lgDepth = lg.depth != null ? Number(lg.depth) : 0.35;
     var lgDisp = lg.dispersion != null ? Number(lg.dispersion) : 0.35;
+    var lgZoom = lg.zoom != null ? Number(lg.zoom) : 1.0;
     var lgRim = lg.rimShine != null ? Number(lg.rimShine) : 0.72;
     var tel = cfg.telemetry || {};
     var ep = cfg.effortAndPicker || {};
     var lp = cfg.launchPanel || {};
     var comp = cfg.companions || {};
     var tl = cfg.timeline || {};
+    var wb = cfg.workbench || {};
+    var av = cfg.activityView || {};
     var fonts = (state.systemFonts && state.systemFonts.fonts) || [];
-    var fontOpts = '<option value="default">跟随默认</option>' + fonts.slice(0, 60).map(function (f) {
-      return '<option value="' + esc(f.family) + '">' + esc(f.family) + (f.category === 'mono' ? ' (等宽)' : '') + '</option>';
-    }).join('');
+    var uiFontVal = cfg.uiFontCustom || cfg.uiFont || 'default';
+    var chatFontVal = cfg.chatFontCustom || cfg.chatFont || 'default';
+    var codeFontVal = cfg.codeFontCustom || cfg.codeFont || 'default';
+    var pctOf = function (v, lo, hi) { return Math.max(0, Math.min(100, Math.round(((v - lo) / (hi - lo)) * 100))); };
 
     return '<details class="prism-adv-drawer"' + (state.v5DrawerOpen ? ' open' : '') + '>' +
-      '<summary><span>✨ v5.0 全量调校：Liquid Glass 液态玻璃 / 双字体 / 6×6 胶囊 / 推理条 / 时间轴 / 桌宠</span><span class="ds-muted">' + (state.v5DrawerOpen ? '收起 ▲' : '展开 ▼') + '</span></summary>' +
+      '<summary><span>高级设置</span><span class="ds-muted">玻璃、字体、工具与桌宠</span>' + studioIcon('chevron') + '</summary>' +
       '<div class="ds-adv-body">' +
         '<div class="ds-v5-grid-2">' +
           '<div class="ds-v5-field">' +
-            '<label><span>Liquid Glass 材质风格</span><span class="ds-muted">' + esc(gMat) + '</span></label>' +
+            '<label><span>玻璃材质</span><button class="ds-btn sm ghost" data-action="reset-lg">恢复默认</button></label>' +
             '<div class="ds-seg-pill ds-lg-segment" data-skin="liquid-glass">' +
               '<button class="ds-seg-btn ds-lg-seg-item' + (gMat === 'classic-frost' ? ' active is-active' : '') + '" data-lg-prop="glassMaterial" data-lg-val="classic-frost">经典磨砂</button>' +
-              '<button class="ds-seg-btn ds-lg-seg-item' + (gMat === 'liquid-glass' ? ' active is-active' : '') + '" data-lg-prop="glassMaterial" data-lg-val="liquid-glass">Liquid Glass</button>' +
-              '<button class="ds-seg-btn ds-lg-seg-item' + (gMat === 'clear-lens' ? ' active is-active' : '') + '" data-lg-prop="glassMaterial" data-lg-val="clear-lens">Clear 透镜</button>' +
+              '<button class="ds-seg-btn ds-lg-seg-item' + (gMat === 'liquid-glass' ? ' active is-active' : '') + '" data-lg-prop="glassMaterial" data-lg-val="liquid-glass">液态玻璃</button>' +
+              '<button class="ds-seg-btn ds-lg-seg-item' + (gMat === 'clear-lens' ? ' active is-active' : '') + '" data-lg-prop="glassMaterial" data-lg-val="clear-lens">晶透透镜</button>' +
             '</div>' +
           '</div>' +
           '<div class="ds-v5-field">' +
-            '<label><span>折射护栏 & 边角形态 & 按压拉伸</span><span class="ds-muted">data-prism-refraction="' + esc(refraction) + '"</span></label>' +
+            '<label><span>折射与外观</span><span class="ds-muted">' + (refract === 'auto' ? '吐字/滚屏自动降频' : refract === 'on' ? '始终开启折光' : '仅保留磨砂与亮边') + '</span></label>' +
             '<div class="ds-toolbar" style="gap:6px">' +
-              '<button class="ds-chip' + (refraction === 'auto' ? ' active' : '') + '" data-lg-prop="refraction" data-lg-val="auto">折射: 自动</button>' +
-              '<button class="ds-chip' + (refraction === 'on' ? ' active' : '') + '" data-lg-prop="refraction" data-lg-val="on">常开</button>' +
-              '<button class="ds-chip' + (refraction === 'off' ? ' active' : '') + '" data-lg-prop="refraction" data-lg-val="off">旁路关闭</button>' +
-              '<button class="ds-chip' + (corner === 'squircle' ? ' active' : '') + '" data-lg-prop="cornerShape" data-lg-val="' + (corner === 'squircle' ? 'round' : 'squircle') + '">边角: ' + esc(corner) + '</button>' +
-              '<button class="ds-chip' + (stretch === 'normal' ? ' active' : '') + '" data-lg-prop="pressStretch" data-lg-val="' + (stretch === 'normal' ? 'none' : 'normal') + '">按压拉伸: ' + (stretch === 'normal' ? '开' : '关') + '</button>' +
+              '<button class="ds-chip' + (refract === 'auto' ? ' active' : '') + '" data-lg-prop="refraction" data-lg-val="auto">自动</button>' +
+              '<button class="ds-chip' + (refract === 'on' ? ' active' : '') + '" data-lg-prop="refraction" data-lg-val="on">常开</button>' +
+              '<button class="ds-chip' + (refract === 'off' ? ' active' : '') + '" data-lg-prop="refraction" data-lg-val="off">关闭折光</button>' +
+              '<button class="ds-chip' + (corner === 'squircle' ? ' active' : '') + '" data-lg-prop="cornerShape" data-lg-val="' + (corner === 'squircle' ? 'round' : 'squircle') + '">' + (corner === 'squircle' ? '超椭圆圆角' : '标准圆角') + '</button>' +
+              '<button class="ds-chip' + (stretch === 'normal' ? ' active' : '') + '" data-lg-prop="pressStretch" data-lg-val="' + (stretch === 'normal' ? 'none' : 'normal') + '">按压弹性: ' + (stretch === 'normal' ? '开' : '关') + '</button>' +
+              '<button class="ds-chip' + (cfg.themeMode === 'light' ? ' active' : '') + '" data-action="toggle-light-dark">' + (cfg.themeMode === 'light' ? '浅色模式' : '深色模式') + '</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
 
         '<div class="ds-v5-grid-3">' +
-          '<div class="ds-v5-field"><label><span>--lg-blur 磨砂半径</span><span>' + lgBlur + 'px</span></label><input class="ds-range" type="range" min="0" max="48" step="1" value="' + lgBlur + '" data-lg-range="blur" /></div>' +
-          '<div class="ds-v5-field"><label><span>--lg-glass-bend 折射弯曲</span><span>' + lgBend.toFixed(2) + '</span></label><input class="ds-range" type="range" min="-1" max="1" step="0.05" value="' + lgBend + '" data-lg-range="bend" /></div>' +
-          '<div class="ds-v5-field"><label><span>--lg-glass-dispersion 色散 / --lg-rim-shine 亮边</span><span>' + lgDisp.toFixed(2) + ' / ' + lgRim.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgRim + '" data-lg-range="rimShine" /></div>' +
+          '<div class="ds-v5-field"><label><span>磨砂模糊半径</span><span class="ds-slider-val" id="val-lg-blur">' + lgBlur + 'px</span></label><input class="ds-range" type="range" min="0" max="48" step="1" value="' + lgBlur + '" style="--pct:' + pctOf(lgBlur, 0, 48) + '%" data-lg-range="blur" /></div>' +
+          '<div class="ds-v5-field"><label><span>边缘折射弯曲（正外扩 / 负聚光）</span><span class="ds-slider-val" id="val-lg-bend">' + lgBend.toFixed(2) + '</span></label><input class="ds-range" type="range" min="-1" max="1" step="0.05" value="' + lgBend + '" style="--pct:' + pctOf(lgBend, -1, 1) + '%" data-lg-range="bend" /></div>' +
+          '<div class="ds-v5-field"><label><span>斜角厚度深度</span><span class="ds-slider-val" id="val-lg-depth">' + lgDepth.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgDepth + '" style="--pct:' + pctOf(lgDepth, 0, 1) + '%" data-lg-range="depth" /></div>' +
+          '<div class="ds-v5-field"><label><span>棱镜彩虹色散</span><span class="ds-slider-val" id="val-lg-dispersion">' + lgDisp.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgDisp + '" style="--pct:' + pctOf(lgDisp, 0, 1) + '%" data-lg-range="dispersion" /></div>' +
+          '<div class="ds-v5-field"><label><span>透镜中心放大倍率</span><span class="ds-slider-val" id="val-lg-zoom">' + lgZoom.toFixed(2) + '×</span></label><input class="ds-range" type="range" min="0.8" max="1.5" step="0.02" value="' + lgZoom + '" style="--pct:' + pctOf(lgZoom, 0.8, 1.5) + '%" data-lg-range="zoom" /></div>' +
+          '<div class="ds-v5-field"><label><span>玻璃边缘高光亮度</span><span class="ds-slider-val" id="val-lg-rimShine">' + Math.round(lgRim * 100) + '%</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgRim + '" style="--pct:' + pctOf(lgRim, 0, 1) + '%" data-lg-range="rimShine" /></div>' +
+        '</div>' +
+
+        '<div class="ds-v5-field">' +
+          '<label><span>字体设置（已识别 ' + fonts.length + ' 款本机字体）</span><button class="ds-btn sm ghost" data-action="scan-fonts">重新扫描</button></label>' +
+          '<div class="ds-v5-grid-3">' +
+            '<div><div class="ds-muted" style="margin-bottom:4px">UI 菜单字体</div><select class="ds-select" style="width:100%" data-font-zone="ui">' + renderFontSelectOptions(fonts, uiFontVal, false) + '</select></div>' +
+            '<div><div class="ds-muted" style="margin-bottom:4px">对话正文字体</div><select class="ds-select" style="width:100%" data-font-zone="chat">' + renderFontSelectOptions(fonts, chatFontVal, false) + '</select></div>' +
+            '<div><div class="ds-muted" style="margin-bottom:4px">代码与对比字体（优先等宽）</div><select class="ds-select" style="width:100%" data-font-zone="code">' + renderFontSelectOptions(fonts, codeFontVal, true) + '</select></div>' +
+          '</div>' +
+          '<div class="ds-font-preview-strip">' +
+            '<span style="font-family:' + (uiFontVal !== 'default' ? ('\'' + esc(uiFontVal) + '\',') : '') + 'inherit;font-weight:700">菜单预览：梦境换肤</span>' +
+            '<span style="font-family:' + (chatFontVal !== 'default' ? ('\'' + esc(chatFontVal) + '\',') : '') + 'inherit;opacity:0.86">正文预览：清晰通透、久看不累。</span>' +
+            '<code class="ds-font-preview-code" style="font-family:' + (codeFontVal !== 'default' ? ('\'' + esc(codeFontVal) + '\',') : '') + 'ui-monospace,monospace">const prism = 5.0; // 等宽代码</code>' +
+          '</div>' +
         '</div>' +
 
         '<div class="ds-v5-grid-3">' +
-          '<div class="ds-v5-field"><label><span>显示语言 / 设置界面语言</span></label>' +
-            '<div class="ds-toolbar"><select class="ds-select" data-v5-select="language">' +
-              '<option value="zh-CN"' + (cfg.language === 'zh-CN' ? ' selected' : '') + '>显示: 简体中文</option>' +
-              '<option value="en"' + (cfg.language === 'en' ? ' selected' : '') + '>显示: English</option>' +
-            '</select><select class="ds-select" data-v5-select="settingsLanguage">' +
-              '<option value="zh-CN"' + (cfg.settingsLanguage === 'zh-CN' ? ' selected' : '') + '>设置: 简体中文</option>' +
-              '<option value="en"' + (cfg.settingsLanguage === 'en' ? ' selected' : '') + '>设置: English</option>' +
-            '</select></div>' +
+          '<div class="ds-v5-field"><label><span>界面语言与中文汉化</span></label>' +
+            '<div class="ds-toolbar" style="gap:6px">' +
+              '<select class="ds-select" data-v5-select="language">' +
+                '<option value="zh-CN"' + (cfg.language !== 'en' ? ' selected' : '') + '>面板: 简体中文</option>' +
+                '<option value="en"' + (cfg.language === 'en' ? ' selected' : '') + '>面板: English</option>' +
+              '</select>' +
+              '<select class="ds-select" data-v5-select="settingsLanguage">' +
+                '<option value="zh-CN"' + (cfg.settingsLanguage !== 'en' ? ' selected' : '') + '>设置: 简体中文</option>' +
+                '<option value="en"' + (cfg.settingsLanguage === 'en' ? ' selected' : '') + '>设置: English</option>' +
+              '</select>' +
+            '</div>' +
+            '<div class="ds-toolbar" style="gap:10px;margin-top:4px">' +
+              '<select class="ds-select" data-v5-nested="workbench.hostLocalization">' +
+                '<option value="auto"' + (!wb.hostLocalization || wb.hostLocalization === 'auto' ? ' selected' : '') + '>界面汉化: 自动</option>' +
+                '<option value="on"' + (wb.hostLocalization === 'on' ? ' selected' : '') + '>界面汉化: 开启</option>' +
+                '<option value="off"' + (wb.hostLocalization === 'off' ? ' selected' : '') + '>界面汉化: 英文原版</option>' +
+              '</select>' +
+              '<label class="ds-switch"><input type="checkbox" data-v5-check="workbench.nativeContextMenuI18n"' + (wb.nativeContextMenuI18n !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>右键菜单汉化</span></label>' +
+            '</div>' +
           '</div>' +
-          '<div class="ds-v5-field"><label><span>三区字体 (UI / 对话 / 代码)</span><button class="ds-btn sm ghost" data-action="scan-fonts">扫描系统字体</button></label>' +
-            '<div class="ds-toolbar"><select class="ds-select" data-v5-select="fontFamily">' +
-              '<option value="sourceHan"' + (cfg.fontFamily === 'sourceHan' ? ' selected' : '') + '>思源混排</option>' +
-              '<option value="googleSans"' + (cfg.fontFamily === 'googleSans' ? ' selected' : '') + '>Google Sans</option>' +
-              '<option value="system"' + (cfg.fontFamily === 'system' ? ' selected' : '') + '>系统原生</option>' +
-              '<option value="custom"' + (cfg.fontFamily === 'custom' ? ' selected' : '') + '>自定义双字体</option>' +
-            '</select><select class="ds-select" data-v5-select="codeFont">' + fontOpts + '</select></div>' +
+          '<div class="ds-v5-field"><label><span>AI 效率套件与智能提醒</span></label>' +
+            '<div class="ds-toolbar" style="gap:10px">' +
+              '<label class="ds-switch"><input type="checkbox" data-v5-check="activityView.enabled"' + (av.enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>活动视图 (Ctrl+Alt+U)</span></label>' +
+              '<label class="ds-switch"><input type="checkbox" data-v5-check="workbench.promptSuggester"' + (wb.promptSuggester ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>下一句预测 (Tab)</span></label>' +
+              '<label class="ds-switch"><input type="checkbox" data-v5-check="telemetry.showCacheWarnings"' + (tel.showCacheWarnings !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>缓存过期提醒</span></label>' +
+              '<label class="ds-switch"><input type="checkbox" data-v5-check="telemetry.showQueueWarnings"' + (tel.showQueueWarnings !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>首字等待提醒</span></label>' +
+              '<label class="ds-switch"><input type="checkbox" data-v5-check="telemetry.showRequestErrors"' + (tel.showRequestErrors !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>请求报错提示</span></label>' +
+            '</div>' +
           '</div>' +
-          '<div class="ds-v5-field"><label><span>6×6 配额样式 & 遥测源</span></label>' +
-            '<div class="ds-toolbar">' +
-              '<select class="ds-select" data-v5-nested="telemetry.quotaStyle">' + QUOTA_STYLES.map(function (q) { return '<option value="' + q + '"' + (tel.quotaStyle === q ? ' selected' : '') + '>主样式: ' + q + '</option>'; }).join('') + '</select>' +
-              '<select class="ds-select" data-v5-nested="telemetry.quotaOtherStyle">' + QUOTA_OTHER_STYLES.map(function (q) { return '<option value="' + q + '"' + (tel.quotaOtherStyle === q ? ' selected' : '') + '>副样式: ' + q + '</option>'; }).join('') + '</select>' +
+          '<div class="ds-v5-field"><label><span>6×6 配额条样式组合</span></label>' +
+            '<div class="ds-toolbar" style="gap:6px">' +
+              '<select class="ds-select" data-v5-nested="telemetry.quotaStyle">' + QUOTA_STYLES.map(function (q) { return '<option value="' + q.id + '"' + ((tel.quotaStyle || 'segments') === q.id ? ' selected' : '') + '>当前池: ' + esc(q.name) + '</option>'; }).join('') + '</select>' +
+              '<select class="ds-select" data-v5-nested="telemetry.quotaOtherStyle">' + QUOTA_OTHER_STYLES.map(function (q) { return '<option value="' + q.id + '"' + ((tel.quotaOtherStyle || 'lines') === q.id ? ' selected' : '') + '>其余池: ' + esc(q.name) + '</option>'; }).join('') + '</select>' +
             '</div>' +
           '</div>' +
         '</div>' +
 
         '<div class="ds-v5-grid-3">' +
           '<div class="ds-v5-field"><label><span>9 套 3D 推理条 & 模型菜单</span></label>' +
-            '<div class="ds-toolbar">' +
-              '<select class="ds-select" data-v5-nested="effortAndPicker.orchestrator3dStyle">' + ORCHESTRATOR_3D_STYLES.map(function (s) { return '<option value="' + s + '"' + (ep.orchestrator3dStyle === s ? ' selected' : '') + '>3D: ' + s + '</option>'; }).join('') + '</select>' +
+            '<div class="ds-toolbar" style="gap:6px">' +
+              '<select class="ds-select" data-v5-nested="effortAndPicker.orchestrator3dStyle">' + ORCHESTRATOR_3D_STYLES.map(function (s) { return '<option value="' + s.id + '"' + ((ep.orchestrator3dStyle || 'chamber') === s.id ? ' selected' : '') + '>推理条: ' + esc(s.name) + '</option>'; }).join('') + '</select>' +
               '<select class="ds-select" data-v5-nested="effortAndPicker.pickerProvider">' +
-                '<option value="2d-periodic"' + (ep.pickerProvider === '2d-periodic' ? ' selected' : '') + '>2D 周期表</option>' +
-                '<option value="3d-periodic"' + (ep.pickerProvider === '3d-periodic' ? ' selected' : '') + '>3D 键盘</option>' +
+                '<option value="2d-periodic"' + (ep.pickerProvider === '2d-periodic' ? ' selected' : '') + '>2D 周期表菜单</option>' +
+                '<option value="3d-periodic"' + (ep.pickerProvider === '3d-periodic' ? ' selected' : '') + '>3D 键盘菜单</option>' +
                 '<option value="agy-menu"' + (ep.pickerProvider === 'agy-menu' ? ' selected' : '') + '>增强原生菜单</option>' +
-                '<option value="hybrid"' + (ep.pickerProvider === 'hybrid' ? ' selected' : '') + '>混合模式</option>' +
+                '<option value="hybrid"' + (!ep.pickerProvider || ep.pickerProvider === 'hybrid' ? ' selected' : '') + '>智能混合菜单</option>' +
               '</select>' +
             '</div>' +
           '</div>' +
-          '<div class="ds-v5-field"><label><span>新对话启动面板 & 时间轴</span></label>' +
-            '<div class="ds-toolbar">' +
+          '<div class="ds-v5-field"><label><span>新对话启动面板 & 右侧时间轴</span></label>' +
+            '<div class="ds-toolbar" style="gap:6px">' +
               '<select class="ds-select" data-v5-nested="launchPanel.provider">' +
-                '<option value="home-studio"' + (lp.provider === 'home-studio' ? ' selected' : '') + '>Home Studio</option>' +
-                '<option value="agy-launch"' + (lp.provider === 'agy-launch' ? ' selected' : '') + '>Agy Launch 图文</option>' +
-                '<option value="off"' + (lp.provider === 'off' ? ' selected' : '') + '>关闭</option>' +
+                '<option value="home-studio"' + (lp.provider === 'home-studio' ? ' selected' : '') + '>精简数据面板</option>' +
+                '<option value="agy-launch"' + (lp.provider === 'agy-launch' ? ' selected' : '') + '>图文壁纸启动卡</option>' +
+                '<option value="off"' + (lp.provider === 'off' ? ' selected' : '') + '>关闭启动面板</option>' +
               '</select>' +
               '<label class="ds-switch"><input type="checkbox" data-v5-check="timeline.syncBubbleColors"' + (tl.syncBubbleColors !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>气泡同步时间轴</span></label>' +
             '</div>' +
           '</div>' +
-          '<div class="ds-v5-field"><label><span>桌宠形态 & Windows 桌面浮宠</span></label>' +
-            '<div class="ds-toolbar">' +
+          '<div class="ds-v5-field"><label><span>桌宠生态 & Windows 桌面浮宠</span></label>' +
+            '<div class="ds-toolbar" style="gap:6px">' +
               '<select class="ds-select" data-v5-nested="companions.mode">' +
-                '<option value="dual-theater"' + (comp.mode === 'dual-theater' ? ' selected' : '') + '>双猫自主剧场 (73db54d)</option>' +
+                '<option value="dual-theater"' + (!comp.mode || comp.mode === 'dual-theater' ? ' selected' : '') + '>双猫自主待机剧场</option>' +
                 '<option value="input-pet"' + (comp.mode === 'input-pet' ? ' selected' : '') + '>自定义多态输入框宠</option>' +
                 '<option value="off"' + (comp.mode === 'off' ? ' selected' : '') + '>关闭输入框宠</option>' +
               '</select>' +
-              '<label class="ds-switch"><input type="checkbox" data-v5-check="companions.showDesktopPet"' + (comp.showDesktopPet ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>独立悬浮桌宠</span></label>' +
+              '<label class="ds-switch"><input type="checkbox" data-v5-check="companions.showDesktopPet"' + (comp.showDesktopPet ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>独立桌面浮宠</span></label>' +
             '</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
     '</details>';
+  }
+
+  function disposeLiveMicroStages() {
+    while (LIVE_MICRO_INSTANCES.length) {
+      var inst = LIVE_MICRO_INSTANCES.pop();
+      try { if (inst && typeof inst.dispose === 'function') inst.dispose(); } catch (_) {}
+    }
+    if (LIVE_MICRO_IO) {
+      try { LIVE_MICRO_IO.disconnect(); } catch (_) {}
+      LIVE_MICRO_IO = null;
+    }
+  }
+
+  function mountLiveMicroWorkshopStages(root, cfg) {
+    disposeLiveMicroStages();
+    if (!root || state.activeTab !== 'micro') return;
+    var rt = window.__PRISM_MICRO_RUNTIME__;
+    if (!rt || typeof rt.createInstance !== 'function') return;
+    var micro = (cfg && cfg.microInteractions) || {};
+    var wPrefs = micro.widgetPrefs || { size: 'md', color: 'auto', speed: 1.0 };
+    var sizePx = wPrefs.size === 'sm' ? 28 : wPrefs.size === 'lg' ? 46 : 36;
+    var speed = Number(wPrefs.speed || 1.0);
+    var lgSkin = state.microPreviewGlass ? 'liquid-glass' : 'default';
+    var itemsById = {};
+    (MICRO_META.items || []).forEach(function (it) { itemsById[it.id] = it; });
+
+    // Mount each preview on first use and keep its state when scrolling back.
+    var mounted = new WeakSet();
+    function mountStage(stageEl) {
+      if (mounted.has(stageEl) || !stageEl.isConnected) return;
+      var id = stageEl.getAttribute('data-live-micro-id');
+      var item = itemsById[id];
+      if (!item) return;
+      stageEl.innerHTML = '';
+      try {
+        var inst = rt.createInstance(item, stageEl, {
+          skin: lgSkin,
+          pressStretch: 'normal',
+          buttonState: state.microButtonState,
+          size: sizePx,
+          speed: speed,
+          value: 58,
+          checked: true,
+          active: false,
+          label: item.nameZh,
+          items: ['极简', '平衡', '通透'],
+        });
+        if (inst) LIVE_MICRO_INSTANCES.push(inst);
+        mounted.add(stageEl);
+      } catch (_) {
+        stageEl.textContent = '预览暂不可用';
+      }
+    }
+
+    var stages = root.querySelectorAll('.ds-micro-stage[data-live-micro-id]');
+    if (typeof IntersectionObserver !== 'function') {
+      stages.forEach(mountStage);
+      return;
+    }
+    var observer = new IntersectionObserver(function (entries) {
+      // A queued callback may arrive after filtering or switching tabs.
+      if (observer !== LIVE_MICRO_IO) return;
+      entries.forEach(function (ent) {
+        if (ent.isIntersecting) mountStage(ent.target);
+        ent.target.classList.toggle('um-paused', !ent.isIntersecting);
+      });
+    }, { threshold: 0.01 });
+    LIVE_MICRO_IO = observer;
+    stages.forEach(function (stage) { observer.observe(stage); });
   }
 
   function renderMicroWorkshopTab(cfg) {
@@ -629,6 +849,7 @@
     var disabled = Array.isArray(micro.disabledIds) ? micro.disabledIds : [];
     var widgets = Array.isArray(micro.activeWidgets) ? micro.activeWidgets : [];
     var wPrefs = micro.widgetPrefs || { size: 'md', color: 'auto', speed: 1.0 };
+    var wSpeed = Number(wPrefs.speed || 1.0);
 
     var allItems = Array.isArray(MICRO_META.items) ? MICRO_META.items : [];
     var q = state.microSearch.trim().toLowerCase();
@@ -645,12 +866,15 @@
     var slotCards = (MICRO_META.slotNames || []).map(function (slotKey) {
       var meta = (MICRO_META.slotMeta && MICRO_META.slotMeta[slotKey]) || { labelZh: slotKey };
       var curId = slots[slotKey] || '';
-      var options = allItems.filter(function (it) { return it.slot === slotKey || it.category === 'controls'; }).slice(0, 30);
+      var exact = allItems.filter(function (it) { return it.slot === slotKey; });
+      var extras = allItems.filter(function (it) { return it.slot !== slotKey && it.category === 'controls'; }).slice(0, 8);
+      var options = exact.concat(extras);
+      var curObj = allItems.find(function (x) { return x.id === curId; });
       return '<div class="ds-v5-field">' +
-        '<label><span>' + esc(meta.labelZh) + ' (' + esc(slotKey) + ')</span><span class="ds-muted">' + esc(curId) + '</span></label>' +
+        '<label><span>' + esc(meta.labelZh) + '</span><span class="ds-muted">' + esc(curObj ? curObj.nameZh : curId) + '</span></label>' +
         '<select class="ds-select" data-micro-slot="' + esc(slotKey) + '">' +
           options.map(function (o) {
-            return '<option value="' + esc(o.id) + '"' + (o.id === curId ? ' selected' : '') + '>' + esc(o.nameZh) + ' (' + esc(o.id) + ')</option>';
+            return '<option value="' + esc(o.id) + '"' + (o.id === curId ? ' selected' : '') + '>' + esc(o.nameZh) + ' · ' + (o.source === 'native-spring' ? '弹簧' : '物理') + '</option>';
           }).join('') +
         '</select>' +
       '</div>';
@@ -658,72 +882,106 @@
 
     var lgSkin = state.microPreviewGlass ? 'liquid-glass' : 'default';
     var demoPlayground = '<div class="ds-section">' +
-      '<div class="ds-sec-title"><span>Glisse 液态玻璃控件皮肤实测区（纯零依赖原生 CSS + motion-engine.js）</span>' +
+      '<div class="ds-sec-title"><span>控件预览</span>' +
         '<div class="ds-toolbar" style="gap:6px">' +
-          '<button class="ds-chip' + (state.microPreviewGlass ? ' active' : '') + '" data-action="toggle-micro-lg">液态玻璃皮肤: ' + (state.microPreviewGlass ? '开启' : '默认') + '</button>' +
-          '<select class="ds-select" id="ds-micro-btn-state">' +
-            '<option value="glass"' + (state.microButtonState === 'glass' ? ' selected' : '') + '>按钮态: glass</option>' +
-            '<option value="filled"' + (state.microButtonState === 'filled' ? ' selected' : '') + '>按钮态: filled</option>' +
-            '<option value="destructive"' + (state.microButtonState === 'destructive' ? ' selected' : '') + '>按钮态: destructive</option>' +
-            '<option value="loading"' + (state.microButtonState === 'loading' ? ' selected' : '') + '>按钮态: loading</option>' +
+          '<button class="ds-chip' + (state.microPreviewGlass ? ' active' : '') + '" data-action="toggle-micro-lg">液态玻璃皮肤: ' + (state.microPreviewGlass ? '开' : '关') + '</button>' +
+          '<select class="ds-select" id="ds-micro-btn-state" aria-label="按钮状态">' +
+            '<option value="glass"' + (state.microButtonState === 'glass' ? ' selected' : '') + '>玻璃态</option>' +
+            '<option value="filled"' + (state.microButtonState === 'filled' ? ' selected' : '') + '>主操作填充</option>' +
+            '<option value="destructive"' + (state.microButtonState === 'destructive' ? ' selected' : '') + '>危险警示态</option>' +
+            '<option value="loading"' + (state.microButtonState === 'loading' ? ' selected' : '') + '>加载忙碌态</option>' +
           '</select>' +
         '</div>' +
       '</div>' +
       '<div class="ds-toolbar" style="gap:14px;padding:6px 0">' +
-        '<button type="button" class="ds-lg-switch is-on" role="switch" aria-checked="true" data-skin="' + lgSkin + '" data-press-stretch="normal" onclick="var c=this.getAttribute(\'aria-checked\')===\'true\';this.setAttribute(\'aria-checked\',c?\'false\':\'true\');this.classList.toggle(\'is-on\',!c);"><span class="ds-lg-thumb"></span></button>' +
+        '<button type="button" class="ds-lg-switch is-on" role="switch" aria-label="试用开关" aria-checked="true" data-skin="' + lgSkin + '" data-press-stretch="normal" onclick="var c=this.getAttribute(\'aria-checked\')===\'true\';this.setAttribute(\'aria-checked\',c?\'false\':\'true\');this.classList.toggle(\'is-on\',!c);"><span class="ds-lg-thumb"></span></button>' +
         '<div class="ds-lg-segment" data-skin="' + lgSkin + '" data-press-stretch="normal">' +
-          '<button type="button" class="ds-lg-seg-item is-active" onclick="Array.from(this.parentNode.children).forEach(function(b){b.classList.remove(\'is-active\')});this.classList.add(\'is-active\')">分段 A</button>' +
-          '<button type="button" class="ds-lg-seg-item" onclick="Array.from(this.parentNode.children).forEach(function(b){b.classList.remove(\'is-active\')});this.classList.add(\'is-active\')">分段 B</button>' +
-          '<button type="button" class="ds-lg-seg-item" onclick="Array.from(this.parentNode.children).forEach(function(b){b.classList.remove(\'is-active\')});this.classList.add(\'is-active\')">分段 C</button>' +
+          '<button type="button" class="ds-lg-seg-item is-active" onclick="Array.from(this.parentNode.children).forEach(function(b){b.classList.remove(\'is-active\')});this.classList.add(\'is-active\')">极简</button>' +
+          '<button type="button" class="ds-lg-seg-item" onclick="Array.from(this.parentNode.children).forEach(function(b){b.classList.remove(\'is-active\')});this.classList.add(\'is-active\')">平衡</button>' +
+          '<button type="button" class="ds-lg-seg-item" onclick="Array.from(this.parentNode.children).forEach(function(b){b.classList.remove(\'is-active\')});this.classList.add(\'is-active\')">晶透</button>' +
         '</div>' +
-        '<button type="button" class="ds-lg-btn" data-skin="' + lgSkin + '" data-variant="' + esc(state.microButtonState) + '" data-press-stretch="normal"' + (state.microButtonState === 'loading' ? ' data-loading="true"' : '') + (state.microButtonState === 'destructive' ? ' data-destructive="true"' : '') + '>按压拉伸测试按钮</button>' +
+        '<button type="button" class="ds-lg-btn" data-skin="' + lgSkin + '" data-variant="' + esc(state.microButtonState) + '" data-press-stretch="normal"' + (state.microButtonState === 'loading' ? ' data-loading="true"' : '') + (state.microButtonState === 'destructive' ? ' data-destructive="true"' : '') + '>按住感受液态拉伸</button>' +
       '</div>' +
     '</div>';
 
     var cardsHtml = filtered.map(function (it) {
       var isOff = disabled.indexOf(it.id) >= 0;
       var isWidget = widgets.indexOf(it.id) >= 0;
-      var stagePreview = it.category === 'loaders'
-        ? '<span class="um-loader um-' + esc(it.id) + '" style="--size:36px;--speed:' + esc(wPrefs.speed || 1) + '"><span class="track"></span><span class="arc"></span><span class="block block-1"></span><span class="block block-2"></span><span class="dot"></span><span class="ring"></span><span class="tile"></span></span>'
-        : '<button type="button" class="ds-lg-btn" data-skin="' + lgSkin + '" data-press-stretch="normal">' + esc(it.nameZh) + '</button>';
-
+      var slotLabel = (MICRO_META.slotMeta && MICRO_META.slotMeta[it.slot] && MICRO_META.slotMeta[it.slot].labelZh) || it.slot;
       return '<div class="ds-micro-card' + (isOff ? ' is-disabled' : '') + '" data-micro-card="' + esc(it.id) + '">' +
-        '<div class="ds-micro-head"><span class="ds-micro-title">' + esc(it.nameZh) + '</span><span class="ds-micro-badge' + (it.source === 'native-spring' ? ' rb' : '') + '">' + (it.source === 'native-spring' ? '原生弹簧' : 'UI Moments') + '</span></div>' +
-        '<div class="ds-micro-stage">' + stagePreview + '</div>' +
-        '<div class="ds-muted" style="font-size:11px;line-height:1.4">' + esc(it.summaryZh) + '</div>' +
+        '<div class="ds-micro-head"><span class="ds-micro-title">' + esc(it.nameZh) + '</span><span class="ds-micro-badge' + (it.source === 'native-spring' ? ' rb' : '') + '">' + (it.source === 'native-spring' ? '原生弹簧' : (it.category === 'loaders' ? '加载动效' : '物理交互')) + '</span></div>' +
+        '<div class="ds-micro-stage" data-live-micro-id="' + esc(it.id) + '"></div>' +
+        '<div class="ds-muted" style="font-size:11px;line-height:1.45">' + esc(it.summaryZh) + '</div>' +
         '<div class="ds-toolbar" style="justify-content:space-between;margin-top:auto">' +
           '<button class="ds-chip' + (isOff ? '' : ' active') + '" data-toggle-micro-id="' + esc(it.id) + '">' + (isOff ? '已禁用' : '已启用') + '</button>' +
-          (it.widgetCapable ? '<button class="ds-chip' + (isWidget ? ' active' : '') + '" data-toggle-widget="' + esc(it.id) + '">' + (isWidget ? '📌 已挂件' : '挂到角落') + '</button>' : '<span class="ds-muted">' + esc(it.slot) + '</span>') +
+          (it.widgetCapable ? '<button class="ds-chip' + (isWidget ? ' active' : '') + '" data-toggle-widget="' + esc(it.id) + '">' + (isWidget ? '已固定' : '挂到角落') + '</button>' : '<span class="ds-muted">' + esc(slotLabel) + '</span>') +
         '</div>' +
       '</div>';
     }).join('');
 
     return demoPlayground +
       '<div class="ds-section">' +
-        '<div class="ds-sec-title"><span>10 大微交互插槽选款（microSlots）& 小挂件偏好</span><span class="ds-muted">共注册 ' + allItems.length + ' 款（54 + 35 = 89）</span></div>' +
+        '<div class="ds-sec-title"><span>控件动效</span><span class="ds-muted">已收录 ' + allItems.length + ' 款（54 + 35）</span></div>' +
         '<div class="ds-slot-grid">' + slotCards + '</div>' +
-        '<div class="ds-toolbar" style="padding-top:6px">' +
-          '<span class="ds-muted">分类总开关：</span>' +
+        '<div class="ds-toolbar" style="padding-top:8px;gap:8px">' +
+          '<span class="ds-muted">分类开关：</span>' +
           (MICRO_META.categories || []).map(function (c) {
             var on = cats[c] !== false;
-            return '<button class="ds-chip' + (on ? ' active' : '') + '" data-toggle-micro-cat="' + esc(c) + '">' + esc(c) + ': ' + (on ? '开' : '关') + '</button>';
+            return '<button class="ds-chip' + (on ? ' active' : '') + '" data-toggle-micro-cat="' + esc(c) + '">' + esc(MICRO_CAT_LABELS[c] || c) + ': ' + (on ? '开' : '关') + '</button>';
           }).join('') +
-          '<span class="ds-muted" style="margin-left:8px">挂件尺寸：</span>' +
-          ['sm', 'md', 'lg'].map(function (sz) {
-            return '<button class="ds-chip' + ((wPrefs.size || 'md') === sz ? ' active' : '') + '" data-widget-size="' + sz + '">' + sz.toUpperCase() + '</button>';
+          '<span class="ds-muted" style="margin-left:6px">挂件尺寸：</span>' +
+          [{ id: 'sm', lbl: '小' }, { id: 'md', lbl: '中' }, { id: 'lg', lbl: '大' }].map(function (sz) {
+            return '<button class="ds-chip' + ((wPrefs.size || 'md') === sz.id ? ' active' : '') + '" data-widget-size="' + sz.id + '">' + sz.lbl + '</button>';
           }).join('') +
+          '<span class="ds-muted" style="margin-left:6px">动效速率：<b id="val-widget-speed">' + wSpeed.toFixed(1) + '×</b></span>' +
+          '<input class="ds-range" type="range" aria-label="动效速率" min="0.5" max="2.0" step="0.1" value="' + wSpeed + '" style="width:96px;--pct:' + Math.round(((wSpeed - 0.5) / 1.5) * 100) + '%" data-widget-speed />' +
         '</div>' +
       '</div>' +
       '<div class="ds-section">' +
-        '<div class="ds-sec-title"><span>89 款原生微交互工坊（仅实时交互体验 · 不提供源码导出）</span><span class="ds-muted">当前显示 ' + filtered.length + ' / ' + allItems.length + '</span></div>' +
-        '<div class="ds-toolbar">' +
-          '<button class="ds-chip' + (state.microFilterSource === 'all' ? ' active' : '') + '" data-micro-src="all">全部 (' + allItems.length + ')</button>' +
-          '<button class="ds-chip' + (state.microFilterSource === 'ui-moments' ? ' active' : '') + '" data-micro-src="ui-moments">UI Moments (54)</button>' +
-          '<button class="ds-chip' + (state.microFilterSource === 'native-spring' ? ' active' : '') + '" data-micro-src="native-spring">原生弹簧重构 (35)</button>' +
-          '<input class="ds-input" id="ds-micro-search" placeholder="搜索微交互名称或 ID…" value="' + esc(state.microSearch) + '" />' +
+        '<div class="ds-sec-title"><span>试用微交互</span><span class="ds-muted">显示 ' + filtered.length + ' / ' + allItems.length + '</span></div>' +
+        '<div class="ds-toolbar" style="gap:6px">' +
+          '<button class="ds-chip' + (state.microFilterSource === 'all' && state.microFilterCat === 'all' ? ' active' : '') + '" data-micro-filter="all:all">全部 (' + allItems.length + ')</button>' +
+          '<button class="ds-chip' + (state.microFilterCat === 'controls' ? ' active' : '') + '" data-micro-filter="ui-moments:controls">物理控件 (36)</button>' +
+          '<button class="ds-chip' + (state.microFilterCat === 'loaders' ? ' active' : '') + '" data-micro-filter="ui-moments:loaders">加载动效 (18)</button>' +
+          '<button class="ds-chip' + (state.microFilterSource === 'native-spring' ? ' active' : '') + '" data-micro-filter="native-spring:all">原生弹簧 (35)</button>' +
+          '<input class="ds-input" id="ds-micro-search" placeholder="搜索微交互" value="' + esc(state.microSearch) + '" />' +
         '</div>' +
         '<div class="ds-micro-grid">' + cardsHtml + '</div>' +
       '</div>';
+  }
+
+  function fmtCompactTokens(n) {
+    var num = Number(n || 0);
+    if (num >= 1e8) return (num / 1e8).toFixed(2) + ' 亿';
+    if (num >= 1e4) return (num / 1e4).toFixed(1) + ' 万';
+    return num.toLocaleString('en-US');
+  }
+
+  function buildDonutSvg(familyTotals, totalTokens) {
+    var segs = [
+      { key: 'gemini', color: 'var(--series-gemini)', val: Number((familyTotals && familyTotals.gemini) || 0) },
+      { key: 'claude', color: 'var(--series-claude)', val: Number((familyTotals && familyTotals.claude) || 0) },
+      { key: 'gpt', color: 'var(--series-gpt)', val: Number((familyTotals && familyTotals.gpt) || 0) },
+      { key: 'other', color: 'var(--series-other)', val: Number((familyTotals && familyTotals.other) || 0) },
+    ];
+    var r = 38;
+    var c = 2 * Math.PI * r;
+    var offset = 0;
+    var arcs = '';
+    if (totalTokens > 0) {
+      segs.forEach(function (s) {
+        if (s.val <= 0) return;
+        var len = (s.val / totalTokens) * c;
+        arcs += '<circle cx="52" cy="52" r="' + r + '" fill="none" stroke="' + s.color + '" stroke-width="11" stroke-dasharray="' + len.toFixed(2) + ' ' + c.toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 52 52)"/>';
+        offset += len;
+      });
+    }
+    return '<svg class="ds-donut-svg" viewBox="0 0 104 104" aria-hidden="true">' +
+      '<circle cx="52" cy="52" r="' + r + '" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="11"/>' +
+      arcs +
+      '<text x="52" y="49" text-anchor="middle" fill="currentColor" font-size="11.5" font-weight="800">' + esc(fmtCompactTokens(totalTokens)) + '</text>' +
+      '<text x="52" y="63" text-anchor="middle" fill="currentColor" opacity="0.58" font-size="9">182天合计</text>' +
+    '</svg>';
   }
 
   function renderAnalyticsTab(cfg) {
@@ -732,50 +990,198 @@
       totalTokens: 0,
       todayTokens: 0,
       weekTokens: 0,
+      totalCalls: 0,
+      errorCalls: 0,
+      slowCalls: 0,
       cacheHitRate: 0,
-      bookMetaphor: { metaphorLabel: '暂无本地对话 Token 记录' },
+      avgSpeedTps: 0,
+      avgTtftSec: 0,
+      compactionCount: 0,
+      bookMetaphor: { metaphorLabel: state.analyticsLoading ? '正在安全只读扫描本机对话库…' : '暂无本地对话 Token 记录' },
       stackedSeries: [],
+      heatmap26w: [],
+      hourly7x24: { max: 0, matrix: [] },
+      topModels: [],
+      recentRequests: [],
+      sourceStats: { totalDbs: 0, parsedDbs: 0, cachedDbs: 0, scanning: false, scanMs: 0 },
       familyTotals: { claude: 0, gemini: 0, gpt: 0, other: 0 },
     };
+
     var series = Array.isArray(u.stackedSeries) ? u.stackedSeries : [];
     var maxTotal = series.reduce(function (m, b) { return Math.max(m, Number(b.total || 0)); }, 1);
-    var barsHtml = series.length
-      ? series.map(function (b) {
+    // Leave room for full date labels in a compact panel, including the last date.
+    var showEvery = Math.max(1, Math.ceil(series.length / 6));
+    var barsHtml = series.length && series.some(function (b) { return b.total > 0; })
+      ? series.map(function (b, idx) {
           var fam = b.families || {};
-          var hPct = function (val) { return Math.max(val > 0 ? 4 : 0, Math.round((val / maxTotal) * 100)); };
-          return '<div class="ds-chart-col" title="' + esc(b.label + ': ' + (b.total || 0) + ' tokens') + '">' +
-            '<div class="ds-chart-stack" style="height:110px">' +
-              '<div class="ds-chart-seg claude" style="height:' + hPct(fam.claude || 0) + '%"></div>' +
+          var hPct = function (val) { return maxTotal > 0 && val > 0 ? Math.min(100, val * 100 / maxTotal) : 0; };
+          var last = series.length - 1;
+          var lbl = (idx === last || (idx % showEvery === 0 && last - idx >= showEvery)) ? b.label : '';
+          return '<div class="ds-chart-col" title="' + esc(b.label + '：共 ' + fmtCompactTokens(b.total) + '（Gemini ' + fmtCompactTokens(fam.gemini) + ' · Claude ' + fmtCompactTokens(fam.claude) + ' · GPT ' + fmtCompactTokens(fam.gpt) + '）') + '">' +
+            '<div class="ds-chart-stack" style="height:120px">' +
               '<div class="ds-chart-seg gemini" style="height:' + hPct(fam.gemini || 0) + '%"></div>' +
+              '<div class="ds-chart-seg claude" style="height:' + hPct(fam.claude || 0) + '%"></div>' +
               '<div class="ds-chart-seg gpt" style="height:' + hPct(fam.gpt || 0) + '%"></div>' +
               '<div class="ds-chart-seg other" style="height:' + hPct(fam.other || 0) + '%"></div>' +
             '</div>' +
-            '<span class="ds-chart-lbl">' + esc(b.label || '') + '</span>' +
+            '<span class="ds-chart-lbl">' + esc(lbl) + '</span>' +
           '</div>';
         }).join('')
-      : '<div class="ds-muted" style="margin:auto">当前窗口暂无本地 SQLite/PB 用量记录（在共存避让模式下依然可随时只读查询本机历史）</div>';
+      : '<div class="ds-muted" style="margin:auto">' + (state.analyticsLoading ? '正在安全只读读取本机历史记录…' : '当前时间范围暂无本地对话用量记录（点右上角刷新即可读取）') + '</div>';
 
+    var famColors = { gemini: 'var(--series-gemini)', claude: 'var(--series-claude)', gpt: 'var(--series-gpt)', other: 'var(--series-other)' };
+    var topModelsHtml = (u.topModels && u.topModels.length)
+      ? u.topModels.slice(0, 5).map(function (m) {
+          return '<div class="ds-model-row">' +
+            '<div class="ds-model-row-top"><span class="ds-model-name" title="' + esc(m.model) + '">' + esc(m.model) + '</span><span>' + m.sharePct + '% · ' + (m.avgSpeedTps || 0) + ' tok/s</span></div>' +
+            '<div class="ds-model-bar"><div class="ds-model-bar-fill" style="width:' + Math.max(0, Math.min(100, Number(m.sharePct) || 0)) + '%;background:' + (famColors[m.family] || 'var(--series-gemini)') + '"></div></div>' +
+          '</div>';
+        }).join('')
+      : '<div class="ds-muted">暂无模型明细</div>';
+
+    var heatHtml = '';
+    if (state.analyticsHeatView === '7x24') {
+      var daysZh = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      var hMax = (u.hourly7x24 && u.hourly7x24.max) || 1;
+      var mat = (u.hourly7x24 && u.hourly7x24.matrix) || [];
+      heatHtml = '<div class="ds-heat-7x24">' +
+        daysZh.map(function (dName, dIdx) {
+          var row = mat[dIdx] || [];
+          var cells = '';
+          for (var h = 0; h < 24; h++) {
+            var v = Number(row[h] || 0);
+            var alpha = v > 0 ? Math.max(0.18, Math.min(0.95, v / hMax)) : 0;
+            var bg = v > 0 ? ('color-mix(in srgb, var(--accent) ' + Math.round(alpha * 100) + '%, transparent)') : '';
+            cells += '<span class="ds-heat-hour-cell" style="' + (bg ? ('background:' + bg) : '') + '" title="' + dName + ' ' + h + ':00 · ' + fmtCompactTokens(v) + '"></span>';
+          }
+          return '<div class="ds-heat-7x24-row"><span class="ds-heat-7x24-lbl">' + dName + '</span>' + cells + '</div>';
+        }).join('') +
+      '</div>';
+    } else {
+      var cells26 = Array.isArray(u.heatmap26w) ? u.heatmap26w : [];
+      var activeDays = 0;
+      var peakDay = null;
+      cells26.forEach(function (c) {
+        if (c.total > 0) activeDays += 1;
+        if (!peakDay || (c.total || 0) > (peakDay.total || 0)) peakDay = c;
+      });
+      var avgActive = activeDays > 0 ? Math.round((u.totalTokens || 0) / activeDays) : 0;
+      heatHtml = cells26.length
+        ? '<div class="ds-heat-26w-layout">' +
+            '<div class="ds-heat-26w">' + cells26.map(function (c) {
+              var sel = state.analyticsDateFilter === c.date ? ' selected' : '';
+              return '<button type="button" class="ds-heat-cell lv' + (c.level || 0) + sel + '" data-heat-date="' + esc(c.date) + '" title="' + esc(c.date + '：' + fmtCompactTokens(c.total) + '（' + (c.calls || 0) + ' 次请求），点击筛选当天') + '"></button>';
+            }).join('') + '</div>' +
+            '<div class="ds-heat-summary">' +
+              '<div class="ds-heat-summary-row"><span class="ds-muted">近 26 周活跃天数</span><b>' + activeDays + ' / ' + cells26.length + ' 天</b></div>' +
+              '<div class="ds-heat-summary-row"><span class="ds-muted">活跃日均 Token</span><b>' + fmtCompactTokens(avgActive) + '</b></div>' +
+              '<div class="ds-heat-summary-row"><span class="ds-muted">单日峰值</span><b>' + (peakDay && peakDay.total > 0 ? (esc(peakDay.date) + ' · ' + fmtCompactTokens(peakDay.total)) : '—') + '</b></div>' +
+              '<div class="ds-heat-summary-row"><span class="ds-muted">热力图例</span><span class="ds-heat-legend">少 <span class="ds-heat-cell lv0"></span><span class="ds-heat-cell lv1"></span><span class="ds-heat-cell lv2"></span><span class="ds-heat-cell lv3"></span><span class="ds-heat-cell lv4"></span> 多</span></div>' +
+            '</div>' +
+          '</div>'
+        : '<div class="ds-muted">暂无 26 周日历数据</div>';
+    }
+
+    var reqs = Array.isArray(u.recentRequests) ? u.recentRequests : [];
+    var rq = state.analyticsSearch.trim().toLowerCase();
+    var filteredReqs = reqs.filter(function (r) {
+      if (state.analyticsDateFilter && r.date !== state.analyticsDateFilter) return false;
+      if (state.analyticsReqFilter === 'slow' && !r.isSlow) return false;
+      if (state.analyticsReqFilter === 'error' && !r.errCode && !r.errMsg) return false;
+      if (rq) {
+        var hay = (String(r.model || '') + ' ' + String(r.date || '') + ' ' + String(r.errMsg || '')).toLowerCase();
+        if (hay.indexOf(rq) < 0) return false;
+      }
+      return true;
+    });
+
+    var reqRowsHtml = filteredReqs.length
+      ? filteredReqs.slice(0, 60).map(function (r) {
+          var tStr = r.timestampMs ? new Date(r.timestampMs).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : (r.date || '—');
+          var badge = (r.errCode || r.errMsg)
+            ? '<span class="ds-req-tag err" title="' + esc(r.errMsg || ('错误 ' + r.errCode)) + '">异常</span>'
+            : r.isSlow
+              ? '<span class="ds-req-tag slow">慢请求</span>'
+              : '<span class="ds-req-tag ok">正常</span>';
+          return '<tr>' +
+            '<td>' + esc(tStr) + '</td>' +
+            '<td title="' + esc(r.model) + '">' + esc(r.model) + '</td>' +
+            '<td>' + fmtCompactTokens((r.inTok || 0) + (r.cacheRead || 0)) + '</td>' +
+            '<td>' + fmtCompactTokens(r.outTok || 0) + '</td>' +
+            '<td>' + (r.speedTps ? (r.speedTps + ' tok/s') : '—') + '</td>' +
+            '<td>' + (r.totDur ? (r.totDur + 's') : '—') + '</td>' +
+            '<td>' + badge + '</td>' +
+          '</tr>';
+        }).join('')
+      : '<tr><td colspan="7" class="ds-muted" style="text-align:center;padding:18px">当前筛选条件下暂无请求记录</td></tr>';
+
+    var stInfo = u.sourceStats || {};
+    var scanMeta = stInfo.totalDbs
+      ? ('已读取 ' + stInfo.totalDbs + ' 个本机对话库（缓存命中 ' + (stInfo.cachedDbs || 0) + '，用时 ' + (stInfo.scanMs || 0) + 'ms' + (stInfo.scanning ? ' · 后台补全剩余 ' + stInfo.remainingDbs + ' 个…' : '') + '）')
+      : '仅读取本机统计数据';
     var sq = cfg.sqliteAnalytics || {};
+
     return '<div class="ds-section">' +
       '<div class="ds-sec-title">' +
-        '<span>182 天 & 14d/12w/12m 只读 SQLite 用量分析大屏（?mode=ro&immutable=1 双指纹防脏读）</span>' +
+        '<div><span>本机用量</span><div class="ds-muted" style="font-weight:400;font-size:11px;margin-top:2px">' + esc(scanMeta) + '</div></div>' +
         '<div class="ds-toolbar" style="gap:6px">' +
-          ['14d', '12w', '12m', '182d'].map(function (r) {
-            return '<button class="ds-chip' + (state.analyticsRange === r ? ' active' : '') + '" data-analytics-range="' + r + '">' + r + '</button>';
+          [{ id: '14d', lbl: '近 14 天' }, { id: '12w', lbl: '近 12 周' }, { id: '12m', lbl: '近 12 月' }, { id: '182d', lbl: '全部 182 天' }].map(function (r) {
+            return '<button class="ds-chip' + (state.analyticsRange === r.id ? ' active' : '') + '" data-analytics-range="' + r.id + '">' + r.lbl + '</button>';
           }).join('') +
-          '<button class="ds-btn sm primary" data-action="export-quota-json">导出 quota-export.json</button>' +
+          '<button class="ds-btn sm" data-action="refresh-analytics">' + studioIcon('refresh') + ' 刷新</button>' +
+          '<button class="ds-btn sm primary" data-action="export-quota-json">导出 JSON</button>' +
         '</div>' +
       '</div>' +
+
       '<div class="ds-kpi-grid">' +
-        '<div class="ds-kpi-card"><span class="ds-kpi-label">182 天累计 Token</span><span class="ds-kpi-value">' + Number(u.totalTokens || 0).toLocaleString('en-US') + '</span><span class="ds-kpi-sub">' + esc((u.bookMetaphor && u.bookMetaphor.metaphorLabel) || '') + '</span></div>' +
-        '<div class="ds-kpi-card"><span class="ds-kpi-label">今日 / 本周用量</span><span class="ds-kpi-value">' + Number(u.todayTokens || 0).toLocaleString('en-US') + '</span><span class="ds-kpi-sub">近 7 天：' + Number(u.weekTokens || 0).toLocaleString('en-US') + '</span></div>' +
-        '<div class="ds-kpi-card"><span class="ds-kpi-label">Prompt 缓存命中率</span><span class="ds-kpi-value">' + Number(u.cacheHitRate || 0) + '%</span><span class="ds-kpi-sub">分支去重 & 子代理归并</span></div>' +
-        '<div class="ds-kpi-card"><span class="ds-kpi-label">模型系列分布</span><span class="ds-kpi-value">' + Object.keys(u.familyTotals || {}).length + ' 系列</span><span class="ds-kpi-sub">Claude / Gemini / GPT / Other</span></div>' +
+        '<div class="ds-kpi-card" title="精确值：' + Number(u.totalTokens || 0).toLocaleString('en-US') + '"><span class="ds-kpi-label">182 天累计 Token</span><span class="ds-kpi-value">' + fmtCompactTokens(u.totalTokens || 0) + '</span><span class="ds-kpi-sub">' + esc((u.bookMetaphor && u.bookMetaphor.metaphorLabel) || '') + '</span></div>' +
+        '<div class="ds-kpi-card" title="今日精确值：' + Number(u.todayTokens || 0).toLocaleString('en-US') + '"><span class="ds-kpi-label">今日 / 近 7 天用量</span><span class="ds-kpi-value">' + fmtCompactTokens(u.todayTokens || 0) + '</span><span class="ds-kpi-sub">近 7 天：' + fmtCompactTokens(u.weekTokens || 0) + ' · ' + Number(u.totalCalls || 0).toLocaleString('en-US') + ' 次调用</span></div>' +
+        '<div class="ds-kpi-card"><span class="ds-kpi-label">Prompt 缓存命中率</span><span class="ds-kpi-value">' + Number(u.cacheHitRate || 0) + '%</span><span class="ds-kpi-sub">自动分叉去重 · 压缩 ' + (u.compactionCount || 0) + ' 次</span></div>' +
+        '<div class="ds-kpi-card"><span class="ds-kpi-label">平均生成速度 / 首字耗时</span><span class="ds-kpi-value">' + (u.avgSpeedTps || 0) + ' tok/s</span><span class="ds-kpi-sub">平均首字 ' + (u.avgTtftSec || 0) + 's · 异常 ' + (u.errorCalls || 0) + ' 次</span></div>' +
       '</div>' +
-      '<div class="ds-chart-bars">' + barsHtml + '</div>' +
-      '<div class="ds-toolbar">' +
-        '<label class="ds-switch"><input type="checkbox" data-v5-check="sqliteAnalytics.sshRemote"' + (sq.sshRemote ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>SSH Remote 远端只读聚合</span></label>' +
-        '<button class="ds-btn sm" data-action="refresh-analytics">🔄 刷新用量快照</button>' +
+
+      '<div class="ds-analytics-split">' +
+        '<div class="ds-analytics-panel">' +
+          '<div class="ds-analytics-subhead">' +
+            '<span>Token 趋势分布</span>' +
+            '<div class="ds-chart-legend"><span><i style="background:var(--series-gemini)"></i>Gemini</span><span><i style="background:var(--series-claude)"></i>Claude</span><span><i style="background:var(--series-gpt)"></i>GPT</span><span><i style="background:var(--series-other)"></i>其他</span></div>' +
+          '</div>' +
+          '<div class="ds-chart-bars">' + barsHtml + '</div>' +
+        '</div>' +
+        '<div class="ds-analytics-panel">' +
+          '<div class="ds-analytics-subhead"><span>模型占比与速度</span><span class="ds-muted">Top 5</span></div>' +
+          '<div class="ds-donut-wrap">' + buildDonutSvg(u.familyTotals, u.totalTokens) + '<div class="ds-model-list">' + topModelsHtml + '</div></div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="ds-analytics-panel">' +
+        '<div class="ds-analytics-subhead">' +
+          '<span>' + (state.analyticsHeatView === '7x24' ? '每周分时活跃度' : '近 26 周活跃度 · 选择日期筛选请求') + (state.analyticsDateFilter ? (' · 已选 ' + esc(state.analyticsDateFilter)) : '') + '</span>' +
+          '<div class="ds-toolbar" style="gap:6px">' +
+            (state.analyticsDateFilter ? '<button class="ds-chip active" data-heat-date="">清除日期筛选</button>' : '') +
+            '<button class="ds-chip' + (state.analyticsHeatView === '26w' ? ' active' : '') + '" data-heat-view="26w">26 周日历</button>' +
+            '<button class="ds-chip' + (state.analyticsHeatView === '7x24' ? ' active' : '') + '" data-heat-view="7x24">7×24 分时</button>' +
+          '</div>' +
+        '</div>' +
+        heatHtml +
+      '</div>' +
+
+      '<div class="ds-analytics-panel">' +
+        '<div class="ds-analytics-subhead">' +
+          '<span>最近逐次请求明细（' + filteredReqs.length + ' 条）</span>' +
+          '<div class="ds-toolbar" style="gap:6px">' +
+            '<button class="ds-chip' + (state.analyticsReqFilter === 'all' ? ' active' : '') + '" data-req-filter="all">全部</button>' +
+            '<button class="ds-chip' + (state.analyticsReqFilter === 'slow' ? ' active' : '') + '" data-req-filter="slow">慢请求 (>15s)</button>' +
+            '<button class="ds-chip' + (state.analyticsReqFilter === 'error' ? ' active' : '') + '" data-req-filter="error">仅异常</button>' +
+            '<input class="ds-input" id="ds-req-search" style="width:170px" placeholder="按模型/报错搜索…" value="' + esc(state.analyticsSearch) + '" />' +
+          '</div>' +
+        '</div>' +
+        '<div class="ds-req-table-wrap"><table class="ds-req-table"><thead><tr><th>时间</th><th>模型</th><th>输入+缓存读</th><th>输出</th><th>速度</th><th>耗时</th><th>状态</th></tr></thead><tbody>' + reqRowsHtml + '</tbody></table></div>' +
+      '</div>' +
+
+      '<div class="ds-toolbar" style="justify-content:space-between">' +
+        '<label class="ds-switch"><input type="checkbox" data-v5-check="sqliteAnalytics.sshRemote"' + (sq.sshRemote ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>SSH 远端主机只读统计（需先配置主机白名单）</span></label>' +
+        '<span class="ds-muted">只读缓存于 AppData\\Local\\DreamSkin\\v5</span>' +
       '</div>' +
     '</div>';
   }
@@ -788,20 +1194,20 @@
 
     if (peaceful) {
       return '<div class="ds-compact-bar peaceful">' +
-        '<div class="ds-compact-bar-left"><span>🟣</span><span><b>coexist-yield 安全避让中：</b>' + esc(app.name) + ' 交给 ' + esc(conflict.name) + '（0 CDP 注入，不修改原插件），182 天用量分析与其余 13 端正常可用</span></div>' +
+        '<div class="ds-compact-bar-left"><span><b>和平共存避让中（coexist-yield）：</b>' + esc(app.name) + ' 已礼让给 ' + esc(conflict.name) + '（零侵入不改原插件），182 天用量大屏与其余 13 款软件照常可用</span></div>' +
         '<div class="ds-toolbar" style="gap:6px">' +
           '<button class="ds-btn sm" data-action="toggle-takeover-steps">查看一键接管引导</button>' +
-          '<button class="ds-btn sm ghost" data-action="recheck-conflict" title="重新检测插件状态">🔄</button>' +
+          '<button class="ds-btn sm ghost" data-action="recheck-conflict" title="重新检测插件状态">' + studioIcon('refresh') + '</button>' +
         '</div>' +
       '</div>' + (state.showTakeoverSteps ? renderTakeoverSteps(conflict) : '');
     }
 
     return '<div class="ds-compact-bar">' +
-      '<div class="ds-compact-bar-left"><span>⚡</span><span>检测到 <b>' + esc(conflict.name) + '</b> 开启中，可一键选择共存或切换：</span></div>' +
+      '<div class="ds-compact-bar-left"><span>检测到 <b>' + esc(conflict.name) + '</b> 开启中，可一键选择共存或切换：</span></div>' +
       '<div class="ds-toolbar" style="gap:6px">' +
         '<button class="ds-btn sm success" data-action="yield-to-conflict">和平共存（只管其他软件）</button>' +
         '<button class="ds-btn sm primary" data-action="toggle-takeover-steps">查看接管引导</button>' +
-        '<button class="ds-btn sm ghost" data-action="recheck-conflict" title="重新检测插件状态">🔄</button>' +
+        '<button class="ds-btn sm ghost" data-action="recheck-conflict" title="重新检测插件状态">' + studioIcon('refresh') + '</button>' +
       '</div>' +
     '</div>' + (state.showTakeoverSteps ? renderTakeoverSteps(conflict) : '');
   }
@@ -823,7 +1229,7 @@
     var isVideo = Boolean(!previewDyn && activeItem && activeItem.kind === 'video' && activeItem.mediaUrl);
     var isWebUrl = Boolean(!previewDyn && activeItem && activeItem.kind === 'web' && activeItem.webUrl);
     var previewImgUrl = activeItem ? (activeItem.kind === 'image' ? (activeItem.mediaUrl || activeItem.thumbUrl) : activeItem.thumbUrl) : '';
-    var wallTitle = previewDyn ? previewDyn.title : (activeItem ? (activeItem.title || activeItem.id) : '默认极光画布');
+    var wallTitle = previewDyn ? previewDyn.title : (activeItem ? (activeItem.title || activeItem.id) : '默认背景');
     var wallKind = previewDyn ? '互动动态' : (activeItem ? (activeItem.kind === 'video' ? '视频' : activeItem.kind === 'scene' ? 'Steam场景' : activeItem.kind === 'web' ? '互动网页' : '高清壁纸') : '默认');
 
     var rawGlassOpacity = Number(cfg.glassOpacity != null ? cfg.glassOpacity : 0.56);
@@ -831,7 +1237,7 @@
     var blurPx = cfg.glassSurfaces === false ? 0 : Math.max(0, Math.min(24, Math.round(Number(cfg.glassBlur != null ? cfg.glassBlur : 8))));
     var scrimPct = Math.max(0, Math.min(80, Math.round((Number(cfg.scrimOpacity != null ? cfg.scrimOpacity : 0.14)) * 100)));
     var sch = schemeInfoOf(cfg.colorScheme);
-    var isLight = cfg.themeMode === 'light';
+    var isLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
     var baseRgb = isLight ? '248, 250, 255' : sch.panelBg;
     var gAlpha = Math.max(0.16, Math.min(0.96, (100 - clarityPct) / 100));
     var paneAlpha = Math.max(0.14, Math.min(0.88, gAlpha * 0.78));
@@ -874,7 +1280,7 @@
     var scenesHtml = SCENE_CARDS.map(function (sc) {
       var active = (cfg.preset || 'islands') === sc.id ? ' active' : '';
       return '<button class="ds-scene-card' + active + '" data-scene-preset="' + sc.id + '">' +
-        '<div class="ds-scene-top"><span class="ds-scene-name">' + esc(sc.name) + '</span><span class="ds-scene-ico">' + sc.icon + '</span></div>' +
+        '<div class="ds-scene-top"><span class="ds-scene-name">' + esc(sc.name) + '</span><span class="ds-scene-ico">' + studioIcon(sc.id) + '</span></div>' +
         '<div class="ds-scene-desc">' + esc(sc.desc) + '</div>' +
       '</button>';
     }).join('');
@@ -914,10 +1320,10 @@
               '<div class="ds-mock-nav-item">用量大屏</div>' +
             '</div>' +
             '<div class="ds-mock-pane lg-glass-regular" id="ds-preview-pane" style="' + paneStyle + '">' +
-              '<div class="ds-mock-chat-q">Liquid Glass + 89 款微交互已就绪</div>' +
-              '<div class="ds-mock-chat-a">流式输出时自动切换 data-prism-refraction="off"，保持零卡顿。</div>' +
+              '<div class="ds-mock-chat-q">如何让文字更清晰？</div>' +
+              '<div class="ds-mock-chat-a">降低玻璃通透度，或加深背景。</div>' +
               '<div class="ds-mock-code-card" id="ds-preview-code" style="background:' + codeBg + '">' +
-                '<span class="ds-mock-code-kw">const</span> prism = { v: <span class="ds-mock-code-kw">"5.0.0"</span>, blur: <span class="ds-mock-code-kw">' + blurPx + 'px</span> };' +
+                '<span class="ds-mock-code-kw">const</span> prism = { v: <span class="ds-mock-code-kw">"5.0.0"</span>, blur: <span id="ds-mock-blur" class="ds-mock-code-kw">' + blurPx + 'px</span> };' +
               '</div>' +
               '<div class="ds-mock-input-bar"><span>输入消息…</span><span>↵</span></div>' +
             '</div>' +
@@ -929,22 +1335,24 @@
             '<span class="ds-stage-wall-name" title="' + esc(wallTitle) + '">' + esc(wallTitle) + '</span>' +
           '</div>' +
           '<div class="ds-toolbar" style="gap:6px">' +
-            '<button class="ds-btn sm" id="ds-peek-raw-btn" title="按住隐藏玻璃，直接看无遮挡高清原图">👀 按住看原图</button>' +
-            '<button class="ds-btn sm" data-action="random-wall">🎲 随机</button>' +
+            '<button class="ds-btn sm" id="ds-peek-raw-btn" title="按住鼠标、空格或回车查看原图">' + studioIcon('eye') + ' 按住看原图</button>' +
+            '<button class="ds-btn sm" data-action="random-wall">' + studioIcon('shuffle') + ' 随机</button>' +
             '<button class="ds-btn sm" data-action="step-next">换一张</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
 
-      '<div class="ds-section">' +
+      '<div class="ds-section ds-preview-controls">' +
         '<div class="ds-scene-grid">' + scenesHtml + '</div>' +
         '<div class="ds-sliders-stack">' +
-          '<div class="ds-slider-box"><div class="ds-slider-head"><span>玻璃通透感</span><span class="ds-slider-val" id="val-glass">' + clarityPct + '%</span></div><input class="ds-range" type="range" min="4" max="80" value="' + clarityPct + '" style="--pct:' + Math.round(((clarityPct - 4) / 76) * 100) + '%" data-slider="glassClarity" /></div>' +
-          '<div class="ds-slider-box"><div class="ds-slider-head"><span>毛玻璃模糊（0 = 原画超清）</span><span class="ds-slider-val" id="val-blur">' + blurPx + 'px</span></div><input class="ds-range" type="range" min="0" max="24" value="' + blurPx + '" style="--pct:' + Math.round((blurPx / 24) * 100) + '%" data-slider="glassBlur" /></div>' +
-          '<div class="ds-slider-box"><div class="ds-slider-head"><span>背景压暗护眼</span><span class="ds-slider-val" id="val-scrim">' + scrimPct + '%</span></div><input class="ds-range" type="range" min="0" max="80" value="' + scrimPct + '" style="--pct:' + Math.round((scrimPct / 80) * 100) + '%" data-slider="scrimOpacity" /></div>' +
+          '<div class="ds-slider-box"><div class="ds-slider-head"><span>玻璃通透度</span><span class="ds-slider-val" id="val-glass">' + clarityPct + '%</span></div><input class="ds-range" type="range" min="4" max="80" value="' + clarityPct + '" style="--pct:' + Math.round(((clarityPct - 4) / 76) * 100) + '%" data-slider="glassClarity" /></div>' +
+          '<div class="ds-slider-box"><div class="ds-slider-head"><span>背景模糊</span><span class="ds-slider-val" id="val-blur">' + blurPx + 'px</span></div><input class="ds-range" type="range" min="0" max="24" value="' + blurPx + '" style="--pct:' + Math.round((blurPx / 24) * 100) + '%" data-slider="glassBlur" /></div>' +
+          '<div class="ds-slider-box"><div class="ds-slider-head"><span>背景压暗</span><span class="ds-slider-val" id="val-scrim">' + scrimPct + '%</span></div><input class="ds-range" type="range" min="0" max="80" value="' + scrimPct + '" style="--pct:' + Math.round((scrimPct / 80) * 100) + '%" data-slider="scrimOpacity" /></div>' +
         '</div>' +
-        '<div class="ds-scheme-dots">' + schemesHtml + '</div>' +
-        '<div class="ds-filter-bar"><span class="ds-muted">画质氛围：</span>' + filtersHtml + '</div>' +
+      '</div>' +
+      '<div class="ds-color-tools">' +
+        '<div class="ds-scheme-dots"><span class="ds-muted">配色</span>' + schemesHtml + '</div>' +
+        '<div class="ds-filter-bar"><span class="ds-muted">滤镜</span>' + filtersHtml + '</div>' +
       '</div>' +
     '</div>';
   }
@@ -954,9 +1362,9 @@
     var dynList = state.dynamicThemes || [];
     var headerRow = '<div class="ds-sec-title">' +
       '<div class="ds-seg-pill">' +
-        '<button class="ds-seg-btn' + (mode === 'prism' ? ' active' : '') + '" data-studio-mode="prism">✦ 我的壁纸（' + (state.items ? state.items.length : 0) + '）</button>' +
-        '<button class="ds-seg-btn' + (mode === 'dynamic' ? ' active' : '') + '" data-studio-mode="dynamic">🌊 动态主题库（' + dynList.length + '）</button>' +
-        '<button class="ds-seg-btn' + (mode === 'classic' ? ' active' : '') + '" data-studio-mode="classic">🎨 经典在线库</button>' +
+        '<button class="ds-seg-btn' + (mode === 'prism' ? ' active' : '') + '" data-studio-mode="prism">我的壁纸（' + (state.items ? state.items.length : 0) + '）</button>' +
+        '<button class="ds-seg-btn' + (mode === 'dynamic' ? ' active' : '') + '" data-studio-mode="dynamic">动态主题（' + dynList.length + '）</button>' +
+        '<button class="ds-seg-btn' + (mode === 'classic' ? ' active' : '') + '" data-studio-mode="classic">在线壁纸</button>' +
       '</div>' +
       '<div class="ds-toolbar">' +
         (mode === 'prism'
@@ -1000,7 +1408,7 @@
           var kindLabel = it.kind === 'video' ? '视频' : it.kind === 'scene' ? 'Steam' : it.kind === 'web' ? '动态主题' : '图片';
           var dynMatch = matchedDynamicForItem(it);
           var thumb = dynMatch ? dynMatch.thumbUrl : (it.thumbUrl || (it.kind === 'image' ? it.mediaUrl : ''));
-          return '<div class="ds-wall-card' + (isSel ? ' active' : '') + '" data-pick-wall="' + esc(it.id) + '"><div class="ds-wall-thumb">' + (thumb ? '<img src="' + esc(thumb) + '" loading="lazy" alt="" />' : kindLabel) + (isSel ? '<span class="ds-wall-active-badge">✓ 使用中</span>' : '') + '<span class="ds-wall-badge">' + kindLabel + '</span></div><div class="ds-wall-meta"><div class="ds-wall-title">' + esc(it.title || it.id) + '</div></div></div>';
+          return '<div class="ds-wall-card' + (isSel ? ' active' : '') + '" data-pick-wall="' + esc(it.id) + '"><div class="ds-wall-thumb">' + (thumb ? '<img src="' + esc(thumb) + '" loading="lazy" alt="" />' : kindLabel) + (isSel ? '<span class="ds-wall-active-badge">使用中</span>' : '') + '<span class="ds-wall-badge">' + kindLabel + '</span></div><div class="ds-wall-meta"><div class="ds-wall-title">' + esc(it.title || it.id) + '</div></div></div>';
         }).join('') + '</div>';
 
     return '<div class="ds-section">' + headerRow + '<div class="ds-toolbar"><div class="ds-chips">' +
@@ -1013,10 +1421,10 @@
   function renderHome(app, cfg) {
     var topStrips = renderCompatCompactStrip(app, cfg);
     if (app.canary && app.canary.state === 'tripped') {
-      topStrips += '<div class="ds-compact-bar"><span>🛡 <b>' + esc(app.name) + '</b> 已进入保护模式</span><button class="ds-btn primary sm" data-action="reset-canary">解除保护</button></div>';
+      topStrips += '<div class="ds-compact-bar"><span><b>' + esc(app.name) + '</b> 已进入保护模式</span><button class="ds-btn primary sm" data-action="reset-canary">解除保护</button></div>';
     }
     if (state.shortcutInfo && state.shortcutInfo.supported && !state.shortcutInfo.normalShortcutEnabled && !isPeacefulYield(app, cfg)) {
-      topStrips += '<div class="ds-compact-bar accent"><div class="ds-compact-bar-left"><span>✨</span><span>开启原图标自动换肤</span></div><button class="ds-btn primary sm" data-action="enable-shortcut">一键开启</button></div>';
+      topStrips += '<div class="ds-compact-bar accent"><div class="ds-compact-bar-left"><span>开启原图标自动换肤</span></div><button class="ds-btn primary sm" data-action="enable-shortcut">一键开启</button></div>';
     }
 
     return topStrips +
@@ -1044,8 +1452,8 @@
       ? (state.updaterStatus.allowed ? '可安全热更新（含 core.prev 回滚）' : ('保护中（开发仓不覆盖：' + esc(state.updaterStatus.reason || '.git') + '）'))
       : '检测热更新护栏…';
 
-    return '<div class="ds-section"><div class="ds-sec-title"><span>已适配软件（' + state.apps.length + ' 端 · Antigravity 持久 CDP / DSH 双半体 / 12 端 gentle-cdp）</span><button class="ds-btn sm" data-action="refresh-apps">🔄 刷新</button></div>' + rows + '</div>' +
-      '<div class="ds-section"><div class="ds-sec-title"><span>热更新护栏 & 快捷撤回</span></div>' +
+    return '<div class="ds-section"><div class="ds-sec-title"><span>软件列表（' + state.apps.length + '）</span><button class="ds-btn sm" data-action="refresh-apps">' + studioIcon('refresh') + ' 刷新</button></div>' + rows + '</div>' +
+      '<div class="ds-section"><div class="ds-sec-title"><span>更新与还原</span></div>' +
       '<div class="ds-muted">' + updText + ' · <b>Ctrl+Alt+W</b> 唤出悬浮窗 · 连按 <b>4 下 Esc</b> 秒还原</div>' +
       '<div class="ds-toolbar"><button class="ds-btn sm" data-action="disable-shortcut">恢复当前软件原图标</button><button class="ds-btn sm danger" data-action="restore-all">一键还原全部软件</button></div></div>';
   }
@@ -1053,7 +1461,7 @@
   function renderAppRow(a, curId) {
     var act = a.id === curId ? ' active' : '';
     var uninst = (!a.installed && a.id !== 'antigravity') ? ' uninstalled' : '';
-    return '<button class="ds-app-row' + act + uninst + '" data-app-id="' + esc(a.id) + '">' +
+    return '<button class="ds-app-row' + act + uninst + '" data-app-id="' + esc(a.id) + '" title="' + esc(a.name) + '">' +
       '<span class="ds-app-icon-wrap">' + appIconHtml(a.id) + '</span>' +
       '<span class="ds-app-info">' +
         '<span class="ds-app-name-line">' + esc(a.name) + '</span>' +
@@ -1083,12 +1491,12 @@
           '<span class="ds-switch-track"></span>' +
           '<span>' + (cfg.skinEnabled !== false ? '开启' : '暂停') + '</span>' +
         '</label>' +
-        '<button class="ds-btn primary sm" data-action="apply-cur">✦ 应用到软件</button>' +
+        '<button class="ds-btn primary sm" data-action="apply-cur">应用到当前软件</button>' +
         '<div class="ds-tabs">' +
-          '<button class="ds-tab' + (state.activeTab === 'home' ? ' active' : '') + '" data-tab="home">外观拼装</button>' +
+          '<button class="ds-tab' + (state.activeTab === 'home' ? ' active' : '') + '" data-tab="home">外观</button>' +
           '<button class="ds-tab' + (state.activeTab === 'micro' ? ' active' : '') + '" data-tab="micro">89 微交互</button>' +
           '<button class="ds-tab' + (state.activeTab === 'analytics' ? ' active' : '') + '" data-tab="analytics">用量大屏</button>' +
-          '<button class="ds-tab' + (state.activeTab === 'apps' ? ' active' : '') + '" data-tab="apps">14 端管理</button>' +
+          '<button class="ds-tab' + (state.activeTab === 'apps' ? ' active' : '') + '" data-tab="apps">软件管理</button>' +
         '</div>' +
       '</div>' +
     '</header>' +
@@ -1101,6 +1509,9 @@
     if (!nav || !ind) return;
     var activeBtn = nav.querySelector('.ds-app-row.active');
     if (!activeBtn) { ind.style.opacity = '0'; return; }
+    if (nav.scrollWidth > nav.clientWidth && getComputedStyle(nav).flexDirection === 'row') {
+      nav.scrollLeft = activeBtn.offsetLeft - (nav.clientWidth - activeBtn.offsetWidth) / 2;
+    }
     if (!animate) ind.classList.add('instant');
     ind.style.height = activeBtn.offsetHeight + 'px';
     ind.style.transform = 'translate3d(0, ' + activeBtn.offsetTop + 'px, 0)';
@@ -1122,6 +1533,7 @@
     applyAmbientAccent(cfg);
     mainEl.innerHTML = renderMainInner(app, cfg);
     bindEvents(mainEl, true);
+    mountLiveMicroWorkshopStages(mainEl, cfg);
     renderToastOnly();
     if (opts.preserveScroll) {
       var nb = mainEl.querySelector('.ds-body');
@@ -1161,11 +1573,11 @@
       '<div class="ds-shell">' +
         '<aside class="ds-sidebar">' +
           '<div class="ds-brand">' + brandIconHtml +
-            '<div class="ds-brand-text"><div class="ds-brand-title">梦境换肤 <span class="ds-ver-badge">v' + esc(state.version) + '</span></div><div class="ds-brand-sub">Prism v5 · Liquid Glass</div></div>' +
+            '<div class="ds-brand-text"><div class="ds-brand-title">梦境换肤 <span class="ds-ver-badge">v' + esc(state.version) + '</span></div><div class="ds-brand-sub">DreamSkin Prism</div></div>' +
           '</div>' +
           '<div class="ds-apps-scroll" id="ds-apps-scroll">' + appListHtml + '</div>' +
           '<div class="ds-sidebar-foot">' +
-            '<button class="ds-btn primary" data-action="sync-all">同步外观到全部</button>' +
+            '<button class="ds-btn primary" data-action="sync-all">同步到全部软件</button>' +
             '<button class="ds-btn danger" data-action="restore-cur">还原当前软件</button>' +
           '</div>' +
         '</aside>' +
@@ -1179,6 +1591,7 @@
       '<input type="file" id="ds-preset-input" style="display:none" accept=".json,.dreamskin-preset.json,application/json" />';
 
     bindEvents(root, false);
+    mountLiveMicroWorkshopStages(root, cfg);
     renderToastOnly();
     positionSidebarIndicator(false);
   }
@@ -1282,7 +1695,39 @@
     return out;
   }
 
+  // Do not replace a focused input while an IME candidate is being composed.
+  function bindSearch(root, selector, key) {
+    var el = root.querySelector(selector);
+    if (!el) return;
+    var composing = false;
+    function commit(e) {
+      if (composing || (e.type === 'input' && e.isComposing) || !el.isConnected || state[key] === el.value) return;
+      var start = el.selectionStart;
+      var end = el.selectionEnd;
+      state[key] = el.value;
+      renderMainOnly({ preserveScroll: true });
+      var next = document.querySelector(selector);
+      if (!next) return;
+      next.focus({ preventScroll: true });
+      if (start !== null) next.setSelectionRange(start, end);
+    }
+    el.addEventListener('compositionstart', function () { composing = true; });
+    el.addEventListener('compositionend', function (e) { composing = false; commit(e); });
+    el.addEventListener('input', commit);
+  }
+
   function bindEvents(root, mainOnly) {
+    root.querySelectorAll('[data-tab], [data-skin-mode], [data-scene-preset], [data-scheme], [data-filter-preset], [data-studio-mode], [data-app-id]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
+    });
+    root.querySelectorAll('input[type="range"],select').forEach(function (control) {
+      var field = control.closest('.ds-slider-box, .ds-v5-field');
+      var label = field && field.querySelector('.ds-slider-head span, label span');
+      if (label && !control.hasAttribute('aria-label')) control.setAttribute('aria-label', label.textContent);
+    });
+    root.querySelectorAll('.ds-input[placeholder]').forEach(function (input) {
+      if (!input.hasAttribute('aria-label')) input.setAttribute('aria-label', input.placeholder);
+    });
     root.querySelectorAll('img[data-fallback-src]').forEach(function (img) {
       img.addEventListener('error', function () {
         var fb = img.getAttribute('data-fallback-src');
@@ -1297,7 +1742,10 @@
           var nextId = btn.getAttribute('data-app-id');
           if (nextId === state.selectedAppId) return;
           state.selectedAppId = nextId;
-          rows.forEach(function (r) { r.classList.toggle('active', r === btn); });
+          rows.forEach(function (r) {
+            r.classList.toggle('active', r === btn);
+            r.setAttribute('aria-pressed', String(r === btn));
+          });
           positionSidebarIndicator(true);
           renderMainOnly({});
           loadShortcutStatus();
@@ -1312,6 +1760,8 @@
         if (nextTab === state.activeTab) return;
         state.activeTab = nextTab;
         renderMainOnly({});
+        var currentTab = document.querySelector('.ds-tab.active');
+        if (currentTab) currentTab.focus({ preventScroll: true });
         if (nextTab === 'analytics' && !state.analyticsData) loadAnalytics();
         if (nextTab === 'apps' && !state.updaterStatus) loadUpdaterStatus();
       });
@@ -1358,11 +1808,59 @@
     });
 
     root.querySelectorAll('input[data-lg-range]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var prop = inp.getAttribute('data-lg-range');
+        var val = Number(inp.value);
+        var min = Number(inp.min || 0);
+        var max = Number(inp.max || 1);
+        inp.style.setProperty('--pct', Math.max(0, Math.min(100, Math.round(((val - min) / (max - min)) * 100))) + '%');
+        var lbl = document.getElementById('val-lg-' + prop);
+        if (lbl) {
+          lbl.textContent = prop === 'blur' ? (val + 'px')
+            : prop === 'zoom' ? (val.toFixed(2) + '×')
+            : prop === 'rimShine' ? (Math.round(val * 100) + '%')
+            : val.toFixed(2);
+        }
+        var cur = currentConfig();
+        var nextLg = Object.assign({}, ((cur.appearance && cur.appearance.liquidGlass) || {}));
+        nextLg[prop] = val;
+        applyAmbientAccent(Object.assign({}, cur, { appearance: Object.assign({}, cur.appearance || {}, { liquidGlass: nextLg }) }));
+      });
       inp.addEventListener('change', function () {
         var prop = inp.getAttribute('data-lg-range');
         var curLg = Object.assign({}, ((currentConfig().appearance && currentConfig().appearance.liquidGlass) || {}));
         curLg[prop] = Number(inp.value);
         patchGlobalV5({ appearance: { liquidGlass: curLg } });
+      });
+    });
+
+    var modules = root.querySelector('.ds-modules-details');
+    if (modules) modules.addEventListener('toggle', function () {
+      if (modules.isConnected) state.modulesOpen = modules.open;
+    });
+
+    var advDrawer = root.querySelector('.prism-adv-drawer');
+    if (advDrawer) {
+      advDrawer.addEventListener('toggle', function () {
+        if (advDrawer.isConnected) state.v5DrawerOpen = advDrawer.open;
+      });
+    }
+
+    root.querySelectorAll('[data-font-zone]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var zone = sel.getAttribute('data-font-zone');
+        var val = sel.value || 'default';
+        var patch = { fontsMode: 'split' };
+        if (zone === 'ui') {
+          patch.uiFont = val === 'default' ? 'default' : 'custom';
+          patch.uiFontCustom = val === 'default' ? '' : val;
+        } else if (zone === 'chat') {
+          patch.chatFont = val === 'default' ? 'default' : 'custom';
+          patch.chatFontCustom = val === 'default' ? '' : val;
+        } else if (zone === 'code') {
+          patch.codeFontCustom = val === 'default' ? '' : val;
+        }
+        patchGlobalV5(patch);
       });
     });
 
@@ -1436,6 +1934,15 @@
       });
     });
 
+    root.querySelectorAll('[data-micro-filter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var parts = String(btn.getAttribute('data-micro-filter') || 'all:all').split(':');
+        state.microFilterSource = parts[0] || 'all';
+        state.microFilterCat = parts[1] || 'all';
+        renderMainOnly({ preserveScroll: true });
+      });
+    });
+
     root.querySelectorAll('[data-micro-src]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.microFilterSource = btn.getAttribute('data-micro-src');
@@ -1443,13 +1950,47 @@
       });
     });
 
-    var microSearch = root.querySelector('#ds-micro-search');
-    if (microSearch) {
-      microSearch.addEventListener('input', function () {
-        state.microSearch = microSearch.value;
-        renderMainOnly({ preserveScroll: true });
+    var widgetSpeedInp = root.querySelector('input[data-widget-speed]');
+    if (widgetSpeedInp) {
+      widgetSpeedInp.addEventListener('input', function () {
+        var v = Number(widgetSpeedInp.value);
+        widgetSpeedInp.style.setProperty('--pct', Math.round(((v - 0.5) / 1.5) * 100) + '%');
+        var lbl = document.getElementById('val-widget-speed');
+        if (lbl) lbl.textContent = v.toFixed(1) + '×';
+        root.querySelectorAll('.um-loader').forEach(function (el) { el.style.setProperty('--speed', String(v)); });
+      });
+      widgetSpeedInp.addEventListener('change', function () {
+        var curMicro = Object.assign({}, (currentConfig().microInteractions || {}));
+        var prefs = Object.assign({}, curMicro.widgetPrefs || {}, { speed: Number(widgetSpeedInp.value) });
+        patchGlobalV5({ microInteractions: Object.assign({}, curMicro, { widgetPrefs: prefs }) });
       });
     }
+
+    bindSearch(root, '#ds-micro-search', 'microSearch');
+
+    root.querySelectorAll('[data-heat-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.analyticsHeatView = btn.getAttribute('data-heat-view') || '26w';
+        renderMainOnly({ preserveScroll: true });
+      });
+    });
+
+    root.querySelectorAll('[data-heat-date]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var d = btn.getAttribute('data-heat-date') || '';
+        state.analyticsDateFilter = state.analyticsDateFilter === d ? '' : d;
+        renderMainOnly({ preserveScroll: true });
+      });
+    });
+
+    root.querySelectorAll('[data-req-filter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.analyticsReqFilter = btn.getAttribute('data-req-filter') || 'all';
+        renderMainOnly({ preserveScroll: true });
+      });
+    });
+
+    bindSearch(root, '#ds-req-search', 'analyticsSearch');
 
     var microBtnSel = root.querySelector('#ds-micro-btn-state');
     if (microBtnSel) {
@@ -1471,7 +2012,7 @@
         if (act === 'install') {
           apiJson('/api/apps/dsh/plugin/install', { method: 'POST', body: { consent: true, enable: true } }).then(function (r) {
             state.dshPluginStatus = r;
-            showToast('DSH 原生双半体插件安装成功');
+            showToast('DSH 原生插件安装成功');
             return applyAppNow('dsh', { force: false });
           }).catch(function (err) { showToast(err.message || '安装失败'); });
         } else if (act === 'toggle') {
@@ -1496,6 +2037,48 @@
     });
 
     root.querySelectorAll('input[data-slider]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        var key = el.getAttribute('data-slider');
+        var v = Number(el.value);
+        var min = Number(el.min || 0);
+        var max = Number(el.max || 100);
+        el.style.setProperty('--pct', Math.max(0, Math.min(100, Math.round(((v - min) / (max - min)) * 100))) + '%');
+        var cur = currentConfig();
+        var sch = schemeInfoOf(cur.colorScheme);
+        var isLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
+        var baseRgb = isLight ? '248, 250, 255' : sch.panelBg;
+        if (key === 'glassClarity') {
+          var gLbl = document.getElementById('val-glass');
+          if (gLbl) gLbl.textContent = Math.round(v) + '%';
+          var gAlpha = Math.max(0.16, Math.min(0.96, (100 - v) / 100));
+          var paneA = Math.max(0.14, Math.min(0.88, gAlpha * 0.78));
+          var barEl = document.getElementById('ds-preview-bar');
+          var sideEl = document.getElementById('ds-preview-side');
+          var paneEl = document.getElementById('ds-preview-pane');
+          if (barEl) barEl.style.background = 'rgba(' + baseRgb + ', ' + Math.min(0.94, paneA + 0.10).toFixed(2) + ')';
+          if (sideEl) sideEl.style.background = 'rgba(' + baseRgb + ', ' + Math.min(0.92, paneA + 0.06).toFixed(2) + ')';
+          if (paneEl) paneEl.style.background = 'rgba(' + baseRgb + ', ' + paneA.toFixed(2) + ')';
+        } else if (key === 'glassBlur') {
+          var bPx = Math.round(v);
+          var bLbl = document.getElementById('val-blur');
+          var mockBlur = document.getElementById('ds-mock-blur');
+          if (mockBlur) mockBlur.textContent = bPx + 'px';
+          if (bLbl) bLbl.textContent = bPx + 'px';
+          var badgeEl = document.getElementById('ds-preview-mode-badge');
+          if (badgeEl) badgeEl.textContent = bPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + bPx + 'px');
+          var bf = bPx > 0 ? ('blur(' + bPx + 'px) saturate(1.32)') : 'none';
+          ['ds-preview-bar', 'ds-preview-side', 'ds-preview-pane'].forEach(function (id) {
+            var node = document.getElementById(id);
+            if (node) { node.style.backdropFilter = bf; node.style.webkitBackdropFilter = bf; }
+          });
+        } else if (key === 'scrimOpacity') {
+          var sLbl = document.getElementById('val-scrim');
+          if (sLbl) sLbl.textContent = Math.round(v) + '%';
+          var scEl = document.getElementById('ds-preview-scrim');
+          var sA = Math.max(0, Math.min(0.82, v / 100));
+          if (scEl) scEl.style.background = isLight ? ('rgba(248, 250, 255, ' + (sA * 0.65).toFixed(2) + ')') : ('rgba(6, 9, 18, ' + sA.toFixed(2) + ')');
+        }
+      });
       el.addEventListener('change', function () {
         var key = el.getAttribute('data-slider');
         var patch = {};
@@ -1571,6 +2154,14 @@
       peekBtn.addEventListener('pointerup', function () { setPeek(false); });
       peekBtn.addEventListener('pointerleave', function () { setPeek(false); });
       peekBtn.addEventListener('pointercancel', function () { setPeek(false); });
+      peekBtn.addEventListener('blur', function () { setPeek(false); });
+      ['keydown', 'keyup'].forEach(function (type) {
+        peekBtn.addEventListener(type, function (e) {
+          if (e.key !== ' ' && e.key !== 'Enter') return;
+          e.preventDefault();
+          setPeek(type === 'keydown');
+        });
+      });
     }
 
     root.querySelectorAll('[data-lib-src]').forEach(function (btn) {
@@ -1580,19 +2171,7 @@
       });
     });
 
-    var libSearch = root.querySelector('#ds-search');
-    if (libSearch) {
-      libSearch.addEventListener('input', function () {
-        var pos = libSearch.selectionStart;
-        state.searchQuery = libSearch.value;
-        renderMainOnly({ preserveScroll: true });
-        var nextSearch = document.getElementById('ds-search');
-        if (nextSearch) {
-          nextSearch.focus();
-          if (typeof pos === 'number') try { nextSearch.setSelectionRange(pos, pos); } catch (_) {}
-        }
-      });
-    }
+    bindSearch(root, '#ds-search', 'searchQuery');
 
     var importUrlInp = root.querySelector('#ds-import-url');
     if (importUrlInp) {
@@ -1682,7 +2261,28 @@
         } else if (act === 'scan-fonts') {
           state.systemFonts = null;
           loadFonts();
-          showToast('正在扫描系统字体…');
+          showToast('正在扫描本机字体…');
+        } else if (act === 'reset-lg') {
+          patchGlobalV5({
+            appearance: {
+              liquidGlass: {
+                glassMaterial: 'liquid-glass',
+                blur: 12,
+                bend: 0.45,
+                depth: 0.35,
+                dispersion: 0.35,
+                zoom: 1.0,
+                rimShine: 0.72,
+                cornerShape: 'squircle',
+                pressStretch: 'normal',
+                refraction: 'auto',
+              },
+            },
+          });
+          showToast('已恢复液态玻璃默认光学参数');
+        } else if (act === 'toggle-light-dark') {
+          var nextTheme = currentConfig().themeMode === 'light' ? 'dark' : 'light';
+          patchCurrentAppConfig({ themeMode: nextTheme }, true);
         } else if (act === 'toggle-micro-lg') {
           state.microPreviewGlass = !state.microPreviewGlass;
           renderMainOnly({ preserveScroll: true });
@@ -1774,7 +2374,7 @@
         } else if (act === 'apply-cur') {
           applyAppNow(state.selectedAppId, { force: false });
         } else if (act === 'sync-all') {
-          apiJson('/api/sync', { method: 'POST', body: { from: state.selectedAppId } }).then(function () { showToast('已同步外观到全部'); loadState(); });
+          apiJson('/api/sync', { method: 'POST', body: { from: state.selectedAppId } }).then(function () { showToast('已同步到全部软件'); loadState(); });
         } else if (act === 'restore-cur') {
           apiJson('/api/apps/' + encodeURIComponent(state.selectedAppId) + '/restore', { method: 'POST', body: {} }).then(function () { showToast('已还原'); loadState(); });
         } else if (act === 'restore-all') {
@@ -1787,5 +2387,6 @@
     });
   }
 
+  window.addEventListener('resize', function () { positionSidebarIndicator(false); });
   loadState();
 })();

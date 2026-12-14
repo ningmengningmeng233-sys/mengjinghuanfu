@@ -105,25 +105,31 @@ export function resolveLiquidGlassVars(appearance = {}, isDark = true) {
 
 /**
  * 构建用于 SVG feDisplacementMap 的对称边缘斜坡折射场 Data URI（无需 Canvas / 运行时绘制）
+ * 保留 bend 正负方向：正值外扩折射，负值向内聚光放大镜效果。
  */
 function buildDisplacementFieldUri(bend = 0.25, depth = 0.3, zoom = 1.0) {
   const b = clamp(Math.abs(bend) + depth * 0.5, 0.05, 1.5);
   const offset = round(Math.min(46, 12 + b * 24), 1);
   const scaleTag = round(zoom, 2);
+  const neg = Number(bend) < 0;
+  const xStart = neg ? '#008080' : '#ff8080';
+  const xEnd = neg ? '#ff8080' : '#008080';
+  const yStart = neg ? '#800080' : '#80ff80';
+  const yEnd = neg ? '#80ff80' : '#800080';
   const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-zoom="${scaleTag}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-zoom="${scaleTag}" data-sign="${neg ? -1 : 1}">`,
     '<defs>',
     '<linearGradient id="gx" x1="0%" y1="0%" x2="100%" y2="0%">',
-    '<stop offset="0%" stop-color="#ff8080"/>',
+    `<stop offset="0%" stop-color="${xStart}"/>`,
     `<stop offset="${offset}%" stop-color="#808080"/>`,
     `<stop offset="${100 - offset}%" stop-color="#808080"/>`,
-    '<stop offset="100%" stop-color="#008080"/>',
+    `<stop offset="100%" stop-color="${xEnd}"/>`,
     '</linearGradient>',
     '<linearGradient id="gy" x1="0%" y1="0%" x2="0%" y2="100%">',
-    '<stop offset="0%" stop-color="#80ff80"/>',
+    `<stop offset="0%" stop-color="${yStart}"/>`,
     `<stop offset="${offset}%" stop-color="#808080"/>`,
     `<stop offset="${100 - offset}%" stop-color="#808080"/>`,
-    '<stop offset="100%" stop-color="#800080"/>',
+    `<stop offset="100%" stop-color="${yEnd}"/>`,
     '</linearGradient>',
     '</defs>',
     '<rect width="200" height="200" fill="#808080"/>',
@@ -135,7 +141,7 @@ function buildDisplacementFieldUri(bend = 0.25, depth = 0.3, zoom = 1.0) {
 }
 
 /**
- * 生成原生 SVG <filter>（Chromium backdrop-filter: url(#...) 可直接调用，含 RGB 色散）
+ * 生成原生 SVG <filter>（Chromium backdrop-filter: url(#...) 可直接调用，含正负折射方向与保 Alpha 防过曝 RGB 色散）
  */
 export function buildLiquidGlassSvgFilter({
   filterId = 'prism-liquid-glass-filter',
@@ -144,22 +150,28 @@ export function buildLiquidGlassSvgFilter({
   dispersion = 0.2,
   zoom = 1.0,
 } = {}) {
-  const baseScale = round(clamp(Math.abs(bend) * 28 + depth * 18, 2, 46), 2);
-  const dispDelta = round(clamp(dispersion * 9, 0, 12), 2);
+  const dir = Number(bend) < 0 ? -1 : 1;
+  const zoomBoost = clamp(Math.abs(Number(zoom || 1) - 1) * 14, 0, 10);
+  const mag = clamp(Math.abs(Number(bend || 0)) * 26 + Number(depth || 0) * 16 + zoomBoost, 1.5, 44);
+  const baseScale = round(dir * mag, 2);
+  const dispDelta = round(clamp(Number(dispersion || 0) * 8, 0, 10), 2);
+  const rScale = round(baseScale + dir * dispDelta, 2);
+  const bScale = round(baseScale - dir * dispDelta, 2);
   const fieldUri = buildDisplacementFieldUri(bend, depth, zoom);
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:fixed;width:0;height:0;pointer-events:none" aria-hidden="true">
+  return `<svg id="prism-lg-svg-defs" xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:fixed;width:0;height:0;pointer-events:none" aria-hidden="true">
   <defs>
     <filter id="${filterId}" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
       <feImage href="${fieldUri}" result="lgField" preserveAspectRatio="none"/>
-      <feDisplacementMap in="SourceGraphic" in2="lgField" scale="${round(baseScale + dispDelta, 2)}" xChannelSelector="R" yChannelSelector="G" result="dispR"/>
-      <feDisplacementMap in="SourceGraphic" in2="lgField" scale="${baseScale}" xChannelSelector="R" yChannelSelector="G" result="dispG"/>
-      <feDisplacementMap in="SourceGraphic" in2="lgField" scale="${round(Math.max(1, baseScale - dispDelta), 2)}" xChannelSelector="R" yChannelSelector="G" result="dispB"/>
+      <feDisplacementMap id="${filterId}-r" in="SourceGraphic" in2="lgField" scale="${rScale}" xChannelSelector="R" yChannelSelector="G" result="dispR"/>
+      <feDisplacementMap id="${filterId}-g" in="SourceGraphic" in2="lgField" scale="${baseScale}" xChannelSelector="R" yChannelSelector="G" result="dispG"/>
+      <feDisplacementMap id="${filterId}-b" in="SourceGraphic" in2="lgField" scale="${bScale}" xChannelSelector="R" yChannelSelector="G" result="dispB"/>
       <feColorMatrix in="dispR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="chR"/>
       <feColorMatrix in="dispG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="chG"/>
       <feColorMatrix in="dispB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="chB"/>
-      <feBlend in="chR" in2="chG" mode="screen" result="chRG"/>
-      <feBlend in="chRG" in2="chB" mode="screen" result="lgRefracted"/>
+      <feComposite in="chR" in2="chG" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="chRG"/>
+      <feComposite in="chRG" in2="chB" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="lgRgb"/>
+      <feComposite in="lgRgb" in2="dispG" operator="in" result="lgRefracted"/>
     </filter>
   </defs>
 </svg>`;
