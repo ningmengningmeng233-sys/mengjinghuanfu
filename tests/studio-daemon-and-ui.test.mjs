@@ -73,7 +73,8 @@ test('studio daemon v5.0.0 migrates v4-store with backup, exposes v5Store + v4St
       stateRes.data.skinModes['codex-minimal'],
     );
     assert.ok(Array.isArray(stateRes.data.excludedHostFeatures) && stateRes.data.excludedHostFeatures.length >= 3);
-    assert.equal(stateRes.data.apps.length, 14);
+    assert.equal(stateRes.data.apps.length, 13);
+    assert.equal(stateRes.data.apps.some((a) => a.id === 'minimax-design'), false);
     assert.ok(stateRes.data.loadedServices.includes('dsh-micro-compiler'));
 
     // Verify /api/micro/catalog & /api/analytics/usage

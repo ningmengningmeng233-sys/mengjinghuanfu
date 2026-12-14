@@ -40,12 +40,6 @@ const FALLBACK_SVGS = {
     <rect x="4" y="4" width="56" height="56" rx="15" fill="#1C131C" stroke="url(#m1)" stroke-width="2.2"/>
     <path d="M16 42V22L27 34L37 22V42M43 25L49 32L43 39" stroke="url(#m1)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`,
-  'minimax-design': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-    <defs><linearGradient id="m2" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse"><stop stop-color="#F472B6"/><stop offset="1" stop-color="#A855F7"/></linearGradient></defs>
-    <rect x="4" y="4" width="56" height="56" rx="15" fill="#1A1224" stroke="url(#m2)" stroke-width="2.2"/>
-    <circle cx="28" cy="30" r="11" fill="url(#m2)" fill-opacity=".85"/>
-    <circle cx="38" cy="36" r="10" fill="#60A5FA" fill-opacity=".68"/>
-  </svg>`,
   zcode: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
     <defs><linearGradient id="zc" x1="14" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse"><stop stop-color="#A78BFA"/><stop offset="1" stop-color="#38BDF8"/></linearGradient></defs>
     <rect x="4" y="4" width="56" height="56" rx="15" fill="#131126" stroke="url(#zc)" stroke-width="2.2"/>

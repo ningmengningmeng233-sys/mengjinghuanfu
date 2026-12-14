@@ -1,13 +1,13 @@
 {
   "schema": "dreamskin-prism-manifest/v5",
   "version": "5.0.0",
-  "generatedAt": "2026-12-14T07:45:36.559Z",
-  "fileCount": 212,
+  "generatedAt": "2026-12-14T09:59:42.990Z",
+  "fileCount": 209,
   "files": [
     {
       "path": "plugin.json",
-      "size": 886,
-      "sha256": "7b7361f73cd5753b4be8198bed15327cc96fd77953e78a4442c1953aa5786fef"
+      "size": 891,
+      "sha256": "d83cdca119624f21fc951971ec841be3204ed4fe297297ae9218b304c529a27f"
     },
     {
       "path": "package.json",
@@ -153,21 +153,6 @@
       "path": "src/adapters/minimax-code/parts-map.json",
       "size": 1075,
       "sha256": "1498227d828c98a818f903a754250920aa6e92dcc1c84278bcb819e6569eb6da"
-    },
-    {
-      "path": "src/adapters/minimax-design/adapter.json",
-      "size": 922,
-      "sha256": "cefb6fe38ab3a0233f5cd6eb30710d92abef6e75bc62652effddc18544056e2f"
-    },
-    {
-      "path": "src/adapters/minimax-design/extra.css",
-      "size": 372,
-      "sha256": "bd940c069c6a5f0f8b6f18db313902fc63a4b46c60160e7dfa936c971d6598d0"
-    },
-    {
-      "path": "src/adapters/minimax-design/parts-map.json",
-      "size": 999,
-      "sha256": "bf3aa8e84a915228e3fe11a6b06908253c921c818df6478b6560678a7eb43543"
     },
     {
       "path": "src/adapters/opencode/adapter.json",
@@ -386,8 +371,8 @@
     },
     {
       "path": "src/core/app-icons.mjs",
-      "size": 18064,
-      "sha256": "753da68061b82eb6eadf3b97a17dc99a618a2bc607d71ea31ad32e8928cbc117"
+      "size": 17520,
+      "sha256": "b79a5f8a6bd5b78c48bc71a05a2f64ba099f5489feff46ab7d1cdfb3254dd452"
     },
     {
       "path": "src/core/app-process.mjs",
@@ -417,7 +402,7 @@
     {
       "path": "src/core/conflicts.mjs",
       "size": 7758,
-      "sha256": "86f3578a95ba0ca7b4e240173110a1251231e75cbd6378d7cdb03e7e11e276f1"
+      "sha256": "ac4298a00afca4cae4df983967a1da4011160c8872b1f6b8be9734ddfcfeda40"
     },
     {
       "path": "src/core/daemon-lock.mjs",
@@ -616,8 +601,8 @@
     },
     {
       "path": "src/prism/cdp/gentle-cdp.mjs",
-      "size": 15524,
-      "sha256": "0f60e10f87c7921a90c3f6c29dfebd892479c52dc28802fc292b28ed2300245e"
+      "size": 15478,
+      "sha256": "38224562b27143f18a4b4c7772893e28611cef912133824a104a9e71c80bb7c3"
     },
     {
       "path": "src/prism/cdp/shortcuts.mjs",
@@ -981,13 +966,13 @@
     },
     {
       "path": "src/studio-ui/app.mjs",
-      "size": 177274,
-      "sha256": "11e8cb6f0cc57c0fe3a20e77308d86ce9b014dc2d67667180f4ceda7c6546afb"
+      "size": 176911,
+      "sha256": "ddce6b894136c1d298cdf1c81796f724e5795e5ace3790b1639aa9f8c1392754"
     },
     {
       "path": "src/studio-ui/dist/index.html",
-      "size": 657896,
-      "sha256": "c79d07596c3b373d23b753df64a79e6af7211f80a8604119b6bb9e31b136431b"
+      "size": 657533,
+      "sha256": "e4a4b6ec18ee40195dcb313075c95966fc25cfb60b031a12ccf80c44cefa5cdf"
     },
     {
       "path": "src/studio-ui/icon-128.png",

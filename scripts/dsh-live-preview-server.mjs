@@ -2078,7 +2078,6 @@ export function renderPreviewHtml() {
         { id: 'codex', name: 'Codex', ver: '26.1201.5006.0', ws: 'codex-desktop', channel: 'MSIX 通道', model: 'Codex o3', sessions: [['Codex 26.1201 composer-surface 适配', 'Codex o3 · 刚刚'], ['MSIX 侧栏 thread-selected 光条', 'o4-mini · 22 分钟前'], ['300Hz 棱镜追光与像素双宠', 'MSIX 适配 · 今天']] },
         { id: 'opencode', name: 'OpenCode', ver: '1.18.33', ws: 'opencode-desk', channel: 'CDP 热注入', model: 'Claude Sonnet 4', sessions: [['OpenCode 1.18 / v2 桌面端适配', 'Claude Sonnet 4 · 刚刚'], ['session-followup-dock 追光输入栏', 'GPT-4.1 · 40 分钟前'], ['侧栏审查树与代码片段统一配色', 'OpenCode · 今天']] },
         { id: 'minimax-code', name: 'MiniMax Code', ver: '3.1.0', ws: 'minimax-code', channel: 'CDP 热注入', model: 'MiniMax-M1', sessions: [['MiniMax Code 3.1 message-input 适配', 'MiniMax-M1 · 刚刚'], ['compact-code-highlight 统一色调', 'MiniMax-M1 · 1 小时前'], ['黑曜光场与双宠协同', '3.1.0 · 今天']] },
-        { id: 'minimax-design', name: 'MiniMax Design', ver: '3.0.13', ws: 'minimax-design', channel: 'CDP 热注入', model: 'MiniMax-Design', sessions: [['设计画布 chat/canvas 双分栏适配', 'MiniMax-Design · 刚刚'], ['绯樱暮色 × 衬线排版预览', 'Rose Velvet · 今天']] },
         { id: 'workbuddy', name: 'WorkBuddy', ver: '5.5.6', ws: 'workbuddy', channel: 'CDP 热注入', model: 'DeepSeek-V3', sessions: [['WorkBuddy 5.5.6 conversation-shell 适配', 'DeepSeek-V3 · 刚刚'], ['conversation-input-area 棱镜卡', 'WorkBuddy 5.5.6 · 今天']] },
         { id: 'qoder', name: 'Qoder', ver: '0.3.3', ws: 'qoder-ide', channel: 'IDE 融合', model: 'Qwen3-Coder', sessions: [['Qoder IDE 聊天输入栏双宠', 'Qwen3-Coder · 刚刚'], ['Monaco 编辑器与终端护眼底色', 'Qoder IDE · 18 分钟前'], ['侧栏文件树丝滑光条', 'IDE 适配 · 今天']] },
         { id: 'vscode', name: 'VS Code', ver: '1.147.0', ws: 'vscode-chat', channel: 'IDE 融合', model: 'Copilot / Claude', sessions: [['Copilot Chat 交互输入栏适配', 'Claude 3.7 · 刚刚'], ['Monaco + xterm 护眼底色', 'VS Code 1.147 · 今天'], ['快捷命令面板液态玻璃', 'IDE 融合 · 今天']] },
@@ -3423,7 +3422,7 @@ export function renderPreviewHtml() {
           ],
         },
       };
-      var NO_EXEC_PERM_CLIENTS = { cherry: true, 'minimax-design': true };
+      var NO_EXEC_PERM_CLIENTS = { cherry: true };
       var activePermByClient = { antigravity: 'turbo', dsh: 'auto', codex: 'auto-edit' };
       var permPop = document.getElementById('ds-perm-pop');
       var permBtn = document.getElementById('btn-perm-mode');

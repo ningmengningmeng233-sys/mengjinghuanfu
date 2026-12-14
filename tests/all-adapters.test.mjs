@@ -37,7 +37,6 @@ const EXPECTED_ADAPTERS = [
   'dsh',
   'kiro',
   'minimax-code',
-  'minimax-design',
   'opencode',
   'qoder',
   't3code',
@@ -47,14 +46,15 @@ const EXPECTED_ADAPTERS = [
   'zcode',
 ];
 
-test('all 14 cross-platform adapters load with zero validation errors and zero absolute paths', () => {
+test('all 13 cross-platform adapters load with zero validation errors and zero absolute paths', () => {
   const { adapters, errors } = loadAdapters();
   assert.deepEqual(errors, [], `adapter validation errors: ${JSON.stringify(errors)}`);
   const ids = adapters.map((a) => a.id).sort();
   assert.deepEqual(ids, EXPECTED_ADAPTERS);
+  assert.equal(ids.includes('minimax-design'), false, 'minimax-design must stay excluded');
 });
 
-test('all 14 runtime profiles compile cleanly across optical, wallpaper, and hybrid modes with unique ports & bespoke SVG icons', () => {
+test('all 13 runtime profiles compile cleanly across optical, wallpaper, and hybrid modes with unique ports & bespoke SVG icons', () => {
   const profiles = listRuntimeProfiles();
   assert.equal(profiles.length, EXPECTED_ADAPTERS.length);
 
@@ -89,7 +89,7 @@ test('all 14 runtime profiles compile cleanly across optical, wallpaper, and hyb
 
 test('real-machine discovery locates installed local Electron clients without hardcoded absolute paths', () => {
   const profiles = new Map(listRuntimeProfiles().map((p) => [p.id, p]));
-  const mustFindExe = ['antigravity', 'dsh', 'cherry', 'zcode', 'minimax-code', 'minimax-design', 'qoder', 'opencode', 'workbuddy', 't3code', 'vscode'];
+  const mustFindExe = ['antigravity', 'dsh', 'cherry', 'zcode', 'minimax-code', 'qoder', 'opencode', 'workbuddy', 't3code', 'vscode'];
   for (const id of mustFindExe) {
     const p = profiles.get(id);
     assert.ok(p, `missing profile ${id}`);
@@ -316,8 +316,8 @@ test('antigravity-cdp enforces cdpAutoRelaunch=false, detached spawn, coexist-yi
   }
 });
 
-test('gentle-cdp keeps remaining 12 clients on short-lived ephemeral probes and releases session immediately on disconnect', async () => {
-  assert.equal(GENTLE_CDP_APPS.length, 12);
+test('gentle-cdp keeps remaining 11 clients on short-lived ephemeral probes and releases session immediately on disconnect', async () => {
+  assert.equal(GENTLE_CDP_APPS.length, 11);
   assert.equal(isGentleCdpOnlyApp('antigravity'), false);
   assert.equal(isGentleCdpOnlyApp('dsh'), false);
   assert.equal(isGentleCdpOnlyApp('codex'), true);

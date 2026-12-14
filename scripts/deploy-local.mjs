@@ -4,7 +4,7 @@
 // 2) Runs v4 -> v5 lossless migration/backup check (v4-store.v4.bak.json + v5-store.json)
 // 3) Syncs v5.0.0 runtime files to Antigravity plugin dir (guarded against .git / dev markers; NEVER touches obsidian-prism or config.json)
 // 4) Installs & enables dual-half native plugin dsh-plugin-dreamskin v5.0.0 and writes %LOCALAPPDATA%\DreamSkin\dsh\ mirror
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,7 +79,27 @@ async function main() {
       const dstPath = join(AGY_PLUGIN_DIR, entry);
       if (!existsSync(srcPath)) continue;
       if (existsSync(dstPath) && CLEAN_DIR_ENTRIES.has(entry)) {
-        rmSync(dstPath, { recursive: true, force: true });
+        try {
+          rmSync(dstPath, { recursive: true, force: true });
+        } catch (rmErr) {
+          if (rmErr?.code !== 'EPERM' && rmErr?.code !== 'EBUSY') throw rmErr;
+          // Active sidecar process may lock CWD (e.g. sidecars/prism_studio) on Windows; fall back to in-place overwrite + prune stale subdirs
+          const pruneStale = (sDir, dDir) => {
+            try {
+              const srcNames = new Set(readdirSync(sDir));
+              for (const name of readdirSync(dDir)) {
+                const subD = join(dDir, name);
+                const subS = join(sDir, name);
+                if (!srcNames.has(name)) {
+                  try { rmSync(subD, { recursive: true, force: true }); } catch {}
+                } else {
+                  try { pruneStale(subS, subD); } catch {}
+                }
+              }
+            } catch {}
+          };
+          pruneStale(srcPath, dstPath);
+        }
       }
       cpSync(srcPath, dstPath, { recursive: true, force: true });
     }
