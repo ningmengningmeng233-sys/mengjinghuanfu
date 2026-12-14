@@ -267,14 +267,22 @@ export function createNativeSpringInstance(id, container = null, opts = {}) {
     container.appendChild(rootEl);
   }
 
+  function isStageSuspended() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return true;
+    if (rootEl && typeof rootEl.closest === 'function') {
+      return Boolean(rootEl.closest('.um-paused, .is-scrolling'));
+    }
+    return false;
+  }
+
   let localRaf = 0;
   function pumpSpring() {
-    if (disposed || reducedMotion || typeof requestAnimationFrame !== 'function') return;
+    if (disposed || reducedMotion || isStageSuspended() || typeof requestAnimationFrame !== 'function') return;
     if (localRaf) return;
     let lastTs = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
     const tick = (now) => {
       localRaf = 0;
-      if (disposed) return;
+      if (disposed || isStageSuspended()) return;
       const dt = Math.min(64, Math.max(4, now - lastTs));
       lastTs = now;
       const res = stepper.step(dt, { reducedMotion });

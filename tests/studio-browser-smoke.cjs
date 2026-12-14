@@ -84,6 +84,7 @@ async function main() {
         el.value = 17;
         el.dispatchEvent(new Event('input', { bubbles: true }));
       });
+      await frame();
       assert.equal(await $('#ds-mock-blur').textContent(), '17px');
       await $('.prism-adv-drawer summary').click();
       assert.equal(await $('[data-lg-range][aria-label]').count(), 6);
@@ -98,11 +99,11 @@ async function main() {
       assert.equal(await $('[data-micro-slot]').count(), 10);
       if (width === 1390) {
         const stages = $('[data-live-micro-id]');
-        const initial = await $('[data-live-micro-id] > *').count();
+        const initial = await $('[data-live-micro-id] > :not(.ds-micro-placeholder)').count();
         assert(initial < 89, 'Workshop eagerly mounted the full catalog');
         await stages.first().scrollIntoViewIfNeeded();
-        await stages.first().locator(':scope > *').first().waitFor({ state: 'attached' });
-        const first = await stages.first().evaluateHandle(el => el.firstElementChild);
+        await stages.first().locator(':scope > :not(.ds-micro-placeholder)').first().waitFor({ state: 'attached' });
+        const first = await stages.first().evaluateHandle(el => el.querySelector(':scope > :not(.ds-micro-placeholder)'));
         const view = $('.ds-body');
         const step = await view.evaluate(el => Math.floor(el.clientHeight * 0.65));
         const height = await view.evaluate(el => el.scrollHeight);
@@ -110,10 +111,14 @@ async function main() {
           await view.evaluate((el, y) => { el.scrollTop = y; }, y);
           await frame();
         }
-        await page.waitForFunction(() => [...document.querySelectorAll('[data-live-micro-id]')].every(el => el.firstElementChild));
+        await page.waitForFunction(
+          () => [...document.querySelectorAll('[data-live-micro-id]')].every(el => el.querySelector(':scope > :not(.ds-micro-placeholder)')),
+          undefined,
+          { timeout: 10000 },
+        );
         await stages.first().scrollIntoViewIfNeeded();
         await frame();
-        assert(await stages.first().evaluate((el, prev) => el.firstElementChild === prev, first));
+        assert(await stages.first().evaluate((el, prev) => el.querySelector(':scope > :not(.ds-micro-placeholder)') === prev, first));
         await first.dispose();
         console.log('Initial preview elements:', initial, 'Mounted after scrolling: 89/89');
       }

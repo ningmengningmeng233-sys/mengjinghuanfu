@@ -903,7 +903,7 @@ export function renderPreviewHtml() {
   body[data-view="conv"] #conv-turn-rail { display: flex; }
   .turn-dot {
     width: 4px; height: 14px; border-radius: 999px; border: 0; padding: 0; cursor: pointer;
-    background: rgba(148,163,184,0.34); transition: all 140ms ease;
+    background: rgba(148,163,184,0.34); transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
   }
   .turn-dot:hover, .turn-dot[data-active="1"] {
     background: var(--st-accent-2); height: 22px; box-shadow: 0 0 9px color-mix(in srgb, var(--st-accent-2) 70%, transparent);

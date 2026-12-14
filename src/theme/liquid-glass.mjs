@@ -239,7 +239,7 @@ ${varLines}
     inset 0 1px 0 rgba(255, 255, 255, calc(0.12 + var(--lg-rim-shine, 0.35) * 0.42)),
     inset 0 -1px 0 rgba(0, 0, 0, ${isDark ? '0.28' : '0.06'}),
     0 12px 32px rgba(0, 0, 0, ${isDark ? '0.32' : '0.12'});
-  transition: transform 240ms var(--lg-spring-ease), opacity 200ms ease, box-shadow 240ms var(--lg-spring-ease);
+  transition: transform 220ms var(--lg-spring-ease), opacity 180ms ease;
 }
 
 /* 2. clear 变体（通透高折：状态胶囊 / 启动标签 / 浮动徽标） */
@@ -258,7 +258,7 @@ ${varLines}
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, calc(0.24 + var(--lg-rim-shine, 0.35) * 0.48)),
     0 6px 20px rgba(0, 0, 0, ${isDark ? '0.26' : '0.1'});
-  transition: transform 220ms var(--lg-spring-ease), filter 180ms ease;
+  transition: transform 220ms var(--lg-spring-ease), opacity 180ms ease;
 }
 
 /* 微压形变反馈（按压/激活） */

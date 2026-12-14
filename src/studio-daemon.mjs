@@ -815,6 +815,8 @@ export async function startStudioDaemon(opts = {}) {
             'Content-Type': iconRes.contentType,
             'Cache-Control': 'public, max-age=3600',
             'Access-Control-Allow-Origin': '*',
+            'Access-Control-Expose-Headers': 'X-Prism-Icon-Tone',
+            'X-Prism-Icon-Tone': iconRes.tone || 'color',
           });
           res.end(iconRes.body);
           return;

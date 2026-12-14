@@ -80,7 +80,7 @@ const CONTROL_PRESETS = Object.freeze({
 const CONTROL_SIGNATURES = Object.freeze({
   'ink-switch': { parts: ['ds-um-ink-halo', 'ds-lg-thumb'], css: '.ds-um-ink-switch, [data-micro-id="ink-switch"]{overflow:visible;}.ds-um-ink-switch .ds-um-ink-halo{position:absolute;inset:-4px;border-radius:999px;background:radial-gradient(circle,color-mix(in srgb,var(--lg-on,#58a6ff) 36%,transparent),transparent 72%);opacity:0;transform:scale(.82);transition:opacity .22s ease,transform .28s var(--lg-control-ease);}.ds-um-ink-switch.is-on .ds-um-ink-halo{opacity:1;transform:scale(1.06);}' },
   'detent-dial': { parts: ['ds-um-dial-ring', 'ds-lg-slider-track'], css: '.ds-lg-slider.ds-um-detent-dial, .ds-um-detent-dial{position:relative;display:inline-flex;align-items:center;gap:10px;width:152px;height:32px;padding:0 2px;}.ds-um-detent-dial .ds-um-dial-ring{position:relative;flex-shrink:0;width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.32);background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.16),transparent 70%);}.ds-um-detent-dial .ds-um-dial-needle{position:absolute;left:50%;bottom:50%;width:2px;height:10px;margin-left:-1px;border-radius:99px;background:var(--lg-on,#669df6);transform-origin:50% 100%;transform:rotate(var(--ds-dial-deg,-135deg));}.ds-um-detent-dial .ds-lg-slider-track{flex:1;min-width:72px;}' },
-  'hold-confirm': { parts: ['ds-um-hold-ring', 'ds-um-btn-label'], css: '.ds-um-hold-confirm, [data-micro-id="hold-confirm"]{position:relative;overflow:hidden;padding-left:28px;}.ds-um-hold-confirm .ds-um-hold-ring{position:absolute;left:8px;width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.26);border-top-color:var(--lg-on,#669df6);transition:transform .28s var(--lg-control-ease);}.ds-um-hold-confirm.is-on .ds-um-hold-ring{transform:rotate(360deg) scale(1.1);}' },
+  'hold-confirm': { parts: ['ds-um-hold-ring', 'ds-um-btn-label'], css: '.ds-lg-btn.ds-um-hold-confirm, .ds-um-hold-confirm, [data-micro-id="hold-confirm"]{position:relative;overflow:hidden;padding-left:30px;padding-right:12px;}.ds-um-hold-confirm .ds-um-hold-ring{position:absolute;left:9px;width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.26);border-top-color:var(--lg-on,#669df6);transition:transform .28s var(--lg-control-ease);}.ds-um-hold-confirm.is-on .ds-um-hold-ring{transform:rotate(360deg) scale(1.1);}' },
   'odometer-stepper': { parts: ['ds-um-step-dec', 'ds-um-digit-slot', 'ds-um-step-inc'], css: '.ds-um-odometer-stepper, [data-micro-id="odometer-stepper"]{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:var(--lg-glass-clear,rgba(255,255,255,.06));}.ds-um-odometer-stepper .ds-um-digit-slot{min-width:24px;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;transition:transform .18s var(--lg-control-ease);}' },
   'leaf-tabs': { parts: ['ds-um-leaf-glider'], css: '.ds-um-leaf-tabs, [data-micro-id="leaf-tabs"]{border-radius:16px 6px 16px 6px;}.ds-um-leaf-tabs .ds-lg-seg-item.is-active{border-radius:13px 4px 13px 4px;box-shadow:0 4px 14px rgba(102,157,246,.28);}' },
   'tide-progress': { parts: ['ds-um-tide-wave', 'ds-lg-slider-track'], css: '.ds-lg-slider.ds-um-tide-progress, .ds-um-tide-progress{position:relative;display:inline-flex;flex-direction:column;align-items:stretch;justify-content:center;gap:8px;width:146px;height:auto;padding:4px 2px;}.ds-um-tide-progress .ds-um-tide-wave{height:6px;border-radius:999px;background:linear-gradient(90deg,var(--lg-on,#58a6ff),#a78bfa);width:max(14%,var(--ds-value-pct,0%));opacity:.65;transition:width .24s ease;}' },
@@ -357,8 +357,13 @@ export function buildUiMomentsCss() {
   color: var(--color, var(--accent, #669df6));
   --period: calc(1.6s / var(--speed, 1));
 }
-.um-paused *, .um-paused *::before, .um-paused *::after {
+.um-paused *, .um-paused *::before, .um-paused *::after,
+.is-scrolling .ds-micro-stage *, .is-scrolling .ds-micro-stage *::before, .is-scrolling .ds-micro-stage *::after {
   animation-play-state: paused !important;
+}
+.ds-micro-stage :where(.ds-lg-switch, .ds-lg-segment, .ds-lg-btn)[data-skin="liquid-glass"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 .um-paper-fold { display: grid; place-items: center; perspective: calc(var(--size, 40px) * 1.7); transform-style: preserve-3d; }
 .um-paper-fold .leaf {
@@ -702,14 +707,22 @@ export function createUiMomentInstance(id, container = null, opts = {}) {
     }
   }
 
+  function isStageSuspended() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return true;
+    if (rootEl && typeof rootEl.closest === 'function') {
+      return Boolean(rootEl.closest('.um-paused, .is-scrolling'));
+    }
+    return false;
+  }
+
   let localRaf = 0;
   function pumpSpring() {
-    if (disposed || reducedMotion || typeof requestAnimationFrame !== 'function') return;
+    if (disposed || reducedMotion || isStageSuspended() || typeof requestAnimationFrame !== 'function') return;
     if (localRaf) return;
     let lastTs = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
     const tick = (now) => {
       localRaf = 0;
-      if (disposed) return;
+      if (disposed || isStageSuspended()) return;
       const dt = Math.min(64, Math.max(4, now - lastTs));
       lastTs = now;
       const res = stepper.step(dt, { reducedMotion });
@@ -897,7 +910,7 @@ export function createUiMomentInstance(id, container = null, opts = {}) {
         if (lbl && (id === 'copy-morph' || id === 'paper-plane' || id === 'swipe-confirm')) {
           const orig = lbl.getAttribute('data-orig') || lbl.textContent;
           lbl.setAttribute('data-orig', orig);
-          lbl.textContent = id === 'copy-morph' ? '✓ 已复制' : id === 'paper-plane' ? '✈ 已发送' : '✓ 已确认';
+          lbl.textContent = id === 'copy-morph' ? '✓ 已复制' : id === 'paper-plane' ? '✓ 已发送' : '✓ 已确认';
           setTimeout(() => {
             if (!disposed && lbl) {
               lbl.textContent = orig;

@@ -201,21 +201,37 @@ export async function scanSystemFonts({ dirs = getDefaultFontScanDirs(), maxFile
     await walkFontFiles(dir, 3, maxFiles, files);
   }
 
-  for (const filePath of files) {
+  async function readAndParseFont(filePath) {
     try {
-      // 仅读取前 512KB，足够覆盖绝大多数字体 SFNT 头部与 name/post 表（避免超大 CJK 字体占满内存）
       const fh = await fs.open(filePath, 'r');
       let buf;
       try {
         const stat = await fh.stat();
-        const readSize = Math.min(stat.size, 512 * 1024);
-        buf = Buffer.allocUnsafe(readSize);
-        const { bytesRead } = await fh.read(buf, 0, readSize, 0);
-        if (bytesRead < readSize) buf = buf.subarray(0, bytesRead);
+        const fastSize = Math.min(stat.size, 128 * 1024);
+        buf = Buffer.allocUnsafe(fastSize);
+        const { bytesRead } = await fh.read(buf, 0, fastSize, 0);
+        if (bytesRead < fastSize) buf = buf.subarray(0, bytesRead);
+        let faces = parseFontFileBuffer(buf);
+        if (!faces.length && stat.size > fastSize) {
+          const fullSize = Math.min(stat.size, 512 * 1024);
+          const buf2 = Buffer.allocUnsafe(fullSize);
+          const r2 = await fh.read(buf2, 0, fullSize, 0);
+          faces = parseFontFileBuffer(r2.bytesRead < fullSize ? buf2.subarray(0, r2.bytesRead) : buf2);
+        }
+        return { filePath, faces };
       } finally {
         await fh.close();
       }
-      const faces = parseFontFileBuffer(buf);
+    } catch {
+      return { filePath, faces: [] };
+    }
+  }
+
+  const CONCURRENCY = 16;
+  for (let i = 0; i < files.length; i += CONCURRENCY) {
+    const batch = files.slice(i, i + CONCURRENCY);
+    const parsedBatch = await Promise.all(batch.map(readAndParseFont));
+    for (const { filePath, faces } of parsedBatch) {
       for (const face of faces) {
         if (!face.family || isBlacklistedFontName(face.family)) continue;
         const category = classifyFontStyle(face.family, face.isFixedPitch);
@@ -229,8 +245,6 @@ export async function scanSystemFonts({ dirs = getDefaultFontScanDirs(), maxFile
           });
         }
       }
-    } catch {
-      // 跳过损坏或权限受限字体
     }
   }
 

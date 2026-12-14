@@ -1271,18 +1271,20 @@ export function createBuiltinAuroraItem() {
   };
 }
 
-async function processTasksInChunks(tasks, chunkSize = SCAN_CHUNK_SIZE) {
+async function processTasksInChunks(tasks, chunkSize = SCAN_CHUNK_SIZE, budgetMs = 14) {
   const results = [];
-  for (let i = 0; i < tasks.length; i += chunkSize) {
-    const slice = tasks.slice(i, i + chunkSize);
-    for (const taskFn of slice) {
-      try {
-        const item = taskFn();
-        if (item) results.push(item);
-      } catch { /* skip broken item */ }
-    }
-    if (i + chunkSize < tasks.length) {
-      await new Promise((r) => setImmediate(r));
+  let sliceStart = Date.now();
+  let inSlice = 0;
+  for (let i = 0; i < tasks.length; i += 1) {
+    try {
+      const item = tasks[i]();
+      if (item) results.push(item);
+    } catch { /* skip broken item */ }
+    inSlice += 1;
+    if (i + 1 < tasks.length && (inSlice >= Math.min(chunkSize, 6) || (Date.now() - sliceStart) >= budgetMs)) {
+      await new Promise((r) => setTimeout(r, 4));
+      sliceStart = Date.now();
+      inSlice = 0;
     }
   }
   return results;
@@ -1373,10 +1375,21 @@ export async function scanWallpaperLibrary({
   }
 
   // 2. Steam Workshop `431960`
+  let enumOps = 0;
+  let enumSliceStart = Date.now();
+  const maybeYieldEnum = async () => {
+    enumOps += 1;
+    if (enumOps >= 24 || (Date.now() - enumSliceStart) >= 12) {
+      await new Promise((r) => setTimeout(r, 2));
+      enumOps = 0;
+      enumSliceStart = Date.now();
+    }
+  };
   for (const wsRoot of discovery.workshopDirs) {
     let subdirs = [];
     try { subdirs = readdirSync(wsRoot); } catch { continue; }
     for (const sub of subdirs) {
+      await maybeYieldEnum();
       if (discovery.hiddenWorkshopIds.has(sub)) continue;
       const projDir = join(wsRoot, sub);
       const lst = safeLstat(projDir);
@@ -1403,6 +1416,7 @@ export async function scanWallpaperLibrary({
     let subdirs = [];
     try { subdirs = readdirSync(myRoot); } catch { continue; }
     for (const sub of subdirs) {
+      await maybeYieldEnum();
       const projDir = join(myRoot, sub);
       const lst = safeLstat(projDir);
       if (!lst || !lst.isDirectory() || lst.isSymbolicLink()) continue;
@@ -1426,6 +1440,7 @@ export async function scanWallpaperLibrary({
     let subdirs = [];
     try { subdirs = readdirSync(defRoot); } catch { continue; }
     for (const sub of subdirs) {
+      await maybeYieldEnum();
       const projDir = join(defRoot, sub);
       const lst = safeLstat(projDir);
       if (!lst || !lst.isDirectory() || lst.isSymbolicLink()) continue;
