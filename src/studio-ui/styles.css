@@ -2816,6 +2816,27 @@ html[data-prism-theme="light"] .ds-micro-stage .rb-native-fx[data-rb-id="rb-voic
 .ds-stage-wrap.rhine-active .ds-mock-window {
   z-index: 3;
 }
+.ds-stage-wrap.rhine-active.rhine-light .ds-mock-bar,
+.ds-stage-wrap.rhine-active.rhine-light .ds-mock-side,
+.ds-stage-wrap.rhine-active.rhine-light .ds-mock-pane {
+  background: rgba(251, 250, 247, 0.52) !important;
+  border-color: rgba(24, 23, 21, 0.14) !important;
+}
+.ds-stage-wrap.rhine-active.rhine-dark .ds-mock-bar,
+.ds-stage-wrap.rhine-active.rhine-dark .ds-mock-side,
+.ds-stage-wrap.rhine-active.rhine-dark .ds-mock-pane {
+  background: rgba(31, 30, 27, 0.56) !important;
+  border-color: rgba(236, 234, 228, 0.12) !important;
+}
+.ds-stage-wrap.rhine-active .ds-mock-chat-q {
+  background: var(--ds-rl-accent, #e46f24) !important;
+  color: #fbfaf7 !important;
+}
+.ds-stage-wrap.rhine-active .ds-mock-nav-item.active {
+  background: color-mix(in srgb, var(--ds-rl-accent, #e46f24) 16%, transparent) !important;
+  color: var(--ds-rl-accent, #e46f24) !important;
+  border-left: 2px solid var(--ds-rl-accent, #e46f24);
+}
 .ds-rhine-panel {
   display: flex;
   flex-direction: column;

@@ -1,7 +1,7 @@
 {
   "schema": "dreamskin-prism-manifest/v5",
   "version": "5.0.0",
-  "generatedAt": "2026-12-14T10:21:28.478Z",
+  "generatedAt": "2026-12-14T10:28:07.662Z",
   "fileCount": 210,
   "files": [
     {
@@ -971,13 +971,13 @@
     },
     {
       "path": "src/studio-ui/app.mjs",
-      "size": 190626,
-      "sha256": "e6a0077391be318114b5408b4cb1e0a43847d017b55812ab0658592489b56557"
+      "size": 191158,
+      "sha256": "be095afb69f3f7af99fb23943b4cec7ae1358f75cf6382b3836bfa8fd686b604"
     },
     {
       "path": "src/studio-ui/dist/index.html",
-      "size": 726027,
-      "sha256": "4e38f1778b28e4d2c18319dcfe6e1ebaf30f800fcbb077bd30c18b9866796cbe"
+      "size": 727482,
+      "sha256": "61d11ec5c52ff874b5eb30d484ad78bd4a0c7799b7b91cdab874234768f764f9"
     },
     {
       "path": "src/studio-ui/icon-128.png",
@@ -986,8 +986,8 @@
     },
     {
       "path": "src/studio-ui/styles.css",
-      "size": 81871,
-      "sha256": "ee535c57438e27619a0ab24bc55d4fdd44ab5dda2828dcd9e7bd5ecba25f417c"
+      "size": 82794,
+      "sha256": "ee3794393ab470c308c62b1ec5a7a8479b3205b7046893046419652cfbba6d03"
     },
     {
       "path": "src/studio-ui/template.html",

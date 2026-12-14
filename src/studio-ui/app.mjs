@@ -2147,11 +2147,19 @@
     var rhineOverlayHtml = (isRhineActive && window.__PRISM_RHINE_RUNTIME__ && typeof window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay === 'function')
       ? window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay(Object.assign({}, rhineCfg, { enabled: true }), app.name, isLight)
       : '';
+    var rhineAccentHex = isRhineActive
+      ? (rhineCfg.accent === 'life' ? (isLight ? '#5f9420' : '#7fb23a')
+        : rhineCfg.accent === 'ocean' ? (isLight ? '#2f6bd8' : '#5a8ef0')
+        : rhineCfg.accent === 'crimson' ? (isLight ? '#d63a4f' : '#e8606f')
+        : rhineCfg.accent === 'custom' && rhineCfg.accentColor ? rhineCfg.accentColor
+        : (isLight ? '#e46f24' : '#f0893e'))
+      : '';
+    var rhineStageStyle = rhineAccentHex ? (' style="--ds-rl-accent:' + esc(rhineAccentHex) + '"') : '';
     var opticalOnlyCls = !compPreview.effective.wallpaperLayer ? ' optical-only' : '';
     var petPreviewHtml = compPreview.effective.pixelCompanion ? '<div class="ds-preview-pet" title="像素伙伴预览">' + studioIcon('pet') + '</div>' : '';
 
     return '<div class="ds-hero-grid">' +
-      '<div class="ds-stage-wrap' + opticalOnlyCls + rhineStageCls + '" id="ds-stage-wrap" data-prism-backdrop="1">' +
+      '<div class="ds-stage-wrap' + opticalOnlyCls + rhineStageCls + '" id="ds-stage-wrap" data-prism-backdrop="1"' + rhineStageStyle + '>' +
         bgMediaHtml +
         '<div class="ds-stage-scrim" id="ds-preview-scrim" style="background:' + scrimBg + '"></div>' +
         rhineOverlayHtml +
