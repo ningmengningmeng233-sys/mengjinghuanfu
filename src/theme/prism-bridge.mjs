@@ -8,6 +8,7 @@ import { resolveSkinComposition } from '../prism/shared/skin-modes.mjs';
 import { buildLiquidGlassCss } from './liquid-glass.mjs';
 import { buildOpticsTokensCss } from './optics-tokens.mjs';
 import { buildFontRulesCss } from './font-rules.mjs';
+import { buildRhineThemeCss } from '../prism/rhine/rhine-theme-engine.mjs';
 
 /**
  * Codex 原厂几何参数（20px 输入托盘 + 10px 侧栏激活胶囊 + 原厂 1px 极简边框）
@@ -48,6 +49,13 @@ export const V5_PORCELAIN_BRIDGE_THEMES = Object.freeze({
     composer: '#ffffff',
     fg: '#0f172a',
     border: 'rgba(15, 23, 42, 0.08)',
+  },
+  'rhine-warm': {
+    floor: '#f5f4ef',
+    sidebar: '#eeece5',
+    composer: '#fbfaf7',
+    fg: '#181715',
+    border: '#dfdcd3',
   },
 });
 
@@ -91,6 +99,7 @@ export function compileAdapterPrismCss({
   liquidGlass = null,
   optics = null,
   fonts = null,
+  rhine = null,
   isDark = true,
 } = {}) {
   const map = partsMap && typeof partsMap === 'object' ? partsMap : {};
@@ -303,6 +312,9 @@ export function compileAdapterPrismCss({
   if (fonts) {
     const fCss = buildFontRulesCss(fonts);
     if (fCss) blocks.push(fCss);
+  }
+  if (skinMode === 'rhine-lab' || (rhine && rhine.enabled)) {
+    blocks.push(buildRhineThemeCss());
   }
 
   return {

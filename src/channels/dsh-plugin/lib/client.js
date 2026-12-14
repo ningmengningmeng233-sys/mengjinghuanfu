@@ -88,6 +88,11 @@
             'data-prism-companion',
             'data-prism-refraction',
             'data-ds-timeline-enabled',
+            'data-ds-rhine',
+            'data-ds-rhine-mode',
+            'data-ds-rhine-accent',
+            'data-ds-rhine-base',
+            'data-ds-rhine-details',
           ];
           for (var i = 0; i < attrs.length; i += 1) root.removeAttribute(attrs[i]);
           if (root.style && typeof root.style.removeProperty === 'function') {
@@ -445,6 +450,25 @@
           root.setAttribute('data-prism-optical-facet', eff.opticalFacet ? 'on' : 'off');
           root.setAttribute('data-prism-motion', eff.microMotion ? 'on' : 'off');
           root.setAttribute('data-prism-companion', eff.pixelCompanion ? 'on' : 'off');
+
+          var rhineCfg = (payload && payload.v5 && payload.v5.rhine) || (cfg && cfg.rhine) || null;
+          var rhineOn = Boolean((rhineCfg && rhineCfg.enabled) || (mode === 'rhine-lab' && (!rhineCfg || rhineCfg.enabled !== false)));
+          if (rhineOn) {
+            root.setAttribute('data-ds-rhine', '1');
+            root.setAttribute('data-ds-rhine-mode', themeMode);
+            root.setAttribute('data-ds-rhine-accent', String((rhineCfg && rhineCfg.accent) || 'rhine'));
+            root.setAttribute('data-ds-rhine-base', String((rhineCfg && rhineCfg.base) || 'warm'));
+            root.setAttribute('data-ds-rhine-details', (rhineCfg && rhineCfg.uiDetails === false) ? '0' : '1');
+            if (rhineCfg && rhineCfg.accent === 'custom' && rhineCfg.accentColor) {
+              root.style.setProperty('--ds-rl-custom-accent', String(rhineCfg.accentColor));
+            }
+          } else {
+            root.removeAttribute('data-ds-rhine');
+            root.removeAttribute('data-ds-rhine-mode');
+            root.removeAttribute('data-ds-rhine-accent');
+            root.removeAttribute('data-ds-rhine-base');
+            root.removeAttribute('data-ds-rhine-details');
+          }
 
           setStyleText(STYLE_IDS.parts, layers.parts || '');
           setStyleText(STYLE_IDS.vars, layers.vars || '');

@@ -43,6 +43,11 @@ https://github.com/Lumidarin/agy-capsule
 - 仅作 Apple Liquid Glass 光学材质语义（`--lg-*` 变量命名规范、`regular`/`clear` 双态透光层级、`refraction` 折射旁路机制及 `prefers-reduced-transparency` / `prefers-contrast` / `prefers-reduced-motion` 无障碍降级规范）的参考。
 - **零依赖与零源码拷贝声明**：本项目**未安装 `glisse` npm 包、未引入 React、未拷贝任何 `glisse` 源码**，全部能力均通过纯原生 CSS + SVG 滤镜（`feDisplacementMap` / `feColorMatrix`）+ 自研 `motion-engine.js` 独立实现。
 
+## 12. soulunamoonyue/antigravity-rhine-theme · 6shenhonghong9/dsh-startup-screen · Respawn-ID/dsh-rhine-splash（MIT，非商业化与零音频图片素材再分发声明）
+https://github.com/soulunamoonyue/antigravity-rhine-theme
+- 致谢与吸收：`antigravity-rhine-theme`（MIT, soulunamoonyue）及其上游 `dsh-startup-screen`（MIT, 沈宏宏 / 6shenhonghong9）与 `dsh-rhine-splash`（MIT, ArtemisFowl / Respawn-ID）的莱茵生命（Rhine Lab）工业极简美学设计理念——暖白纸感/暖炭黑双色调、4 种强调色、4 种档案坐标/对角板条/地平线测绘背景画布、双模式全屏启动动画（莱茵终端 4.2s / 交互式授权六幕）及 4 种切回窗口动效（链路扫描 / 六边形光圈 / 故障闪切 / 莱茵开屏）。
+- **零 `app.asar` 侵入与零第三方媒体素材再分发声明**：本项目通过零修改应用安装包的跨宿主运行时内核 `src/prism/rhine/rhine-theme-engine.mjs` 原生重实现上述全部视觉与动效，**严格遵守上游 `LICENSE` 排他条款——未拷贝、未打包、未再分发任何第三方 `.mp3` 音频或 `.jpg` 背景图片素材**；所有图形徽标与画布均为纯程序化 CSS/SVG 实时绘制，音效由浏览器原生 `Web Audio API` 实时合成，仅供个人非商业化定制使用。
+
 ---
 
 ## 其他延续保留的上游致谢与数据声明

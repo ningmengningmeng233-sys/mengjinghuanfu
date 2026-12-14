@@ -139,6 +139,14 @@
       dark: { pt: '245, 236, 224', shade: '24, 20, 16', base: '28, 23, 18', tint1: '38, 32, 25', tint2: '48, 40, 32', popover: '34, 28, 22', fg: '#FAF5EE', fg2: '#E7DDD0', muted: '#B8AA98', faint: '#847664', accent: '#D97706', link: '#F59E0B' },
       light: { pt: '41, 34, 26', shade: '238, 231, 219', base: '247, 243, 236', tint1: '253, 251, 247', tint2: '242, 235, 223', popover: '255, 253, 249', fg: '#29221A', fg2: '#4A3E31', muted: '#786B5C', faint: '#9C8F7E', accent: '#B45309', link: '#92400E' },
     },
+    'rhine-warm': {
+      dark: { pt: '236, 234, 228', shade: '18, 17, 15', base: '23, 23, 21', tint1: '31, 30, 27', tint2: '40, 39, 35', popover: '28, 27, 24', fg: '#ECEAE4', fg2: '#CBC7BD', muted: '#8A867D', faint: '#625E56', accent: '#F0893E', link: '#3FBFD0' },
+      light: { pt: '24, 23, 21', shade: '238, 236, 229', base: '245, 244, 239', tint1: '251, 250, 247', tint2: '236, 234, 226', popover: '251, 250, 247', fg: '#181715', fg2: '#3D3A35', muted: '#6F6B63', faint: '#969187', accent: '#E46F24', link: '#2596A8' },
+    },
+    'rhine-dark': {
+      dark: { pt: '236, 234, 228', shade: '18, 17, 15', base: '23, 23, 21', tint1: '31, 30, 27', tint2: '40, 39, 35', popover: '28, 27, 24', fg: '#ECEAE4', fg2: '#CBC7BD', muted: '#8A867D', faint: '#625E56', accent: '#F0893E', link: '#3FBFD0' },
+      light: { pt: '24, 23, 21', shade: '238, 236, 229', base: '245, 244, 239', tint1: '251, 250, 247', tint2: '236, 234, 226', popover: '251, 250, 247', fg: '#181715', fg2: '#3D3A35', muted: '#6F6B63', faint: '#969187', accent: '#E46F24', link: '#2596A8' },
+    },
     catppuccin: {
       dark: {
         pt: '205, 214, 244',
@@ -954,7 +962,8 @@
       fxTrailMode: String(c.fxTrailMode || 'dust').toLowerCase(),
       parallaxEnabled: bool(c.parallaxEnabled, false),
       parallaxStrength: clamp(num(c.parallaxStrength, 12), 0, 40),
-      skinMode: (c.skinMode === 'optical' || c.skinMode === 'hybrid' || c.skinMode === 'codex-minimal') ? c.skinMode : 'wallpaper',
+      skinMode: (c.skinMode === 'optical' || c.skinMode === 'hybrid' || c.skinMode === 'codex-minimal' || c.skinMode === 'rhine-lab') ? c.skinMode : 'wallpaper',
+      rhine: c.rhine && typeof c.rhine === 'object' ? c.rhine : null,
       modules: c.modules && typeof c.modules === 'object' ? c.modules : null,
       liquidGlass: (c.appearance && c.appearance.liquidGlass && typeof c.appearance.liquidGlass === 'object')
         ? c.appearance.liquidGlass
@@ -1007,6 +1016,18 @@
         rippleField: false,
         microMotion: false,
         pixelCompanion: false,
+      };
+    }
+    if (mode === 'rhine-lab') {
+      var rwl = Boolean(m.wallpaperLayer);
+      return {
+        wallpaperLayer: rwl,
+        glassLayer: rwl && Boolean(m.glassLayer),
+        opticalPalette: m.opticalPalette !== false,
+        opticalFacet: Boolean(m.opticalFacet),
+        rippleField: Boolean(m.rippleField),
+        microMotion: m.microMotion !== false,
+        pixelCompanion: Boolean(m.pixelCompanion),
       };
     }
     var wl = m.wallpaperLayer !== false;
@@ -3377,6 +3398,18 @@
     applyCaretStyle(state.cfg);
     ensureFxCanvas();
     syncPixelCompanion(state.cfg, effMods);
+    if (W.__PRISM_RHINE_RUNTIME__ && typeof W.__PRISM_RHINE_RUNTIME__.applyHostTheme === 'function') {
+      try {
+        var rCfg = (lastPayload && lastPayload.v5 && lastPayload.v5.rhine) || state.cfg.rhine || null;
+        if (!rCfg && state.cfg.skinMode === 'rhine-lab') rCfg = { enabled: true };
+        var effectiveRhine = rCfg ? Object.assign({}, rCfg) : { enabled: false };
+        if (state.cfg.skinMode === 'rhine-lab' && effectiveRhine.enabled !== false) effectiveRhine.enabled = true;
+        W.__PRISM_RHINE_RUNTIME__.applyHostTheme(effectiveRhine, {
+          isDark: state.effectiveTheme !== 'light',
+          appName: (state.adapterProfile && state.adapterProfile.appId) ? String(state.adapterProfile.appId).toUpperCase() : 'ANTIGRAVITY',
+        });
+      } catch (_) {}
+    }
     syncBrowserHoleCutout();
     syncSidecarIframes(state.cfg);
   }
@@ -3423,6 +3456,9 @@
     if (caretEl && caretEl.parentNode) caretEl.parentNode.removeChild(caretEl);
     var fxEl = doc.getElementById(FX_CANVAS_ID);
     if (fxEl && fxEl.parentNode) fxEl.parentNode.removeChild(fxEl);
+    if (W.__PRISM_RHINE_RUNTIME__ && typeof W.__PRISM_RHINE_RUNTIME__.destroy === 'function') {
+      try { W.__PRISM_RHINE_RUNTIME__.destroy(); } catch (_) {}
+    }
     removePixelCompanion();
 
     var root = doc.documentElement;

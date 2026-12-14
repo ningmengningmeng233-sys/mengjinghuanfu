@@ -34,7 +34,7 @@ test('version single source of truth is 5.0.0 across version.mjs, schema.mjs, pa
 });
 
 test('skin mode constants, 12 module keys, and color schemes are well defined for v5.0.0', () => {
-  assert.deepEqual(SKIN_MODES, ['optical', 'wallpaper', 'hybrid', 'codex-minimal']);
+  assert.deepEqual(SKIN_MODES, ['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab']);
   assert.deepEqual(MODULE_KEYS, [
     'wallpaperLayer',
     'glassLayer',
@@ -56,6 +56,8 @@ test('skin mode constants, 12 module keys, and color schemes are well defined fo
   assert.ok(COLOR_SCHEMES.codex, 'must include paired codex color scheme');
   assert.ok(COLOR_SCHEMES['daylight-crystal'], 'must include Daylight Crystal light scheme');
   assert.ok(COLOR_SCHEMES['warm-alabaster'], 'must include Warm Alabaster light scheme');
+  assert.ok(COLOR_SCHEMES['rhine-warm'], 'must include Rhine Lab Warm Paper scheme');
+  assert.ok(COLOR_SCHEMES['rhine-dark'], 'must include Rhine Lab Warm Charcoal scheme');
 });
 
 test('all 4 starter modes are fully unshackled: user can freely enable/disable any module in any mode', () => {
@@ -117,6 +119,16 @@ test('all 4 starter modes are fully unshackled: user can freely enable/disable a
   assert.equal(compCodexStacked.effectiveModules.wallpaperLayer, true);
   assert.equal(compCodexStacked.effectiveModules.glassLayer, true);
   assert.equal(compCodexStacked.effectiveModules.telemetryCapsules, true);
+
+  // rhine-lab starter preset enables Rhine Lab theme + warm paper palette cleanly,
+  // while remaining unshackled so user can still stack wallpaper/glass/companions freely
+  const rhinePreset = applySkinModePreset(DEFAULT_CONFIG, 'rhine-lab');
+  assert.equal(rhinePreset.skinMode, 'rhine-lab');
+  assert.equal(rhinePreset.colorScheme, 'rhine-warm');
+  assert.equal(rhinePreset.glassSurfaces, false);
+  assert.equal(rhinePreset.rhine.enabled, true);
+  assert.equal(rhinePreset.modules.wallpaperLayer, false);
+  assert.equal(rhinePreset.modules.microMotion, true);
 });
 
 test('physical mutual exclusion guardrails enforce SPEC §2.4 and DSH liquidGlass vs rippleField', () => {

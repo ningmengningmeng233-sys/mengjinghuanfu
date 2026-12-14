@@ -6,6 +6,7 @@
     'wallpaper': 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 16l5-5 4 4 3-3 6 6M16 8h.1',
     'hybrid': 'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9M12 6a2 2 0 1 0-4 0 2 2 0 1 0 4 0M18 12a2 2 0 1 0-4 0 2 2 0 1 0 4 0M11 18a2 2 0 1 0-4 0 2 2 0 1 0 4 0',
     'codex-minimal': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18m0-9 6-6m-6 11 8-8',
+    'rhine-lab': 'M12 2.5 20.2 7.2v9.6L12 21.5 3.8 16.8V7.2L12 2.5m-2.5 7h5v5h-5z',
     'crystal': 'M3 9l4-5h10l4 5-9 11Zm0 0h18M9 9l3 11 3-11-3-5Z',
     'islands': 'm12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5',
     'focus': 'M4 9V5h5m6 0h5v4M4 15v4h5m6 0h5v-4M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
@@ -34,6 +35,8 @@
     { id: 'warm-carbon', name: '暖炭玄岩', dot: '#E07B59', accent2: '#F2B84B', panelBg: '28, 22, 20' },
     { id: 'codex', name: 'Codex 昼夜', dot: '#10A37F', accent2: '#34D399', panelBg: '24, 24, 26' },
     { id: 'codex-pure-white', name: 'Codex 纯白', dot: '#0F172A', accent2: '#10A37F', panelBg: '248, 250, 252' },
+    { id: 'rhine-warm', name: '莱茵暖白', dot: '#E46F24', accent2: '#3FBFD0', panelBg: '245, 244, 239' },
+    { id: 'rhine-dark', name: '莱茵暗夜', dot: '#F0893E', accent2: '#3FBFD0', panelBg: '23, 23, 21' },
     { id: 'daylight-crystal', name: '日光水晶', dot: '#2563EB', accent2: '#60A5FA', panelBg: '244, 248, 253' },
     { id: 'warm-alabaster', name: '暖雪石膏', dot: '#C96A42', accent2: '#E07A5F', panelBg: '250, 246, 240' },
     { id: 'catppuccin', name: '猫布奇诺', dot: '#CBA6F7', accent2: '#F5C2E7', panelBg: '26, 24, 38' },
@@ -73,6 +76,7 @@
     { id: 'wallpaper', name: '纯梦境壁纸', desc: '壁纸与液态玻璃' },
     { id: 'hybrid', name: '自由混搭', desc: '自行选择功能模块' },
     { id: 'codex-minimal', name: 'Codex 极简昼夜纯净', desc: '浅色或炭灰，保留原生布局' },
+    { id: 'rhine-lab', name: '莱茵生命终端', desc: '暖白暖炭纸感、档案图纸与开屏动效' },
   ];
 
   var MODE_PRESET_MODULES = {
@@ -80,7 +84,52 @@
     wallpaper: { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false, telemetryCapsules: true, effortAndPicker: true, timelineAndBubbles: false, launchPanel: false, workbenchSuite: true },
     hybrid: { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: true, rippleField: false, microMotion: true, pixelCompanion: true, telemetryCapsules: true, effortAndPicker: true, timelineAndBubbles: true, launchPanel: true, workbenchSuite: true },
     'codex-minimal': { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false, telemetryCapsules: true, effortAndPicker: true, timelineAndBubbles: false, launchPanel: false, workbenchSuite: true },
+    'rhine-lab': { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: true, pixelCompanion: false, telemetryCapsules: true, effortAndPicker: true, timelineAndBubbles: false, launchPanel: false, workbenchSuite: true },
   };
+
+  var DEFAULT_RHINE_UI = {
+    enabled: false,
+    accent: 'rhine',
+    accentColor: '#e46f24',
+    base: 'warm',
+    uiDetails: true,
+    chatBackground: 'grid',
+    splashEnabled: false,
+    splashStyle: 'rhine',
+    rhineExit: 'random',
+    rhineDuration: 4200,
+    resumeEffect: 'off',
+    sound: false,
+    soundVolume: 0.45,
+    identity: 'RHINE LAB',
+    identityId: '0001',
+    accessLevel: '3',
+    rhineCode: 'RL-DS/5.0',
+    rhineTitle: 'ANTIGRAVITY',
+    rhineSubtitle: 'RHINE LAB EDITION · AGENTIC TERMINAL',
+  };
+
+  var RHINE_ACCENT_OPTIONS = [
+    { id: 'rhine', name: '莱茵橙', dot: '#e46f24' },
+    { id: 'life', name: '生命绿', dot: '#5f9420' },
+    { id: 'ocean', name: '深海蓝', dot: '#2f6bd8' },
+    { id: 'crimson', name: '绯红', dot: '#d63a4f' },
+  ];
+
+  var RHINE_BASE_OPTIONS = [
+    { id: 'warm', name: '暖白 / 暖炭' },
+    { id: 'neutral', name: '中性灰' },
+    { id: 'official', name: '宿主原色' },
+  ];
+
+  var RHINE_BG_OPTIONS = [
+    { id: 'grid', name: '档案图纸' },
+    { id: 'diagonal', name: '对角板条' },
+    { id: 'horizon', name: '地平线测绘' },
+    { id: 'plain', name: '素净网格' },
+    { id: 'random', name: '每次随机' },
+    { id: 'off', name: '关闭' },
+  ];
 
   var MODULE_LABELS = [
     { key: 'wallpaperLayer', name: '动态/静态壁纸' },
@@ -605,12 +654,31 @@
     state.v5Store.global.appearance.liquidGlass = Object.assign({}, nextLg);
   }
 
+  function getEffectiveRhine(cfg) {
+    var g = (state.v5Store && state.v5Store.global && state.v5Store.global.rhine) || {};
+    var c = (cfg && cfg.rhine) || {};
+    var merged = Object.assign({}, DEFAULT_RHINE_UI, g, c);
+    if (cfg && cfg.skinMode === 'rhine-lab' && c.enabled !== false) {
+      merged.enabled = true;
+    }
+    return merged;
+  }
+
   function applyAmbientAccent(cfg) {
     var s = schemeInfoOf(cfg && cfg.colorScheme);
     var root = document.documentElement;
     root.style.setProperty('--skin-accent', s.dot);
     root.style.setProperty('--skin-accent-2', s.accent2);
-    var isLightScheme = cfg && (cfg.themeMode === 'light' || cfg.colorScheme === 'codex-pure-white' || cfg.colorScheme === 'daylight-crystal' || cfg.colorScheme === 'warm-alabaster');
+    var isLightScheme = cfg && (
+      cfg.themeMode === 'light' ||
+      cfg.colorScheme === 'codex-pure-white' ||
+      cfg.colorScheme === 'daylight-crystal' ||
+      cfg.colorScheme === 'warm-alabaster' ||
+      cfg.colorScheme === 'rhine-warm'
+    );
+    if (cfg && cfg.colorScheme === 'rhine-dark' && cfg.themeMode !== 'light') {
+      isLightScheme = false;
+    }
     root.setAttribute('data-prism-theme', isLightScheme ? 'light' : 'dark');
     var lg = (cfg && cfg.appearance && cfg.appearance.liquidGlass) || {};
     LIVE_LG_STATE = Object.assign({
@@ -1055,7 +1123,97 @@
               '<label class="ds-switch"><input type="checkbox" data-v5-check="companions.showDesktopPet"' + (comp.showDesktopPet ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>独立桌面浮宠</span></label>' +
             '</div>' +
           '</div>' +
+          '<div class="ds-v5-field"><label><span>莱茵生命终端混搭（任意模式叠加）</span></label>' +
+            '<div class="ds-toolbar" style="gap:8px;flex-wrap:wrap">' +
+              '<label class="ds-switch"><input type="checkbox" data-rhine-check="enabled"' + (getEffectiveRhine(cfg).enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>启用莱茵图纸与开屏/切回动效</span></label>' +
+              '<button class="ds-btn sm" data-rhine-preview="splash-rhine">试播开屏</button>' +
+            '</div>' +
+          '</div>' +
         '</div>';
+  }
+
+  function renderRhineLabPanel(app, cfg) {
+    var rh = getEffectiveRhine(cfg);
+    var isRhineMode = cfg && (cfg.skinMode === 'rhine-lab' || rh.enabled);
+    if (!isRhineMode) return '';
+
+    var accentHtml = RHINE_ACCENT_OPTIONS.map(function (o) {
+      var act = rh.accent === o.id ? ' active' : '';
+      return '<button class="ds-scheme-dot-btn' + act + '" data-rhine-prop="accent" data-rhine-val="' + o.id + '"><span class="ds-swatch" style="background:' + o.dot + '"></span>' + esc(o.name) + '</button>';
+    }).join('');
+
+    var baseHtml = RHINE_BASE_OPTIONS.map(function (o) {
+      var act = rh.base === o.id ? ' active' : '';
+      return '<button class="ds-chip' + act + '" data-rhine-prop="base" data-rhine-val="' + o.id + '">' + esc(o.name) + '</button>';
+    }).join('');
+
+    var bgHtml = RHINE_BG_OPTIONS.map(function (o) {
+      var act = rh.chatBackground === o.id ? ' active' : '';
+      return '<button class="ds-chip' + act + '" data-rhine-prop="chatBackground" data-rhine-val="' + o.id + '">' + esc(o.name) + '</button>';
+    }).join('');
+
+    var isWarmLight = cfg.colorScheme === 'rhine-warm' || (cfg.colorScheme !== 'rhine-dark' && document.documentElement.getAttribute('data-prism-theme') === 'light');
+
+    return '<div class="ds-section ds-rhine-panel" id="ds-rhine-panel">' +
+      '<div class="ds-sec-title" style="margin-bottom:6px">' +
+        '<span style="display:inline-flex;align-items:center;gap:8px">' + studioIcon('rhine-lab') + '<span>莱茵生命 · Rhine Lab 主题与动效</span></span>' +
+        '<div class="ds-toolbar" style="gap:6px">' +
+          '<button class="ds-chip' + (isWarmLight ? ' active' : '') + '" data-scheme="rhine-warm">暖白纸感</button>' +
+          '<button class="ds-chip' + (!isWarmLight ? ' active' : '') + '" data-scheme="rhine-dark">暖炭暗夜</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ds-rhine-rows">' +
+        '<div class="ds-rhine-row"><span class="ds-muted">强调色</span><div class="ds-chips">' + accentHtml + '</div></div>' +
+        '<div class="ds-rhine-row"><span class="ds-muted">底色调</span><div class="ds-chips">' + baseHtml + '</div></div>' +
+        '<div class="ds-rhine-row"><span class="ds-muted">档案背景</span><div class="ds-chips">' + bgHtml + '</div></div>' +
+      '</div>' +
+      '<div class="ds-rhine-grid">' +
+        '<div class="ds-v5-field"><label><span>启动开屏与退场</span></label>' +
+          '<div class="ds-toolbar" style="gap:6px;flex-wrap:wrap">' +
+            '<label class="ds-switch"><input type="checkbox" data-rhine-check="splashEnabled"' + (rh.splashEnabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>启动播放</span></label>' +
+            '<select class="ds-select" data-rhine-select="splashStyle">' +
+              '<option value="rhine"' + (rh.splashStyle !== 'access' ? ' selected' : '') + '>莱茵终端 (4.2s)</option>' +
+              '<option value="access"' + (rh.splashStyle === 'access' ? ' selected' : '') + '>交互授权六幕</option>' +
+            '</select>' +
+            '<select class="ds-select" data-rhine-select="rhineExit">' +
+              '<option value="random"' + (rh.rhineExit === 'random' ? ' selected' : '') + '>退场：随机</option>' +
+              '<option value="doors"' + (rh.rhineExit === 'doors' ? ' selected' : '') + '>退场：舱门拉开</option>' +
+              '<option value="decode"' + (rh.rhineExit === 'decode' ? ' selected' : '') + '>退场：代码消散</option>' +
+              '<option value="glitch"' + (rh.rhineExit === 'glitch' ? ' selected' : '') + '>退场：故障撕裂</option>' +
+              '<option value="iris"' + (rh.rhineExit === 'iris' ? ' selected' : '') + '>退场：六边形光圈</option>' +
+            '</select>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ds-v5-field"><label><span>切回动效、界面细节与合成音效</span></label>' +
+          '<div class="ds-toolbar" style="gap:6px;flex-wrap:wrap">' +
+            '<select class="ds-select" data-rhine-select="resumeEffect">' +
+              '<option value="off"' + (rh.resumeEffect === 'off' ? ' selected' : '') + '>切回动效：关闭</option>' +
+              '<option value="scan"' + (rh.resumeEffect === 'scan' ? ' selected' : '') + '>链路扫描</option>' +
+              '<option value="iris"' + (rh.resumeEffect === 'iris' ? ' selected' : '') + '>六边形光圈</option>' +
+              '<option value="glitch"' + (rh.resumeEffect === 'glitch' ? ' selected' : '') + '>故障闪切</option>' +
+              '<option value="rhine"' + (rh.resumeEffect === 'rhine' ? ' selected' : '') + '>莱茵开屏</option>' +
+              '<option value="random"' + (rh.resumeEffect === 'random' ? ' selected' : '') + '>每次随机</option>' +
+            '</select>' +
+            '<label class="ds-switch"><input type="checkbox" data-rhine-check="uiDetails"' + (rh.uiDetails !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>细节细线/水印</span></label>' +
+            '<label class="ds-switch"><input type="checkbox" data-rhine-check="sound"' + (rh.sound ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>纯合成音效</span></label>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ds-rhine-id-grid">' +
+        '<label class="ds-rhine-mini-field"><span>机构身份</span><input class="ds-input" data-rhine-input="identity" value="' + esc(rh.identity) + '" placeholder="RHINE LAB" /></label>' +
+        '<label class="ds-rhine-mini-field"><span>编号</span><input class="ds-input" data-rhine-input="identityId" value="' + esc(rh.identityId) + '" placeholder="0001" /></label>' +
+        '<label class="ds-rhine-mini-field"><span>权限等级</span><input class="ds-input" data-rhine-input="accessLevel" value="' + esc(rh.accessLevel) + '" placeholder="3" /></label>' +
+        '<label class="ds-rhine-mini-field"><span>终端代号</span><input class="ds-input" data-rhine-input="rhineCode" value="' + esc(rh.rhineCode) + '" placeholder="RL-DS/5.0" /></label>' +
+      '</div>' +
+      '<div class="ds-rhine-preview-bar">' +
+        '<span class="ds-muted">立即试播（点画面或按 Esc 关闭）：</span>' +
+        '<button class="ds-btn sm primary" data-rhine-preview="splash-rhine">试播莱茵开屏</button>' +
+        '<button class="ds-btn sm" data-rhine-preview="splash-access">试播授权六幕</button>' +
+        '<button class="ds-btn sm" data-rhine-preview="resume-scan">链路扫描</button>' +
+        '<button class="ds-btn sm" data-rhine-preview="resume-iris">六边形光圈</button>' +
+        '<button class="ds-btn sm" data-rhine-preview="resume-glitch">故障闪切</button>' +
+      '</div>' +
+    '</div>';
   }
 
   function renderLiquidGlassAndV5Panel(cfg) {
@@ -1983,20 +2141,27 @@
     }).join('');
 
     var compPreview = resolveUiComposition(cfg);
+    var rhineCfg = getEffectiveRhine(cfg);
+    var isRhineActive = Boolean(rhineCfg.enabled || cfg.skinMode === 'rhine-lab');
+    var rhineStageCls = isRhineActive ? (' rhine-active ' + (isLight ? 'rhine-light' : 'rhine-dark')) : '';
+    var rhineOverlayHtml = (isRhineActive && window.__PRISM_RHINE_RUNTIME__ && typeof window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay === 'function')
+      ? window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay(Object.assign({}, rhineCfg, { enabled: true }), app.name, isLight)
+      : '';
     var opticalOnlyCls = !compPreview.effective.wallpaperLayer ? ' optical-only' : '';
     var petPreviewHtml = compPreview.effective.pixelCompanion ? '<div class="ds-preview-pet" title="像素伙伴预览">' + studioIcon('pet') + '</div>' : '';
 
     return '<div class="ds-hero-grid">' +
-      '<div class="ds-stage-wrap' + opticalOnlyCls + '" id="ds-stage-wrap" data-prism-backdrop="1">' +
+      '<div class="ds-stage-wrap' + opticalOnlyCls + rhineStageCls + '" id="ds-stage-wrap" data-prism-backdrop="1">' +
         bgMediaHtml +
         '<div class="ds-stage-scrim" id="ds-preview-scrim" style="background:' + scrimBg + '"></div>' +
+        rhineOverlayHtml +
         '<div class="ds-prism-sweep" id="ds-prism-sweep"></div>' +
         petPreviewHtml +
         '<div class="ds-mock-window' + (isFlush ? ' flush' : '') + (isLight ? ' light-preview' : '') + '">' +
           '<div class="ds-mock-bar lg-glass-regular" id="ds-preview-bar" style="' + barStyle + '">' +
             '<div class="ds-mock-dots"><i></i><i></i><i></i></div>' +
-            '<span>' + esc(app.name) + ' · v5 效果预览</span>' +
-            '<span id="ds-preview-mode-badge" style="opacity:0.78">' + (blurPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + blurPx + 'px')) + '</span>' +
+            '<span>' + esc(app.name) + (isRhineActive ? ' · RHINE LAB' : ' · v5 效果预览') + '</span>' +
+            '<span id="ds-preview-mode-badge" style="opacity:0.78">' + (isRhineActive ? ('莱茵 · ' + esc(rhineCfg.chatBackground || 'grid')) : (blurPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + blurPx + 'px'))) + '</span>' +
           '</div>' +
           '<div class="ds-mock-body">' +
             '<div class="ds-mock-side lg-glass-regular" id="ds-preview-side" style="' + sideStyle + '">' +
@@ -2116,6 +2281,7 @@
     return topStrips +
       renderFourModePanel(app, cfg) +
       renderPreviewAndControls(app, cfg) +
+      renderRhineLabPanel(app, cfg) +
       renderLiquidGlassAndV5Panel(cfg) +
       renderUnifiedLibraryPanel(cfg);
   }
@@ -2408,7 +2574,7 @@
   }
 
   function bindEvents(root, mainOnly) {
-    root.querySelectorAll('[data-tab], [data-skin-mode], [data-scene-preset], [data-scheme], [data-filter-preset], [data-studio-mode], [data-app-id]').forEach(function (btn) {
+    root.querySelectorAll('[data-tab], [data-skin-mode], [data-scene-preset], [data-scheme], [data-filter-preset], [data-studio-mode], [data-app-id], [data-rhine-prop]').forEach(function (btn) {
       btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
     });
     root.querySelectorAll('input[type="range"],select').forEach(function (control) {
@@ -2473,10 +2639,77 @@
     root.querySelectorAll('[data-skin-mode]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var mode = btn.getAttribute('data-skin-mode');
+        var cur = currentConfig();
         var presetMods = MODE_PRESET_MODULES[mode] || MODE_PRESET_MODULES.hybrid;
         var patch = { skinMode: mode, modules: Object.assign({}, presetMods), skinEnabled: true };
-        if (mode === 'codex-minimal') { patch.colorScheme = 'codex'; patch.codexNativeGeometry = true; }
+        if (mode === 'codex-minimal') {
+          patch.colorScheme = 'codex';
+          patch.codexNativeGeometry = true;
+          patch.rhine = Object.assign({}, getEffectiveRhine(cur), { enabled: false });
+        } else if (mode === 'rhine-lab') {
+          patch.glassSurfaces = false;
+          if (cur.colorScheme !== 'rhine-warm' && cur.colorScheme !== 'rhine-dark') {
+            patch.colorScheme = 'rhine-warm';
+          }
+          patch.themeMode = 'auto';
+          patch.rhine = Object.assign({}, getEffectiveRhine(cur), { enabled: true, uiDetails: true });
+        } else if (cur.skinMode === 'rhine-lab') {
+          patch.rhine = Object.assign({}, getEffectiveRhine(cur), { enabled: false });
+        }
         patchCurrentAppConfig(patch, true);
+      });
+    });
+
+    function commitRhineField(fieldPatch, andApply) {
+      var nextRhine = Object.assign({}, getEffectiveRhine(currentConfig()), fieldPatch);
+      patchCurrentAppConfig({ rhine: nextRhine }, andApply !== false);
+    }
+
+    root.querySelectorAll('[data-rhine-prop]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var prop = btn.getAttribute('data-rhine-prop');
+        var val = btn.getAttribute('data-rhine-val');
+        var p = {};
+        p[prop] = val;
+        commitRhineField(p, true);
+      });
+    });
+
+    root.querySelectorAll('[data-rhine-select]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var p = {};
+        p[sel.getAttribute('data-rhine-select')] = sel.value;
+        commitRhineField(p, true);
+      });
+    });
+
+    root.querySelectorAll('[data-rhine-check]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        var p = {};
+        p[cb.getAttribute('data-rhine-check')] = cb.checked;
+        commitRhineField(p, true);
+      });
+    });
+
+    root.querySelectorAll('[data-rhine-input]').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var p = {};
+        p[inp.getAttribute('data-rhine-input')] = inp.value;
+        commitRhineField(p, true);
+      });
+    });
+
+    root.querySelectorAll('[data-rhine-preview]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var kind = btn.getAttribute('data-rhine-preview');
+        var rt = window.__PRISM_RHINE_RUNTIME__;
+        if (!rt) return;
+        var rh = Object.assign({}, getEffectiveRhine(currentConfig()), { enabled: true });
+        if (kind === 'splash-rhine') rt.playSplash('rhine', rh);
+        else if (kind === 'splash-access') rt.playSplash('access', rh);
+        else if (kind === 'resume-scan') rt.playResume('scan', rh);
+        else if (kind === 'resume-iris') rt.playResume('iris', rh);
+        else if (kind === 'resume-glitch') rt.playResume('glitch', rh);
       });
     });
 
@@ -2924,7 +3157,18 @@
     });
 
     root.querySelectorAll('[data-scheme]').forEach(function (b) {
-      b.addEventListener('click', function () { patchCurrentAppConfig({ colorScheme: b.getAttribute('data-scheme') }, true); });
+      b.addEventListener('click', function () {
+        var schId = b.getAttribute('data-scheme');
+        var patch = { colorScheme: schId };
+        if (schId === 'rhine-warm' || schId === 'codex-pure-white' || schId === 'daylight-crystal' || schId === 'warm-alabaster') {
+          patch.themeMode = 'light';
+        } else if (schId === 'rhine-dark' || schId === 'codex-dark') {
+          patch.themeMode = 'dark';
+        } else {
+          patch.themeMode = 'auto';
+        }
+        patchCurrentAppConfig(patch, true);
+      });
     });
     root.querySelectorAll('[data-filter-preset]').forEach(function (b) {
       b.addEventListener('click', function () { patchCurrentAppConfig({ filterPreset: b.getAttribute('data-filter-preset') }, true); });

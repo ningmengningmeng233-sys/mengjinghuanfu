@@ -22,6 +22,11 @@ import {
 } from '../../theme/liquid-glass.mjs';
 import { buildOpticsTokensCss } from '../../theme/optics-tokens.mjs';
 import { buildFontRulesCss } from '../../theme/font-rules.mjs';
+import {
+  buildRhineBrowserRuntimeIife,
+  buildRhineThemeCss,
+  sanitizeRhineConfig,
+} from '../rhine/rhine-theme-engine.mjs';
 import { assembleHostChannelsScript, selectActiveChannels } from './channels/index.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -121,6 +126,7 @@ export function getHostSkinScript({
   if (includeLiquidGlassSvg) {
     chunks.push(buildLiquidGlassSvgMountScript(lgCfg));
   }
+  chunks.push(buildRhineBrowserRuntimeIife({ embedCss: true }));
   chunks.push(cachedSkinScript);
   if (includeChannels) {
     const { script: chScript } = getHostChannelsScript(cleanCfg, { reload });
@@ -258,6 +264,11 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
         uiFontSize: effective.uiFontSize || 0,
       },
       workbench: effective.workbench || baseClean.workbench || { ...DEFAULT_V5_GLOBAL_EXT.workbench },
+      rhine: sanitizeRhineConfig(
+        effective.skinMode === 'rhine-lab' && !(config?.rhine && config.rhine.enabled === false)
+          ? { ...(effective.rhine || {}), enabled: true }
+          : (effective.rhine || {}),
+      ),
     },
     ...(slides ? { slides } : {}),
     ...(adapterProfile ? { adapterProfile } : {}),
@@ -287,6 +298,9 @@ export function buildV5SupplementalCss(config = DEFAULT_CONFIG, isDark = true) {
   ];
   const fontCss = buildFontRulesCss(cfg);
   if (fontCss) parts.push(fontCss);
+  if (cfg.skinMode === 'rhine-lab' || cfg.rhine?.enabled) {
+    parts.push(buildRhineThemeCss());
+  }
   return parts.join('\n\n');
 }
 
@@ -409,6 +423,7 @@ pre, .code-block, .md-code-block {
   background-color: var(--prism-surface-code-block) !important;
   border: 1px solid var(--prism-border-card) !important;
 }
+${(cfg.skinMode === 'rhine-lab' || cfg.rhine?.enabled) ? buildRhineThemeCss() : ''}
 `;
   }
 

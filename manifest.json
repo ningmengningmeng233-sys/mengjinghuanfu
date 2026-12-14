@@ -1,8 +1,8 @@
 {
   "schema": "dreamskin-prism-manifest/v5",
   "version": "5.0.0",
-  "generatedAt": "2026-12-14T09:59:42.990Z",
-  "fileCount": 209,
+  "generatedAt": "2026-12-14T10:21:28.478Z",
+  "fileCount": 210,
   "files": [
     {
       "path": "plugin.json",
@@ -26,8 +26,8 @@
     },
     {
       "path": "THIRD-PARTY-NOTICES.md",
-      "size": 9655,
-      "sha256": "886f5437f672dbdd7254153b4b127947016b6682fb5859b811417b044a8bdcc9"
+      "size": 10975,
+      "sha256": "08ffdb60f75b3f0376fc653fe9ebadc1b6f2731643e318527a1436a543a701d3"
     },
     {
       "path": "assets/logo.svg",
@@ -311,8 +311,8 @@
     },
     {
       "path": "src/channels/dsh-plugin/lib/client.js",
-      "size": 26553,
-      "sha256": "57dea2e724777d3fdefc4352c367b4623af81adce89481964f8884bd88e03da0"
+      "size": 27921,
+      "sha256": "5205c3f41e87acfc1124aa6768ab9778ea94ca4d46cc400370290ce7cd1e03b5"
     },
     {
       "path": "src/channels/dsh-plugin/lib/main.js",
@@ -766,8 +766,8 @@
     },
     {
       "path": "src/prism/host/index.mjs",
-      "size": 29323,
-      "sha256": "23a3303d945143c65cbd5a4c8ac2f845b00045f3c8506cb26064883948dfcc99"
+      "size": 29952,
+      "sha256": "4d9f6ffc79b033272596ab1d4df883d238c24e9331302de1208ea97bb6193d2d"
     },
     {
       "path": "src/prism/host/panel-inject.js",
@@ -781,8 +781,8 @@
     },
     {
       "path": "src/prism/host/wallpaper-inject.js",
-      "size": 156050,
-      "sha256": "08e6dee8570efd0f043d147bc9f1d527bd31a913874f9a9079cfda19ef2df090"
+      "size": 158637,
+      "sha256": "62dab37ad819dcb2792aeb07f0c5bd7bc0ba160eb67151342aace83bd0860343"
     },
     {
       "path": "src/prism/launch/launch-panel.mjs",
@@ -900,19 +900,24 @@
       "sha256": "c837716ddd9533fe5f041642ea81ae7b15872057a5e200d31be0be8e85454f24"
     },
     {
+      "path": "src/prism/rhine/rhine-theme-engine.mjs",
+      "size": 57776,
+      "sha256": "aebc66fe89d8ce1a76997f06121f7038787d94d2a2acc4abd4662b0e45796cd9"
+    },
+    {
       "path": "src/prism/shared/i18n.mjs",
       "size": 27416,
       "sha256": "d567d598de34c8dea5b188ca7f284ed0880bfbdb52f9c68f29568ae849b97e78"
     },
     {
       "path": "src/prism/shared/schema.mjs",
-      "size": 87223,
-      "sha256": "aa96c6839508668bad145c2f0700ca095aadc135f38d65c20e27057fbfaefe15"
+      "size": 89942,
+      "sha256": "e632d4c0c333892a350ff0bef45c4b874ff0ec683ce902df26863509054a571c"
     },
     {
       "path": "src/prism/shared/skin-modes.mjs",
-      "size": 15785,
-      "sha256": "fac2a4b08637e277a04de39d0d55c90cd2a1485f648aefdaae780a8be31ef61c"
+      "size": 16916,
+      "sha256": "0d1998ee47e7016d5e3120e33cd01999d8d248e7ac829254b3e8a57b294d9f25"
     },
     {
       "path": "src/prism/telemetry/capsule-engine.mjs",
@@ -966,13 +971,13 @@
     },
     {
       "path": "src/studio-ui/app.mjs",
-      "size": 176911,
-      "sha256": "ddce6b894136c1d298cdf1c81796f724e5795e5ace3790b1639aa9f8c1392754"
+      "size": 190626,
+      "sha256": "e6a0077391be318114b5408b4cb1e0a43847d017b55812ab0658592489b56557"
     },
     {
       "path": "src/studio-ui/dist/index.html",
-      "size": 657533,
-      "sha256": "e4a4b6ec18ee40195dcb313075c95966fc25cfb60b031a12ccf80c44cefa5cdf"
+      "size": 726027,
+      "sha256": "4e38f1778b28e4d2c18319dcfe6e1ebaf30f800fcbb077bd30c18b9866796cbe"
     },
     {
       "path": "src/studio-ui/icon-128.png",
@@ -981,8 +986,8 @@
     },
     {
       "path": "src/studio-ui/styles.css",
-      "size": 80250,
-      "sha256": "3d6f668cccbd89eff1dc34639bb63e053b7355521ac622118837da16772537e1"
+      "size": 81871,
+      "sha256": "ee535c57438e27619a0ab24bc55d4fdd44ab5dda2828dcd9e7bd5ecba25f417c"
     },
     {
       "path": "src/studio-ui/template.html",
@@ -1041,8 +1046,8 @@
     },
     {
       "path": "src/theme/prism-bridge.mjs",
-      "size": 14976,
-      "sha256": "b04119459347594cd43f07ace1aadd978a695d6351819d195604094b980aaa22"
+      "size": 15309,
+      "sha256": "6fecb3443ca5a3445789488dd1b6aee0967ede7bb320ba95abfa42180f73a902"
     },
     {
       "path": "src/theme/wall-cache.mjs",

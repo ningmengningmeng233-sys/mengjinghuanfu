@@ -20,6 +20,7 @@ import {
   UI_MOMENTS_LOADERS_18,
 } from '../src/prism/micro/catalog.mjs';
 import { buildAllMicroCss } from '../src/prism/micro/engine.mjs';
+import { buildRhineBrowserRuntimeIife, buildRhineThemeCss } from '../src/prism/rhine/rhine-theme-engine.mjs';
 import { buildLiquidGlassCss, buildLiquidGlassSvgFilter } from '../src/theme/liquid-glass.mjs';
 import { VERSION } from '../src/core/version.mjs';
 
@@ -87,6 +88,7 @@ export function buildStudioUi() {
   const iconDataUri = `data:image/png;base64,${iconBuf.toString('base64')}`;
 
   const microCss = buildAllMicroCss();
+  const rhineCss = buildRhineThemeCss();
   const liquidGlassCss = buildLiquidGlassCss({ isDark: true });
   const liquidGlassSvg = buildLiquidGlassSvgFilter({
     filterId: 'prism-liquid-glass-filter',
@@ -95,10 +97,12 @@ export function buildStudioUi() {
     dispersion: 0.35,
     zoom: 1.0,
   });
-  const combinedStyles = `${styles}\n\n${liquidGlassCss}\n\n${microCss}`;
+  const combinedStyles = `${styles}\n\n${liquidGlassCss}\n\n${microCss}\n\n${rhineCss}`;
 
   const safeJson = (val) => JSON.stringify(val).replace(/<\/script>/gi, '<\\/script>');
   const microRuntimeIife = buildBrowserMicroRuntimeIife(safeJson);
+  const rhineRuntimeIife = buildRhineBrowserRuntimeIife({ embedCss: false });
+  new vm.Script(rhineRuntimeIife, { filename: 'prism-rhine-runtime.iife.js' });
   const microBundleMeta = {
     version: VERSION,
     categories: MICRO_CATEGORIES,
@@ -115,6 +119,7 @@ export function buildStudioUi() {
     `window.__PRISM_DYNAMIC_THEMES__=${safeJson(BUILTIN_DYNAMIC_THEMES)};`,
     `window.__PRISM_MICRO_CATALOG__=${safeJson(microBundleMeta)};`,
     microRuntimeIife,
+    rhineRuntimeIife,
     appJs,
     '</script>',
   ].join('\n');
