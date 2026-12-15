@@ -2,8 +2,8 @@
 
 - **日期**：2026-12-14
 - **升级目标**：`dreamskin-prism` v5.0.0 + `dsh-plugin-dreamskin` v5.0.0（单一版本源 `src/core/version.mjs` -> `VERSION = '5.0.0'`）
-- **开发仓库**：`F:\AI\dreamskin-prism-dev`（基线提交 `46d3121`，当前 `v4.1.0`）
-- **运行环境基线**：Windows（Node.js `>= 22.13.0`，实测 `v24.19.0`；运行期与测试期**零第三方 npm 依赖**）、Google Antigravity `2.40.0`、DSH NEXT `2.0.24-next ~ 2.0.28`、Codex MSIX `26.1201.5006.0`、本地 `agy` CLI（`C:\Users\Janson\AppData\Local\agy\bin\agy.exe`）、本机参考基准 `obsidian-prism v1.0.9`
+- **开发仓库**：`<DEV_ROOT>`（基线提交 `46d3121`，当前 `v4.1.0`）
+- **运行环境基线**：Windows（Node.js `>= 22.13.0`，实测 `v24.19.0`；运行期与测试期**零第三方 npm 依赖**）、Google Antigravity `2.40.0`、DSH NEXT `2.0.24-next ~ 2.0.28`、Codex MSIX `26.1201.5006.0`、本地 `agy` CLI（`<USER_HOME>\AppData\Local\agy\bin\agy.exe`）、本机参考基准 `obsidian-prism v1.0.9`
 - **规格契约锚点**：`SPEC.md`（已批准技术规格书）
 
 ---
@@ -67,7 +67,7 @@ DreamSkin Prism v4.1.0 已经实现了跨 14 款桌面 AI 客户端的三模式�
 
 ### 3.1 `obsidian-prism v1.0.9` 全通道与增强模块全量盘点
 
-对本机 `C:\Users\Janson\.gemini\config\plugins\obsidian-prism` 进行逐目录盘点后，将此前设计文档未展开的通道与模块全部纳入 v5.0 模块化清单（关闭态保持 `0 B` 驻留）：
+对本机 `<USER_HOME>\.gemini\config\plugins\obsidian-prism` 进行逐目录盘点后，将此前设计文档未展开的通道与模块全部纳入 v5.0 模块化清单（关闭态保持 `0 B` 驻留）：
 
 | 通道 / 模块 | 上游参考文件（`obsidian-prism`） | 核心能力与技术细节 | v5.0 落位与独立开关 |
 | :--- | :--- | :--- | :--- |
@@ -138,7 +138,7 @@ DreamSkin Prism v4.1.0 已经实现了跨 14 款桌面 AI 客户端的三模式�
 
 ### 3.4 `glisse`（Apple Liquid Glass 液态玻璃原生零依赖光学引擎）
 
-参考 `C:\Users\Janson\.gemini\config\skills\glisse\`（`SKILL.md` / `theming.md` / `rules/glass.md`）光学材质与交互规范，**严禁安装 `glisse` npm 包或引入 React**，全部由 `src/theme/liquid-glass.mjs` 以纯原生 CSS + SVG `feDisplacementMap`/`feColorMatrix` 滤镜 + `motion-engine.js` 独立实现：
+参考 `<USER_HOME>\.gemini\config\skills\glisse\`（`SKILL.md` / `theming.md` / `rules/glass.md`）光学材质与交互规范，**严禁安装 `glisse` npm 包或引入 React**，全部由 `src/theme/liquid-glass.mjs` 以纯原生 CSS + SVG `feDisplacementMap`/`feColorMatrix` 滤镜 + `motion-engine.js` 独立实现：
 
 1. **3 档玻璃材质与 `appearance.liquidGlass` 全参数映射**：
    - `glassMaterial` 3 档切换：`classic-frost`（经典毛玻璃，默认兼容态） | `liquid-glass`（真光学折射液态玻璃） | `clear-lens`（高透高折透镜）；

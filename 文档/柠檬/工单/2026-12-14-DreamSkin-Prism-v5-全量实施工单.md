@@ -2,7 +2,7 @@
 
 > **For agentic workers:** 严格按工单边界与独占文件所有权执行 TDD 红绿循环（先写失败测试并观察红灯 -> 最小实现至绿灯 -> 跑本工单测试与全量回归 -> 记录 `.lemon/v5-ledger.json`）。严禁修改所属工单未授权的共享文件。
 
-- **Goal**: 将 `F:\AI\dreamskin-prism-dev`（基线 `v4.1.0` 提交 `46d3121`）全面升级为全模块自由拼装的 `dreamskin-prism v5.0.0` 与 `dsh-plugin-dreamskin v5.0.0`，全量吸收 `obsidian-prism v1.0.9`、`antigravity-codex-theme v1.5.11`、`Lumidarin/agy-capsule`、`ui-moments`（54 款）、`react-bits` · Micro 原生重构（35 款，总计 89 款微交互）及 **`glisse`（Apple Liquid Glass 纯原生零依赖光学规范）**，完成 4× CPU 量化压测与双目录安全实机部署。
+- **Goal**: 将 `<DEV_ROOT>`（基线 `v4.1.0` 提交 `46d3121`）全面升级为全模块自由拼装的 `dreamskin-prism v5.0.0` 与 `dsh-plugin-dreamskin v5.0.0`，全量吸收 `obsidian-prism v1.0.9`、`antigravity-codex-theme v1.5.11`、`Lumidarin/agy-capsule`、`ui-moments`（54 款）、`react-bits` · Micro 原生重构（35 款，总计 89 款微交互）及 **`glisse`（Apple Liquid Glass 纯原生零依赖光学规范）**，完成 4× CPU 量化压测与双目录安全实机部署。
 - **Architecture**: 单一 `studio-daemon` 总线 + `src/core/service-registry.mjs` 动态服务注册中心 + `v5-store.json` 12 域配置与 `v4-store.v4.bak.json` 无损迁移 + 4 起手模式全松绑与物理互斥表 + 三轨跨端接入（Antigravity 持久双向 CDP / DSH NEXT 原生双半体插件 / 12 端 `gentle-cdp`）+ 自研 `motion-engine.js` 零依赖 89 款微交互双层挂载。
 - **Tech Stack**: Node.js `>= 22.13.0` ESM（实测 `v24.19.0`，运行期与测试期**零第三方 npm 依赖**）、`node:test` + `node:assert/strict`、`node:sqlite`（`?mode=ro&immutable=1`）、原生 HTML5 / CSS3 / SVG / Canvas 2D / WebGL2、DSH NEXT Cordis Web/Server 双半体插件、Windows WinForms/WPF PowerShell 独立悬浮桌宠。
 - **Design Doc**: `文档/柠檬/设计/2026-12-14-DreamSkin-Prism-v5-全量吸收与模块化生态升级-设计方案.md`
@@ -38,7 +38,7 @@
   - `文档/柠檬/工单/2026-12-14-DreamSkin-Prism-v5-全量实施工单.md`
   - `.lemon/v5-ledger.json`
 - **Interfaces**:
-  - Consumes: `SPEC.md`、`ORIGINAL_REQUEST.md`、`C:\Users\Janson\.gemini\config\plugins\obsidian-prism`、`agy-capsule`、`antigravity-codex-theme`、`ui-moments`、`react-bits`、`C:\Users\Janson\.gemini\config\skills\glisse`
+  - Consumes: `SPEC.md`、`ORIGINAL_REQUEST.md`、`<USER_HOME>\.gemini\config\plugins\obsidian-prism`、`agy-capsule`、`antigravity-codex-theme`、`ui-moments`、`react-bits`、`<USER_HOME>\.gemini\config\skills\glisse`
   - Produces: 覆盖六大来源全部能力（含 `glisse` 液态玻璃原生光学引擎）与 89 款微交互清单的设计方案、M0~M7 独占文件所有权工单合同、初始化且同步基线健康状态的 `.lemon/v5-ledger.json`
 - **Steps**:
   - [x] **Step 1**: 完整阅读既有设计方案、`SPEC.md` 与参考源目录，盘点 `obsidian-prism v1.0.9`、`agy-capsule` 遗漏项与 `glisse` 液态玻璃规范，并验证当前单测基线（28 用例：27 PASS / 1 FAIL）。
@@ -332,7 +332,7 @@
   - Produces:
     - `tests/perf-4x-cpu.test.mjs`（量化性能门禁）
     - 更新后的 `.lemon/e2e-verify.mjs`（v5.0 全链路验证：14 端适配器、`v4-store.v4.bak.json` + `v5-store.json` 迁移、`%LOCALAPPDATA%\DreamSkin\dsh\` 镜像与 `active-micro.js`、`coexist-yield` 保护校验、SQLite 只读大屏接口、89 微交互装载）
-    - 更新后的 `scripts/deploy-local.mjs`（含 `--dry-run`、`.git` 保护检测、安全部署至 `C:\Users\Janson\.gemini\config\plugins\dreamskin-prism` 与 `C:\Users\Janson\.dsh\plugin-packages\dsh-plugin-dreamskin`，绝不触碰 `obsidian-prism` 目录与配置）
+    - 更新后的 `scripts/deploy-local.mjs`（含 `--dry-run`、`.git` 保护检测、安全部署至 `<USER_HOME>\.gemini\config\plugins\dreamskin-prism` 与 `<USER_HOME>\.dsh\plugin-packages\dsh-plugin-dreamskin`，绝不触碰 `obsidian-prism` 目录与配置）
 - **TDD Red-Green Steps**:
   - [x] **Step 1 (Red)**: 编写 `tests/perf-4x-cpu.test.mjs`，验证：`4× dt`（`66.7ms`/帧）下 `motion-engine.js` / `micro/engine.mjs` 自适应降频单步耗时 `<= 16ms` 且活跃弹簧有界；`streaming === true`、`document.hidden === true` 或离屏态下装饰性 `rAF` 调度 `=== 0` 且活跃粒子 `=== 0`；`prefers-reduced-motion` 下 1 步直落终态（`done === true`、挂起定时器 `=== 0`、粒子 `=== 0`）；Liquid Glass `refraction: 'auto'` 在流式输出、滚屏、失焦或 `4× CPU` 降速时自动将根容器属性切换为 `data-prism-refraction="off"`（彻底跳过 SVG 滤镜而非仅设 `--lg-glass-bend: 0`），空闲或悬停恢复，且样式表包含 `@media (prefers-reduced-transparency: reduce)`、`@media (prefers-contrast: more)` 与 `@media (prefers-reduced-motion: reduce)` 降级规则。运行验证。
   - [x] **Step 2 (Green)**: 如 M3/M5/M6 引擎存在越界则回溯对应责任模块修复（严禁篡改测试阈值），更新 `.lemon/e2e-verify.mjs` 与 `scripts/deploy-local.mjs`。
@@ -340,7 +340,7 @@
     1. 运行 `node --test tests/*.test.mjs`（100% 全绿，0 FAIL）；
     2. 运行 `node .lemon/e2e-verify.mjs`（PASS）；
     3. 运行 `node scripts/deploy-local.mjs` 安全部署至本机双插件目录；
-    4. 实机验证：确认 `C:\Users\Janson\.gemini\config\plugins\obsidian-prism` 与 `config.json` 中 `obsidian-prism.enabled` 原封不动；验证 `dreamskin-prism` 在 Antigravity 进入 `coexist-yield` 安全退让、Studio 独立大屏 182 天 / 14d/12w/12m 用量图表与 89 款微交互工坊正常、DSH NEXT 原生双半体插件热加载成功且零外网/凭证违规；
+    4. 实机验证：确认 `<USER_HOME>\.gemini\config\plugins\obsidian-prism` 与 `config.json` 中 `obsidian-prism.enabled` 原封不动；验证 `dreamskin-prism` 在 Antigravity 进入 `coexist-yield` 安全退让、Studio 独立大屏 182 天 / 14d/12w/12m 用量图表与 89 款微交互工坊正常、DSH NEXT 原生双半体插件热加载成功且零外网/凭证违规；
     5. 更新 `.lemon/v5-ledger.json` 所有里程碑为 `completed`。
 - **Acceptance Criteria**:
   - 全量单元测试、4× CPU 压测（含 Liquid Glass `refraction: 'auto'` 降级与三大无障碍 `@media` 校验）、`e2e-verify.mjs` 全部通过；双插件目录部署完成且实机 `coexist-yield`、Studio 大屏、DSH NEXT 实机验证通过。
