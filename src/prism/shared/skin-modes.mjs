@@ -404,9 +404,12 @@ export function resolveSkinComposition(config = {}, context = {}) {
   const dshQuotaYield = ctx.appId === 'dsh' && telemetryCfg.showQuotaCapsule !== true;
 
   if (effectiveModules.wallpaperLayer && ctx.hasWallpaper === false) {
+    if (effectiveModules.glassLayer) {
+      disable('glassLayer', 'no-active-wallpaper', '当前尚未选定有效壁纸底图，已暂停液态玻璃效果（保留你的开关偏好）');
+    }
     warnings.push({
       code: 'no-active-wallpaper',
-      reasonZh: '尚未选定本地壁纸，将使用默认光学极光渐变画布作为底图。',
+      reasonZh: '尚未选定有效壁纸底图，液态玻璃已暂停；选定壁纸后将自动恢复。',
     });
   }
 

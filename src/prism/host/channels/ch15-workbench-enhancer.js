@@ -48,6 +48,7 @@
   }
 
   function mount(cfg) {
+    destroy();
     var wb = (cfg && cfg.workbench) || {};
     styleEl = document.getElementById(STYLE_ID);
     if (!styleEl) {

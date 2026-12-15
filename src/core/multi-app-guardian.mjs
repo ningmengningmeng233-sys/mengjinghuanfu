@@ -39,6 +39,9 @@ export function createMultiAppGuardian({
 } = {}) {
   const readStore = typeof getV5Store === 'function' ? getV5Store : getV4Store;
   const effectiveV5Dir = v5Dir || dataDir;
+  const hasValidWallpaperItem = (item) => Boolean(
+    item && (item.mediaUrl || item.thumbUrl || item.webUrl || item.filePath || item.dataUrl || item.url),
+  );
   let cachedAgCdp = antigravityCdp;
   async function getAntigravityCdp() {
     if (cachedAgCdp) return cachedAgCdp;
@@ -68,9 +71,11 @@ export function createMultiAppGuardian({
   const cacheFile = join(dataDir, 'apps-status-cache.json');
   const canary = createMultiAppCanary({ dataDir });
   const profiles = listRuntimeProfiles();
+  const profileById = new Map(profiles.map((p) => [p.id, p]));
   const attachedTargets = new Map(); // appId -> { port, wsUrl, sessionId, lastAppliedSig, dynamic }
   let appsCache = loadInitialCache();
   let refreshing = null;
+  let pollingInFlight = null;
   let pollTimer = null;
   let stopped = false;
 
@@ -119,16 +124,23 @@ export function createMultiAppGuardian({
       const appCfg = store.apps?.[row.id];
       const eff = resolveAppEffectiveConfig(store, row.id);
       const skinEnabled = appCfg ? appCfg.skinEnabled !== false : true;
-      const hasPluginConflict = Boolean(row.pluginConflicts && row.pluginConflicts.length > 0);
+      const profile = profileById.get(row.id);
+      const pluginConflicts = profile && Array.isArray(profile.conflicts) && profile.conflicts.length > 0
+        ? detectInstalledPluginConflicts({ app: profile })
+        : (row.pluginConflicts || []);
+      const hasPluginConflict = pluginConflicts.length > 0;
+      const activeItem = typeof getActiveItemForApp === 'function' ? getActiveItemForApp(row.id, eff) : null;
+      const hasValidWallpaper = hasValidWallpaperItem(activeItem);
       const composition = resolveSkinComposition(eff, {
         appId: row.id,
         adapterMode: row.mode || 'full',
-        hasWallpaper: Boolean(eff.activeWallpaperId),
+        hasWallpaper: hasValidWallpaper,
         hasPluginConflict,
         forceTakeover: false,
       });
       return {
         ...row,
+        pluginConflicts,
         skinEnabled,
         inheritGlobal: appCfg ? appCfg.inheritGlobal !== false : true,
         activeWallpaperId: eff.activeWallpaperId || '',
@@ -203,7 +215,23 @@ export function createMultiAppGuardian({
     return all.filter((t) => profile.isMainTarget(t, port));
   }
 
-  async function applyApp(appId, { force = false } = {}) {
+  async function yieldOwnResourcesForConflict(appId) {
+    const wasAttached = attachedTargets.has(appId);
+    attachedTargets.delete(appId);
+    if (appId === 'antigravity') {
+      try {
+        const agCdp = await getAntigravityCdp();
+        if (agCdp && typeof agCdp.disconnectAll === 'function') {
+          await agCdp.disconnectAll();
+        }
+      } catch {}
+    }
+    if (wasAttached) {
+      try { await restoreApp(appId); } catch {}
+    }
+  }
+
+  async function applyApp(appId, { force = false, forceReconnect = false, allowPaused = false } = {}) {
     let profile;
     try {
       profile = appRuntimeById(appId);
@@ -214,13 +242,15 @@ export function createMultiAppGuardian({
     const store = readStore();
     const entry = store.apps?.[appId];
     const skinEnabled = entry ? entry.skinEnabled !== false : true;
-    if (!skinEnabled && !force) {
+    const allowReconnect = Boolean(forceReconnect || force);
+    const allowConflictBypass = false;
+    if (!skinEnabled && !allowPaused) {
       return { ok: true, appId, skipped: true, reason: 'disabled-by-user' };
     }
 
     const pluginConflicts = detectInstalledPluginConflicts({ app: profile });
-    if (pluginConflicts.length > 0 && !force) {
-      attachedTargets.delete(appId);
+    if (pluginConflicts.length > 0) {
+      await yieldOwnResourcesForConflict(appId);
       return {
         ok: true,
         appId,
@@ -245,9 +275,9 @@ export function createMultiAppGuardian({
       const agComp = resolveSkinComposition(effCfgPre, {
         appId: 'antigravity',
         adapterMode: 'full',
-        hasWallpaper: Boolean(activeItemPre),
+        hasWallpaper: hasValidWallpaperItem(activeItemPre),
         hasPluginConflict: pluginConflicts.length > 0,
-        forceTakeover: force,
+        forceTakeover: allowConflictBypass,
       });
       const agCompiled = compileAdapterPrismCss({
         appId: 'antigravity',
@@ -255,6 +285,10 @@ export function createMultiAppGuardian({
         extraCss: profile.extraCss,
         mode: 'full',
         composition: agComp,
+        codexNativeGeometry: Boolean(effCfgPre.codexNativeGeometry),
+        colorScheme: effCfgPre.colorScheme,
+        rhine: effCfgPre.rhine,
+        isDark: effCfgPre.themeMode !== 'light',
       });
       const agPayload = buildClientSkinPayload(effCfgPre, activeItemPre, mediaOriginPre, {
         skinEnabled: true,
@@ -282,7 +316,7 @@ export function createMultiAppGuardian({
         prePaintSource,
         payloadExpr,
         attachedTargets,
-        forceTakeover: force,
+        forceTakeover: allowConflictBypass,
         coexistMode: store?.global?.startupMode === 'coexist-yield' ? 'coexist-yield' : 'standalone',
       });
       if (res?.attached) {
@@ -311,7 +345,7 @@ export function createMultiAppGuardian({
           dshPluginComposition = resolveSkinComposition(effCfgPre, {
             appId: 'dsh',
             adapterMode: 'full',
-            hasWallpaper: Boolean(activeItemPre),
+            hasWallpaper: hasValidWallpaperItem(activeItemPre),
           });
           const compiledForPlugin = compileAdapterPrismCss({
             appId: 'dsh',
@@ -319,6 +353,10 @@ export function createMultiAppGuardian({
             extraCss: profile.extraCss,
             mode: 'full',
             composition: dshPluginComposition,
+            codexNativeGeometry: Boolean(effCfgPre.codexNativeGeometry),
+            colorScheme: effCfgPre.colorScheme,
+            rhine: effCfgPre.rhine,
+            isDark: effCfgPre.themeMode !== 'light',
           });
           const pluginPayload = buildClientSkinPayload(effCfgPre, activeItemPre, mediaOriginPre, {
             skinEnabled: true,
@@ -419,9 +457,9 @@ export function createMultiAppGuardian({
     const composition = resolveSkinComposition(effCfg, {
       appId,
       adapterMode: mode,
-      hasWallpaper: Boolean(activeItem),
+      hasWallpaper: hasValidWallpaperItem(activeItem),
       hasPluginConflict: pluginConflicts.length > 0,
-      forceTakeover: force,
+      forceTakeover: allowConflictBypass,
     });
     const compiled = compileAdapterPrismCss({
       appId,
@@ -429,6 +467,10 @@ export function createMultiAppGuardian({
       extraCss: profile.extraCss,
       mode,
       composition,
+      codexNativeGeometry: Boolean(effCfg.codexNativeGeometry),
+      colorScheme: effCfg.colorScheme,
+      rhine: effCfg.rhine,
+      isDark: effCfg.themeMode !== 'light',
     });
     const payload = buildClientSkinPayload(effCfg, activeItem, mediaOrigin, {
       skinEnabled: true,
@@ -539,40 +581,46 @@ export function createMultiAppGuardian({
 
   async function pollOnce() {
     if (stopped) return;
-    const store = readStore();
-    for (const p of profiles) {
-      if (stopped) return;
-      const entry = store.apps?.[p.id];
-      const enabled = entry ? entry.skinEnabled !== false : false;
-      if (!enabled) continue;
-      if (detectInstalledPluginConflicts({ app: p }).length > 0) {
-        attachedTargets.delete(p.id);
-        continue;
+    if (pollingInFlight) return pollingInFlight;
+    pollingInFlight = (async () => {
+      const store = readStore();
+      for (const p of profiles) {
+        if (stopped) return;
+        const entry = store.apps?.[p.id];
+        const enabled = entry ? entry.skinEnabled !== false : false;
+        if (!enabled) continue;
+        if (detectInstalledPluginConflicts({ app: p }).length > 0) {
+          await yieldOwnResourcesForConflict(p.id);
+          continue;
+        }
+        // Antigravity uses persistent antigravity-cdp controller only (never gentle-cdp)
+        if (p.id === 'antigravity') {
+          await applyApp('antigravity').catch(() => {});
+          continue;
+        }
+        // Only silently attach if port is already reachable (never force-restart user's app)
+        const probe = await resolveDebugPortForApp(p);
+        if (!probe) {
+          attachedTargets.delete(p.id);
+          continue;
+        }
+        if (!attachedTargets.has(p.id)) {
+          await applyApp(p.id).catch(() => {});
+        }
+        await new Promise((r) => setImmediate(r));
       }
-      // Antigravity uses persistent antigravity-cdp controller only (never gentle-cdp)
-      if (p.id === 'antigravity') {
-        await applyApp('antigravity').catch(() => {});
-        continue;
+      for (const hook of guardianHooks || []) {
+        if (stopped) return;
+        // Avoid running antigravity-cdp's onGuardianTick twice in the same pollOnce tick
+        if (hook.id === 'antigravity-cdp') continue;
+        try {
+          await hook.fn({ store, dataDir: effectiveV5Dir, attachedTargets });
+        } catch {}
       }
-      // Only silently attach if port is already reachable (never force-restart user's app)
-      const probe = await resolveDebugPortForApp(p);
-      if (!probe) {
-        attachedTargets.delete(p.id);
-        continue;
-      }
-      if (!attachedTargets.has(p.id)) {
-        await applyApp(p.id).catch(() => {});
-      }
-      await new Promise((r) => setImmediate(r));
-    }
-    for (const hook of guardianHooks || []) {
-      if (stopped) return;
-      // Avoid running antigravity-cdp's onGuardianTick twice in the same pollOnce tick
-      if (hook.id === 'antigravity-cdp') continue;
-      try {
-        await hook.fn({ store, dataDir: effectiveV5Dir, attachedTargets });
-      } catch {}
-    }
+    })().finally(() => {
+      pollingInFlight = null;
+    });
+    return pollingInFlight;
   }
 
   function startPolling(intervalMs = 4500) {

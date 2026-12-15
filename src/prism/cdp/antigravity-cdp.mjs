@@ -107,14 +107,10 @@ export function acquireAntigravityCdpLock({ dataDir = '', ownerId = '' } = {}) {
 
 export function shouldYieldAntigravity({
   coexistMode = '',
-  forceTakeover = false,
   detectConflictFn = null,
   styleIds = null,
 } = {}) {
-  if (forceTakeover === true) {
-    return { yield: false, reason: '' };
-  }
-  if (String(coexistMode || '').toLowerCase() === 'coexist-yield') {
+  if (String(coexistMode || '').trim().toLowerCase() === 'coexist-yield') {
     return { yield: true, reason: 'coexist-yield' };
   }
   const conflicts = typeof detectConflictFn === 'function'
@@ -280,11 +276,10 @@ export function relaunchAntigravityWithCdp({
   explicit = false,
   cdpAutoRelaunch = DEFAULT_CDP_OPTIONS.cdpAutoRelaunch,
   coexistMode = 'standalone',
-  forceTakeover = false,
   spawnFn = spawn,
 } = {}) {
   const normCoexistMode = String(coexistMode || '').trim().toLowerCase();
-  if (normCoexistMode === 'coexist-yield' && !forceTakeover) {
+  if (normCoexistMode === 'coexist-yield') {
     return { ok: false, relaunched: false, reason: 'coexist-yield' };
   }
   if (!explicit && cdpAutoRelaunch !== true) {
@@ -412,8 +407,8 @@ export function createAntigravityCdpController({
     return entry;
   }
 
-  async function syncTarget(target, { port = 0, prePaintSource = '', payloadExpr = '', contextMenuI18n = true, menuDict = DEFAULT_CONTEXT_MENU_DICT, coexistMode = 'standalone', forceTakeover = false } = {}) {
-    const yieldPre = shouldYieldAntigravity({ coexistMode, forceTakeover, detectConflictFn });
+  async function syncTarget(target, { port = 0, prePaintSource = '', payloadExpr = '', contextMenuI18n = true, menuDict = DEFAULT_CONTEXT_MENU_DICT, coexistMode = 'standalone' } = {}) {
+    const yieldPre = shouldYieldAntigravity({ coexistMode, detectConflictFn });
     if (yieldPre.yield) {
       lastYieldReason = yieldPre.reason;
       await disconnectAll();
@@ -433,18 +428,16 @@ export function createAntigravityCdpController({
       return { ok: false, yielded: false, reason: 'connect-failed', message: lastError, injected: false };
     }
 
-    // Check live page style IDs for foreign skin tools (obsidian-prism-css / agy-ws-css)
-    if (!forceTakeover) {
-      try {
-        const styleIds = await entry.session.evaluate(pageStyleIdsExpr(), { timeoutMs: 2000 });
-        const yieldPage = shouldYieldAntigravity({ coexistMode, forceTakeover, detectConflictFn: () => [], styleIds });
-        if (yieldPage.yield) {
-          lastYieldReason = yieldPage.reason;
-          await disconnectAll();
-          return { ok: true, yielded: true, reason: yieldPage.reason, foreignStyleHit: yieldPage.foreignStyleHit, injected: false };
-        }
-      } catch {}
-    }
+    // Always check live page style IDs for foreign skin tools (obsidian-prism-css / agy-ws-css)
+    try {
+      const styleIds = await entry.session.evaluate(pageStyleIdsExpr(), { timeoutMs: 2000 });
+      const yieldPage = shouldYieldAntigravity({ coexistMode, detectConflictFn: () => [], styleIds });
+      if (yieldPage.yield) {
+        lastYieldReason = yieldPage.reason;
+        await disconnectAll();
+        return { ok: true, yielded: true, reason: yieldPage.reason, foreignStyleHit: yieldPage.foreignStyleHit, injected: false };
+      }
+    } catch {}
 
     lastYieldReason = '';
     const menuScript = buildNativeContextMenuI18nScript({ enabled: contextMenuI18n, dict: menuDict, bindingName });
@@ -457,10 +450,20 @@ export function createAntigravityCdpController({
     if (fullPrePaint) {
       const addRes = await entry.session.send('Page.addScriptToEvaluateOnNewDocument', { source: fullPrePaint }, 3500).catch(() => null);
       if (addRes && addRes.identifier) entry.evalScriptId = addRes.identifier;
-      await entry.session.evaluate(fullPrePaint, { timeoutMs: 4500 });
+      try {
+        await entry.session.evaluate(fullPrePaint, { timeoutMs: 4500 });
+      } catch (err) {
+        lastError = err?.message || String(err);
+        return { ok: false, yielded: false, reason: 'evaluate-failed', message: lastError, injected: false };
+      }
     }
     if (payloadExpr) {
-      await entry.session.evaluate(payloadExpr, { timeoutMs: 4500 });
+      try {
+        await entry.session.evaluate(payloadExpr, { timeoutMs: 4500 });
+      } catch (err) {
+        lastError = err?.message || String(err);
+        return { ok: false, yielded: false, reason: 'evaluate-failed', message: lastError, injected: false };
+      }
     }
     return {
       ok: true,
@@ -492,9 +495,8 @@ export function createAntigravityCdpController({
     const rawCoexist = ctx.coexistMode || (ctx.store?.global?.startupMode === 'coexist-yield' ? 'coexist-yield' : 'standalone');
     const coexistMode = String(rawCoexist || '').trim().toLowerCase();
     const appCfg = ctx.store?.apps?.antigravity;
-    const forceTakeover = Boolean(ctx.forceTakeover);
-    const yieldCheck = shouldYieldAntigravity({ coexistMode, forceTakeover, detectConflictFn });
-    if (yieldCheck.yield || (appCfg && appCfg.skinEnabled === false && !forceTakeover)) {
+    const yieldCheck = shouldYieldAntigravity({ coexistMode, detectConflictFn });
+    if (yieldCheck.yield || (appCfg && appCfg.skinEnabled === false)) {
       lastYieldReason = yieldCheck.yield ? yieldCheck.reason : 'disabled-by-user';
       await disconnectAll();
       return { ok: true, yielded: true, reason: lastYieldReason };
@@ -511,7 +513,6 @@ export function createAntigravityCdpController({
         payloadExpr: ctx.payloadExpr || '',
         contextMenuI18n: ctx.contextMenuI18n !== false,
         coexistMode,
-        forceTakeover,
       }));
     }
     return { ok: true, yielded: false, attached: results.some((r) => r.injected), results };
@@ -546,7 +547,6 @@ export function createAntigravityCdpController({
             explicit: body.explicit !== false,
             cdpAutoRelaunch,
             coexistMode: body.coexistMode || ctx.coexistMode || 'standalone',
-            forceTakeover: Boolean(body.forceTakeover),
             spawnFn,
           });
           const code = res.ok ? 200 : 400;

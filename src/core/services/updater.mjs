@@ -13,7 +13,7 @@ import {
   rmSync,
   statSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 function resolveRealOrDeepest(rawPath) {
   const abs = resolve(String(rawPath));
@@ -36,11 +36,65 @@ function resolveRealOrDeepest(rawPath) {
   }
 }
 
-function findNestedGitMarker(dir, depth = 0, maxDepth = 5) {
-  if (depth > maxDepth || !existsSync(dir)) return '';
+export function isFsLockError(err) {
+  const code = err?.code;
+  return code === 'EPERM' || code === 'EBUSY' || code === 'EACCES';
+}
+
+export async function retryFsOp(fn, { attempts = 3, delayMs = 25 } = {}) {
+  let lastErr;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (!isFsLockError(err) || i === attempts - 1) throw err;
+      await new Promise((r) => setTimeout(r, delayMs * (i + 1)));
+    }
+  }
+  throw lastErr;
+}
+
+function hasProtectedAncestor(realPath) {
+  let cur = realPath;
+  const visited = new Set();
+  while (cur && !visited.has(cur)) {
+    visited.add(cur);
+    const base = basename(cur);
+    if (base === '.git' || base === '.dreamskin-dev-marker') {
+      return cur;
+    }
+    if (existsSync(join(cur, '.git'))) {
+      return join(cur, '.git');
+    }
+    if (existsSync(join(cur, '.dreamskin-dev-marker'))) {
+      return join(cur, '.dreamskin-dev-marker');
+    }
+    const parent = dirname(cur);
+    if (!parent || parent === cur) break;
+    cur = parent;
+  }
+  return '';
+}
+
+function findNestedGitMarker(dir, depth = 0, maxDepth = 64, visitedRealDirs = new Set()) {
+  if (!existsSync(dir)) return '';
+  if (depth > maxDepth) {
+    return `${dir} (exceeded maxDepth=${maxDepth})`;
+  }
+  let realDir;
+  try {
+    realDir = realpathSync(dir);
+  } catch {
+    return '';
+  }
+  const dirKey = process.platform === 'win32' ? realDir.toLowerCase() : realDir;
+  if (visitedRealDirs.has(dirKey)) return '';
+  visitedRealDirs.add(dirKey);
+
   let entries;
   try {
-    entries = readdirSync(dir, { withFileTypes: true });
+    entries = readdirSync(realDir, { withFileTypes: true });
   } catch {
     return '';
   }
@@ -49,14 +103,38 @@ function findNestedGitMarker(dir, depth = 0, maxDepth = 5) {
       return join(dir, ent.name);
     }
   }
-  if (depth === maxDepth) return '';
   for (const ent of entries) {
-    if (ent.name === 'node_modules' || ent.name === 'core.prev' || ent.name === 'core.next') continue;
+    if (ent.name === 'core.prev' || ent.name === 'core.next') continue;
     const sub = join(dir, ent.name);
     try {
       const lst = lstatSync(sub);
-      if (lst.isDirectory()) {
-        const hit = findNestedGitMarker(sub, depth + 1, maxDepth);
+      if (lst.isSymbolicLink()) {
+        let realSub;
+        try {
+          realSub = realpathSync(sub);
+        } catch {
+          continue;
+        }
+        const ancestorHit = hasProtectedAncestor(realSub);
+        if (ancestorHit) return ancestorHit;
+        let rst;
+        try {
+          rst = statSync(realSub);
+        } catch {
+          continue;
+        }
+        if (rst.isDirectory()) {
+          if (depth >= maxDepth) {
+            return `${sub} (exceeded maxDepth=${maxDepth})`;
+          }
+          const hit = findNestedGitMarker(realSub, depth + 1, maxDepth, visitedRealDirs);
+          if (hit) return hit;
+        }
+      } else if (lst.isDirectory()) {
+        if (depth >= maxDepth) {
+          return `${sub} (exceeded maxDepth=${maxDepth})`;
+        }
+        const hit = findNestedGitMarker(sub, depth + 1, maxDepth, visitedRealDirs);
         if (hit) return hit;
       }
     } catch {}
@@ -92,8 +170,8 @@ export function verifyTargetWritable(targetDir) {
     cur = parent;
   }
 
-  // Also scan downwards inside targetDir (skipping node_modules, maxDepth=5) for nested .git / dev markers
-  const nestedHit = findNestedGitMarker(canonical, 0, 5);
+  // Also scan downwards inside targetDir (including node_modules & symlinks/junctions, maxDepth=64) for nested .git / dev markers
+  const nestedHit = findNestedGitMarker(canonical, 0, 64);
   if (nestedHit) {
     return {
       allowed: false,
@@ -104,13 +182,95 @@ export function verifyTargetWritable(targetDir) {
   return { allowed: true, blocked: false, reason: '' };
 }
 
-function sha256File(filePath) {
+export function computeFileSha256(filePath) {
   return createHash('sha256').update(readFileSync(filePath)).digest('hex');
+}
+
+export function verifyExpectedChecksums(dir, expectedChecksums = {}) {
+  const absDir = resolve(dir);
+  const missing = [];
+  const mismatches = [];
+  let checkedCount = 0;
+  for (const [relPath, expectedHex] of Object.entries(expectedChecksums || {})) {
+    const file = join(absDir, relPath);
+    if (!existsSync(file)) {
+      missing.push(relPath);
+      continue;
+    }
+    let st;
+    try {
+      st = statSync(file);
+    } catch {
+      missing.push(relPath);
+      continue;
+    }
+    if (!st.isFile()) {
+      missing.push(relPath);
+      continue;
+    }
+    const actualHex = computeFileSha256(file);
+    checkedCount += 1;
+    if (actualHex.toLowerCase() !== String(expectedHex).toLowerCase()) {
+      mismatches.push({ path: relPath, expected: String(expectedHex).toLowerCase(), actual: actualHex.toLowerCase() });
+    }
+  }
+  return {
+    ok: missing.length === 0 && mismatches.length === 0,
+    checkedCount,
+    missing,
+    mismatches,
+  };
+}
+
+export function verifyManifestChecksums(targetDir, manifest) {
+  if (!manifest || !Array.isArray(manifest.files)) {
+    return { ok: false, checkedCount: 0, missing: ['manifest.files'], mismatches: [], reason: 'Invalid manifest format' };
+  }
+  const absDir = resolve(targetDir);
+  const missing = [];
+  const mismatches = [];
+  let checkedCount = 0;
+  for (const entry of manifest.files) {
+    if (!entry || typeof entry.path !== 'string' || !entry.sha256) {
+      mismatches.push({ path: String(entry?.path || '<invalid>'), reason: 'invalid-entry' });
+      continue;
+    }
+    const file = join(absDir, entry.path);
+    if (!existsSync(file)) {
+      missing.push(entry.path);
+      continue;
+    }
+    const buf = readFileSync(file);
+    const actualHex = createHash('sha256').update(buf).digest('hex');
+    checkedCount += 1;
+    if (typeof entry.size === 'number' && buf.length !== entry.size) {
+      mismatches.push({ path: entry.path, reason: 'size-mismatch', expectedSize: entry.size, actualSize: buf.length });
+      continue;
+    }
+    if (actualHex.toLowerCase() !== String(entry.sha256).toLowerCase()) {
+      mismatches.push({ path: entry.path, reason: 'sha256-mismatch', expected: entry.sha256.toLowerCase(), actual: actualHex.toLowerCase() });
+    }
+  }
+  return {
+    ok: missing.length === 0 && mismatches.length === 0,
+    checkedCount,
+    missing,
+    mismatches,
+  };
 }
 
 function collectRuntimeEntries(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).filter((name) => name !== 'core.prev' && name !== 'core.next');
+}
+
+async function restoreDirFromBackup(absTarget, prevDir) {
+  for (const entry of collectRuntimeEntries(absTarget)) {
+    await retryFsOp(() => rmSync(join(absTarget, entry), { recursive: true, force: true }));
+  }
+  for (const entry of collectRuntimeEntries(prevDir)) {
+    await retryFsOp(() => cpSync(join(prevDir, entry), join(absTarget, entry), { recursive: true, force: true }));
+  }
 }
 
 export async function applySafeUpdate({
@@ -129,28 +289,36 @@ export async function applySafeUpdate({
     return { ok: false, reason: `Staging source does not exist: ${absSource}` };
   }
 
-  // 1. Verify SHA-256 checksums before staging
-  for (const [relPath, expectedHex] of Object.entries(expectedChecksums || {})) {
-    const file = join(absSource, relPath);
-    if (!existsSync(file)) {
-      return { ok: false, reason: `Missing expected update file: ${relPath}` };
+  // 1. Verify SHA-256 checksums on source before staging
+  const preCheck = verifyExpectedChecksums(absSource, expectedChecksums);
+  if (!preCheck.ok) {
+    if (preCheck.missing.length > 0) {
+      return { ok: false, reason: `Missing expected update file: ${preCheck.missing[0]}` };
     }
-    const actualHex = sha256File(file);
-    if (actualHex.toLowerCase() !== String(expectedHex).toLowerCase()) {
-      return { ok: false, reason: `SHA-256 checksum mismatch for ${relPath}` };
-    }
+    return { ok: false, reason: `SHA-256 checksum mismatch for ${preCheck.mismatches[0]?.path}` };
   }
 
   const nextDir = join(absTarget, 'core.next');
   const prevDir = join(absTarget, 'core.prev');
-  mkdirSync(absTarget, { recursive: true });
-  rmSync(nextDir, { recursive: true, force: true });
-  mkdirSync(nextDir, { recursive: true });
+  const targetExistedBefore = existsSync(absTarget);
+  let swapped = false;
 
   try {
-    // 2. Copy validated payload into core.next/
+    mkdirSync(absTarget, { recursive: true });
+    await retryFsOp(() => rmSync(nextDir, { recursive: true, force: true }));
+    mkdirSync(nextDir, { recursive: true });
+
+    // 2. Copy validated payload into core.next/ and re-verify staged files on disk
     for (const entry of collectRuntimeEntries(absSource)) {
-      cpSync(join(absSource, entry), join(nextDir, entry), { recursive: true, force: true });
+      await retryFsOp(() => cpSync(join(absSource, entry), join(nextDir, entry), { recursive: true, force: true }));
+    }
+    const stageCheck = verifyExpectedChecksums(nextDir, expectedChecksums);
+    if (!stageCheck.ok) {
+      throw new Error(
+        stageCheck.missing.length > 0
+          ? `Missing staged file in core.next: ${stageCheck.missing[0]}`
+          : `Staged SHA-256 mismatch in core.next for ${stageCheck.mismatches[0]?.path}`,
+      );
     }
 
     // 3. Syntax-check key entry scripts before swapping
@@ -159,28 +327,64 @@ export async function applySafeUpdate({
       if (!existsSync(checkTarget) || !statSync(checkTarget).isFile()) {
         throw new Error(`Missing entry file in core.next: ${rel}`);
       }
-      execFileSync(process.execPath, ['--check', checkTarget], { stdio: 'pipe', windowsHide: true });
+      if (/\.(?:js|mjs|cjs)$/i.test(String(rel))) {
+        execFileSync(process.execPath, ['--check', checkTarget], { stdio: 'pipe', windowsHide: true });
+      }
     }
 
     // 4. Backup current runtime files into core.prev/
-    rmSync(prevDir, { recursive: true, force: true });
+    await retryFsOp(() => rmSync(prevDir, { recursive: true, force: true }));
     mkdirSync(prevDir, { recursive: true });
     for (const entry of collectRuntimeEntries(absTarget)) {
-      cpSync(join(absTarget, entry), join(prevDir, entry), { recursive: true, force: true });
+      await retryFsOp(() => cpSync(join(absTarget, entry), join(prevDir, entry), { recursive: true, force: true }));
     }
 
-    // 5. Apply core.next/ entries into targetDir
+    // 5. Apply core.next/ entries into targetDir and verify live target checksums
+    swapped = true;
     for (const entry of collectRuntimeEntries(nextDir)) {
       const dst = join(absTarget, entry);
-      rmSync(dst, { recursive: true, force: true });
-      cpSync(join(nextDir, entry), dst, { recursive: true, force: true });
+      await retryFsOp(() => rmSync(dst, { recursive: true, force: true }));
+      await retryFsOp(() => cpSync(join(nextDir, entry), dst, { recursive: true, force: true }));
     }
-    rmSync(nextDir, { recursive: true, force: true });
+    const postCheck = verifyExpectedChecksums(absTarget, expectedChecksums);
+    if (!postCheck.ok) {
+      throw new Error(
+        postCheck.missing.length > 0
+          ? `Post-swap missing file in target: ${postCheck.missing[0]}`
+          : `Post-swap SHA-256 mismatch in target for ${postCheck.mismatches[0]?.path}`,
+      );
+    }
+    await retryFsOp(() => rmSync(nextDir, { recursive: true, force: true }));
 
     return { ok: true, targetDir: absTarget, backupDir: prevDir };
   } catch (err) {
-    rmSync(nextDir, { recursive: true, force: true });
-    return { ok: false, reason: err?.message || String(err) };
+    let rolledBack = false;
+    let rollbackError = '';
+    if (swapped && existsSync(prevDir)) {
+      try {
+        await restoreDirFromBackup(absTarget, prevDir);
+        rolledBack = true;
+      } catch (rbErr) {
+        rollbackError = rbErr?.message || String(rbErr);
+      }
+    }
+    try { await retryFsOp(() => rmSync(nextDir, { recursive: true, force: true })); } catch {}
+    if (!targetExistedBefore && existsSync(absTarget)) {
+      try {
+        if (existsSync(prevDir) && readdirSync(prevDir).length === 0) {
+          await retryFsOp(() => rmSync(prevDir, { recursive: true, force: true }));
+        }
+        if (readdirSync(absTarget).length === 0) {
+          await retryFsOp(() => rmSync(absTarget, { recursive: true, force: true }));
+        }
+      } catch {}
+    }
+    return {
+      ok: false,
+      rolledBack,
+      ...(rollbackError ? { rollbackError } : {}),
+      reason: err?.message || String(err),
+    };
   }
 }
 
@@ -194,11 +398,10 @@ export async function rollbackSafeUpdate({ targetDir } = {}) {
   if (!existsSync(prevDir)) {
     return { ok: false, reason: 'No core.prev backup directory available for rollback' };
   }
-  for (const entry of collectRuntimeEntries(absTarget)) {
-    rmSync(join(absTarget, entry), { recursive: true, force: true });
+  try {
+    await restoreDirFromBackup(absTarget, prevDir);
+    return { ok: true, targetDir: absTarget, restoredFrom: prevDir };
+  } catch (err) {
+    return { ok: false, targetDir: absTarget, reason: err?.message || String(err) };
   }
-  for (const entry of collectRuntimeEntries(prevDir)) {
-    cpSync(join(prevDir, entry), join(absTarget, entry), { recursive: true, force: true });
-  }
-  return { ok: true, targetDir: absTarget, restoredFrom: prevDir };
 }

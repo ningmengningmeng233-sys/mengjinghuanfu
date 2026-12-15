@@ -476,7 +476,7 @@
     '#R .pp-deck-row{display:flex;align-items:center;gap:6px;}',
     '#R .pp-micro{font-family:var(--pp-mono);font-size:9.5px;font-weight:600;letter-spacing:.06em;color:var(--pp-muted);width:44px;flex-shrink:0;}',
     '#R .pp-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex:1;}',
-    '#R .pp-preset{height:25px;padding:0 6px;border-radius:6px;border:1px solid var(--pp-border);background:transparent;color:var(--pp-fg2);font-size:11.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .14s ease;}',
+    '#R .pp-preset{height:25px;padding:0 6px;border-radius:6px;border:1px solid var(--pp-border);background:transparent;color:var(--pp-fg2);font-size:11.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color .14s ease,border-color .14s ease,color .14s ease;}',
     '#R .pp-preset:hover{background:var(--pp-hover);color:var(--pp-fg);}',
     '#R .pp-preset[aria-pressed="true"]{border-color:color-mix(in srgb,var(--pp-accent) 65%,transparent);background:color-mix(in srgb,var(--pp-accent) 15%,transparent);color:var(--pp-accent);font-weight:600;}',
     '#R .pp-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;padding:2px;border-radius:8px;border:1px solid var(--pp-border);background:var(--pp-fill);flex:1;}',

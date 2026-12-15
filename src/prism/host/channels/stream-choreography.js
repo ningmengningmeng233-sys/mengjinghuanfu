@@ -14,7 +14,9 @@
 
   function setStreamingActive(active) {
     var flag = Boolean(active);
-    document.documentElement.setAttribute('data-prism-streaming', flag ? 'on' : 'off');
+    if (document.documentElement) {
+      document.documentElement.setAttribute('data-prism-streaming', flag ? 'on' : 'off');
+    }
     if (root.__PRISM_REFRACTION_CTRL__ && typeof root.__PRISM_REFRACTION_CTRL__.setStreaming === 'function') {
       root.__PRISM_REFRACTION_CTRL__.setStreaming(flag);
     }
@@ -27,6 +29,7 @@
   }
 
   function mount(cfg) {
+    destroy();
     if (cfg && cfg.skinMode === 'codex-minimal') return false;
     setStreamingActive(detectStreamingDom());
     if (typeof MutationObserver !== 'undefined') {

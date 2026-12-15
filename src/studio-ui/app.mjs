@@ -259,8 +259,12 @@
     analyticsSearch: '',
     analyticsData: null,
     analyticsLoading: false,
+    analyticsError: '',
+    analyticsReqSeq: 0,
     analyticsRefreshTimer: 0,
     systemFonts: null,
+    stateError: '',
+    saveStatusByApp: {},
     apps: [],
     v5Store: { version: 5, global: {}, apps: {}, presets: [] },
     v4Store: { version: 4, global: {}, apps: {} },
@@ -343,7 +347,7 @@
       old.className = 'ds-toast';
       document.body.appendChild(old);
     }
-    old.textContent = state.toast;
+    if (old.textContent !== state.toast) old.textContent = state.toast;
   }
 
   function esc(s) {
@@ -392,7 +396,13 @@
           var objUrl = URL.createObjectURL(outBlob);
           if (DOWNSCALED_IMG_CACHE.size >= 100) {
             var oldest = DOWNSCALED_IMG_CACHE.keys().next().value;
-            if (oldest) DOWNSCALED_IMG_CACHE.delete(oldest);
+            if (oldest) {
+              var oldUrl = DOWNSCALED_IMG_CACHE.get(oldest);
+              DOWNSCALED_IMG_CACHE.delete(oldest);
+              if (oldUrl && String(oldUrl).indexOf('blob:') === 0) {
+                try { URL.revokeObjectURL(oldUrl); } catch (_) {}
+              }
+            }
           }
           DOWNSCALED_IMG_CACHE.set(key, objUrl);
           resolve(objUrl);
@@ -524,12 +534,22 @@
     img.setAttribute('data-icon-tone', tone);
   }
 
+  var CP = window.__PRISM_CONFIG_PATCH__ || null;
+
+  function appNameById(id) {
+    var found = (state.apps || []).find(function (a) { return a.id === id; });
+    return found ? found.name : (id || '当前软件');
+  }
+
   function currentApp() {
     return state.apps.find(function (a) { return a.id === state.selectedAppId; }) || state.apps[0] || { id: 'antigravity', name: 'Antigravity (反重力)', channel: 'exe', pluginConflicts: [], skinEnabled: true };
   }
 
   function currentConfig() {
     var store = state.v5Store && state.v5Store.global ? state.v5Store : state.v4Store;
+    if (CP && typeof CP.resolveMergedAppConfig === 'function') {
+      return CP.resolveMergedAppConfig(store || {}, state.selectedAppId);
+    }
     var g = (store && store.global) || {};
     var appEntry = (store && store.apps && store.apps[state.selectedAppId]) || null;
     if (appEntry && !appEntry.inheritGlobal && appEntry.overrides) {
@@ -658,17 +678,24 @@
     var g = (state.v5Store && state.v5Store.global && state.v5Store.global.rhine) || {};
     var c = (cfg && cfg.rhine) || {};
     var merged = Object.assign({}, DEFAULT_RHINE_UI, g, c);
-    if (cfg && cfg.skinMode === 'rhine-lab' && c.enabled !== false) {
-      merged.enabled = true;
+    if (CP && typeof CP.resolveExplicitRhineEnabled === 'function') {
+      merged.enabled = CP.resolveExplicitRhineEnabled(cfg || {}, c);
+    } else if (typeof c.enabled === 'boolean') {
+      merged.enabled = c.enabled;
+    } else if (typeof g.enabled === 'boolean') {
+      merged.enabled = g.enabled;
+    } else {
+      merged.enabled = Boolean(cfg && cfg.skinMode === 'rhine-lab');
     }
     return merged;
   }
 
+  var LAST_AMBIENT_SIG = '';
+  var LAST_RHINE_SLOT_SIG = '';
+
   function applyAmbientAccent(cfg) {
     var s = schemeInfoOf(cfg && cfg.colorScheme);
     var root = document.documentElement;
-    root.style.setProperty('--skin-accent', s.dot);
-    root.style.setProperty('--skin-accent-2', s.accent2);
     var isLightScheme = cfg && (
       cfg.themeMode === 'light' ||
       cfg.colorScheme === 'codex-pure-white' ||
@@ -679,9 +706,8 @@
     if (cfg && cfg.colorScheme === 'rhine-dark' && cfg.themeMode !== 'light') {
       isLightScheme = false;
     }
-    root.setAttribute('data-prism-theme', isLightScheme ? 'light' : 'dark');
     var lg = (cfg && cfg.appearance && cfg.appearance.liquidGlass) || {};
-    LIVE_LG_STATE = Object.assign({
+    var nextLg = Object.assign({
       glassMaterial: 'liquid-glass',
       blur: 12,
       bend: 0.45,
@@ -693,7 +719,16 @@
       pressStretch: 'normal',
       refraction: 'auto',
     }, lg);
-    LAST_COMMITTED_LG_JSON = JSON.stringify(LIVE_LG_STATE);
+    var nextLgJson = JSON.stringify(nextLg);
+    var ambientSig = s.id + '|' + (isLightScheme ? '1' : '0') + '|' + nextLgJson;
+    if (ambientSig === LAST_AMBIENT_SIG) return;
+    LAST_AMBIENT_SIG = ambientSig;
+
+    root.style.setProperty('--skin-accent', s.dot);
+    root.style.setProperty('--skin-accent-2', s.accent2);
+    root.setAttribute('data-prism-theme', isLightScheme ? 'light' : 'dark');
+    LIVE_LG_STATE = nextLg;
+    LAST_COMMITTED_LG_JSON = nextLgJson;
     root.style.setProperty('--lg-foreground', isLightScheme ? '#141820' : '#f2f5fa');
     root.style.setProperty('--lg-fill', isLightScheme ? 'rgba(255, 255, 255, 0.78)' : 'rgba(19, 24, 34, 0.72)');
     root.style.setProperty('--lg-glass', isLightScheme ? 'rgba(255, 255, 255, 0.72)' : (lg.tint || 'rgba(19, 24, 34, 0.72)'));
@@ -775,7 +810,9 @@
   }
 
   function loadState() {
+    state.stateError = '';
     return apiJson('/api/state').then(function (data) {
+      state.stateError = '';
       state.version = data.version || '5.0.0';
       state.coexistMode = data.coexistMode || 'standalone';
       state.takeoverGuidance = data.takeoverGuidance || null;
@@ -790,6 +827,30 @@
       if (state.apps.length && !state.apps.some(function (a) { return a.id === state.selectedAppId; })) {
         state.selectedAppId = state.apps[0].id;
       }
+      Object.keys(RHINE_DRAFT_BY_APP).forEach(function (aid) {
+        var q = APP_PATCH_QUEUE[aid];
+        var hasQueue = Boolean(q && (q.inFlight || q.pendingPatch || q.flushTimer));
+        if (hasQueue) return;
+        var draft = RHINE_DRAFT_BY_APP[aid];
+        if (!draft || !Object.keys(draft).length) {
+          delete RHINE_DRAFT_BY_APP[aid];
+          return;
+        }
+        var store = state.v5Store && state.v5Store.global ? state.v5Store : state.v4Store;
+        var eff = (CP && typeof CP.resolveMergedAppConfig === 'function')
+          ? CP.resolveMergedAppConfig(store || {}, aid)
+          : ((store && store.global) || {});
+        var serverRhine = Object.assign({}, DEFAULT_RHINE_UI, (store && store.global && store.global.rhine) || {}, (eff && eff.rhine) || {});
+        Object.keys(draft).forEach(function (k) {
+          if (String(draft[k]) === String(serverRhine[k])) {
+            delete draft[k];
+          }
+        });
+        if (!Object.keys(draft).length) {
+          delete RHINE_DRAFT_BY_APP[aid];
+        }
+      });
+      syncQueuesFromLoadedStore();
       var appEl = document.getElementById('app');
       if (appEl) appEl.setAttribute('data-prism-ready', 'true');
       render();
@@ -799,7 +860,8 @@
     }).catch(function (err) {
       var appEl = document.getElementById('app');
       if (appEl) appEl.setAttribute('data-prism-ready', 'true');
-      showToast('连接管家失败：' + (err && err.message ? err.message : err));
+      state.stateError = (err && err.message) ? String(err.message) : String(err || '连接失败');
+      showToast('连接管家失败：' + state.stateError);
       render();
     });
   }
@@ -807,6 +869,9 @@
   function loadAnalytics(rangeOverride, silent, forceRefresh) {
     var range = rangeOverride || state.analyticsRange || '14d';
     state.analyticsRange = range;
+    state.analyticsError = '';
+    var seq = (state.analyticsReqSeq || 0) + 1;
+    state.analyticsReqSeq = seq;
     if (!silent && !state.analyticsData) {
       state.analyticsLoading = true;
       renderMainOnly({ preserveScroll: true });
@@ -814,16 +879,27 @@
     clearTimeout(state.analyticsRefreshTimer);
     var url = '/api/analytics/usage?range=' + encodeURIComponent(range) + (forceRefresh ? '&refresh=1' : '');
     apiJson(url).then(function (res) {
+      if (seq !== state.analyticsReqSeq || range !== state.analyticsRange) return;
       state.analyticsLoading = false;
+      if (res && res.ok === false) {
+        state.analyticsError = res.error || '用量数据读取失败';
+        if (state.activeTab === 'analytics') renderMainOnly({ preserveScroll: true });
+        return;
+      }
+      state.analyticsError = '';
       state.analyticsData = res && res.usage ? res.usage : null;
       if (state.activeTab === 'analytics') renderMainOnly({ preserveScroll: true });
       if (state.analyticsData && state.analyticsData.sourceStats && state.analyticsData.sourceStats.scanning) {
         state.analyticsRefreshTimer = setTimeout(function () {
-          if (state.activeTab === 'analytics') loadAnalytics(state.analyticsRange, true, false);
+          if (state.activeTab === 'analytics' && state.analyticsRange === range) {
+            loadAnalytics(state.analyticsRange, true, false);
+          }
         }, 2200);
       }
-    }).catch(function () {
+    }).catch(function (err) {
+      if (seq !== state.analyticsReqSeq || range !== state.analyticsRange) return;
       state.analyticsLoading = false;
+      state.analyticsError = (err && err.message) ? String(err.message) : '用量数据读取失败';
       if (state.activeTab === 'analytics') renderMainOnly({ preserveScroll: true });
     });
   }
@@ -854,21 +930,37 @@
     }).catch(function () {});
   }
 
+  function hasEffectiveWallpaper(cfg) {
+    var items = Array.isArray(state.items) ? state.items : [];
+    if (!items.length) return false;
+    var wid = cfg && cfg.activeWallpaperId;
+    var item = wid ? items.find(function (it) { return it.id === wid; }) : items[0];
+    return Boolean(item && (item.mediaUrl || item.thumbUrl || item.webUrl || item.filePath || item.id));
+  }
+
   function resolveUiComposition(cfg) {
     var mode = (cfg && MODE_PRESET_MODULES[cfg.skinMode]) ? cfg.skinMode : 'hybrid';
     var def = MODE_PRESET_MODULES[mode];
     var raw = (cfg && cfg.modules) || {};
+    var requested = {};
     var eff = {};
     Object.keys(def).forEach(function (k) {
-      eff[k] = raw[k] != null ? Boolean(raw[k]) : Boolean(def[k]);
+      var val = raw[k] != null ? Boolean(raw[k]) : Boolean(def[k]);
+      requested[k] = val;
+      eff[k] = val;
     });
     var locked = {};
+    var paused = {};
     var notes = [];
-    // Four starter modes are unshackled; only physical mutual exclusions are enforced:
+    // Five starter modes are unshackled; enforce physical mutual exclusions and active-wallpaper readiness:
     if (!eff.wallpaperLayer && eff.glassLayer) {
       eff.glassLayer = false;
       locked.glassLayer = true;
       notes.push('未开启背景壁纸时液态玻璃无底图可透，已自动关闭以防界面闪烁。');
+    } else if (eff.wallpaperLayer && eff.glassLayer && !hasEffectiveWallpaper(cfg)) {
+      eff.glassLayer = false;
+      paused.glassLayer = '已暂停，添加壁纸后恢复';
+      notes.push('液态玻璃已暂停，添加壁纸后恢复（当前无有效底图，已保留你的勾选偏好）。');
     }
     var lg = (cfg && cfg.appearance && cfg.appearance.liquidGlass) || {};
     if (state.selectedAppId === 'dsh' && eff.glassLayer && lg.glassMaterial !== 'classic-frost' && lg.refraction !== 'off' && eff.rippleField) {
@@ -876,10 +968,10 @@
       locked.rippleField = true;
       notes.push('DSH 端启用 Liquid Glass 光学折射时，自动禁配全屏 RippleField 以保障核显帧率。');
     }
-    return { skinMode: mode, effective: eff, locked: locked, notes: notes };
+    return { skinMode: mode, requested: requested, effective: eff, locked: locked, paused: paused, notes: notes };
   }
 
-  function renderFourModePanel(app, cfg) {
+  function renderFiveModePanel(app, cfg) {
     var comp = resolveUiComposition(cfg);
     var cardsHtml = SKIN_MODE_CARDS.map(function (m) {
       var act = comp.skinMode === m.id ? ' active' : '';
@@ -891,9 +983,11 @@
 
     var modsHtml = MODULE_LABELS.map(function (ml) {
       var isLocked = Boolean(comp.locked[ml.key]);
-      var checked = Boolean(comp.effective[ml.key]);
-      return '<div class="ds-mod-pill' + (isLocked ? ' locked' : '') + '">' +
-        '<span>' + esc(ml.name) + (isLocked ? '（锁定）' : '') + '</span>' +
+      var pauseNote = comp.paused[ml.key] || '';
+      var checked = pauseNote ? Boolean(comp.requested[ml.key]) : Boolean(comp.effective[ml.key]);
+      var suffix = isLocked ? '（锁定）' : (pauseNote ? ('（' + pauseNote + '）') : '');
+      return '<div class="ds-mod-pill' + (isLocked ? ' locked' : '') + (pauseNote ? ' paused' : '') + '"' + (pauseNote ? ' data-module-paused="1"' : '') + '>' +
+        '<span title="' + esc(ml.name + suffix) + '">' + esc(ml.name + suffix) + '</span>' +
         '<label class="ds-switch"><input type="checkbox" aria-label="' + esc(ml.name) + '" data-module-toggle="' + ml.key + '"' + (checked ? ' checked' : '') + (isLocked ? ' disabled' : '') + ' /><span class="ds-switch-track"></span></label>' +
       '</div>';
     }).join('');
@@ -940,6 +1034,12 @@
       '</div>';
     }
 
+    var store = state.v5Store && state.v5Store.global ? state.v5Store : state.v4Store;
+    var savedPill = (state.saveStatusByApp && app && state.saveStatusByApp[app.id]) || '已同步';
+    var scopeBarHtml = '<div class="ds-scope-strip" id="ds-scope-strip">' +
+      renderScopeStripInner(app, store, savedPill) +
+    '</div>';
+
     return dshBar +
       '<div class="ds-mode-panel">' +
         '<div class="ds-sec-title" style="margin-bottom:0"><span>外观模式</span>' +
@@ -948,6 +1048,7 @@
             '<button class="ds-btn sm" data-action="import-preset">导入预设</button>' +
           '</div>' +
         '</div>' +
+        scopeBarHtml +
         '<div class="ds-mode-grid">' + cardsHtml + '</div>' +
         '<details class="ds-modules-details"' + (state.modulesOpen ? ' open' : '') + '>' +
           '<summary>功能模块<span class="ds-muted">已启用 ' +
@@ -1031,16 +1132,16 @@
         '</div>' +
 
         '<div class="ds-v5-grid-3">' +
-          '<div class="ds-v5-field"><label><span>磨砂模糊半径</span><span class="ds-slider-val" id="val-lg-blur">' + lgBlur + 'px</span></label><input class="ds-range" type="range" min="0" max="48" step="1" value="' + lgBlur + '" style="--pct:' + pctOf(lgBlur, 0, 48) + '%" data-lg-range="blur" /></div>' +
-          '<div class="ds-v5-field"><label><span>边缘折射弯曲（正外扩 / 负聚光）</span><span class="ds-slider-val" id="val-lg-bend">' + lgBend.toFixed(2) + '</span></label><input class="ds-range" type="range" min="-1" max="1" step="0.05" value="' + lgBend + '" style="--pct:' + pctOf(lgBend, -1, 1) + '%" data-lg-range="bend" /></div>' +
-          '<div class="ds-v5-field"><label><span>斜角厚度深度</span><span class="ds-slider-val" id="val-lg-depth">' + lgDepth.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgDepth + '" style="--pct:' + pctOf(lgDepth, 0, 1) + '%" data-lg-range="depth" /></div>' +
-          '<div class="ds-v5-field"><label><span>棱镜彩虹色散</span><span class="ds-slider-val" id="val-lg-dispersion">' + lgDisp.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgDisp + '" style="--pct:' + pctOf(lgDisp, 0, 1) + '%" data-lg-range="dispersion" /></div>' +
-          '<div class="ds-v5-field"><label><span>透镜中心放大倍率</span><span class="ds-slider-val" id="val-lg-zoom">' + lgZoom.toFixed(2) + '×</span></label><input class="ds-range" type="range" min="0.8" max="1.5" step="0.02" value="' + lgZoom + '" style="--pct:' + pctOf(lgZoom, 0.8, 1.5) + '%" data-lg-range="zoom" /></div>' +
-          '<div class="ds-v5-field"><label><span>玻璃边缘高光亮度</span><span class="ds-slider-val" id="val-lg-rimShine">' + Math.round(lgRim * 100) + '%</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgRim + '" style="--pct:' + pctOf(lgRim, 0, 1) + '%" data-lg-range="rimShine" /></div>' +
+          '<div class="ds-v5-field"><label><span>背景模糊</span><span class="ds-slider-val" id="val-lg-blur">' + lgBlur + 'px</span></label><input class="ds-range" type="range" min="0" max="48" step="1" value="' + lgBlur + '" style="--pct:' + pctOf(lgBlur, 0, 48) + '%" data-lg-range="blur" /></div>' +
+          '<div class="ds-v5-field"><label><span>边缘折射</span><span class="ds-slider-val" id="val-lg-bend">' + lgBend.toFixed(2) + '</span></label><input class="ds-range" type="range" min="-1" max="1" step="0.05" value="' + lgBend + '" style="--pct:' + pctOf(lgBend, -1, 1) + '%" data-lg-range="bend" /></div>' +
+          '<div class="ds-v5-field"><label><span>折射厚度</span><span class="ds-slider-val" id="val-lg-depth">' + lgDepth.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgDepth + '" style="--pct:' + pctOf(lgDepth, 0, 1) + '%" data-lg-range="depth" /></div>' +
+          '<div class="ds-v5-field"><label><span>色散强度</span><span class="ds-slider-val" id="val-lg-dispersion">' + lgDisp.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgDisp + '" style="--pct:' + pctOf(lgDisp, 0, 1) + '%" data-lg-range="dispersion" /></div>' +
+          '<div class="ds-v5-field"><label><span>放大倍率</span><span class="ds-slider-val" id="val-lg-zoom">' + lgZoom.toFixed(2) + '×</span></label><input class="ds-range" type="range" min="0.8" max="1.5" step="0.02" value="' + lgZoom + '" style="--pct:' + pctOf(lgZoom, 0.8, 1.5) + '%" data-lg-range="zoom" /></div>' +
+          '<div class="ds-v5-field"><label><span>边缘高光</span><span class="ds-slider-val" id="val-lg-rimShine">' + Math.round(lgRim * 100) + '%</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgRim + '" style="--pct:' + pctOf(lgRim, 0, 1) + '%" data-lg-range="rimShine" /></div>' +
         '</div>' +
 
         '<div class="ds-v5-field">' +
-          '<label><span>字体设置（已识别 ' + fonts.length + ' 款本机字体）</span><button class="ds-btn sm ghost" data-action="scan-fonts">重新扫描</button></label>' +
+          '<label><span>三区字体（已识别 ' + fonts.length + ' 款本机字体）</span><button class="ds-btn sm ghost" data-action="scan-fonts">重新扫描</button></label>' +
           '<div class="ds-v5-grid-3">' +
             '<div><div class="ds-muted" style="margin-bottom:4px">UI 菜单字体</div><select class="ds-select" style="width:100%" data-font-zone="ui">' + renderFontSelectOptions(fonts, uiFontVal, false) + '</select></div>' +
             '<div><div class="ds-muted" style="margin-bottom:4px">对话正文字体</div><select class="ds-select" style="width:100%" data-font-zone="chat">' + renderFontSelectOptions(fonts, chatFontVal, false) + '</select></div>' +
@@ -1053,6 +1154,9 @@
           '</div>' +
         '</div>' +
 
+        '<details class="ds-adv-sub">' +
+          '<summary><span>更多低频项（汉化、配额条、推理条、启动卡与桌宠）</span>' + studioIcon('chevron') + '</summary>' +
+          '<div class="ds-adv-sub-body">' +
         '<div class="ds-v5-grid-3">' +
           '<div class="ds-v5-field"><label><span>界面语言与中文汉化</span></label>' +
             '<div class="ds-toolbar" style="gap:6px">' +
@@ -1125,15 +1229,88 @@
           '</div>' +
           '<div class="ds-v5-field"><label><span>莱茵生命终端混搭（任意模式叠加）</span></label>' +
             '<div class="ds-toolbar" style="gap:8px;flex-wrap:wrap">' +
-              '<label class="ds-switch"><input type="checkbox" data-rhine-check="enabled"' + (getEffectiveRhine(cfg).enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>启用莱茵图纸与开屏/切回动效</span></label>' +
-              '<button class="ds-btn sm" data-rhine-preview="splash-rhine">试播开屏</button>' +
+              '<label class="ds-switch"><input type="checkbox" data-rhine-check="enabled"' + (getEffectiveRhine(cfg).enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>启用莱茵图纸与开屏/切回效果</span></label>' +
+              '<button class="ds-btn sm" data-rhine-preview="run">试播开屏</button>' +
             '</div>' +
           '</div>' +
-        '</div>';
+        '</div></div></details>';
+  }
+
+  var RHINE_DRAFT_BY_APP = {};
+  var rhinePreviewKindState = 'splash-rhine';
+  var LAST_SCOPE_STRIP_SIG = '';
+
+  function clearRhineDraft(appId, submittedRhinePatch) {
+    if (!appId) {
+      RHINE_DRAFT_BY_APP = {};
+      return;
+    }
+    var draft = RHINE_DRAFT_BY_APP[appId];
+    if (!draft) return;
+    if (!submittedRhinePatch || typeof submittedRhinePatch !== 'object') {
+      delete RHINE_DRAFT_BY_APP[appId];
+      return;
+    }
+    Object.keys(submittedRhinePatch).forEach(function (k) {
+      if (Object.prototype.hasOwnProperty.call(draft, k) && String(draft[k]) === String(submittedRhinePatch[k])) {
+        delete draft[k];
+      }
+    });
+    if (!Object.keys(draft).length) {
+      delete RHINE_DRAFT_BY_APP[appId];
+    }
+  }
+
+  function renderScopeStripInner(app, store, pillText) {
+    var curEntry = (store && store.apps && app && store.apps[app.id]) || null;
+    var isFollowing = !curEntry || Boolean(curEntry.inheritGlobal);
+    var hasSuspended = Boolean(isFollowing && curEntry && curEntry.overrides && Object.keys(curEntry.overrides).length > 0);
+    LAST_SCOPE_STRIP_SIG = (app ? app.id : '') + '|' + (isFollowing ? '1' : '0') + '|' + (hasSuspended ? '1' : '0');
+    return '<span class="ds-muted">正在编辑 <b>' + esc(app ? app.name : '') + '</b> · ' + (isFollowing ? '跟随全局默认' : '独立外观方案') + '</span>' +
+      '<div class="ds-toolbar" style="gap:6px">' +
+        (isFollowing
+          ? (hasSuspended ? '<button class="ds-btn sm" data-action="restore-saved-overrides">恢复旧独立方案</button><button class="ds-btn sm ghost" data-action="clear-saved-overrides">清除旧方案</button>' : '')
+          : '<button class="ds-btn sm" data-action="follow-global">改回跟随全局</button>') +
+        '<span class="ds-save-badge" id="ds-save-status-pill" aria-live="polite">' + esc(pillText || '已同步') + '</span>' +
+      '</div>';
+  }
+
+  function updateScopeStripInPlace() {
+    var stripEl = document.getElementById('ds-scope-strip');
+    if (!stripEl) return;
+    var app = currentApp();
+    var store = state.v5Store && state.v5Store.global ? state.v5Store : state.v4Store;
+    var curEntry = (store && store.apps && app && store.apps[app.id]) || null;
+    var isFollowing = !curEntry || Boolean(curEntry.inheritGlobal);
+    var hasSuspended = Boolean(isFollowing && curEntry && curEntry.overrides && Object.keys(curEntry.overrides).length > 0);
+    var nextSig = (app ? app.id : '') + '|' + (isFollowing ? '1' : '0') + '|' + (hasSuspended ? '1' : '0');
+    if (nextSig === LAST_SCOPE_STRIP_SIG) return;
+    var pillEl = document.getElementById('ds-save-status-pill');
+    var curPillText = (pillEl && pillEl.textContent) || '已同步';
+    stripEl.innerHTML = renderScopeStripInner(app, store, curPillText);
+    bindEvents(stripEl, true);
+  }
+
+  function syncQueuesFromLoadedStore() {
+    var appsMap = (state.v5Store && state.v5Store.apps) || {};
+    Object.keys(APP_PATCH_QUEUE).forEach(function (aid) {
+      var q = APP_PATCH_QUEUE[aid];
+      if (!q || q.inFlight || q.pendingPatch) return;
+      q.lastConfirmedEntry = cloneEntrySafe(appsMap[aid] || null);
+      q.hasConfirmed = true;
+      q.retryBatchCount = 0;
+    });
+  }
+
+  function getRhineWithDraft(appId, cfg) {
+    var base = getEffectiveRhine(cfg);
+    var draft = RHINE_DRAFT_BY_APP[appId];
+    return draft ? Object.assign({}, base, draft) : base;
   }
 
   function renderRhineLabPanel(app, cfg) {
-    var rh = getEffectiveRhine(cfg);
+    var appId = (app && app.id) || state.selectedAppId;
+    var rh = getRhineWithDraft(appId, cfg);
     var isRhineMode = cfg && (cfg.skinMode === 'rhine-lab' || rh.enabled);
     if (!isRhineMode) return '';
 
@@ -1158,6 +1335,7 @@
       '<div class="ds-sec-title" style="margin-bottom:6px">' +
         '<span style="display:inline-flex;align-items:center;gap:8px">' + studioIcon('rhine-lab') + '<span>莱茵生命 · Rhine Lab 主题与动效</span></span>' +
         '<div class="ds-toolbar" style="gap:6px">' +
+          '<label class="ds-switch" title="开启或关闭莱茵视觉与档案图纸"><input type="checkbox" data-rhine-check="enabled"' + (rh.enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span id="ds-rhine-enabled-label">' + (rh.enabled ? '已启用' : '已关闭') + '</span></label>' +
           '<button class="ds-chip' + (isWarmLight ? ' active' : '') + '" data-scheme="rhine-warm">暖白纸感</button>' +
           '<button class="ds-chip' + (!isWarmLight ? ' active' : '') + '" data-scheme="rhine-dark">暖炭暗夜</button>' +
         '</div>' +
@@ -1184,10 +1362,10 @@
             '</select>' +
           '</div>' +
         '</div>' +
-        '<div class="ds-v5-field"><label><span>切回动效、界面细节与合成音效</span></label>' +
+        '<div class="ds-v5-field"><label><span>切回效果、界面细节与合成音效</span></label>' +
           '<div class="ds-toolbar" style="gap:6px;flex-wrap:wrap">' +
             '<select class="ds-select" data-rhine-select="resumeEffect">' +
-              '<option value="off"' + (rh.resumeEffect === 'off' ? ' selected' : '') + '>切回动效：关闭</option>' +
+              '<option value="off"' + (rh.resumeEffect === 'off' ? ' selected' : '') + '>切回效果：关闭</option>' +
               '<option value="scan"' + (rh.resumeEffect === 'scan' ? ' selected' : '') + '>链路扫描</option>' +
               '<option value="iris"' + (rh.resumeEffect === 'iris' ? ' selected' : '') + '>六边形光圈</option>' +
               '<option value="glitch"' + (rh.resumeEffect === 'glitch' ? ' selected' : '') + '>故障闪切</option>' +
@@ -1206,19 +1384,23 @@
         '<label class="ds-rhine-mini-field"><span>终端代号</span><input class="ds-input" data-rhine-input="rhineCode" value="' + esc(rh.rhineCode) + '" placeholder="RL-DS/5.0" /></label>' +
       '</div>' +
       '<div class="ds-rhine-preview-bar">' +
-        '<span class="ds-muted">立即试播（点画面或按 Esc 关闭）：</span>' +
-        '<button class="ds-btn sm primary" data-rhine-preview="splash-rhine">试播莱茵开屏</button>' +
-        '<button class="ds-btn sm" data-rhine-preview="splash-access">试播授权六幕</button>' +
-        '<button class="ds-btn sm" data-rhine-preview="resume-scan">链路扫描</button>' +
-        '<button class="ds-btn sm" data-rhine-preview="resume-iris">六边形光圈</button>' +
-        '<button class="ds-btn sm" data-rhine-preview="resume-glitch">故障闪切</button>' +
+        '<select class="ds-select" id="ds-rhine-preview-kind" aria-label="试播效果">' +
+          '<option value="splash-rhine"' + (rhinePreviewKindState === 'splash-rhine' ? ' selected' : '') + '>试播莱茵开屏 (4.2s)</option>' +
+          '<option value="splash-access"' + (rhinePreviewKindState === 'splash-access' ? ' selected' : '') + '>试播授权六幕</option>' +
+          '<option value="resume-scan"' + (rhinePreviewKindState === 'resume-scan' ? ' selected' : '') + '>切回：链路扫描</option>' +
+          '<option value="resume-iris"' + (rhinePreviewKindState === 'resume-iris' ? ' selected' : '') + '>切回：六边形光圈</option>' +
+          '<option value="resume-glitch"' + (rhinePreviewKindState === 'resume-glitch' ? ' selected' : '') + '>切回：故障闪切</option>' +
+        '</select>' +
+        '<button type="button" class="ds-btn sm primary" data-rhine-preview="run">舞台试播</button>' +
+        '<button type="button" class="ds-btn sm" data-rhine-preview="fullscreen">放大全屏</button>' +
+        '<span class="ds-muted" id="ds-rhine-draft-state">点击画面或按 Esc 关闭</span>' +
       '</div>' +
     '</div>';
   }
 
   function renderLiquidGlassAndV5Panel(cfg) {
     return '<details class="prism-adv-drawer"' + (state.v5DrawerOpen ? ' open' : '') + '>' +
-      '<summary><span>高级设置</span><span class="ds-muted">玻璃、字体、工具与桌宠</span>' + studioIcon('chevron') + '</summary>' +
+      '<summary><span>高级设置（全局默认）</span><span class="ds-muted">影响所有跟随全局的软件 · 玻璃、字体、工具与桌宠</span>' + studioIcon('chevron') + '</summary>' +
       '<div class="ds-adv-body"' + (state.v5DrawerOpen ? ' data-adv-hydrated="1"' : ' data-adv-hydrated="0"') + '>' +
         (state.v5DrawerOpen ? renderLiquidGlassDrawerBody(cfg) : '') +
       '</div>' +
@@ -1774,7 +1956,7 @@
     return num.toLocaleString('en-US');
   }
 
-  function buildDonutSvg(familyTotals, totalTokens) {
+  function buildDonutSvg(familyTotals, totalTokens, isWaitingData) {
     var segs = [
       { key: 'gemini', color: 'var(--series-gemini)', val: Number((familyTotals && familyTotals.gemini) || 0) },
       { key: 'claude', color: 'var(--series-claude)', val: Number((familyTotals && familyTotals.claude) || 0) },
@@ -1785,7 +1967,7 @@
     var c = 2 * Math.PI * r;
     var offset = 0;
     var arcs = '';
-    if (totalTokens > 0) {
+    if (totalTokens > 0 && !isWaitingData) {
       segs.forEach(function (s) {
         if (s.val <= 0) return;
         var len = (s.val / totalTokens) * c;
@@ -1793,11 +1975,13 @@
         offset += len;
       });
     }
+    var centerText = isWaitingData ? '等待中' : fmtCompactTokens(totalTokens);
+    var subText = isWaitingData ? '写入中' : '182天合计';
     return '<svg class="ds-donut-svg" viewBox="0 0 104 104" aria-hidden="true">' +
       '<circle cx="52" cy="52" r="' + r + '" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="11"/>' +
       arcs +
-      '<text x="52" y="49" text-anchor="middle" fill="currentColor" font-size="11.5" font-weight="800">' + esc(fmtCompactTokens(totalTokens)) + '</text>' +
-      '<text x="52" y="63" text-anchor="middle" fill="currentColor" opacity="0.58" font-size="9">182天合计</text>' +
+      '<text x="52" y="49" text-anchor="middle" fill="currentColor" font-size="11.5" font-weight="800">' + esc(centerText) + '</text>' +
+      '<text x="52" y="63" text-anchor="middle" fill="currentColor" opacity="0.58" font-size="9">' + esc(subText) + '</text>' +
     '</svg>';
   }
 
@@ -1814,7 +1998,11 @@
       avgSpeedTps: 0,
       avgTtftSec: 0,
       compactionCount: 0,
-      bookMetaphor: { metaphorLabel: state.analyticsLoading ? '正在安全只读扫描本机对话库…' : '暂无本地对话 Token 记录' },
+      bookMetaphor: {
+        metaphorLabel: state.analyticsError
+          ? ('加载失败：' + state.analyticsError)
+          : (state.analyticsLoading ? '正在安全只读扫描本机对话库…' : '暂无本地对话 Token 记录'),
+      },
       stackedSeries: [],
       heatmap26w: [],
       hourly7x24: { max: 0, matrix: [] },
@@ -1823,6 +2011,10 @@
       sourceStats: { totalDbs: 0, parsedDbs: 0, cachedDbs: 0, scanning: false, scanMs: 0 },
       familyTotals: { claude: 0, gemini: 0, gpt: 0, other: 0 },
     };
+
+    var stInfo = u.sourceStats || {};
+    var isWaitingData = Boolean(u.waitingForData || stInfo.waitingForData);
+    var staleAsOf = u.staleAsOf || stInfo.staleAsOf || '';
 
     var series = Array.isArray(u.stackedSeries) ? u.stackedSeries : [];
     var maxTotal = series.reduce(function (m, b) { return Math.max(m, Number(b.total || 0)); }, 1);
@@ -1844,7 +2036,13 @@
             '<span class="ds-chart-lbl">' + esc(lbl) + '</span>' +
           '</div>';
         }).join('')
-      : '<div class="ds-muted" style="margin:auto">' + (state.analyticsLoading ? '正在安全只读读取本机历史记录…' : '当前时间范围暂无本地对话用量记录（点右上角刷新即可读取）') + '</div>';
+      : '<div class="ds-muted" style="margin:auto">' + (
+          state.analyticsError
+            ? ('用量数据加载失败（' + esc(state.analyticsError) + '），请点击重试')
+            : state.analyticsLoading
+              ? '正在安全只读读取本机历史记录…'
+              : (isWaitingData ? '目标数据源正在写入，等待可用统计数据（稍后可点右上角刷新）' : '当前时间范围暂无本地对话用量记录（点右上角刷新即可读取）')
+        ) + '</div>';
 
     var famColors = { gemini: 'var(--series-gemini)', claude: 'var(--series-claude)', gpt: 'var(--series-gpt)', other: 'var(--series-other)' };
     var topModelsHtml = (u.topModels && u.topModels.length)
@@ -1854,7 +2052,7 @@
             '<div class="ds-model-bar"><div class="ds-model-bar-fill" style="width:' + Math.max(0, Math.min(100, Number(m.sharePct) || 0)) + '%;background:' + (famColors[m.family] || 'var(--series-gemini)') + '"></div></div>' +
           '</div>';
         }).join('')
-      : '<div class="ds-muted">暂无模型明细</div>';
+      : '<div class="ds-muted">' + (isWaitingData ? '等待可用数据' : '暂无模型明细') + '</div>';
 
     var heatHtml = '';
     if (state.analyticsHeatView === '7x24') {
@@ -1903,15 +2101,29 @@
     var filteredReqs = filterRecentRequests(reqs);
     var reqRowsHtml = renderReqRowsHtml(filteredReqs);
 
-    var stInfo = u.sourceStats || {};
-    var scanMeta = stInfo.totalDbs
-      ? ('已读取 ' + stInfo.totalDbs + ' 个本机对话库（缓存命中 ' + (stInfo.cachedDbs || 0) + '，用时 ' + (stInfo.scanMs || 0) + 'ms' + (stInfo.scanning ? ' · 后台补全剩余 ' + stInfo.remainingDbs + ' 个…' : '') + '）')
-      : '仅读取本机统计数据';
+    var scanMeta = isWaitingData
+      ? (u.waitingMessage || stInfo.waitingMessage || '等待可用数据（数据源正在写入，请稍后刷新）')
+      : staleAsOf
+        ? ('部分数据源正在写入，当前展示截止至 ' + staleAsOf.replace('T', ' ').slice(0, 19) + ' 的上次有效统计')
+        : (stInfo.totalDbs
+          ? ('已读取 ' + stInfo.totalDbs + ' 个本机对话库（缓存命中 ' + (stInfo.cachedDbs || 0) + '，用时 ' + (stInfo.scanMs || 0) + 'ms' + (stInfo.scanning ? ' · 后台补全剩余 ' + stInfo.remainingDbs + ' 个…' : '') + '）')
+          : '仅读取本机统计数据');
     var sq = cfg.sqliteAnalytics || {};
+    var totalKpiText = isWaitingData ? '等待可用数据' : fmtCompactTokens(u.totalTokens || 0);
+    var todayKpiText = isWaitingData ? '等待可用数据' : fmtCompactTokens(u.todayTokens || 0);
+    var cacheKpiText = isWaitingData ? '等待可用数据' : (Number(u.cacheHitRate || 0) + '%');
+    var cacheKpiSub = isWaitingData ? '待源库写入稳定后统计' : ('自动分叉去重 · 压缩 ' + (u.compactionCount || 0) + ' 次');
+    var speedKpiText = isWaitingData ? '等待可用数据' : ((u.avgSpeedTps || 0) + ' tok/s');
+    var speedKpiSub = isWaitingData ? '待源库写入稳定后统计' : ('平均首字 ' + (u.avgTtftSec || 0) + 's · 异常 ' + (u.errorCalls || 0) + ' 次');
+
+    var analyticsErrorBar = state.analyticsError
+      ? '<div class="ds-compact-bar error" id="ds-analytics-error-banner" style="margin-bottom:12px"><div class="ds-compact-bar-left"><span>用量统计加载失败：' + esc(state.analyticsError) + '</span></div><button type="button" class="ds-btn sm primary" data-action="retry-analytics">重试</button></div>'
+      : '';
 
     return '<div class="ds-section">' +
+      analyticsErrorBar +
       '<div class="ds-sec-title">' +
-        '<div><span>本机用量</span><div class="ds-muted" style="font-weight:400;font-size:11px;margin-top:2px">' + esc(scanMeta) + '</div></div>' +
+        '<div><span>本机用量</span><div class="ds-muted" id="ds-usage-status-meta" style="font-weight:400;font-size:11px;margin-top:2px">' + esc(scanMeta) + '</div></div>' +
         '<div class="ds-toolbar" style="gap:6px">' +
           [{ id: '14d', lbl: '近 14 天' }, { id: '12w', lbl: '近 12 周' }, { id: '12m', lbl: '近 12 月' }, { id: '182d', lbl: '全部 182 天' }].map(function (r) {
             return '<button class="ds-chip' + (state.analyticsRange === r.id ? ' active' : '') + '" data-analytics-range="' + r.id + '">' + r.lbl + '</button>';
@@ -1922,10 +2134,10 @@
       '</div>' +
 
       '<div class="ds-kpi-grid">' +
-        '<div class="ds-kpi-card" title="精确值：' + Number(u.totalTokens || 0).toLocaleString('en-US') + '"><span class="ds-kpi-label">182 天累计 Token</span><span class="ds-kpi-value">' + fmtCompactTokens(u.totalTokens || 0) + '</span><span class="ds-kpi-sub">' + esc((u.bookMetaphor && u.bookMetaphor.metaphorLabel) || '') + '</span></div>' +
-        '<div class="ds-kpi-card" title="今日精确值：' + Number(u.todayTokens || 0).toLocaleString('en-US') + '"><span class="ds-kpi-label">今日 / 近 7 天用量</span><span class="ds-kpi-value">' + fmtCompactTokens(u.todayTokens || 0) + '</span><span class="ds-kpi-sub">近 7 天：' + fmtCompactTokens(u.weekTokens || 0) + ' · ' + Number(u.totalCalls || 0).toLocaleString('en-US') + ' 次调用</span></div>' +
-        '<div class="ds-kpi-card"><span class="ds-kpi-label">Prompt 缓存命中率</span><span class="ds-kpi-value">' + Number(u.cacheHitRate || 0) + '%</span><span class="ds-kpi-sub">自动分叉去重 · 压缩 ' + (u.compactionCount || 0) + ' 次</span></div>' +
-        '<div class="ds-kpi-card"><span class="ds-kpi-label">平均生成速度 / 首字耗时</span><span class="ds-kpi-value">' + (u.avgSpeedTps || 0) + ' tok/s</span><span class="ds-kpi-sub">平均首字 ' + (u.avgTtftSec || 0) + 's · 异常 ' + (u.errorCalls || 0) + ' 次</span></div>' +
+        '<div class="ds-kpi-card" title="精确值：' + Number(u.totalTokens || 0).toLocaleString('en-US') + '"><span class="ds-kpi-label">182 天累计 Token</span><span class="ds-kpi-value">' + totalKpiText + '</span><span class="ds-kpi-sub">' + esc(isWaitingData ? '待源库写入稳定后自动更新' : ((u.bookMetaphor && u.bookMetaphor.metaphorLabel) || '')) + '</span></div>' +
+        '<div class="ds-kpi-card" title="今日精确值：' + Number(u.todayTokens || 0).toLocaleString('en-US') + '"><span class="ds-kpi-label">今日 / 近 7 天用量</span><span class="ds-kpi-value">' + todayKpiText + '</span><span class="ds-kpi-sub">' + (isWaitingData ? '等待可用数据' : ('近 7 天：' + fmtCompactTokens(u.weekTokens || 0) + ' · ' + Number(u.totalCalls || 0).toLocaleString('en-US') + ' 次调用')) + '</span></div>' +
+        '<div class="ds-kpi-card"><span class="ds-kpi-label">Prompt 缓存命中率</span><span class="ds-kpi-value">' + cacheKpiText + '</span><span class="ds-kpi-sub">' + esc(cacheKpiSub) + '</span></div>' +
+        '<div class="ds-kpi-card"><span class="ds-kpi-label">平均生成速度 / 首字耗时</span><span class="ds-kpi-value">' + speedKpiText + '</span><span class="ds-kpi-sub">' + esc(speedKpiSub) + '</span></div>' +
       '</div>' +
 
       '<div class="ds-analytics-split">' +
@@ -1938,7 +2150,7 @@
         '</div>' +
         '<div class="ds-analytics-panel">' +
           '<div class="ds-analytics-subhead"><span>模型占比与速度</span><span class="ds-muted">Top 5</span></div>' +
-          '<div class="ds-donut-wrap">' + buildDonutSvg(u.familyTotals, u.totalTokens) + '<div class="ds-model-list">' + topModelsHtml + '</div></div>' +
+          '<div class="ds-donut-wrap">' + buildDonutSvg(u.familyTotals, u.totalTokens, isWaitingData) + '<div class="ds-model-list">' + topModelsHtml + '</div></div>' +
         '</div>' +
       '</div>' +
 
@@ -2142,10 +2354,10 @@
 
     var compPreview = resolveUiComposition(cfg);
     var rhineCfg = getEffectiveRhine(cfg);
-    var isRhineActive = Boolean(rhineCfg.enabled || cfg.skinMode === 'rhine-lab');
+    var isRhineActive = Boolean(rhineCfg.enabled);
     var rhineStageCls = isRhineActive ? (' rhine-active ' + (isLight ? 'rhine-light' : 'rhine-dark')) : '';
     var rhineOverlayHtml = (isRhineActive && window.__PRISM_RHINE_RUNTIME__ && typeof window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay === 'function')
-      ? window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay(Object.assign({}, rhineCfg, { enabled: true }), app.name, isLight)
+      ? window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay(rhineCfg, app.name, isLight)
       : '';
     var rhineAccentHex = isRhineActive
       ? (rhineCfg.accent === 'life' ? (isLight ? '#5f9420' : '#7fb23a')
@@ -2159,36 +2371,38 @@
     var petPreviewHtml = compPreview.effective.pixelCompanion ? '<div class="ds-preview-pet" title="像素伙伴预览">' + studioIcon('pet') + '</div>' : '';
 
     return '<div class="ds-hero-grid">' +
-      '<div class="ds-stage-wrap' + opticalOnlyCls + rhineStageCls + '" id="ds-stage-wrap" data-prism-backdrop="1"' + rhineStageStyle + '>' +
-        bgMediaHtml +
-        '<div class="ds-stage-scrim" id="ds-preview-scrim" style="background:' + scrimBg + '"></div>' +
-        rhineOverlayHtml +
-        '<div class="ds-prism-sweep" id="ds-prism-sweep"></div>' +
-        petPreviewHtml +
-        '<div class="ds-mock-window' + (isFlush ? ' flush' : '') + (isLight ? ' light-preview' : '') + '">' +
-          '<div class="ds-mock-bar lg-glass-regular" id="ds-preview-bar" style="' + barStyle + '">' +
-            '<div class="ds-mock-dots"><i></i><i></i><i></i></div>' +
-            '<span>' + esc(app.name) + (isRhineActive ? ' · RHINE LAB' : ' · v5 效果预览') + '</span>' +
-            '<span id="ds-preview-mode-badge" style="opacity:0.78">' + (isRhineActive ? ('莱茵 · ' + esc(rhineCfg.chatBackground || 'grid')) : (blurPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + blurPx + 'px'))) + '</span>' +
-          '</div>' +
-          '<div class="ds-mock-body">' +
-            '<div class="ds-mock-side lg-glass-regular" id="ds-preview-side" style="' + sideStyle + '">' +
-              '<div class="ds-mock-nav-item active">当前对话</div>' +
-              '<div class="ds-mock-nav-item">项目文件</div>' +
-              '<div class="ds-mock-nav-item">微交互工坊</div>' +
-              '<div class="ds-mock-nav-item">用量大屏</div>' +
+      '<div class="ds-stage-column">' +
+        '<div class="ds-stage-wrap' + opticalOnlyCls + rhineStageCls + '" id="ds-stage-wrap" data-prism-backdrop="1"' + rhineStageStyle + '>' +
+          bgMediaHtml +
+          '<div class="ds-stage-scrim" id="ds-preview-scrim" style="background:' + scrimBg + '"></div>' +
+          '<div id="ds-rhine-stage-slot">' + rhineOverlayHtml + '</div>' +
+          '<div class="ds-prism-sweep" id="ds-prism-sweep"></div>' +
+          petPreviewHtml +
+          '<div class="ds-mock-window' + (isFlush ? ' flush' : '') + (isLight ? ' light-preview' : '') + '" id="ds-mock-window">' +
+            '<div class="ds-mock-bar lg-glass-regular" id="ds-preview-bar" style="' + barStyle + '">' +
+              '<div class="ds-mock-dots"><i></i><i></i><i></i></div>' +
+              '<span id="ds-preview-title">' + esc(app.name) + (isRhineActive ? ' · RHINE LAB' : ' · v5 效果预览') + '</span>' +
+              '<span id="ds-preview-mode-badge" style="opacity:0.78">' + (isRhineActive ? ('莱茵 · ' + esc(rhineCfg.chatBackground || 'grid')) : (blurPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + blurPx + 'px'))) + '</span>' +
             '</div>' +
-            '<div class="ds-mock-pane lg-glass-regular" id="ds-preview-pane" style="' + paneStyle + '">' +
-              '<div class="ds-mock-chat-q">如何让文字更清晰？</div>' +
-              '<div class="ds-mock-chat-a">降低玻璃通透度，或加深背景。</div>' +
-              '<div class="ds-mock-code-card" id="ds-preview-code" style="background:' + codeBg + '">' +
-                '<span class="ds-mock-code-kw">const</span> prism = { v: <span class="ds-mock-code-kw">"5.0.0"</span>, blur: <span id="ds-mock-blur" class="ds-mock-code-kw">' + blurPx + 'px</span> };' +
+            '<div class="ds-mock-body">' +
+              '<div class="ds-mock-side lg-glass-regular" id="ds-preview-side" style="' + sideStyle + '">' +
+                '<div class="ds-mock-nav-item active">当前对话</div>' +
+                '<div class="ds-mock-nav-item">项目文件</div>' +
+                '<div class="ds-mock-nav-item">微交互工坊</div>' +
+                '<div class="ds-mock-nav-item">用量大屏</div>' +
               '</div>' +
-              '<div class="ds-mock-input-bar"><span>输入消息…</span><span>↵</span></div>' +
+              '<div class="ds-mock-pane lg-glass-regular" id="ds-preview-pane" style="' + paneStyle + '">' +
+                '<div class="ds-mock-chat-q">如何让文字更清晰？</div>' +
+                '<div class="ds-mock-chat-a">降低玻璃通透度，或加深背景。</div>' +
+                '<div class="ds-mock-code-card" id="ds-preview-code" style="background:' + codeBg + '">' +
+                  '<span class="ds-mock-code-kw">const</span> prism = { v: <span class="ds-mock-code-kw">"5.0.0"</span>, blur: <span id="ds-mock-blur" class="ds-mock-code-kw">' + blurPx + 'px</span> };' +
+                '</div>' +
+                '<div class="ds-mock-input-bar"><span>输入消息…</span><span>↵</span></div>' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="ds-stage-foot">' +
+        '<div class="ds-stage-foot ds-stage-foot-below">' +
           '<div class="ds-stage-wall-info">' +
             '<span class="ds-stage-live-tag">' + esc(wallKind) + '</span>' +
             '<span class="ds-stage-wall-name" title="' + esc(wallTitle) + '">' + esc(wallTitle) + '</span>' +
@@ -2287,7 +2501,7 @@
     }
 
     return topStrips +
-      renderFourModePanel(app, cfg) +
+      renderFiveModePanel(app, cfg) +
       renderPreviewAndControls(app, cfg) +
       renderRhineLabPanel(app, cfg) +
       renderLiquidGlassAndV5Panel(cfg) +
@@ -2312,7 +2526,9 @@
       ? (state.updaterStatus.allowed ? '可安全热更新（含 core.prev 回滚）' : ('保护中（开发仓不覆盖：' + esc(state.updaterStatus.reason || '.git') + '）'))
       : '检测热更新护栏…';
 
-    return '<div class="ds-section"><div class="ds-sec-title"><span>软件列表（' + state.apps.length + '）</span><button class="ds-btn sm" data-action="refresh-apps">' + studioIcon('refresh') + ' 刷新</button></div>' + rows + '</div>' +
+    var curApp = currentApp();
+    var appsPillText = (state.saveStatusByApp && curApp && state.saveStatusByApp[curApp.id]) || '已同步';
+    return '<div class="ds-section"><div class="ds-sec-title"><span>软件列表（' + state.apps.length + '）</span><div class="ds-toolbar" style="gap:6px"><span class="ds-save-badge" id="ds-save-status-pill" aria-live="polite">' + esc(appsPillText) + '</span><button class="ds-btn sm" data-action="refresh-apps">' + studioIcon('refresh') + ' 刷新</button></div></div>' + rows + '</div>' +
       '<div class="ds-section"><div class="ds-sec-title"><span>更新与还原</span></div>' +
       '<div class="ds-muted">' + updText + ' · <b>Ctrl+Alt+W</b> 唤出悬浮窗 · 连按 <b>4 下 Esc</b> 秒还原</div>' +
       '<div class="ds-toolbar"><button class="ds-btn sm" data-action="disable-shortcut">恢复当前软件原图标</button><button class="ds-btn sm danger" data-action="restore-all">一键还原全部软件</button></div></div>';
@@ -2338,6 +2554,9 @@
         : state.activeTab === 'analytics'
           ? renderAnalyticsTab(cfg)
           : renderAppsTab();
+    var stateErrorBar = state.stateError
+      ? '<div class="ds-compact-bar error" id="ds-state-error-banner"><div class="ds-compact-bar-left"><span>连接管家失败：' + esc(state.stateError) + '</span></div><button type="button" class="ds-btn sm primary" data-action="retry-load-state">重试</button></div>'
+      : '';
 
     return '<header class="ds-header">' +
       '<div class="ds-header-left" id="ds-header-left">' +
@@ -2360,7 +2579,7 @@
         '</div>' +
       '</div>' +
     '</header>' +
-    '<section class="ds-body">' + bodyHtml + '</section>';
+    '<section class="ds-body">' + stateErrorBar + bodyHtml + '</section>';
   }
 
   function positionSidebarIndicator(animate) {
@@ -2390,6 +2609,7 @@
     }
     var app = currentApp();
     var cfg = currentConfig();
+    LAST_RHINE_SLOT_SIG = '';
     applyAmbientAccent(cfg);
     mainEl.innerHTML = renderMainInner(app, cfg);
     bindBodyScrollListener(mainEl);
@@ -2409,6 +2629,7 @@
     opts = opts || {};
     var app = currentApp();
     var cfg = currentConfig();
+    LAST_RHINE_SLOT_SIG = '';
     applyAmbientAccent(cfg);
 
     var installedApps = state.apps.filter(function (a) { return a.installed || a.id === 'antigravity'; });
@@ -2439,7 +2660,7 @@
           '</div>' +
           '<div class="ds-apps-scroll" id="ds-apps-scroll">' + appListHtml + '</div>' +
           '<div class="ds-sidebar-foot">' +
-            '<button class="ds-btn primary" data-action="sync-all">同步到全部软件</button>' +
+            '<button class="ds-btn primary" data-action="sync-all" title="同步当前软件的外观、配色、模块与莱茵视觉到其余软件（保留各端启停与身份信息）">同步外观到全部软件</button>' +
             '<button class="ds-btn danger" data-action="restore-cur">还原当前软件</button>' +
           '</div>' +
         '</aside>' +
@@ -2460,34 +2681,496 @@
     positionSidebarIndicator(false);
   }
 
+  var APP_PATCH_QUEUE = {};
+
+  function getAppQueue(appId) {
+    if (!APP_PATCH_QUEUE[appId]) {
+      APP_PATCH_QUEUE[appId] = {
+        seq: 0,
+        inFlight: false,
+        inFlightPromise: null,
+        flushTimer: 0,
+        retryBatchCount: 0,
+        pendingPatch: null,
+        pendingApply: false,
+        lastWriteFailed: false,
+        lastWriteError: '',
+        lastConfirmedEntry: null,
+        hasConfirmed: false,
+      };
+    }
+    return APP_PATCH_QUEUE[appId];
+  }
+
+  function cloneEntrySafe(entry) {
+    if (!entry || typeof entry !== 'object') return null;
+    if (CP && typeof CP.cloneJsonSafe === 'function') return CP.cloneJsonSafe(entry);
+    try { return JSON.parse(JSON.stringify(entry)); } catch (_) { return Object.assign({}, entry); }
+  }
+
+  var RHINE_ACCENT_DOM_CACHE = { stageEl: null, panelEl: null, btns: null, chatQ: null, navAct: null, topLine: null, b02: null, seal: null };
+
   function applyOptimisticEntry(appId, patch) {
     if (!state.v5Store) state.v5Store = { version: 5, global: {}, apps: {} };
     if (!state.v5Store.apps) state.v5Store.apps = {};
-    var prev = state.v5Store.apps[appId] || { inheritGlobal: false, skinEnabled: true, overrides: {} };
-    var nextOverrides = Object.assign({}, prev.inheritGlobal ? (state.v5Store.global || {}) : (prev.overrides || {}), patch);
-    var nextEnabled = patch.skinEnabled != null ? Boolean(patch.skinEnabled) : (prev.skinEnabled !== false);
-    state.v5Store.apps[appId] = Object.assign({}, prev, { inheritGlobal: false, skinEnabled: nextEnabled, overrides: nextOverrides });
+    var prev = state.v5Store.apps[appId] || null;
+    var q = getAppQueue(appId);
+    if (!q.hasConfirmed) {
+      q.lastConfirmedEntry = cloneEntrySafe(prev);
+      q.hasConfirmed = true;
+    }
+    // O(1) zero-clone fast path for pure Rhine accent switches on an already-independent app entry
+    if (
+      prev &&
+      !prev.inheritGlobal &&
+      prev.overrides &&
+      prev.overrides.rhine &&
+      patch &&
+      patch.rhine &&
+      typeof patch.rhine.accent === 'string' &&
+      Object.keys(patch).length === 1 &&
+      Object.keys(patch.rhine).length === 1
+    ) {
+      prev.overrides.rhine.accent = patch.rhine.accent;
+      return prev;
+    }
+    if (CP && typeof CP.applyAppEntryPatch === 'function') {
+      state.v5Store.apps[appId] = CP.applyAppEntryPatch(prev, patch || {});
+      return state.v5Store.apps[appId];
+    }
+    var p = prev || { inheritGlobal: true, skinEnabled: true, overrides: {} };
+    var nextOverrides = Object.assign({}, p.inheritGlobal ? {} : (p.overrides || {}), patch);
+    delete nextOverrides.skinEnabled;
+    delete nextOverrides.inheritGlobal;
+    var nextEnabled = patch.skinEnabled != null ? Boolean(patch.skinEnabled) : (p.skinEnabled !== false);
+    state.v5Store.apps[appId] = { inheritGlobal: false, skinEnabled: nextEnabled, overrides: nextOverrides };
+    return state.v5Store.apps[appId];
   }
 
-  function patchCurrentAppConfig(patch, andApply) {
-    var appId = state.selectedAppId;
-    applyOptimisticEntry(appId, patch);
-    renderMainOnly({ preserveScroll: true });
-    return apiJson('/api/apps/' + encodeURIComponent(appId) + '/config', {
+  function showApplyFeedbackToast(info) {
+    if (CP && typeof CP.formatApplyFeedback === 'function') {
+      var fb = CP.formatApplyFeedback(info);
+      showToast(fb.text);
+      return fb;
+    }
+    if (!info.saveOk) { showToast('保存失败，已恢复上次保存的值'); return { kind: 'save-failed' }; }
+    if (info.applyResult && info.applyResult.yielded) { showToast('已保存。' + info.appName + ' 正由其他换肤插件管理'); return { kind: 'yielded' }; }
+    if (info.skinEnabled === false) { showToast('已保存。' + info.appName + ' 当前仍处于暂停状态'); return { kind: 'paused' }; }
+    if (info.applyResult && info.applyResult.ok && !info.applyResult.skipped) { showToast('已应用到 ' + info.appName); return { kind: 'applied' }; }
+    showToast('已保存 · ' + info.appName);
+    return { kind: 'saved' };
+  }
+
+  var PARTIAL_UI_RAF = 0;
+  var PARTIAL_UI_HINT = '';
+
+  function setSaveStatusPill(text, appId) {
+    var aid = appId || state.selectedAppId;
+    if (aid && text) {
+      if (!state.saveStatusByApp) state.saveStatusByApp = {};
+      state.saveStatusByApp[aid] = text;
+    }
+    if (appId && appId !== state.selectedAppId) return;
+    var el = document.getElementById('ds-save-status-pill');
+    if (el && text && el.textContent !== text) el.textContent = text;
+  }
+
+  function resolveRhineAccentHex(rh, isLight) {
+    if (!rh) return isLight ? '#e46f24' : '#f0893e';
+    if (rh.accent === 'life') return isLight ? '#5f9420' : '#7fb23a';
+    if (rh.accent === 'ocean') return isLight ? '#2f6bd8' : '#5a8ef0';
+    if (rh.accent === 'crimson') return isLight ? '#d63a4f' : '#e8606f';
+    if (rh.accent === 'custom' && rh.accentColor) return rh.accentColor;
+    return isLight ? '#e46f24' : '#f0893e';
+  }
+
+  function setBtnActiveState(el, on) {
+    var nextStr = on ? 'true' : 'false';
+    if (el.classList.contains('active') !== on) el.classList.toggle('active', on);
+    if (el.getAttribute('aria-pressed') !== nextStr) el.setAttribute('aria-pressed', nextStr);
+  }
+
+  function ensureRhineAccentDomCache() {
+    var stageEl = document.getElementById('ds-stage-wrap');
+    var panelEl = document.getElementById('ds-rhine-panel');
+    if (RHINE_ACCENT_DOM_CACHE.stageEl !== stageEl || (RHINE_ACCENT_DOM_CACHE.topLine && !RHINE_ACCENT_DOM_CACHE.topLine.isConnected)) {
+      RHINE_ACCENT_DOM_CACHE.stageEl = stageEl;
+      RHINE_ACCENT_DOM_CACHE.chatQ = stageEl ? stageEl.querySelector('.ds-mock-chat-q') : null;
+      RHINE_ACCENT_DOM_CACHE.navAct = stageEl ? stageEl.querySelector('.ds-mock-nav-item.active') : null;
+      RHINE_ACCENT_DOM_CACHE.topLine = stageEl ? stageEl.querySelector('.rc-top-line') : null;
+      RHINE_ACCENT_DOM_CACHE.b02 = stageEl ? stageEl.querySelector('.rc-b02') : null;
+      RHINE_ACCENT_DOM_CACHE.seal = stageEl ? stageEl.querySelector('.rc-seal') : null;
+    }
+    if (RHINE_ACCENT_DOM_CACHE.panelEl !== panelEl) {
+      RHINE_ACCENT_DOM_CACHE.panelEl = panelEl;
+      RHINE_ACCENT_DOM_CACHE.btns = panelEl ? Array.prototype.slice.call(panelEl.querySelectorAll('[data-rhine-prop="accent"]')) : [];
+    }
+    return RHINE_ACCENT_DOM_CACHE;
+  }
+
+  function applyRhineAccentColorsTargeted(stageEl, rhHex) {
+    if (!stageEl || !rhHex) return;
+    // Write direct non-inherited leaf properties (zero custom-property cascade, zero color-mix recalc, zero layout)
+    var c = ensureRhineAccentDomCache();
+    if (c.chatQ && c.chatQ.style.backgroundColor !== rhHex) c.chatQ.style.backgroundColor = rhHex;
+    if (c.navAct) {
+      if (c.navAct.style.color !== rhHex) c.navAct.style.color = rhHex;
+      if (c.navAct.style.borderLeftColor !== rhHex) c.navAct.style.borderLeftColor = rhHex;
+    }
+    if (c.topLine && c.topLine.style.backgroundColor !== rhHex) c.topLine.style.backgroundColor = rhHex;
+    if (c.b02 && c.b02.style.borderColor !== rhHex) c.b02.style.borderColor = rhHex;
+    if (c.seal && c.seal.style.color !== rhHex) c.seal.style.color = rhHex;
+  }
+
+  function applyRhineAccentFastNow() {
+    var isLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
+    var store = state.v5Store && state.v5Store.global ? state.v5Store : state.v4Store;
+    var gRh = (store && store.global && store.global.rhine) || {};
+    var appEntry = (store && store.apps && store.apps[state.selectedAppId]) || null;
+    var aRh = (appEntry && !appEntry.inheritGlobal && appEntry.overrides && appEntry.overrides.rhine) || {};
+    var draft = RHINE_DRAFT_BY_APP[state.selectedAppId] || null;
+    var accent = (draft && draft.accent) || aRh.accent || gRh.accent || 'rhine';
+    var accentColor = (draft && draft.accentColor) || aRh.accentColor || gRh.accentColor || '#e46f24';
+    var rhHex = resolveRhineAccentHex({ accent: accent, accentColor: accentColor }, isLight);
+
+    var c = ensureRhineAccentDomCache();
+    var btns = c.btns || [];
+    for (var i = 0; i < btns.length; i++) {
+      setBtnActiveState(btns[i], btns[i].getAttribute('data-rhine-val') === accent);
+    }
+    if (c.stageEl && c.stageEl.classList.contains('rhine-active')) {
+      applyRhineAccentColorsTargeted(c.stageEl, rhHex);
+    }
+  }
+
+  function applyPartialAppearanceUpdateNow() {
+    var hint = PARTIAL_UI_HINT;
+    PARTIAL_UI_RAF = 0;
+    PARTIAL_UI_HINT = '';
+    if (hint === 'rhine-accent') {
+      applyRhineAccentFastNow();
+      return;
+    }
+    var app = currentApp();
+    var cfg = currentConfig();
+    applyAmbientAccent(cfg);
+
+    var isLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
+    var rh = getRhineWithDraft(app.id, cfg);
+    var isRhineActive = Boolean(rh.enabled);
+    var rhHex = resolveRhineAccentHex(rh, isLight);
+    var sch = schemeInfoOf(cfg.colorScheme);
+
+    // 1. Update active button chips & aria-pressed in-place without redundant DOM mutations
+    var modeBtns = document.querySelectorAll('[data-skin-mode]');
+    for (var mi = 0; mi < modeBtns.length; mi++) {
+      setBtnActiveState(modeBtns[mi], (cfg.skinMode || 'hybrid') === modeBtns[mi].getAttribute('data-skin-mode'));
+    }
+    var sceneBtns = document.querySelectorAll('[data-scene-preset]');
+    for (var sci = 0; sci < sceneBtns.length; sci++) {
+      setBtnActiveState(sceneBtns[sci], (cfg.preset || 'islands') === sceneBtns[sci].getAttribute('data-scene-preset'));
+    }
+    var schemeBtns = document.querySelectorAll('[data-scheme]');
+    for (var i = 0; i < schemeBtns.length; i++) {
+      setBtnActiveState(schemeBtns[i], (cfg.colorScheme || 'prism-default') === schemeBtns[i].getAttribute('data-scheme'));
+    }
+    var filterBtns = document.querySelectorAll('[data-filter-preset]');
+    for (var fi = 0; fi < filterBtns.length; fi++) {
+      setBtnActiveState(filterBtns[fi], (cfg.filterPreset || 'none') === filterBtns[fi].getAttribute('data-filter-preset'));
+    }
+    var rhBtns = document.querySelectorAll('[data-rhine-prop]');
+    for (var ri = 0; ri < rhBtns.length; ri++) {
+      var rp = rhBtns[ri].getAttribute('data-rhine-prop');
+      var rv = rhBtns[ri].getAttribute('data-rhine-val');
+      setBtnActiveState(rhBtns[ri], String(rh[rp] || '') === String(rv || ''));
+    }
+    var rhLbl = document.getElementById('ds-rhine-enabled-label');
+    var nextRhLbl = isRhineActive ? '已启用' : '已关闭';
+    if (rhLbl && rhLbl.textContent !== nextRhLbl) rhLbl.textContent = nextRhLbl;
+
+    // 2. Update preview stage in-place (avoid rebuilding archival SVG DOM when only accent changes)
+    var stageEl = document.getElementById('ds-stage-wrap');
+    if (stageEl) {
+      if (stageEl.classList.contains('rhine-active') !== isRhineActive) stageEl.classList.toggle('rhine-active', isRhineActive);
+      var wantLightCls = isRhineActive && isLight;
+      var wantDarkCls = isRhineActive && !isLight;
+      if (stageEl.classList.contains('rhine-light') !== wantLightCls) stageEl.classList.toggle('rhine-light', wantLightCls);
+      if (stageEl.classList.contains('rhine-dark') !== wantDarkCls) stageEl.classList.toggle('rhine-dark', wantDarkCls);
+
+      var slotEl = document.getElementById('ds-rhine-stage-slot');
+      if (slotEl) {
+        var slotSig = isRhineActive
+          ? ('1|' + (rh.chatBackground || 'grid') + '|' + (rh.rhineCode || '') + '|' + (rh.rhineTitle || '') + '|' + app.name + '|' + (isLight ? 'L' : 'D'))
+          : '0';
+        var existingCanvas = slotEl.firstElementChild;
+        if (slotSig === LAST_RHINE_SLOT_SIG && isRhineActive && existingCanvas) {
+          applyRhineAccentColorsTargeted(stageEl, rhHex);
+        } else {
+          LAST_RHINE_SLOT_SIG = slotSig;
+          if (isRhineActive && window.__PRISM_RHINE_RUNTIME__ && typeof window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay === 'function') {
+            slotEl.innerHTML = window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay(rh, app.name, isLight);
+            applyRhineAccentColorsTargeted(stageEl, rhHex);
+          } else if (slotEl.innerHTML !== '') {
+            slotEl.innerHTML = '';
+          }
+        }
+      }
+      if (!isRhineActive && stageEl.style.getPropertyValue('--ds-rl-accent')) {
+        stageEl.style.removeProperty('--ds-rl-accent');
+      }
+
+      var mockWin = document.getElementById('ds-mock-window');
+      if (mockWin && mockWin.classList.contains('light-preview') !== isLight) mockWin.classList.toggle('light-preview', isLight);
+
+      var titleEl = document.getElementById('ds-preview-title');
+      var nextTitle = app.name + (isRhineActive ? ' · RHINE LAB' : ' · v5 效果预览');
+      if (titleEl && titleEl.textContent !== nextTitle) titleEl.textContent = nextTitle;
+
+      var badgeEl = document.getElementById('ds-preview-mode-badge');
+      if (badgeEl) {
+        var blurPx = cfg.glassSurfaces === false ? 0 : Math.max(0, Math.min(24, Math.round(Number(cfg.glassBlur != null ? cfg.glassBlur : 8))));
+        var nextBadge = isRhineActive ? ('莱茵 · ' + (rh.chatBackground || 'grid')) : (blurPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + blurPx + 'px'));
+        if (badgeEl.textContent !== nextBadge) badgeEl.textContent = nextBadge;
+      }
+
+      var baseRgb = isLight ? '248, 250, 255' : sch.panelBg;
+      var rawGlassOpacity = Number(cfg.glassOpacity != null ? cfg.glassOpacity : 0.56);
+      var clarityPct = Math.max(4, Math.min(80, Math.round((1 - rawGlassOpacity) * 100)));
+      var gAlpha = Math.max(0.16, Math.min(0.96, (100 - clarityPct) / 100));
+      var paneAlpha = Math.max(0.14, Math.min(0.88, gAlpha * 0.78));
+      var barBg = 'rgba(' + baseRgb + ', ' + Math.min(0.94, paneAlpha + 0.10).toFixed(2) + ')';
+      var sideBg = 'rgba(' + baseRgb + ', ' + Math.min(0.92, paneAlpha + 0.06).toFixed(2) + ')';
+      var paneBg = 'rgba(' + baseRgb + ', ' + paneAlpha.toFixed(2) + ')';
+      var pBar = document.getElementById('ds-preview-bar');
+      var pSide = document.getElementById('ds-preview-side');
+      var pPane = document.getElementById('ds-preview-pane');
+      if (pBar && pBar.style.background !== barBg) pBar.style.background = barBg;
+      if (pSide && pSide.style.background !== sideBg) pSide.style.background = sideBg;
+      if (pPane && pPane.style.background !== paneBg) pPane.style.background = paneBg;
+    }
+  }
+
+  function schedulePartialAppearanceUpdate(hint) {
+    if (!PARTIAL_UI_RAF) {
+      PARTIAL_UI_HINT = hint || '';
+      PARTIAL_UI_RAF = requestAnimationFrame(applyPartialAppearanceUpdateNow);
+    } else if (!hint || (PARTIAL_UI_HINT && PARTIAL_UI_HINT !== hint)) {
+      PARTIAL_UI_HINT = '';
+    }
+  }
+
+  function flushAppPatchQueue(targetAppId) {
+    var q = getAppQueue(targetAppId);
+    if (q.inFlight) return q.inFlightPromise || Promise.resolve();
+    if (!q.pendingPatch) return Promise.resolve();
+    var batchPatch = q.pendingPatch;
+    var wantApply = q.pendingApply;
+    q.pendingPatch = null;
+    q.pendingApply = false;
+    q.inFlight = true;
+    q.lastWriteFailed = false;
+    q.lastWriteError = '';
+    var reqSeq = q.seq;
+    var targetAppName = appNameById(targetAppId);
+    setSaveStatusPill('保存中…', targetAppId);
+
+    var p = apiJson('/api/apps/' + encodeURIComponent(targetAppId) + '/config', {
       method: 'POST',
-      body: patch,
+      body: batchPatch,
     }).then(function (res) {
+      q.retryBatchCount = 0;
+      q.lastWriteFailed = false;
+      q.lastWriteError = '';
       if (!state.v5Store.apps) state.v5Store.apps = {};
-      if (res && res.entry) state.v5Store.apps[appId] = res.entry;
-      if (andApply) {
-        return apiJson('/api/apps/' + encodeURIComponent(appId) + '/apply', { method: 'POST', body: {} }).then(function (r) {
-          if (r && r.ok && !r.skipped) showToast('已生效 · ' + currentApp().name);
-          else if (r && r.reason === 'not-debuggable') showToast('已保存（打开目标软件后自动生效）');
+      if (batchPatch && (batchPatch.inheritGlobal === true || batchPatch.clearOverrides === true || batchPatch.restoreSavedOverrides === true)) {
+        clearRhineDraft(targetAppId);
+      } else if (batchPatch && batchPatch.rhine && typeof batchPatch.rhine === 'object') {
+        clearRhineDraft(targetAppId, batchPatch.rhine);
+      }
+      if (res && res.entry) {
+        q.lastConfirmedEntry = cloneEntrySafe(res.entry);
+        q.hasConfirmed = true;
+        if (q.seq === reqSeq && !q.pendingPatch) {
+          state.v5Store.apps[targetAppId] = res.entry;
+          if (state.selectedAppId === targetAppId) {
+            updateScopeStripInPlace();
+            schedulePartialAppearanceUpdate();
+          }
+        }
+      }
+      var confirmedEnabled = res && res.entry ? res.entry.skinEnabled !== false : true;
+      if (wantApply && confirmedEnabled) {
+        return apiJson('/api/apps/' + encodeURIComponent(targetAppId) + '/apply', {
+          method: 'POST',
+          body: {},
+        }).then(function (r) {
+          var isApplyFail = Boolean(r && (r.applyFailed || (r.ok === false && !r.skipped && r.reason !== 'not-debuggable' && r.reason !== 'not-running' && r.reason !== 'dsh-plugin-disabled' && r.reason !== 'waiting-window')));
+          if (q.seq === reqSeq && !q.pendingPatch) {
+            var fb = showApplyFeedbackToast({
+              appName: targetAppName,
+              saveOk: true,
+              skinEnabled: confirmedEnabled,
+              applyAttempted: true,
+              applyResult: r,
+            });
+            setSaveStatusPill(isApplyFail || fb.kind === 'apply-failed' ? '已保存（应用失败）' : (fb.kind === 'applied' ? '已生效' : '已保存'), targetAppId);
+          } else if (isApplyFail) {
+            setSaveStatusPill('已保存（应用失败）', targetAppId);
+          }
+          if (isApplyFail) return loadState();
+        }).catch(function (applyErr) {
+          if (q.seq === reqSeq && !q.pendingPatch) {
+            showApplyFeedbackToast({
+              appName: targetAppName,
+              saveOk: true,
+              skinEnabled: confirmedEnabled,
+              applyAttempted: true,
+              applyResult: { ok: false, error: applyErr && applyErr.message },
+            });
+          }
+          setSaveStatusPill('已保存（应用失败）', targetAppId);
+          return loadState();
         });
       }
+      if (q.seq === reqSeq && !q.pendingPatch) {
+        if (wantApply && !confirmedEnabled) {
+          showApplyFeedbackToast({
+            appName: targetAppName,
+            saveOk: true,
+            skinEnabled: false,
+            applyAttempted: false,
+          });
+          setSaveStatusPill('已保存（暂停中）', targetAppId);
+        } else {
+          setSaveStatusPill('已保存', targetAppId);
+        }
+      }
     }).catch(function (err) {
-      showToast(err.message || '保存失败');
+      if (q.pendingPatch) {
+        if (q.retryBatchCount < 1) {
+          // Re-merge failed batch underneath newer queued patch so transient failures (e.g. disk EPERM) never silently drop earlier edits
+          q.pendingPatch = CP && typeof CP.mergeConfigPatch === 'function'
+            ? CP.mergeConfigPatch(batchPatch, q.pendingPatch)
+            : Object.assign({}, batchPatch, q.pendingPatch);
+          q.pendingApply = Boolean(q.pendingApply || wantApply);
+          q.retryBatchCount += 1;
+          return;
+        }
+        // Retry budget exhausted while newer edits remain queued: rollback failed batch fields and surface explicit warning
+        q.retryBatchCount = 0;
+        q.lastWriteFailed = true;
+        q.lastWriteError = (err && err.message) ? err.message : '保存失败';
+        if (!state.v5Store.apps) state.v5Store.apps = {};
+        var baseEntry = q.lastConfirmedEntry ? cloneEntrySafe(q.lastConfirmedEntry) : null;
+        state.v5Store.apps[targetAppId] = CP && typeof CP.applyAppEntryPatch === 'function'
+          ? CP.applyAppEntryPatch(baseEntry, q.pendingPatch)
+          : Object.assign({}, baseEntry || { inheritGlobal: false, skinEnabled: true, overrides: {} }, { overrides: q.pendingPatch });
+        clearRhineDraft(targetAppId);
+        setSaveStatusPill('部分保存失败', targetAppId);
+        if (state.selectedAppId === targetAppId) {
+          updateScopeStripInPlace();
+          schedulePartialAppearanceUpdate();
+          setSaveStatusPill('部分保存失败', targetAppId);
+        }
+        showToast('部分修改保存失败，已恢复未保存项');
+        return;
+      }
+      if (q.seq === reqSeq && !q.pendingPatch) {
+        q.retryBatchCount = 0;
+        q.lastWriteFailed = true;
+        q.lastWriteError = (err && err.message) ? err.message : '保存失败';
+        if (!state.v5Store.apps) state.v5Store.apps = {};
+        if (q.lastConfirmedEntry) state.v5Store.apps[targetAppId] = cloneEntrySafe(q.lastConfirmedEntry);
+        else delete state.v5Store.apps[targetAppId];
+        clearRhineDraft(targetAppId);
+        if (state.selectedAppId === targetAppId) {
+          var revertedCfg = currentConfig();
+          var revertedRh = getEffectiveRhine(revertedCfg);
+          var shouldShowRhine = Boolean(revertedCfg && (revertedCfg.skinMode === 'rhine-lab' || revertedRh.enabled));
+          var hasRhineDom = Boolean(document.getElementById('ds-rhine-panel'));
+          if (shouldShowRhine !== hasRhineDom) {
+            renderMainOnly({ preserveScroll: true });
+          } else {
+            updateScopeStripInPlace();
+            schedulePartialAppearanceUpdate();
+          }
+          setSaveStatusPill('保存失败已恢复', targetAppId);
+        } else {
+          setSaveStatusPill('保存失败已恢复', targetAppId);
+        }
+        showApplyFeedbackToast({
+          appName: targetAppName,
+          saveOk: false,
+          saveError: err && err.message ? err.message : '',
+        });
+      }
+    }).finally(function () {
+      q.inFlight = false;
+      q.inFlightPromise = null;
+      if (q.pendingPatch && !q.flushTimer) flushAppPatchQueue(targetAppId);
     });
+    q.inFlightPromise = p;
+    return p;
+  }
+
+  function waitForAppQueueSettled(targetAppId, opts) {
+    opts = opts || {};
+    var q = getAppQueue(targetAppId);
+    function step() {
+      if (q.flushTimer) {
+        clearTimeout(q.flushTimer);
+        q.flushTimer = 0;
+        if (opts.clearPendingApply) q.pendingApply = false;
+      }
+      if (q.inFlight && q.inFlightPromise) {
+        return q.inFlightPromise.then(step, step);
+      }
+      if (q.pendingPatch) {
+        if (opts.clearPendingApply) q.pendingApply = false;
+        return flushAppPatchQueue(targetAppId).then(step, step);
+      }
+      return Promise.resolve({
+        ok: !q.lastWriteFailed,
+        error: q.lastWriteError || '',
+        seq: q.seq,
+      });
+    }
+    return step();
+  }
+
+  function patchCurrentAppConfig(patch, andApply, opts) {
+    opts = opts || {};
+    var targetAppId = opts.appId || state.selectedAppId;
+    var q = getAppQueue(targetAppId);
+    q.seq += 1;
+    applyOptimisticEntry(targetAppId, patch);
+    if (!opts.skipRender && state.selectedAppId === targetAppId) {
+      renderMainOnly({ preserveScroll: true });
+    } else if (state.selectedAppId === targetAppId) {
+      updateScopeStripInPlace();
+    }
+    if (q.pendingPatch && q.pendingPatch.rhine && patch && patch.rhine && Object.keys(patch).length === 1 && Object.keys(patch.rhine).length === 1 && typeof patch.rhine.accent === 'string') {
+      q.pendingPatch.rhine.accent = patch.rhine.accent;
+    } else {
+      q.pendingPatch = q.pendingPatch
+        ? (CP && typeof CP.mergeConfigPatch === 'function' ? CP.mergeConfigPatch(q.pendingPatch, patch) : Object.assign({}, q.pendingPatch, patch))
+        : cloneEntrySafe(patch);
+    }
+    q.pendingApply = Boolean(q.pendingApply || andApply);
+    var coalesceMs = Number(opts.coalesceMs || 0);
+    if (coalesceMs > 0) {
+      if (q.flushTimer) clearTimeout(q.flushTimer);
+      q.flushTimer = setTimeout(function () {
+        q.flushTimer = 0;
+        flushAppPatchQueue(targetAppId);
+      }, coalesceMs);
+      return Promise.resolve();
+    }
+    if (q.flushTimer) {
+      clearTimeout(q.flushTimer);
+      q.flushTimer = 0;
+    }
+    return flushAppPatchQueue(targetAppId);
   }
 
   function patchGlobalV5(patch, opts) {
@@ -2495,17 +3178,55 @@
     return apiJson('/api/v5/config', { method: 'POST', body: { global: patch } }).then(function (res) {
       if (res && res.v5Store) state.v5Store = res.v5Store;
       if (res && res.v4Store) state.v4Store = res.v4Store;
+      if (res && (res.applyFailed || res.ok === false)) {
+        setSaveStatusPill('已保存（应用失败）');
+        showToast('已保存设置，但应用失败：' + (res.error || '请重试'));
+        return loadState();
+      }
+      state.saveStatusByApp = {};
       if (!opts.silent) renderMainOnly({ preserveScroll: true });
-    }).catch(function (err) { showToast(err.message || '更新失败'); });
+    }).catch(function (err) {
+      showToast((err && err.message) || '更新失败');
+      return loadState();
+    });
   }
 
   function applyAppNow(appId, opts) {
-    return apiJson('/api/apps/' + encodeURIComponent(appId) + '/apply', {
-      method: 'POST',
-      body: { force: Boolean(opts && opts.force) },
-    }).then(function (r) {
-      if (r && r.ok && !r.skipped) showToast('已生效：' + currentApp().name);
-      else if (r && r.message) showToast(r.message);
+    var targetId = appId || state.selectedAppId;
+    var targetName = appNameById(targetId);
+    return waitForAppQueueSettled(targetId, { clearPendingApply: true }).then(function (settled) {
+      if (!settled.ok) {
+        showToast('「' + targetName + '」保存未成功，请先重试保存后再应用');
+        return;
+      }
+      return apiJson('/api/apps/' + encodeURIComponent(targetId) + '/apply', {
+        method: 'POST',
+        body: { enable: true, force: Boolean(opts && opts.force) },
+      }).then(function (r) {
+        var fb = showApplyFeedbackToast({
+          appName: targetName,
+          saveOk: true,
+          skinEnabled: true,
+          applyAttempted: true,
+          applyResult: r,
+        });
+        if (state.selectedAppId === targetId) {
+          var isApplyFail = Boolean((r && r.applyFailed) || fb.kind === 'apply-failed');
+          setSaveStatusPill(isApplyFail ? '已保存（应用失败）' : (fb.kind === 'applied' ? '已生效' : '已保存'), targetId);
+        } else {
+          setSaveStatusPill((r && r.applyFailed) || fb.kind === 'apply-failed' ? '已保存（应用失败）' : (fb.kind === 'applied' ? '已生效' : '已保存'), targetId);
+        }
+        return loadState();
+      });
+    }).catch(function (err) {
+      showApplyFeedbackToast({
+        appName: targetName,
+        saveOk: true,
+        skinEnabled: true,
+        applyAttempted: true,
+        applyResult: { ok: false, error: err && err.message },
+      });
+      setSaveStatusPill('已保存（应用失败）', targetId);
       return loadState();
     });
   }
@@ -2513,16 +3234,20 @@
   function loadShortcutStatus() {
     var app = currentApp();
     if (!app || app.channel === 'msix') { state.shortcutInfo = null; return; }
-    apiJson('/api/apps/' + encodeURIComponent(app.id) + '/shortcuts').then(function (info) {
+    var reqAppId = app.id;
+    apiJson('/api/apps/' + encodeURIComponent(reqAppId) + '/shortcuts').then(function (info) {
+      if (state.selectedAppId !== reqAppId) return;
       state.shortcutInfo = info;
     }).catch(function () {});
   }
 
   function loadGallery() {
     state.galleryLoading = true;
+    state.galleryError = '';
     renderMainOnly({ preserveScroll: true });
     apiJson('/api/gallery?limit=18&q=' + encodeURIComponent(state.searchQuery.trim())).then(function (data) {
       state.galleryLoading = false;
+      state.galleryError = data && data.ok === false ? (data.error || '加载失败') : '';
       state.galleryItems = Array.isArray(data.items) ? data.items : [];
       renderMainOnly({ preserveScroll: true });
     }).catch(function (err) {
@@ -2610,7 +3335,9 @@
         btn.addEventListener('click', function () {
           var nextId = btn.getAttribute('data-app-id');
           if (nextId === state.selectedAppId) return;
+          clearRhineDraft(state.selectedAppId);
           state.selectedAppId = nextId;
+          state.shortcutInfo = null;
           rows.forEach(function (r) {
             r.classList.toggle('active', r === btn);
             r.setAttribute('aria-pressed', String(r === btn));
@@ -2649,28 +3376,29 @@
         var mode = btn.getAttribute('data-skin-mode');
         var cur = currentConfig();
         var presetMods = MODE_PRESET_MODULES[mode] || MODE_PRESET_MODULES.hybrid;
-        var patch = { skinMode: mode, modules: Object.assign({}, presetMods), skinEnabled: true };
+        var patch = { skinMode: mode, modules: Object.assign({}, presetMods) };
         if (mode === 'codex-minimal') {
           patch.colorScheme = 'codex';
           patch.codexNativeGeometry = true;
-          patch.rhine = Object.assign({}, getEffectiveRhine(cur), { enabled: false });
+          patch.rhine = { enabled: false };
         } else if (mode === 'rhine-lab') {
           patch.glassSurfaces = false;
           if (cur.colorScheme !== 'rhine-warm' && cur.colorScheme !== 'rhine-dark') {
             patch.colorScheme = 'rhine-warm';
           }
           patch.themeMode = 'auto';
-          patch.rhine = Object.assign({}, getEffectiveRhine(cur), { enabled: true, uiDetails: true });
+          patch.rhine = { enabled: true, uiDetails: true };
         } else if (cur.skinMode === 'rhine-lab') {
-          patch.rhine = Object.assign({}, getEffectiveRhine(cur), { enabled: false });
+          patch.rhine = { enabled: false };
         }
         patchCurrentAppConfig(patch, true);
       });
     });
 
-    function commitRhineField(fieldPatch, andApply) {
-      var nextRhine = Object.assign({}, getEffectiveRhine(currentConfig()), fieldPatch);
-      patchCurrentAppConfig({ rhine: nextRhine }, andApply !== false);
+    function commitRhineField(fieldPatch, andApply, opts) {
+      var o = Object.assign({ skipRender: true }, opts || {});
+      patchCurrentAppConfig({ rhine: fieldPatch }, andApply !== false, o);
+      if (o.skipRender) schedulePartialAppearanceUpdate(o.uiHint || '');
     }
 
     root.querySelectorAll('[data-rhine-prop]').forEach(function (btn) {
@@ -2679,7 +3407,7 @@
         var val = btn.getAttribute('data-rhine-val');
         var p = {};
         p[prop] = val;
-        commitRhineField(p, true);
+        commitRhineField(p, true, { skipRender: true, coalesceMs: 55, uiHint: prop === 'accent' ? 'rhine-accent' : '' });
       });
     });
 
@@ -2687,47 +3415,100 @@
       sel.addEventListener('change', function () {
         var p = {};
         p[sel.getAttribute('data-rhine-select')] = sel.value;
-        commitRhineField(p, true);
+        commitRhineField(p, true, { skipRender: true });
       });
     });
 
     root.querySelectorAll('[data-rhine-check]').forEach(function (cb) {
       cb.addEventListener('change', function () {
+        var key = cb.getAttribute('data-rhine-check');
         var p = {};
-        p[cb.getAttribute('data-rhine-check')] = cb.checked;
-        commitRhineField(p, true);
+        p[key] = cb.checked;
+        var needStructural = key === 'enabled' && !document.getElementById('ds-rhine-panel');
+        commitRhineField(p, true, { skipRender: !needStructural });
       });
     });
 
     root.querySelectorAll('[data-rhine-input]').forEach(function (inp) {
-      inp.addEventListener('change', function () {
+      var field = inp.getAttribute('data-rhine-input');
+      var composing = false;
+      var lastCommittedVal = inp.value;
+      var draftStateEl = document.getElementById('ds-rhine-draft-state');
+      function updateDraft(val) {
+        var aid = state.selectedAppId;
+        if (!RHINE_DRAFT_BY_APP[aid]) RHINE_DRAFT_BY_APP[aid] = {};
+        RHINE_DRAFT_BY_APP[aid][field] = val;
+        if (draftStateEl) draftStateEl.textContent = '草稿已更新（试播立即生效）';
+      }
+      function commitIfChanged() {
+        if (composing) return;
+        var val = inp.value;
+        updateDraft(val);
+        if (val === lastCommittedVal) return;
+        lastCommittedVal = val;
         var p = {};
-        p[inp.getAttribute('data-rhine-input')] = inp.value;
-        commitRhineField(p, true);
+        p[field] = val;
+        commitRhineField(p, true, { skipRender: true });
+        if (draftStateEl) draftStateEl.textContent = '已保存 · 点击画面或按 Esc 关闭';
+      }
+      inp.addEventListener('compositionstart', function () { composing = true; });
+      inp.addEventListener('compositionend', function () {
+        composing = false;
+        commitIfChanged();
+      });
+      inp.addEventListener('input', function () {
+        updateDraft(inp.value);
+      });
+      inp.addEventListener('change', function () {
+        commitIfChanged();
       });
     });
 
+    var previewKindSel = root.querySelector('#ds-rhine-preview-kind');
+    if (previewKindSel) {
+      previewKindSel.addEventListener('change', function () {
+        rhinePreviewKindState = previewKindSel.value || 'splash-rhine';
+      });
+    }
+
     root.querySelectorAll('[data-rhine-preview]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var kind = btn.getAttribute('data-rhine-preview');
+        var actionKind = btn.getAttribute('data-rhine-preview');
         var rt = window.__PRISM_RHINE_RUNTIME__;
         if (!rt) return;
-        var rh = Object.assign({}, getEffectiveRhine(currentConfig()), { enabled: true });
-        if (kind === 'splash-rhine') rt.playSplash('rhine', rh);
-        else if (kind === 'splash-access') rt.playSplash('access', rh);
-        else if (kind === 'resume-scan') rt.playResume('scan', rh);
-        else if (kind === 'resume-iris') rt.playResume('iris', rh);
-        else if (kind === 'resume-glitch') rt.playResume('glitch', rh);
+        var curAppId = state.selectedAppId;
+        var curCfg = currentConfig();
+        // Flush any live DOM input values into draft before previewing so first click immediately shows edited identity!
+        var liveDraft = Object.assign({}, RHINE_DRAFT_BY_APP[curAppId] || {});
+        document.querySelectorAll('[data-rhine-input]').forEach(function (el) {
+          var fk = el.getAttribute('data-rhine-input');
+          if (fk) liveDraft[fk] = el.value;
+        });
+        var rh = Object.assign({}, getEffectiveRhine(curCfg), liveDraft, {
+          enabled: true,
+          motionTier: curCfg.motionTier || 'standard',
+          ignoreReducedMotion: curCfg.motionTier !== 'off',
+        });
+        var selEl = document.getElementById('ds-rhine-preview-kind');
+        var picked = (actionKind === 'run' || actionKind === 'fullscreen')
+          ? ((selEl && selEl.value) || rhinePreviewKindState || 'splash-rhine')
+          : actionKind;
+        var inlineContainer = actionKind === 'fullscreen' ? document.body : (document.getElementById('ds-stage-wrap') || document.body);
+        var playOpts = { container: inlineContainer, returnFocusTo: btn };
+        if (picked === 'splash-rhine') rt.playSplash('rhine', rh, playOpts);
+        else if (picked === 'splash-access') rt.playSplash('access', rh, playOpts);
+        else if (picked === 'resume-scan') rt.playResume('scan', rh, playOpts);
+        else if (picked === 'resume-iris') rt.playResume('iris', rh, playOpts);
+        else if (picked === 'resume-glitch') rt.playResume('glitch', rh, playOpts);
       });
     });
 
     root.querySelectorAll('[data-module-toggle]').forEach(function (cb) {
       cb.addEventListener('change', function () {
         var key = cb.getAttribute('data-module-toggle');
-        var cur = currentConfig();
-        var nextMods = Object.assign({}, resolveUiComposition(cur).effective);
-        nextMods[key] = cb.checked;
-        var nextPatch = { modules: nextMods, skinEnabled: true };
+        var modPatch = {};
+        modPatch[key] = cb.checked;
+        var nextPatch = { modules: modPatch };
         if (key === 'glassLayer') nextPatch.glassSurfaces = cb.checked;
         patchCurrentAppConfig(nextPatch, true);
       });
@@ -2768,10 +3549,12 @@
             : val.toFixed(2);
         }
         if (isCssReadProp) {
+          LAST_AMBIENT_SIG = '';
           docRoot.style.setProperty(prop === 'blur' ? '--lg-blur' : '--lg-rim-shine', prop === 'blur' ? (val + 'px') : String(val));
         }
         LIVE_LG_STATE[prop] = val;
         if (isOpticalProp) {
+          LAST_AMBIENT_SIG = '';
           updateLiveLiquidGlassSvg(LIVE_LG_STATE, { commitField: false });
         }
       }
@@ -3175,11 +3958,15 @@
         } else {
           patch.themeMode = 'auto';
         }
-        patchCurrentAppConfig(patch, true);
+        patchCurrentAppConfig(patch, true, { skipRender: true, coalesceMs: 55 });
+        schedulePartialAppearanceUpdate();
       });
     });
     root.querySelectorAll('[data-filter-preset]').forEach(function (b) {
-      b.addEventListener('click', function () { patchCurrentAppConfig({ filterPreset: b.getAttribute('data-filter-preset') }, true); });
+      b.addEventListener('click', function () {
+        patchCurrentAppConfig({ filterPreset: b.getAttribute('data-filter-preset') }, true, { skipRender: true, coalesceMs: 55 });
+        schedulePartialAppearanceUpdate();
+      });
     });
     root.querySelectorAll('[data-pick-wall]').forEach(function (c) {
       c.addEventListener('click', function () {
@@ -3192,9 +3979,19 @@
     });
     root.querySelectorAll('[data-app-restore]').forEach(function (b) {
       b.addEventListener('click', function () {
-        apiJson('/api/apps/' + encodeURIComponent(b.getAttribute('data-app-restore')) + '/restore', { method: 'POST', body: {} }).then(function () {
-          showToast('已还原原貌');
-          loadState();
+        var targetId = b.getAttribute('data-app-restore');
+        apiJson('/api/apps/' + encodeURIComponent(targetId) + '/restore', { method: 'POST', body: {} }).then(function (res) {
+          if (res && (res.applyFailed || res.ok === false)) {
+            setSaveStatusPill('已保存（还原失败）', targetId);
+            showToast('已保存暂停状态，但还原失败：' + (res.error || '请重试'));
+          } else {
+            setSaveStatusPill('已同步', targetId);
+            showToast('已还原原貌');
+          }
+          return loadState();
+        }).catch(function (err) {
+          showToast((err && err.message) || '还原失败');
+          return loadState();
         });
       });
     });
@@ -3206,11 +4003,22 @@
         if (nextOn) {
           patchCurrentAppConfig({ skinEnabled: true }, true);
         } else {
-          applyOptimisticEntry(state.selectedAppId, { skinEnabled: false });
-          apiJson('/api/apps/' + encodeURIComponent(state.selectedAppId) + '/restore', { method: 'POST', body: {} }).then(function () {
-            showToast('已暂停当前软件换肤');
-            loadState();
-          }).catch(function (err) { showToast(err.message || '操作失败'); });
+          var toggleTargetId = state.selectedAppId;
+          applyOptimisticEntry(toggleTargetId, { skinEnabled: false });
+          apiJson('/api/apps/' + encodeURIComponent(toggleTargetId) + '/restore', { method: 'POST', body: {} }).then(function (res) {
+            if (res && (res.applyFailed || res.ok === false)) {
+              setSaveStatusPill('已保存（还原失败）', toggleTargetId);
+              showToast('已保存暂停状态，但还原失败：' + (res.error || '请重试'));
+            } else {
+              setSaveStatusPill('已同步', toggleTargetId);
+              showToast('已暂停当前软件换肤');
+            }
+            return loadState();
+          }).catch(function (err) {
+            setSaveStatusPill('保存失败已恢复', toggleTargetId);
+            showToast((err && err.message) || '操作失败');
+            return loadState();
+          });
         }
       });
     }
@@ -3299,22 +4107,36 @@
     var fileInput = document.getElementById('ds-file-input');
     var presetInput = document.getElementById('ds-preset-input');
     var dsskinInput = document.getElementById('ds-dsskin-input');
-    if (!mainOnly && fileInput) fileInput.addEventListener('change', function () { if (fileInput.files && fileInput.files[0]) uploadLocalFile(fileInput.files[0]); });
+    if (!mainOnly && fileInput) {
+      fileInput.addEventListener('change', function () {
+        var f = fileInput.files && fileInput.files[0];
+        fileInput.value = '';
+        if (f) uploadLocalFile(f);
+      });
+    }
     if (!mainOnly && presetInput) {
       presetInput.addEventListener('change', function () {
         var f = presetInput.files && presetInput.files[0];
+        presetInput.value = '';
         if (!f) return;
         f.text().then(function (txt) {
           return apiJson('/api/v5/presets/import', { method: 'POST', body: { preset: JSON.parse(txt), apply: true } });
-        }).then(function () {
+        }).then(function (res) {
+          if (res && (res.applyFailed || res.ok === false)) {
+            setSaveStatusPill('已保存（应用失败）');
+            showToast('已保存预设，但应用失败：' + (res.error || '请重试'));
+            return loadState();
+          }
+          state.saveStatusByApp = {};
           showToast('已导入 v5 预设并应用');
-          loadState();
-        }).catch(function (err) { showToast(err.message || '预设导入失败'); });
+          return loadState();
+        }).catch(function (err) { showToast((err && err.message) || '预设导入失败'); });
       });
     }
     if (!mainOnly && dsskinInput) {
       dsskinInput.addEventListener('change', function () {
         var f = dsskinInput.files && dsskinInput.files[0];
+        dsskinInput.value = '';
         if (!f) return;
         f.text().then(function (txt) {
           return apiJson('/api/import/dsskin', { method: 'POST', body: { rawText: txt } });
@@ -3328,18 +4150,24 @@
     root.querySelectorAll('[data-action]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var act = btn.getAttribute('data-action');
-        if (act === 'upload-file' && fileInput) fileInput.click();
+        if (act === 'retry-load-state') loadState();
+        else if (act === 'retry-analytics') loadAnalytics(state.analyticsRange, false, true);
+        else if (act === 'upload-file' && fileInput) fileInput.click();
         else if (act === 'import-preset' && presetInput) presetInput.click();
         else if (act === 'import-dsskin' && dsskinInput) dsskinInput.click();
         else if (act === 'export-preset') {
           apiJson('/api/v5/presets/export', { method: 'POST', body: { name: 'DreamSkin v5 Preset' } }).then(function (r) {
             var blob = new Blob([JSON.stringify(r.preset, null, 2)], { type: 'application/json' });
+            var objUrl = URL.createObjectURL(blob);
             var a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
+            a.href = objUrl;
             a.download = 'dreamskin-v5.dreamskin-preset.json';
             a.click();
+            setTimeout(function () {
+              try { URL.revokeObjectURL(objUrl); } catch (_) {}
+            }, 1000);
             showToast('已导出 .dreamskin-preset.json');
-          });
+          }).catch(function (err) { showToast((err && err.message) || '导出预设失败'); });
         } else if (act === 'export-quota-json') {
           window.open('/api/analytics/quota-export?download=1&range=' + encodeURIComponent(state.analyticsRange), '_blank');
         } else if (act === 'refresh-analytics') {
@@ -3379,10 +4207,20 @@
             renderMainOnly({ preserveScroll: true });
           });
         } else if (act === 'yield-to-conflict') {
-          apiJson('/api/apps/' + encodeURIComponent(state.selectedAppId) + '/restore', { method: 'POST', body: {} }).then(function () {
-            showToast('已开启和平共存模式，仅管理其他软件');
-            loadState();
-          }).catch(function (err) { showToast(err.message || '操作失败'); });
+          var yieldTargetId = state.selectedAppId;
+          apiJson('/api/apps/' + encodeURIComponent(yieldTargetId) + '/restore', { method: 'POST', body: {} }).then(function (res) {
+            if (res && (res.applyFailed || res.ok === false)) {
+              setSaveStatusPill('已保存（还原失败）', yieldTargetId);
+              showToast('已保存暂停状态，但还原失败：' + (res.error || '请重试'));
+            } else {
+              setSaveStatusPill('已同步', yieldTargetId);
+              showToast('已开启和平共存模式，仅管理其他软件');
+            }
+            return loadState();
+          }).catch(function (err) {
+            showToast((err && err.message) || '操作失败');
+            return loadState();
+          });
         } else if (act === 'random-wall') {
           var pool = (state.items && state.items.length) ? state.items : [];
           if (!pool.length) { showToast('壁纸库为空，请先导入壁纸'); return; }
@@ -3457,14 +4295,57 @@
             showToast('已刷新软件状态');
             loadState();
           }).catch(function (err) { showToast(err.message || '刷新失败'); });
+        } else if (act === 'follow-global') {
+          clearRhineDraft(state.selectedAppId);
+          patchCurrentAppConfig({ inheritGlobal: true }, true);
+        } else if (act === 'restore-saved-overrides') {
+          clearRhineDraft(state.selectedAppId);
+          patchCurrentAppConfig({ inheritGlobal: false, restoreSavedOverrides: true }, true);
+        } else if (act === 'clear-saved-overrides') {
+          clearRhineDraft(state.selectedAppId);
+          patchCurrentAppConfig({ inheritGlobal: true, clearOverrides: true }, false);
         } else if (act === 'apply-cur') {
           applyAppNow(state.selectedAppId, { force: false });
         } else if (act === 'sync-all') {
-          apiJson('/api/sync', { method: 'POST', body: { from: state.selectedAppId } }).then(function () { showToast('已同步到全部软件'); loadState(); });
+          var srcId = state.selectedAppId;
+          var srcName = currentApp().name;
+          waitForAppQueueSettled(srcId).then(function (settled) {
+            if (!settled || !settled.ok) {
+              showToast('同步取消：「' + srcName + '」的改动保存失败，请重试保存后再同步');
+              return;
+            }
+            return apiJson('/api/sync', { method: 'POST', body: { from: srcId } }).then(function (r) {
+              var s = (r && r.summary) || { synced: (r && r.syncedApps && r.syncedApps.length) || 0, skipped: 0, failed: 0 };
+              state.saveStatusByApp = {};
+              showToast('已同步「' + srcName + '」的外观：成功 ' + s.synced + ' / 跳过 ' + s.skipped + ' / 失败 ' + s.failed);
+              loadState();
+            });
+          }).catch(function (err) { showToast((err && err.message) || '同步失败'); });
         } else if (act === 'restore-cur') {
-          apiJson('/api/apps/' + encodeURIComponent(state.selectedAppId) + '/restore', { method: 'POST', body: {} }).then(function () { showToast('已还原'); loadState(); });
+          var restoreTargetId = state.selectedAppId;
+          clearRhineDraft(restoreTargetId);
+          apiJson('/api/apps/' + encodeURIComponent(restoreTargetId) + '/restore', { method: 'POST', body: {} }).then(function (res) {
+            if (res && (res.applyFailed || res.ok === false)) {
+              setSaveStatusPill('已保存（还原失败）', restoreTargetId);
+              showToast('已保存暂停状态，但还原失败：' + (res.error || '请重试'));
+            } else {
+              setSaveStatusPill('已同步', restoreTargetId);
+              showToast('已还原');
+            }
+            return loadState();
+          }).catch(function (err) { showToast((err && err.message) || '还原失败'); });
         } else if (act === 'restore-all') {
-          apiJson('/api/restore-all', { method: 'POST', body: {} }).then(function () { showToast('已还原全部软件'); loadState(); });
+          clearRhineDraft();
+          apiJson('/api/restore-all', { method: 'POST', body: {} }).then(function (res) {
+            if (res && (res.applyFailed || res.ok === false)) {
+              setSaveStatusPill('已保存（还原失败）');
+              showToast('已保存暂停状态，但还原全部失败：' + (res.error || '请重试'));
+            } else {
+              state.saveStatusByApp = {};
+              showToast('已还原全部软件');
+            }
+            return loadState();
+          }).catch(function (err) { showToast((err && err.message) || '还原全部失败'); });
         } else if (act === 'toggle-uninstalled') {
           state.showUninstalled = !state.showUninstalled;
           render();

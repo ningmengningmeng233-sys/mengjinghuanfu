@@ -79,6 +79,7 @@
   }
 
   function mount(cfg) {
+    destroy();
     var wb = (cfg && cfg.global && cfg.global.workbench) || (cfg && cfg.workbench) || {};
     var uiOn = wb.hostLocalization !== false && wb.hostLocalization !== 'off';
     var thoughtOn = Boolean(wb.thoughtTranslate && wb.thoughtTranslate !== 'off');

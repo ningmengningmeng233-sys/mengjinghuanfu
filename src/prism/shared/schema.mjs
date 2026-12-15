@@ -32,8 +32,23 @@ import {
   resolveRhineAccent,
   sanitizeRhineConfig,
 } from '../rhine/rhine-theme-engine.mjs';
+import {
+  APPEARANCE_SYNC_FIELDS,
+  APP_ENTRY_META_KEYS,
+  NESTED_CONFIG_GROUPS,
+  RHINE_APPEARANCE_SYNC_KEYS,
+  applyAppEntryPatch,
+  buildAppearanceSyncPatch,
+  formatApplyFeedback,
+  mergeConfigPatch,
+  resolveExplicitRhineEnabled,
+  resolveMergedAppConfig,
+  stripEntryMetaKeys,
+} from './config-patch.mjs';
 
 export {
+  APPEARANCE_SYNC_FIELDS,
+  APP_ENTRY_META_KEYS,
   CODE_FONTS,
   COMPANION_POSITIONS,
   COMPANION_STYLES,
@@ -44,8 +59,10 @@ export {
   MODE_PRESET_MODULES,
   MODULE_KEYS,
   MOTION_TIERS,
+  NESTED_CONFIG_GROUPS,
   RHINE_ACCENTS,
   RHINE_ACCENT_IDS,
+  RHINE_APPEARANCE_SYNC_KEYS,
   RHINE_BASES,
   RHINE_CHAT_BACKGROUNDS,
   RHINE_EXITS,
@@ -54,12 +71,19 @@ export {
   RIM_TONES,
   SKIN_MODES,
   SKIN_MODE_DEFS,
+  applyAppEntryPatch,
   applySkinModePreset,
+  buildAppearanceSyncPatch,
+  formatApplyFeedback,
+  mergeConfigPatch,
   normalizeSkinMode,
+  resolveExplicitRhineEnabled,
+  resolveMergedAppConfig,
   resolveRhineAccent,
   resolveSkinComposition,
   sanitizeRhineConfig,
   sanitizeSkinModules,
+  stripEntryMetaKeys,
 };
 
 export const PLUGIN_ID = 'dreamskin-prism';
@@ -2300,7 +2324,7 @@ export function sanitizeV4Store(raw) {
     const id = String(appId || '').trim();
     if (!id || !/^[a-z0-9][a-z0-9-]*$/.test(id)) continue;
     const e = entry && typeof entry === 'object' ? entry : {};
-    const overrides = e.overrides && typeof e.overrides === 'object' && !Array.isArray(e.overrides) ? { ...e.overrides } : {};
+    const overrides = stripEntryMetaKeys(e.overrides);
     apps[id] = {
       skinEnabled: typeof e.skinEnabled === 'boolean' ? e.skinEnabled : true,
       inheritGlobal: typeof e.inheritGlobal === 'boolean' ? e.inheritGlobal : Object.keys(overrides).length === 0,
@@ -2369,7 +2393,7 @@ export function sanitizeV5Store(raw) {
     const id = String(appId || '').trim();
     if (!id || !/^[a-z0-9][a-z0-9-]*$/.test(id)) continue;
     const e = entry && typeof entry === 'object' ? entry : {};
-    const overrides = e.overrides && typeof e.overrides === 'object' && !Array.isArray(e.overrides) ? { ...e.overrides } : {};
+    const overrides = stripEntryMetaKeys(e.overrides);
     apps[id] = {
       skinEnabled: typeof e.skinEnabled === 'boolean' ? e.skinEnabled : true,
       inheritGlobal: typeof e.inheritGlobal === 'boolean' ? e.inheritGlobal : Object.keys(overrides).length === 0,

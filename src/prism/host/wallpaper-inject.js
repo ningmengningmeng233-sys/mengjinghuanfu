@@ -987,59 +987,157 @@
       codeFont: String(c.codeFont || 'default'),
       codeLigatures: bool(c.codeLigatures, false),
       sidebarCompact: bool(c.sidebarCompact, false),
+      companions: c.companions && typeof c.companions === 'object' ? c.companions : null,
+      companionMode: typeof c.companionMode === 'string' && c.companionMode ? c.companionMode : undefined,
+      seasonalDecor: typeof c.seasonalDecor === 'boolean' ? c.seasonalDecor : undefined,
+      inputPetKind: typeof c.inputPetKind === 'string' && c.inputPetKind ? c.inputPetKind : undefined,
+      inputPetSize: c.inputPetSize != null && Number.isFinite(Number(c.inputPetSize)) ? Number(c.inputPetSize) : undefined,
+      inputPetImages: c.inputPetImages && typeof c.inputPetImages === 'object' ? c.inputPetImages : undefined,
+      effortSliderModule: typeof c.effortSliderModule === 'string' && c.effortSliderModule ? c.effortSliderModule : undefined,
+      effortMemory: c.effortMemory !== undefined && c.effortMemory !== null ? c.effortMemory : undefined,
+      language: typeof c.language === 'string' && c.language ? c.language : undefined,
+      appId: typeof c.appId === 'string' && c.appId
+        ? c.appId
+        : (typeof c.activeAppId === 'string' && c.activeAppId
+          ? c.activeAppId
+          : (state.adapterProfile && state.adapterProfile.appId ? String(state.adapterProfile.appId) : undefined)),
+      workbench: c.workbench && typeof c.workbench === 'object'
+        ? c.workbench
+        : (c.global && c.global.workbench && typeof c.global.workbench === 'object' ? c.global.workbench : undefined),
+      convAura: typeof c.convAura === 'boolean' ? c.convAura : undefined,
+      streamChoreography: typeof c.streamChoreography === 'boolean' ? c.streamChoreography : undefined,
+      terminalFont: typeof c.terminalFont === 'string' && c.terminalFont ? c.terminalFont : undefined,
+      terminalFontCustom: typeof c.terminalFontCustom === 'string' && c.terminalFontCustom ? c.terminalFontCustom : undefined,
     };
+  }
+
+  function hasValidWallpaperItem(item) {
+    if (!item || typeof item !== 'object') return false;
+    var kind = String(item.kind || '').toLowerCase();
+    var u = '';
+    if (kind === 'video') u = item.mediaUrl || item.sceneVideoUrl || item.url || item.dataUrl || '';
+    else if (kind === 'web') u = item.webUrl || item.mediaUrl || item.url || '';
+    else if (kind === 'slideshow') u = item.slidesUrl || item.mediaUrl || item.thumbUrl || item.url || '';
+    else if (kind === 'scene') u = item.sceneVideoUrl || item.sceneLiveUrl || item.mediaUrl || item.thumbUrl || item.url || '';
+    else u = item.mediaUrl || item.thumbUrl || item.webUrl || item.sceneVideoUrl || item.sceneLiveUrl || item.slidesUrl || item.url || item.dataUrl || '';
+    return Boolean(String(u || '').trim());
+  }
+
+  var MODE_PRESET_MODULES_MAP = {
+    optical: {
+      wallpaperLayer: false,
+      glassLayer: false,
+      opticalPalette: true,
+      opticalFacet: true,
+      rippleField: true,
+      microMotion: true,
+      pixelCompanion: true,
+      telemetryCapsules: true,
+      effortAndPicker: true,
+      timelineAndBubbles: false,
+      launchPanel: false,
+      workbenchSuite: true,
+    },
+    wallpaper: {
+      wallpaperLayer: true,
+      glassLayer: true,
+      opticalPalette: true,
+      opticalFacet: false,
+      rippleField: false,
+      microMotion: false,
+      pixelCompanion: false,
+      telemetryCapsules: true,
+      effortAndPicker: true,
+      timelineAndBubbles: false,
+      launchPanel: false,
+      workbenchSuite: true,
+    },
+    hybrid: {
+      wallpaperLayer: true,
+      glassLayer: true,
+      opticalPalette: true,
+      opticalFacet: true,
+      rippleField: false,
+      microMotion: true,
+      pixelCompanion: true,
+      telemetryCapsules: true,
+      effortAndPicker: true,
+      timelineAndBubbles: true,
+      launchPanel: true,
+      workbenchSuite: true,
+    },
+    'codex-minimal': {
+      wallpaperLayer: false,
+      glassLayer: false,
+      opticalPalette: true,
+      opticalFacet: false,
+      rippleField: false,
+      microMotion: false,
+      pixelCompanion: false,
+      telemetryCapsules: true,
+      effortAndPicker: true,
+      timelineAndBubbles: false,
+      launchPanel: false,
+      workbenchSuite: true,
+    },
+    'rhine-lab': {
+      wallpaperLayer: false,
+      glassLayer: false,
+      opticalPalette: true,
+      opticalFacet: false,
+      rippleField: false,
+      microMotion: true,
+      pixelCompanion: false,
+      telemetryCapsules: true,
+      effortAndPicker: true,
+      timelineAndBubbles: false,
+      launchPanel: false,
+      workbenchSuite: true,
+    },
+  };
+
+  function modBool(v, fallback) {
+    if (typeof v === 'boolean') return v;
+    if (v === 'true' || v === 'on' || v === 1) return true;
+    if (v === 'false' || v === 'off' || v === 0) return false;
+    return fallback;
   }
 
   function resolveEffectiveModules(cfg, payloadComp) {
     if (payloadComp && payloadComp.effectiveModules && typeof payloadComp.effectiveModules === 'object') {
       return payloadComp.effectiveModules;
     }
-    var mode = cfg && cfg.skinMode ? cfg.skinMode : 'wallpaper';
-    var m = (cfg && cfg.modules) || {};
-    if (mode === 'optical') {
-      return {
-        wallpaperLayer: false,
-        glassLayer: false,
-        opticalPalette: m.opticalPalette !== false,
-        opticalFacet: m.opticalFacet !== false,
-        rippleField: m.rippleField !== false,
-        microMotion: m.microMotion !== false,
-        pixelCompanion: m.pixelCompanion !== false,
-      };
+    var hasWallpaper = hasValidWallpaperItem(state.item);
+    var mode = (cfg && cfg.skinMode && MODE_PRESET_MODULES_MAP[cfg.skinMode]) ? cfg.skinMode : 'wallpaper';
+    var defaults = MODE_PRESET_MODULES_MAP[mode];
+    var m = (cfg && cfg.modules && typeof cfg.modules === 'object') ? cfg.modules : {};
+    var eff = {};
+    var keys = Object.keys(defaults);
+    for (var i = 0; i < keys.length; i += 1) {
+      var k = keys[i];
+      if (Object.prototype.hasOwnProperty.call(m, k) && m[k] !== undefined && m[k] !== null) {
+        eff[k] = modBool(m[k], defaults[k]);
+      } else if (cfg && Object.prototype.hasOwnProperty.call(cfg, k) && typeof cfg[k] === 'boolean') {
+        eff[k] = cfg[k];
+      } else {
+        eff[k] = defaults[k];
+      }
     }
-    if (mode === 'wallpaper') {
-      return {
-        wallpaperLayer: m.wallpaperLayer !== false,
-        glassLayer: m.glassLayer !== false && m.wallpaperLayer !== false,
-        opticalPalette: m.opticalPalette !== false,
-        opticalFacet: false,
-        rippleField: false,
-        microMotion: false,
-        pixelCompanion: false,
-      };
+    if (
+      !Object.prototype.hasOwnProperty.call(m, 'glassLayer') &&
+      cfg && typeof cfg.glassSurfaces === 'boolean' &&
+      mode !== 'optical' && mode !== 'codex-minimal' && mode !== 'rhine-lab'
+    ) {
+      eff.glassLayer = cfg.glassSurfaces;
     }
-    if (mode === 'rhine-lab') {
-      var rwl = Boolean(m.wallpaperLayer);
-      return {
-        wallpaperLayer: rwl,
-        glassLayer: rwl && Boolean(m.glassLayer),
-        opticalPalette: m.opticalPalette !== false,
-        opticalFacet: Boolean(m.opticalFacet),
-        rippleField: Boolean(m.rippleField),
-        microMotion: m.microMotion !== false,
-        pixelCompanion: Boolean(m.pixelCompanion),
-      };
+    if (eff.glassLayer && !eff.wallpaperLayer) eff.glassLayer = false;
+    if (state.adapterProfile && state.adapterProfile.mode === 'compat' && eff.glassLayer) eff.glassLayer = false;
+    if (eff.wallpaperLayer && !hasWallpaper) eff.glassLayer = false;
+    if (cfg && cfg.motionTier === 'off') {
+      eff.microMotion = false;
+      eff.rippleField = false;
     }
-    var wl = m.wallpaperLayer !== false;
-    return {
-      wallpaperLayer: wl,
-      glassLayer: wl && m.glassLayer !== false,
-      opticalPalette: m.opticalPalette !== false,
-      opticalFacet: m.opticalFacet !== false,
-      rippleField: Boolean(m.rippleField),
-      microMotion: m.microMotion !== false,
-      pixelCompanion: m.pixelCompanion !== false,
-    };
+    return eff;
   }
 
   function resolveAccent(cfg, scheme, isLight) {
@@ -1697,11 +1795,11 @@
 
     // 6. Pure Optical Mode (no wallpaper/glass) + Faceted Bevels + Micro-Motion + Original SVG Pixel Companion
     out.push(
-      'html[' + ROOT_ATTR + '][' + SKIN_MODE_ATTR + '="optical"] {\n' +
+      'html[' + ROOT_ATTR + '][' + SKIN_MODE_ATTR + '="optical"]:not([' + WALLPAPER_ATTR + '="ready"]) {\n' +
       '  background-color: var(--prism-native-floor, #0e0e11) !important;\n' +
       '  color: var(--prism-fg) !important;\n' +
       '}\n' +
-      'html[' + ROOT_ATTR + '][' + SKIN_MODE_ATTR + '="optical"] body {\n' +
+      'html[' + ROOT_ATTR + '][' + SKIN_MODE_ATTR + '="optical"]:not([' + WALLPAPER_ATTR + '="ready"]) body {\n' +
       '  background-color: var(--prism-native-floor, #0e0e11) !important;\n' +
       '  color: var(--prism-fg) !important;\n' +
       '}\n' +
@@ -3401,17 +3499,129 @@
     if (W.__PRISM_RHINE_RUNTIME__ && typeof W.__PRISM_RHINE_RUNTIME__.applyHostTheme === 'function') {
       try {
         var rCfg = (lastPayload && lastPayload.v5 && lastPayload.v5.rhine) || state.cfg.rhine || null;
-        if (!rCfg && state.cfg.skinMode === 'rhine-lab') rCfg = { enabled: true };
-        var effectiveRhine = rCfg ? Object.assign({}, rCfg) : { enabled: false };
-        if (state.cfg.skinMode === 'rhine-lab' && effectiveRhine.enabled !== false) effectiveRhine.enabled = true;
+        var effectiveRhine = rCfg ? Object.assign({}, rCfg) : { enabled: state.cfg.skinMode === 'rhine-lab' };
+        if (typeof effectiveRhine.enabled !== 'boolean') {
+          effectiveRhine.enabled = state.cfg.skinMode === 'rhine-lab';
+        }
+        var reducedEndpoint = Boolean(
+          (state.composition && state.composition.physicalMutex && state.composition.physicalMutex.instantMotionEndpoint) ||
+          state.cfg.motionTier === 'off'
+        );
         W.__PRISM_RHINE_RUNTIME__.applyHostTheme(effectiveRhine, {
           isDark: state.effectiveTheme !== 'light',
+          instantMotionEndpoint: reducedEndpoint,
           appName: (state.adapterProfile && state.adapterProfile.appId) ? String(state.adapterProfile.appId).toUpperCase() : 'ANTIGRAVITY',
         });
       } catch (_) {}
     }
     syncBrowserHoleCutout();
     syncSidecarIframes(state.cfg);
+  }
+
+  var M3_CHANNEL_KEYS = [
+    '__PRISM_CH2_OMNI__',
+    '__PRISM_CH3_SIDEBAR_STUDIO__',
+    '__PRISM_CH4_5_I18N__',
+    '__PRISM_CH6_INLINE_DIFF__',
+    '__PRISM_CH11_SUGGESTER__',
+    '__PRISM_CH15_WORKBENCH_ENHANCER__',
+    '__PRISM_CH16_BTW__',
+    '__PRISM_CH17_PROJECT_PARTITIONS__',
+    '__PRISM_CH18_VTABS__',
+    '__PRISM_CH19_CUSTOM_ASSETS__',
+    '__PRISM_CH22_VISUAL_ACCENTS__',
+    '__PRISM_CH23_PROMPT_ENHANCER__',
+    '__PRISM_CH24_CONTEXT_GUARD__',
+    '__PRISM_CH25_COMPOSER_DRAFTS__',
+    '__PRISM_CH26_HOST_PERF__',
+    '__PRISM_CONV_AURA__',
+    '__PRISM_STREAM_CHOREOGRAPHY__',
+  ];
+
+  function collectM3ChannelKeys() {
+    var keys = M3_CHANNEL_KEYS.slice();
+    try {
+      var wKeys = Object.keys(W);
+      for (var wk = 0; wk < wKeys.length; wk += 1) {
+        var kName = wKeys[wk];
+        if ((/^__PRISM_CH\d+_/.test(kName) || kName === '__PRISM_CONV_AURA__' || kName === '__PRISM_STREAM_CHOREOGRAPHY__') && keys.indexOf(kName) < 0) {
+          keys.push(kName);
+        }
+      }
+    } catch (_) {}
+    return keys;
+  }
+
+  function destroyHostChannels() {
+    var keys = collectM3ChannelKeys();
+    for (var ci = 0; ci < keys.length; ci += 1) {
+      var cKey = keys[ci];
+      try {
+        if (W[cKey] && typeof W[cKey].destroy === 'function') {
+          W[cKey].destroy();
+        }
+      } catch (_) {}
+    }
+  }
+
+  function syncPrismConfigAndMountChannels(p, rawCfg) {
+    if (!doc.body || !doc.documentElement) return;
+    var prevPc = W.__PRISM_CONFIG__ && typeof W.__PRISM_CONFIG__ === 'object' ? W.__PRISM_CONFIG__ : {};
+    var prevWb = (prevPc.workbench && typeof prevPc.workbench === 'object')
+      ? prevPc.workbench
+      : (prevPc.global && prevPc.global.workbench && typeof prevPc.global.workbench === 'object' ? prevPc.global.workbench : {});
+    var rawWb = (rawCfg && rawCfg.workbench && typeof rawCfg.workbench === 'object')
+      ? rawCfg.workbench
+      : (rawCfg && rawCfg.global && rawCfg.global.workbench && typeof rawCfg.global.workbench === 'object' ? rawCfg.global.workbench : null);
+    var v5Wb = (p && p.v5 && p.v5.workbench && typeof p.v5.workbench === 'object') ? p.v5.workbench : null;
+    var mergedWb = Object.assign({}, prevWb, v5Wb || {}, rawWb || {});
+
+    var resolvedAppId = String(
+      (state.adapterProfile && state.adapterProfile.appId) ||
+      (rawCfg && (rawCfg.appId || rawCfg.activeAppId)) ||
+      (p && (p.appId || p.activeAppId)) ||
+      (state.cfg && state.cfg.appId) ||
+      prevPc.appId ||
+      ''
+    );
+
+    var effMods = resolveEffectiveModules(state.cfg, state.composition);
+    var nextPc = Object.assign({}, prevPc, {
+      appId: resolvedAppId,
+      skinEnabled: Boolean(state.skinEnabled),
+      skinMode: state.cfg.skinMode || prevPc.skinMode || 'wallpaper',
+      modules: Object.assign({}, effMods),
+      workbench: mergedWb,
+      language: state.cfg.language || prevPc.language || 'zh',
+    });
+    if (typeof rawCfg.convAura === 'boolean' || typeof state.cfg.convAura === 'boolean') {
+      nextPc.convAura = typeof rawCfg.convAura === 'boolean' ? rawCfg.convAura : state.cfg.convAura;
+    }
+    if (typeof rawCfg.streamChoreography === 'boolean' || typeof state.cfg.streamChoreography === 'boolean') {
+      nextPc.streamChoreography = typeof rawCfg.streamChoreography === 'boolean' ? rawCfg.streamChoreography : state.cfg.streamChoreography;
+    }
+    var termFont = (p && p.v5 && p.v5.fonts && p.v5.fonts.terminalFont) || state.cfg.terminalFont || prevPc.terminalFont;
+    if (termFont) nextPc.terminalFont = termFont;
+    var termFontCustom = (p && p.v5 && p.v5.fonts && p.v5.fonts.terminalFontCustom) || state.cfg.terminalFontCustom || prevPc.terminalFontCustom;
+    if (termFontCustom !== undefined) nextPc.terminalFontCustom = termFontCustom;
+    if (nextPc.global && typeof nextPc.global === 'object') {
+      nextPc.global = Object.assign({}, nextPc.global, { workbench: mergedWb });
+    }
+    W.__PRISM_CONFIG__ = nextPc;
+
+    var keys = collectM3ChannelKeys();
+    for (var ci = 0; ci < keys.length; ci += 1) {
+      var cKey = keys[ci];
+      try {
+        var ch = W[cKey];
+        if (!ch) continue;
+        if (typeof ch.destroy === 'function') ch.destroy();
+        if (typeof ch.mount === 'function') {
+          var ok = ch.mount(nextPc);
+          if (ok === false && typeof ch.destroy === 'function') ch.destroy();
+        }
+      } catch (_) {}
+    }
   }
 
   function teardownSkinDomOnly() {
@@ -3424,6 +3634,11 @@
     state.pendingMediaTimer = 0;
     clearTimeout(state.transitionTimer);
     state.transitionTimer = 0;
+    if (state.fxRaf) {
+      W.cancelAnimationFrame(state.fxRaf);
+      state.fxRaf = 0;
+    }
+    state.fxParticles = [];
     if (state.pendingWrap) {
       disposeWrap(state.pendingWrap);
       state.pendingWrap = null;
@@ -3456,10 +3671,18 @@
     if (caretEl && caretEl.parentNode) caretEl.parentNode.removeChild(caretEl);
     var fxEl = doc.getElementById(FX_CANVAS_ID);
     if (fxEl && fxEl.parentNode) fxEl.parentNode.removeChild(fxEl);
+    try {
+      var lgSvg = doc.getElementById('prism-liquid-glass-svg-defs');
+      if (lgSvg && lgSvg.parentNode) lgSvg.parentNode.removeChild(lgSvg);
+    } catch (_) {}
     if (W.__PRISM_RHINE_RUNTIME__ && typeof W.__PRISM_RHINE_RUNTIME__.destroy === 'function') {
       try { W.__PRISM_RHINE_RUNTIME__.destroy(); } catch (_) {}
     }
     removePixelCompanion();
+    if (W.__PRISM_CONFIG__ && typeof W.__PRISM_CONFIG__ === 'object') {
+      W.__PRISM_CONFIG__.skinEnabled = false;
+    }
+    destroyHostChannels();
 
     var root = doc.documentElement;
     if (root) {
@@ -3541,7 +3764,17 @@
       if (!themeMq && W.matchMedia) {
         try {
           themeMq = W.matchMedia('(prefers-color-scheme: light)');
-          if (themeMq.addEventListener) themeMq.addEventListener('change', onThemeMut);
+          if (themeMq.addEventListener) {
+            themeMq.addEventListener('change', onThemeMut);
+            cleanups.push(function () {
+              try {
+                if (themeMq && themeMq.removeEventListener) {
+                  themeMq.removeEventListener('change', onThemeMut);
+                }
+              } catch (_) {}
+              themeMq = null;
+            });
+          }
         } catch (_) {}
       }
     }
@@ -3595,14 +3828,15 @@
 
     if (p.composition && typeof p.composition === 'object') {
       state.composition = p.composition;
-    } else if (p.composition === null) {
+    } else {
       state.composition = null;
     }
     state.cfg = normalizeConfig(rawCfg, state.item);
 
     var runMount = function () {
-      if (destroyed || !state.skinEnabled) return;
+      if (destroyed || !state.skinEnabled || !doc.body || !doc.documentElement) return;
       refreshSkinStyles();
+      syncPrismConfigAndMountChannels(p, rawCfg);
       if (state.item && state.item.slidesUrl && (!p.slides || !p.slides.length) && W.fetch) {
         var reqItemId = state.item.id;
         var reqSlidesUrl = state.item.slidesUrl;
@@ -3639,23 +3873,55 @@
     if (doc.body) {
       runMount();
     } else {
-      doc.addEventListener('DOMContentLoaded', runMount, { once: true });
+      listen(doc, 'DOMContentLoaded', runMount, { once: true });
     }
     return status();
   }
+
+  var COMPOSITION_TOUCH_KEYS = [
+    'skinMode', 'modules', 'glassSurfaces', 'motionTier',
+    'wallpaperLayer', 'glassLayer', 'opticalPalette', 'opticalFacet',
+    'rippleField', 'microMotion', 'pixelCompanion', 'telemetryCapsules',
+    'effortAndPicker', 'timelineAndBubbles', 'launchPanel', 'workbenchSuite',
+  ];
 
   function updateConfig(patch) {
     var cur = (lastPayload && (lastPayload.config || lastPayload.prefs)) || state.cfg || {};
     var merged = {};
     var k;
     for (k in cur) if (Object.prototype.hasOwnProperty.call(cur, k)) merged[k] = cur[k];
-    if (patch && typeof patch === 'object') {
-      for (k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) merged[k] = patch[k];
+    var pObj = patch && typeof patch === 'object' ? patch : null;
+    var modeChanged = Boolean(pObj && typeof pObj.skinMode === 'string' && pObj.skinMode !== cur.skinMode);
+    var touchesComposition = false;
+    if (pObj) {
+      for (k in pObj) {
+        if (!Object.prototype.hasOwnProperty.call(pObj, k)) continue;
+        if (k === 'modules' && pObj.modules && typeof pObj.modules === 'object') {
+          var baseMods = (!modeChanged && cur.modules && typeof cur.modules === 'object') ? cur.modules : {};
+          merged.modules = Object.assign({}, baseMods, pObj.modules);
+        } else if (k === 'workbench' && pObj.workbench && typeof pObj.workbench === 'object') {
+          var baseWb = cur.workbench && typeof cur.workbench === 'object' ? cur.workbench : {};
+          merged.workbench = Object.assign({}, baseWb, pObj.workbench);
+        } else if (k === 'companions' && pObj.companions && typeof pObj.companions === 'object') {
+          var baseComp = cur.companions && typeof cur.companions === 'object' ? cur.companions : {};
+          merged.companions = Object.assign({}, baseComp, pObj.companions);
+        } else {
+          merged[k] = pObj[k];
+        }
+        if (COMPOSITION_TOUCH_KEYS.indexOf(k) >= 0) touchesComposition = true;
+      }
+      if (modeChanged && !(pObj.modules && typeof pObj.modules === 'object')) {
+        delete merged.modules;
+      }
     }
+    var nextComposition = (!touchesComposition && state.composition && typeof state.composition === 'object')
+      ? state.composition
+      : null;
     return applyPayload({
-      skinEnabled: patch && typeof patch.skinEnabled === 'boolean' ? patch.skinEnabled : state.skinEnabled,
+      skinEnabled: pObj && typeof pObj.skinEnabled === 'boolean' ? pObj.skinEnabled : state.skinEnabled,
       config: merged,
       activeItem: state.item,
+      composition: nextComposition,
       mediaOrigin: state.mediaOrigin,
       slides: state.slides,
       adapterProfile: state.adapterProfile || null,
@@ -3753,6 +4019,7 @@
     domObs = null;
     holeAttrObs = null;
     themeObs = null;
+    batteryObj = null;
     for (var i = 0; i < cleanups.length; i += 1) {
       try {
         cleanups[i]();
@@ -3760,6 +4027,12 @@
     }
     cleanups = [];
     teardownSkinDomOnly();
+    destroyHostChannels();
+    try {
+      if (W.__PRISM_REFRACTION_CTRL__ && typeof W.__PRISM_REFRACTION_CTRL__.destroy === 'function') {
+        W.__PRISM_REFRACTION_CTRL__.destroy();
+      }
+    } catch (_) {}
     if (W[API_KEY] === api) {
       try {
         delete W[API_KEY];

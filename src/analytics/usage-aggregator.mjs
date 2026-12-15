@@ -10,7 +10,15 @@ import {
   extractStepStartMs,
   parseParentReferenceBlob,
 } from './ag-protobuf.mjs';
-import { buildReadonlyUri, querySqliteReadonly } from './sqlite-readonly.mjs';
+import {
+  buildReadonlyUri,
+  captureFingerprint,
+  closeReadonlyDb,
+  fingerprintsEqual,
+  hasNonEmptyWalFile,
+  openImmutableReadonlyDb,
+  querySqliteReadonly,
+} from './sqlite-readonly.mjs';
 
 const UUID_DB_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.db$/i;
 const CACHE_SCHEMA_VER = 1;
@@ -22,6 +30,7 @@ const _diskLoadPromises = new Map();
 const _scanSnapshotCache = new Map(); // convDir|cacheFile -> { ts, rev, result }
 const _dirWorklistCache = new Map(); // convDir -> { dirMtimeMs, checkedAt, worklist, presentIds, reconciled, maxDays, maxScanFiles }
 const _cacheRevision = new Map(); // cacheFile -> number
+const _vscdbSourceSnapshots = new Map(); // absDbPath -> { data, asOf }
 const _diskSaveTimers = new Map();
 const _summarySavedRev = new Map(); // cacheFile -> rev
 const _latestSummaryPayload = new Map(); // cacheFile -> summary result
@@ -66,12 +75,21 @@ function isoDateKey(date) {
   return date.toISOString().slice(0, 10);
 }
 
-function localDateKey(ms) {
-  const d = new Date(ms);
+function localDateKeyFromDate(d) {
   const y = String(d.getFullYear()).padStart(4, '0');
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function localDateKey(ms) {
+  return localDateKeyFromDate(new Date(ms));
+}
+
+function shiftLocalCalendarDate(referenceDate, deltaDays) {
+  const ref = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  // Anchor at local noon (12:00) so DST +/- 1h shifts never duplicate or skip a calendar day
+  return new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() + deltaDays, 12, 0, 0, 0);
 }
 
 function baseModelName(model) {
@@ -307,19 +325,54 @@ function getCachedEntryMtimeMs(cachedEntry) {
   return 0;
 }
 
-function parseSingleAntigravityDb(dbPath, cascadeId, sigInfo, presentIds, cutoffMs) {
-  const uri = buildReadonlyUri(dbPath, { immutable: !sigInfo.hasNonEmptyWal });
-  let db = null;
-  try {
-    db = sigInfo.hasNonEmptyWal
-      ? new DatabaseSync(dbPath, { readOnly: true, timeout: 150 })
-      : new DatabaseSync(uri, { readOnly: true });
+function isTransientSqliteError(errOrMsg) {
+  const msg = String(errOrMsg?.message || errOrMsg || '').toLowerCase();
+  const code = String(errOrMsg?.code || '').toUpperCase();
+  return (
+    code === 'EBUSY' ||
+    code === 'EPERM' ||
+    code === 'EACCES' ||
+    msg.includes('ebusy') ||
+    msg.includes('eperm') ||
+    msg.includes('eacces') ||
+    msg.includes('busy') ||
+    msg.includes('locked') ||
+    msg.includes('unable to open database')
+  );
+}
 
+function makeUniqueTmpPath(targetPath, tag = 'tmp') {
+  return `${targetPath}.${tag}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function parseSingleAntigravityDb(dbPath, cascadeId, sigInfo, presentIds, cutoffMs) {
+  if (sigInfo?.hasNonEmptyWal || hasNonEmptyWalFile(dbPath)) {
+    return { __liveWal: true };
+  }
+  let opened;
+  try {
+    opened = openImmutableReadonlyDb(dbPath);
+  } catch (err) {
+    return isTransientSqliteError(err) ? { __openFailed: true } : null;
+  }
+  if (!opened || !opened.ok) {
+    if (opened?.liveWal) return { __liveWal: true };
+    if (opened?.openFailed && !String(opened.error || '').includes('not a regular file')) {
+      return { __openFailed: true };
+    }
+    return null;
+  }
+  const db = opened.db;
+  try {
     const tables = new Set(
       db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name),
     );
     if (!tables.has('gen_metadata')) {
-      return { sig: sigInfo.sig, days: {}, hourly: {}, models: {}, requests: [], compactions: 0 };
+      if (hasNonEmptyWalFile(dbPath)) return { __liveWal: true };
+      const post = captureFingerprint(dbPath);
+      if (hasNonEmptyWalFile(dbPath)) return { __liveWal: true };
+      if (!fingerprintsEqual(opened.pre, post)) return { __dirtyConflict: true };
+      return { sig: sigInfo.sig, mtimeMs: sigInfo.mtimeMs, cachedAt: Date.now(), days: {}, hourly: {}, models: {}, requests: [], compactions: 0 };
     }
 
     let forkCutoff = -1;
@@ -355,8 +408,16 @@ function parseSingleAntigravityDb(dbPath, cascadeId, sigInfo, presentIds, cutoff
     }
 
     const { stepTimes, compactions } = readStepAnchorsAndCompactions(db, tables, forkCutoff, uniqueStepIdxs);
-    return finalizeParsedAntigravityDb({ cascadeId, sigInfo, cutoffMs, parsedGens, stepTimes, compactions });
-  } catch {
+    if (hasNonEmptyWalFile(dbPath)) return { __liveWal: true };
+    const post = captureFingerprint(dbPath);
+    if (hasNonEmptyWalFile(dbPath)) return { __liveWal: true };
+    if (!fingerprintsEqual(opened.pre, post)) return { __dirtyConflict: true };
+    const finalized = finalizeParsedAntigravityDb({ cascadeId, sigInfo, cutoffMs, parsedGens, stepTimes, compactions });
+    finalized.cachedAt = Date.now();
+    return finalized;
+  } catch (err) {
+    if (hasNonEmptyWalFile(dbPath)) return { __liveWal: true };
+    if (isTransientSqliteError(err)) return { __openFailed: true };
     return null;
   } finally {
     if (db) {
@@ -367,18 +428,33 @@ function parseSingleAntigravityDb(dbPath, cascadeId, sigInfo, presentIds, cutoff
 
 async function parseSingleAntigravityDbAsync(dbPath, cascadeId, sigInfo, presentIds, cutoffMs, lifecycle = null) {
   if (lifecycle?.aborted) return null;
-  const uri = buildReadonlyUri(dbPath, { immutable: !sigInfo.hasNonEmptyWal });
-  let db = null;
+  if (sigInfo?.hasNonEmptyWal || hasNonEmptyWalFile(dbPath)) {
+    return { __liveWal: true };
+  }
+  let opened;
   try {
-    db = sigInfo.hasNonEmptyWal
-      ? new DatabaseSync(dbPath, { readOnly: true, timeout: 150 })
-      : new DatabaseSync(uri, { readOnly: true });
-
+    opened = openImmutableReadonlyDb(dbPath);
+  } catch (err) {
+    return isTransientSqliteError(err) ? { __openFailed: true } : null;
+  }
+  if (!opened || !opened.ok) {
+    if (opened?.liveWal) return { __liveWal: true };
+    if (opened?.openFailed && !String(opened.error || '').includes('not a regular file')) {
+      return { __openFailed: true };
+    }
+    return null;
+  }
+  const db = opened.db;
+  try {
     const tables = new Set(
       db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name),
     );
     if (!tables.has('gen_metadata')) {
-      return { sig: sigInfo.sig, days: {}, hourly: {}, models: {}, requests: [], compactions: 0 };
+      if (hasNonEmptyWalFile(dbPath)) return { __liveWal: true };
+      const post = captureFingerprint(dbPath);
+      if (hasNonEmptyWalFile(dbPath)) return { __liveWal: true };
+      if (!fingerprintsEqual(opened.pre, post)) return { __dirtyConflict: true };
+      return { sig: sigInfo.sig, mtimeMs: sigInfo.mtimeMs, cachedAt: Date.now(), days: {}, hourly: {}, models: {}, requests: [], compactions: 0 };
     }
 
     let forkCutoff = -1;
@@ -432,8 +508,16 @@ async function parseSingleAntigravityDbAsync(dbPath, cascadeId, sigInfo, present
     if (lifecycle?.aborted) return null;
 
     const { stepTimes, compactions } = readStepAnchorsAndCompactions(db, tables, forkCutoff, uniqueStepIdxs);
-    return finalizeParsedAntigravityDb({ cascadeId, sigInfo, cutoffMs, parsedGens, stepTimes, compactions });
-  } catch {
+    if (hasNonEmptyWalFile(dbPath)) return { __liveWal: true };
+    const post = captureFingerprint(dbPath);
+    if (hasNonEmptyWalFile(dbPath)) return { __liveWal: true };
+    if (!fingerprintsEqual(opened.pre, post)) return { __dirtyConflict: true };
+    const finalized = finalizeParsedAntigravityDb({ cascadeId, sigInfo, cutoffMs, parsedGens, stepTimes, compactions });
+    finalized.cachedAt = Date.now();
+    return finalized;
+  } catch (err) {
+    if (hasNonEmptyWalFile(dbPath)) return { __liveWal: true };
+    if (isTransientSqliteError(err)) return { __openFailed: true };
     return null;
   } finally {
     if (db) {
@@ -489,12 +573,14 @@ async function loadDiskCacheAsync(cacheFile) {
 
 function saveDiskCache(cacheFile, cacheObj) {
   if (!cacheFile) return;
+  const tmp = makeUniqueTmpPath(cacheFile, 'tmp.sync');
   try {
     fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
-    const tmp = `${cacheFile}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(cacheObj), 'utf8');
     fs.renameSync(tmp, cacheFile);
-  } catch {}
+  } catch {
+    try { fs.unlinkSync(tmp); } catch {}
+  }
 }
 
 function saveDiskCacheAsync(cacheFile, cacheObj, lifecycle = null, delayMs = 350) {
@@ -511,18 +597,22 @@ function saveDiskCacheAsync(cacheFile, cacheObj, lifecycle = null, delayMs = 350
       return;
     }
     const dir = path.dirname(cacheFile);
-    const tmp = `${cacheFile}.tmp`;
+    const tmp = makeUniqueTmpPath(cacheFile, 'tmp.async');
     const p = fs.promises.mkdir(dir, { recursive: true })
       .then(() => (lifecycle?.aborted ? null : fs.promises.writeFile(tmp, payload, 'utf8')))
-      .then(() => (lifecycle?.aborted ? null : fs.promises.rename(tmp, cacheFile)))
       .then(() => {
+        if (lifecycle?.aborted) return fs.promises.unlink(tmp).catch(() => {});
+        return fs.promises.rename(tmp, cacheFile);
+      })
+      .then(() => {
+        if (lifecycle?.aborted) return;
         _summarySavedRev.delete(cacheFile);
         const latest = _latestSummaryPayload.get(cacheFile);
         if (latest && !lifecycle?.aborted) {
           saveSummaryCacheAsync(cacheFile, latest, _cacheRevision.get(cacheFile || '__mem__') || 0, lifecycle);
         }
       })
-      .catch(() => {})
+      .catch(() => fs.promises.unlink(tmp).catch(() => {}))
       .finally(() => {
         if (lifecycle?.activeTasks) lifecycle.activeTasks.delete(p);
       });
@@ -562,7 +652,7 @@ function saveSummaryCacheAsync(cacheFile, result, rev, lifecycle = null) {
   if (_summarySavedRev.get(cacheFile) === rev) return;
   _summarySavedRev.set(cacheFile, rev);
   const summaryFile = `${cacheFile}.summary.json`;
-  const tmp = `${summaryFile}.tmp`;
+  const tmp = makeUniqueTmpPath(summaryFile, 'tmp.summary');
   const p = fs.promises.stat(cacheFile)
     .then((cacheSt) => {
       if (!cacheSt || lifecycle?.aborted) return null;
@@ -579,9 +669,12 @@ function saveSummaryCacheAsync(cacheFile, result, rev, lifecycle = null) {
       });
       return fs.promises.mkdir(path.dirname(summaryFile), { recursive: true })
         .then(() => (lifecycle?.aborted ? null : fs.promises.writeFile(tmp, payload, 'utf8')))
-        .then(() => (lifecycle?.aborted ? null : fs.promises.rename(tmp, summaryFile)));
+        .then(() => {
+          if (lifecycle?.aborted) return fs.promises.unlink(tmp).catch(() => {});
+          return fs.promises.rename(tmp, summaryFile);
+        });
     })
-    .catch(() => {})
+    .catch(() => fs.promises.unlink(tmp).catch(() => {}))
     .finally(() => {
       if (lifecycle?.activeTasks) lifecycle.activeTasks.delete(p);
     });
@@ -632,12 +725,12 @@ function scheduleBackgroundCacheWarm(convDir, cacheFile, pendingItems, presentId
               lifecycle,
             );
             if (lifecycle?.aborted) return;
-            if (parsed) {
+            if (parsed && !parsed.__liveWal && !parsed.__dirtyConflict && !parsed.__openFailed) {
               cache.entries[item.id] = parsed;
               _failedDbSigs.delete(`${cacheFile}|${item.id}`);
               dirty = true;
               processedSinceSave += 1;
-            } else {
+            } else if (!parsed) {
               _failedDbSigs.set(`${cacheFile}|${item.id}`, item.sigInfo.sig);
             }
           }
@@ -841,6 +934,9 @@ export function scanAntigravityConversationDbs(convDir, {
   lifecycle = null,
 } = {}) {
   const t0 = Date.now();
+  if (forceRefresh) {
+    _failedDbSigs.clear();
+  }
   const snapKey = `${convDir}|${cacheFile}`;
   const curRev = _cacheRevision.get(cacheFile || '__mem__') || 0;
   if (syncParseBudgetMs > 0 && !forceRefresh && !skipSnapshot) {
@@ -955,6 +1051,9 @@ export function scanAntigravityConversationDbs(convDir, {
   let parsedDbs = 0;
   let cachedDbs = 0;
   let failedDbs = 0;
+  let waitingLiveWalDbs = 0;
+  let staleLiveWalDbs = 0;
+  let staleAsOf = 0;
   let cacheDirty = false;
   const deferredItems = [];
 
@@ -970,7 +1069,17 @@ export function scanAntigravityConversationDbs(convDir, {
   for (const item of worklist) {
     let entry = cache.entries[item.id];
     const isLargeDirty = Boolean(item.sigInfo && item.sigInfo.size >= LARGE_DB_BYTES);
-    if (entry && entry.sig === item.sigInfo.sig) {
+    if (item.sigInfo && item.sigInfo.hasNonEmptyWal) {
+      // Strictly honor immutable=1 readonly policy: never open live WAL DB directly.
+      if (entry) {
+        staleLiveWalDbs += 1;
+        const ts = Number(entry.cachedAt || entry.mtimeMs || 0);
+        if (ts > staleAsOf) staleAsOf = ts;
+      } else {
+        waitingLiveWalDbs += 1;
+        continue;
+      }
+    } else if (entry && entry.sig === item.sigInfo.sig) {
       cachedDbs += 1;
     } else if (_failedDbSigs.get(`${cacheFile}|${item.id}`) === item.sigInfo.sig) {
       failedDbs += 1;
@@ -987,8 +1096,36 @@ export function scanAntigravityConversationDbs(convDir, {
       if (!entry) continue;
       // Stale-while-revalidate: serve previous cached metrics for this DB immediately while background refreshes it
     } else {
-      entry = parseSingleAntigravityDb(item.dbPath, item.id, item.sigInfo, presentIds, cutoffMs);
-      if (entry) {
+      const parsed = parseSingleAntigravityDb(item.dbPath, item.id, item.sigInfo, presentIds, cutoffMs);
+      if (parsed && parsed.__liveWal) {
+        if (entry) {
+          staleLiveWalDbs += 1;
+          const ts = Number(entry.cachedAt || entry.mtimeMs || 0);
+          if (ts > staleAsOf) staleAsOf = ts;
+        } else {
+          waitingLiveWalDbs += 1;
+          continue;
+        }
+      } else if (parsed && parsed.__dirtyConflict) {
+        if (entry) {
+          staleLiveWalDbs += 1;
+          const ts = Number(entry.cachedAt || entry.mtimeMs || 0);
+          if (ts > staleAsOf) staleAsOf = ts;
+        } else {
+          waitingLiveWalDbs += 1;
+          continue;
+        }
+      } else if (parsed && parsed.__openFailed) {
+        if (entry) {
+          staleLiveWalDbs += 1;
+          const ts = Number(entry.cachedAt || entry.mtimeMs || 0);
+          if (ts > staleAsOf) staleAsOf = ts;
+        } else {
+          failedDbs += 1;
+          continue;
+        }
+      } else if (parsed) {
+        entry = parsed;
         cache.entries[item.id] = entry;
         _failedDbSigs.delete(`${cacheFile}|${item.id}`);
         parsedDbs += 1;
@@ -1112,6 +1249,7 @@ export function scanAntigravityConversationDbs(convDir, {
 
   allRecent.sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
 
+  const waitingForData = waitingLiveWalDbs > 0 && parsedDbs === 0 && cachedDbs === 0 && staleLiveWalDbs === 0;
   const result = {
     days182: [...dayAgg.values()],
     hourlyMap,
@@ -1123,6 +1261,11 @@ export function scanAntigravityConversationDbs(convDir, {
       parsedDbs,
       cachedDbs,
       failedDbs,
+      waitingLiveWalDbs,
+      staleLiveWalDbs,
+      staleAsOf,
+      waitingForData,
+      waitingMessage: waitingForData ? '等待可用数据（会话库写入中，稍后自动刷新）' : '',
       remainingDbs: deferredItems.length,
       scanning: deferredItems.length > 0 || !reconciled,
       scanMs: Date.now() - t0,
@@ -1172,11 +1315,11 @@ export function computeStackedSeries(days182 = [], range = '14d', referenceDate 
   if (range === '12w') {
     for (let w = 11; w >= 0; w--) {
       const fam = { claude: 0, gemini: 0, gpt: 0, other: 0 };
-      const end = new Date(referenceDate.getTime() - w * 7 * 86400000);
-      const key = localDateKey(end.getTime());
+      const endDt = shiftLocalCalendarDate(referenceDate, -w * 7);
+      const key = localDateKeyFromDate(endDt);
       for (let d = 0; d < 7; d++) {
-        const dt = new Date(end.getTime() - d * 86400000);
-        const rec = byDate.get(localDateKey(dt.getTime()));
+        const dt = shiftLocalCalendarDate(endDt, -d);
+        const rec = byDate.get(localDateKeyFromDate(dt));
         if (rec) {
           fam.claude += rec.tokensByFamily?.claude || 0;
           fam.gemini += rec.tokensByFamily?.gemini || 0;
@@ -1191,8 +1334,8 @@ export function computeStackedSeries(days182 = [], range = '14d', referenceDate 
 
   const len = range === '182d' ? 182 : 14;
   for (let i = len - 1; i >= 0; i--) {
-    const dt = new Date(referenceDate.getTime() - i * 86400000);
-    const day = localDateKey(dt.getTime());
+    const dt = shiftLocalCalendarDate(referenceDate, -i);
+    const day = localDateKeyFromDate(dt);
     const rec = byDate.get(day);
     const fam = {
       claude: rec?.tokensByFamily?.claude || 0,
@@ -1209,8 +1352,8 @@ function buildHeatmap26w(byDateMap, referenceDate) {
   const cells = [];
   let maxDay = 0;
   for (let i = 181; i >= 0; i--) {
-    const dt = new Date(referenceDate.getTime() - i * 86400000);
-    const key = localDateKey(dt.getTime());
+    const dt = shiftLocalCalendarDate(referenceDate, -i);
+    const key = localDateKeyFromDate(dt);
     const rec = byDateMap.get(key);
     const total = rec
       ? (rec.tokensByFamily.claude + rec.tokensByFamily.gemini + rec.tokensByFamily.gpt + rec.tokensByFamily.other)
@@ -1377,12 +1520,12 @@ export function aggregateUsage({
     slowCalls += d.slowCount || 0;
   }
 
-  const todayKey = localDateKey(referenceDate.getTime());
+  const todayKey = localDateKeyFromDate(referenceDate);
   const todayEntry = dailyMap.get(todayKey);
   const todayTokens = todayEntry
     ? todayEntry.tokensByFamily.claude + todayEntry.tokensByFamily.gemini + todayEntry.tokensByFamily.gpt + todayEntry.tokensByFamily.other
     : 0;
-  const weekCutoff = localDateKey(referenceDate.getTime() - 6 * 86400000);
+  const weekCutoff = localDateKeyFromDate(shiftLocalCalendarDate(referenceDate, -6));
   const weekTokens = normalizedDays
     .filter((d) => d.date >= weekCutoff)
     .reduce((acc, d) => acc + d.tokensByFamily.claude + d.tokensByFamily.gemini + d.tokensByFamily.gpt + d.tokensByFamily.other, 0);
@@ -1403,6 +1546,12 @@ export function aggregateUsage({
       sharePct: totalTokens > 0 ? Number(((m.totalTokens / totalTokens) * 100).toFixed(1)) : 0,
       avgSpeedTps: m.streamSec > 0 ? Number((m.outTok / m.streamSec).toFixed(1)) : 0,
     }));
+
+  const normStats = sourceStats || { totalDbs: 0, parsedDbs: 0, cachedDbs: 0, failedDbs: 0, scanMs: 0, sourceDir: '' };
+  const staleAsOf = normStats.staleAsOf || null;
+  const waitingForData = Boolean(normStats.waitingForData);
+  const waitingMessage = normStats.waitingMessage || (waitingForData ? '等待可用数据' : '');
+  const dataStatus = normStats.dataStatus || (waitingForData ? 'waiting' : (staleAsOf ? 'stale' : 'available'));
 
   return {
     historyDays: 182,
@@ -1427,7 +1576,11 @@ export function aggregateUsage({
     dedupedTurns: merged.totals.userTurns,
     bookMetaphor: computeBookMetaphor(totalTokens),
     recentRequests: Array.isArray(recentRequests) ? recentRequests : [],
-    sourceStats: sourceStats || { totalDbs: 0, parsedDbs: 0, cachedDbs: 0, failedDbs: 0, scanMs: 0, sourceDir: '' },
+    sourceStats: normStats,
+    dataStatus,
+    staleAsOf,
+    waitingForData,
+    waitingMessage,
     quota: quotaSummary || { paceRatio: 0.5, weeklyExhausted: false, reset5hSec: 0 },
   };
 }
@@ -1505,6 +1658,13 @@ async function scanLocalUsageSources(ctx, { forceRefresh = false, skipSnapshot =
   let recentRequests = [];
   let extraCompactions = 0;
   let sourceStats = null;
+  let vscdbLiveWalSkipped = 0;
+  let vscdbStaleAsOf = null;
+  let vscdbWaiting = false;
+  let vscdbReadCount = 0;
+  let vscdbTotalCount = 0;
+  const staleSources = [];
+  const waitingSources = [];
 
   for (const dir of dirs) {
     if (!fs.existsSync(dir)) continue;
@@ -1521,18 +1681,67 @@ async function scanLocalUsageSources(ctx, { forceRefresh = false, skipSnapshot =
     }
     const dbPath = path.join(dir, 'state.vscdb');
     if (fs.existsSync(dbPath)) {
-      const res = await querySqliteReadonly(dbPath, (db) => {
-        try {
-          const row = db.prepare("SELECT value FROM ItemTable WHERE key = 'dreamskin.usageHistory182'").get();
-          return row?.value ? JSON.parse(row.value) : null;
-        } catch {
-          return null;
-        }
-      });
+      vscdbTotalCount += 1;
+      const absDb = path.resolve(dbPath);
+      let res;
+      try {
+        res = await querySqliteReadonly(absDb, (db) => {
+          try {
+            const row = db.prepare("SELECT value FROM ItemTable WHERE key = 'dreamskin.usageHistory182'").get();
+            return row?.value ? JSON.parse(row.value) : null;
+          } catch {
+            return null;
+          }
+        });
+      } catch (err) {
+        res = { ok: false, openFailed: true, error: err?.message || String(err) };
+      }
       if (res.ok && Array.isArray(res.data)) {
+        const asOf = res.snapshotAt || new Date().toISOString();
+        _vscdbSourceSnapshots.set(absDb, { data: res.data, asOf });
         days182.push(...res.data);
+        vscdbReadCount += 1;
+      } else if (!res.ok) {
+        vscdbLiveWalSkipped += 1;
+        const cached = _vscdbSourceSnapshots.get(absDb)
+          || (Array.isArray(res.data) ? { data: res.data, asOf: res.staleAsOf || new Date().toISOString() } : null);
+        const failReason = res.liveWal ? 'live-wal' : (res.openFailed ? 'open-failed' : 'concurrent-change');
+        if (cached && Array.isArray(cached.data)) {
+          days182.push(...cached.data);
+          vscdbReadCount += 1;
+          vscdbStaleAsOf = vscdbStaleAsOf || cached.asOf;
+          staleSources.push({ source: 'state.vscdb', path: absDb, asOf: cached.asOf, reason: failReason });
+        } else {
+          vscdbWaiting = true;
+          waitingSources.push({ source: 'state.vscdb', path: absDb, reason: failReason });
+        }
       }
     }
+  }
+
+  function mergeVscdbIntoStats(baseStats) {
+    const mergedStats = {
+      totalDbs: 0,
+      parsedDbs: 0,
+      cachedDbs: 0,
+      failedDbs: 0,
+      liveWalSkipped: 0,
+      scanMs: 0,
+      sourceDir: '',
+      ...(baseStats || {}),
+    };
+    mergedStats.liveWalSkipped = (mergedStats.liveWalSkipped || 0) + vscdbLiveWalSkipped;
+    const combinedStaleAsOf = mergedStats.staleAsOf || vscdbStaleAsOf || null;
+    const hasAnyData = days182.length > 0 || conversations.length > 0 || (mergedStats.parsedDbs || 0) > 0 || (mergedStats.cachedDbs || 0) > 0 || vscdbReadCount > 0;
+    const combinedWaiting = Boolean((mergedStats.waitingForData || vscdbWaiting) && !hasAnyData);
+    mergedStats.staleAsOf = combinedStaleAsOf;
+    mergedStats.waitingForData = combinedWaiting;
+    mergedStats.waitingMessage = combinedWaiting ? (mergedStats.waitingMessage || '等待可用数据') : '';
+    mergedStats.dataStatus = combinedWaiting ? 'waiting' : (combinedStaleAsOf ? 'stale' : 'available');
+    if (staleSources.length > 0) mergedStats.staleSources = staleSources;
+    if (waitingSources.length > 0) mergedStats.waitingSources = waitingSources;
+    if (vscdbTotalCount > 0) mergedStats.vscdbCount = vscdbTotalCount;
+    return mergedStats;
   }
 
   // Real Antigravity SQLite conversations directory (skipped automatically in isolated tmpdir tests unless explicit)
@@ -1563,7 +1772,7 @@ async function scanLocalUsageSources(ctx, { forceRefresh = false, skipSnapshot =
         modelMap = summary.modelMap || Object.create(null);
         recentRequests = Array.isArray(summary.recentRequests) ? summary.recentRequests : [];
         extraCompactions = summary.compactionCount || 0;
-        sourceStats = {
+        sourceStats = mergeVscdbIntoStats({
           totalDbs: summary.totalDbs || 0,
           parsedDbs: 0,
           cachedDbs: summary.totalDbs || 0,
@@ -1572,7 +1781,7 @@ async function scanLocalUsageSources(ctx, { forceRefresh = false, skipSnapshot =
           scanning: true,
           scanMs: Date.now() - tAg0,
           sourceDir: agConvDir,
-        };
+        });
         return { conversations, days182, hourlyMap, modelMap, recentRequests, extraCompactions, sourceStats };
       }
     }
@@ -1585,10 +1794,10 @@ async function scanLocalUsageSources(ctx, { forceRefresh = false, skipSnapshot =
     modelMap = agRes.modelMap;
     recentRequests = agRes.recentRequests;
     extraCompactions = agRes.compactionCount;
-    sourceStats = agRes.sourceStats;
+    sourceStats = mergeVscdbIntoStats(agRes.sourceStats);
   }
 
-  return { conversations, days182, hourlyMap, modelMap, recentRequests, extraCompactions, sourceStats };
+  return { conversations, days182, hourlyMap, modelMap, recentRequests, extraCompactions, sourceStats: mergeVscdbIntoStats(sourceStats) };
 }
 
 export function registerRoutes(ctx) {
@@ -1737,6 +1946,9 @@ export function registerRoutes(ctx) {
       }
       _aggregateCache.clear();
       _inFlightUsage.clear();
+      for (const dir of [ctx.dataDir, ctx.v5Dir].filter(Boolean)) {
+        try { closeReadonlyDb(path.join(dir, 'state.vscdb')); } catch {}
+      }
       if (lifecycle.activeTasks.size > 0) {
         await Promise.allSettled([...lifecycle.activeTasks]);
       }

@@ -8,6 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { buildRhineBrowserRuntimeIife } from '../src/prism/rhine/rhine-theme-engine.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEV_ROOT = resolve(__dirname, '..');
@@ -168,9 +169,19 @@ export function buildOpticalBundle({ syncUpstream = false } = {}) {
 
   const outOptical = join(OPTICAL_DIR, 'optical-bundle.js');
   const outDsh = join(DSH_PLUGIN_LIB_DIR, 'optical-bundle.js');
+  const outDshRhine = join(DSH_PLUGIN_LIB_DIR, 'rhine-runtime.js');
+  const dshRhineBundle = buildRhineBrowserRuntimeIife({ embedCss: true });
+  new vm.Script(dshRhineBundle, { filename: 'dsh-rhine-runtime.js' });
+  if (/https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(dshRhineBundle)) {
+    throw new Error('dsh rhine-runtime.js failed privacy audit: contains external URL');
+  }
+  if (/document\.cookie|localStorage|sessionStorage|\.credentials\.yaml/i.test(dshRhineBundle)) {
+    throw new Error('dsh rhine-runtime.js failed privacy audit: references forbidden storage/cookie API');
+  }
   writeFileSync(outOptical, bundle, 'utf8');
   writeFileSync(outDsh, bundle, 'utf8');
-  return { bytes: Buffer.byteLength(bundle, 'utf8'), outOptical, outDsh };
+  writeFileSync(outDshRhine, dshRhineBundle, 'utf8');
+  return { bytes: Buffer.byteLength(bundle, 'utf8'), rhineBytes: Buffer.byteLength(dshRhineBundle, 'utf8'), outOptical, outDsh, outDshRhine };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

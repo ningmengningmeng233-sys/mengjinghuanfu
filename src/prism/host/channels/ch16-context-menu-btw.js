@@ -53,6 +53,7 @@
   }
 
   function mount(cfg) {
+    destroy();
     var wb = (cfg && cfg.workbench) || {};
     if (wb.contextMenuBtw === false) return false;
 

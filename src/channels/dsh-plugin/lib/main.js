@@ -7,7 +7,7 @@
 // 3. 红线：仅读 %LOCALAPPDATA%\DreamSkin\dsh\ 本地文件，零外网请求、零读取会话/凭证/Cookie/浏览器存储。
 import { existsSync, readFileSync, statSync, watch } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyLayers, removeLayers, parseSkinFile } from './overlay.js';
 
@@ -16,7 +16,9 @@ export const VERSION = '{{version}}'.startsWith('{{') ? '5.0.0' : '{{version}}';
 export const API_STATE_PATH = '/dsh-plugin-dreamskin/state';
 export const API_OPTICAL_PATH = '/dsh-plugin-dreamskin/optical.js';
 export const API_MICRO_PATH = '/dsh-plugin-dreamskin/micro.js';
+export const API_RHINE_PATH = '/dsh-plugin-dreamskin/rhine.js';
 const OPTICAL_BUNDLE_FILE = join(dirname(fileURLToPath(import.meta.url)), 'optical-bundle.js');
+const RHINE_RUNTIME_FILE = join(dirname(fileURLToPath(import.meta.url)), 'rhine-runtime.js');
 const EMPTY_MICRO_COMMENT = '/* dsh-plugin-dreamskin: micro-interactions idle */\n';
 
 function resolveLocalAppData(env = process.env) {
@@ -69,6 +71,7 @@ export function loadMicroScript(env = process.env) {
 
 const _stateCache = new Map();
 let _opticalBundleCache = { mtimeMs: -1, src: '' };
+let _rhineRuntimeCache = { mtimeMs: -1, src: '' };
 
 export function readPayloadMtimeMs(env = process.env) {
   const pFile = payloadFilePath(env);
@@ -89,8 +92,13 @@ function readLatestMtime(env) {
   return mtimeMs;
 }
 
+function stateCacheKey(env = process.env) {
+  const tag = env && env.LOCALAPPDATA === '' ? 'empty:' : 'dir:';
+  return tag + resolve(dshDataDir(env));
+}
+
 export function readSkinState(env = process.env) {
-  const cacheKey = String((env && env.LOCALAPPDATA) || '');
+  const cacheKey = stateCacheKey(env);
   const mtimeMs = readLatestMtime(env);
   const payloadMtimeMs = readPayloadMtimeMs(env);
   const cached = _stateCache.get(cacheKey);
@@ -123,6 +131,20 @@ function readOpticalBundleCached() {
     }
     const src = readFileSync(OPTICAL_BUNDLE_FILE, 'utf8');
     _opticalBundleCache = { mtimeMs: st.mtimeMs, src };
+    return src;
+  } catch {
+    return '';
+  }
+}
+
+function readRhineRuntimeCached() {
+  try {
+    const st = statSync(RHINE_RUNTIME_FILE);
+    if (_rhineRuntimeCache.mtimeMs === st.mtimeMs && _rhineRuntimeCache.src) {
+      return _rhineRuntimeCache.src;
+    }
+    const src = readFileSync(RHINE_RUNTIME_FILE, 'utf8');
+    _rhineRuntimeCache = { mtimeMs: st.mtimeMs, src };
     return src;
   } catch {
     return '';
@@ -240,6 +262,17 @@ export function apply(ctx, config = {}) {
           sendJs(response, 200, src && src.trim() ? src : EMPTY_MICRO_COMMENT, 'no-store');
         });
         if (typeof offMicro === 'function') disposers.push(offMicro);
+
+        const offRhine = routeFn(API_RHINE_PATH, (request, response) => {
+          if (request && request.method && request.method !== 'GET') {
+            response.writeHead(405, { allow: 'GET' });
+            response.end();
+            return;
+          }
+          const src = readRhineRuntimeCached();
+          sendJs(response, src ? 200 : 404, src || '/* rhine runtime unavailable */', 'no-cache');
+        });
+        if (typeof offRhine === 'function') disposers.push(offRhine);
       });
     }
   } catch {}
@@ -253,7 +286,7 @@ export function apply(ctx, config = {}) {
         if (watchTimer) clearTimeout(watchTimer);
         watchTimer = setTimeout(() => {
           watchTimer = null;
-          _stateCache.delete(String((env && env.LOCALAPPDATA) || ''));
+          _stateCache.delete(stateCacheKey(env));
           sync();
         }, 200);
       });

@@ -80,6 +80,30 @@ function buildBrowserMicroRuntimeIife(safeJson) {
   return bundle;
 }
 
+function buildBrowserConfigPatchIife() {
+  const patchSrc = stripEsmSyntax(readFileSync(join(ROOT, 'src', 'prism', 'shared', 'config-patch.mjs'), 'utf8'));
+  const bundle = `(function initPrismConfigPatch() {
+  'use strict';
+  ${patchSrc}
+  window.__PRISM_CONFIG_PATCH__ = {
+    APP_ENTRY_META_KEYS: APP_ENTRY_META_KEYS,
+    NESTED_CONFIG_GROUPS: NESTED_CONFIG_GROUPS,
+    RHINE_APPEARANCE_SYNC_KEYS: RHINE_APPEARANCE_SYNC_KEYS,
+    APPEARANCE_SYNC_FIELDS: APPEARANCE_SYNC_FIELDS,
+    cloneJsonSafe: cloneJsonSafe,
+    mergeConfigPatch: mergeConfigPatch,
+    stripEntryMetaKeys: stripEntryMetaKeys,
+    applyAppEntryPatch: applyAppEntryPatch,
+    resolveMergedAppConfig: resolveMergedAppConfig,
+    resolveExplicitRhineEnabled: resolveExplicitRhineEnabled,
+    buildAppearanceSyncPatch: buildAppearanceSyncPatch,
+    formatApplyFeedback: formatApplyFeedback
+  };
+})();`;
+  new vm.Script(bundle, { filename: 'prism-config-patch.iife.js' });
+  return bundle;
+}
+
 export function buildStudioUi() {
   const template = readFileSync(join(UI_DIR, 'template.html'), 'utf8');
   const styles = readFileSync(join(UI_DIR, 'styles.css'), 'utf8');
@@ -101,6 +125,7 @@ export function buildStudioUi() {
 
   const safeJson = (val) => JSON.stringify(val).replace(/<\/script>/gi, '<\\/script>');
   const microRuntimeIife = buildBrowserMicroRuntimeIife(safeJson);
+  const configPatchIife = buildBrowserConfigPatchIife();
   const rhineRuntimeIife = buildRhineBrowserRuntimeIife({ embedCss: false });
   new vm.Script(rhineRuntimeIife, { filename: 'prism-rhine-runtime.iife.js' });
   const microBundleMeta = {
@@ -118,6 +143,7 @@ export function buildStudioUi() {
     `window.__PRISM_ICON_URI__=${safeJson(iconDataUri)};`,
     `window.__PRISM_DYNAMIC_THEMES__=${safeJson(BUILTIN_DYNAMIC_THEMES)};`,
     `window.__PRISM_MICRO_CATALOG__=${safeJson(microBundleMeta)};`,
+    configPatchIife,
     microRuntimeIife,
     rhineRuntimeIife,
     appJs,

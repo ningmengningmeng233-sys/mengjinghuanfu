@@ -22,6 +22,7 @@ export const PLUGIN_FILES = [
   'lib/overlay.js',
   'lib/client.js',
   'lib/optical-bundle.js',
+  'lib/rhine-runtime.js',
   'README.md',
 ];
 const SWITCH_FILE = 'plugin-channel.json';
@@ -135,6 +136,21 @@ export function sanitizeDshPayload(rawPayload) {
       if (k in item) item[k] = sanitizeSafeLocalUrl(item[k]);
     }
     clean.activeItem = item;
+  }
+  if (Array.isArray(clean.slides)) {
+    clean.slides = clean.slides
+      .map((entry) => {
+        if (typeof entry === 'string') return sanitizeSafeLocalUrl(entry);
+        if (entry && typeof entry === 'object') {
+          const slide = { ...entry };
+          for (const k of ['url', 'mediaUrl', 'thumbUrl']) {
+            if (k in slide) slide[k] = sanitizeSafeLocalUrl(slide[k]);
+          }
+          return slide;
+        }
+        return '';
+      })
+      .filter((entry) => (typeof entry === 'string' ? Boolean(entry) : Boolean(entry && (entry.url || entry.mediaUrl || entry.thumbUrl))));
   }
   return clean;
 }

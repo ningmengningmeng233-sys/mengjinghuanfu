@@ -5,6 +5,7 @@
 // - hybrid: user-picked combination respecting deterministic conflict resolution
 
 import { resolveSkinComposition } from '../prism/shared/skin-modes.mjs';
+import { resolveExplicitRhineEnabled } from '../prism/shared/config-patch.mjs';
 import { buildLiquidGlassCss } from './liquid-glass.mjs';
 import { buildOpticsTokensCss } from './optics-tokens.mjs';
 import { buildFontRulesCss } from './font-rules.mjs';
@@ -313,7 +314,7 @@ export function compileAdapterPrismCss({
     const fCss = buildFontRulesCss(fonts);
     if (fCss) blocks.push(fCss);
   }
-  if (skinMode === 'rhine-lab' || (rhine && rhine.enabled)) {
+  if (resolveExplicitRhineEnabled({ skinMode }, rhine)) {
     blocks.push(buildRhineThemeCss());
   }
 

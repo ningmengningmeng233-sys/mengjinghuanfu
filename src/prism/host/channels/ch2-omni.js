@@ -81,6 +81,7 @@
   }
 
   function mount(cfg) {
+    destroy();
     if (!isEnabled(cfg)) return false;
     clickHandler = function (ev) {
       var target = ev.target && ev.target.closest ? ev.target.closest('a[data-prism-file-path], [data-file-path]') : null;

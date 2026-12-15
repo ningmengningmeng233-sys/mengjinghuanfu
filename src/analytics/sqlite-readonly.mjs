@@ -16,6 +16,66 @@ export function buildReadonlyUri(dbPath, opts = {}) {
   return `${prefix}${encoded}?mode=ro&immutable=${immutable}`;
 }
 
+export function hasNonEmptyWalFile(dbPath) {
+  try {
+    const st = fs.statSync(`${path.resolve(dbPath)}-wal`);
+    return Boolean(st && st.size > 0);
+  } catch {
+    return false;
+  }
+}
+
+function isRegularFile(absPath) {
+  try {
+    return fs.statSync(absPath).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Unified immutable read-only opener.
+ * Never bypasses `?mode=ro&immutable=1` and never forcibly marks a live DB with non-empty WAL as immutable.
+ */
+export function openImmutableReadonlyDb(dbPath) {
+  const abs = path.resolve(dbPath);
+  if (!fs.existsSync(abs)) {
+    return { ok: false, missing: true, liveWal: false, openFailed: false, db: null, pre: null, uri: '' };
+  }
+  if (!isRegularFile(abs)) {
+    return {
+      ok: false,
+      missing: false,
+      liveWal: false,
+      openFailed: true,
+      error: `Target path is not a regular file: ${abs}`,
+      db: null,
+      pre: null,
+      uri: '',
+    };
+  }
+  if (hasNonEmptyWalFile(abs)) {
+    return { ok: false, missing: false, liveWal: true, openFailed: false, db: null, pre: null, uri: '' };
+  }
+  const pre = captureFingerprint(abs);
+  const uri = buildReadonlyUri(abs, { immutable: true });
+  try {
+    const db = new DatabaseSync(uri, { readOnly: true });
+    return { ok: true, missing: false, liveWal: false, openFailed: false, db, pre, uri };
+  } catch (err) {
+    return {
+      ok: false,
+      missing: false,
+      liveWal: false,
+      openFailed: true,
+      error: err?.message || String(err),
+      db: null,
+      pre,
+      uri,
+    };
+  }
+}
+
 function readHeaderSliceHex(filePath, start, length) {
   let fd;
   try {
@@ -50,15 +110,19 @@ function readDbChangeCounter(dbPath) {
   }
 }
 
-export function captureFingerprint(dbPath) {
+export function captureFileIdentity(dbPath) {
   const abs = path.resolve(dbPath);
-  let fileStamp = 'missing';
   try {
     const st = fs.statSync(abs, { bigint: true });
-    fileStamp = `${st.ino}:${st.size}:${st.mtimeNs}`;
+    return `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}`;
   } catch {
-    fileStamp = 'missing';
+    return 'missing';
   }
+}
+
+export function captureFingerprint(dbPath) {
+  const abs = path.resolve(dbPath);
+  const fileStamp = captureFileIdentity(abs);
   const dbChangeCounter = readDbChangeCounter(abs);
   const walStamp = readHeaderSliceHex(`${abs}-wal`, 12, 12); // bytes 12..23 (checkpoint + salts)
   const shmStamp = readHeaderSliceHex(`${abs}-shm`, 0, 96);  // bytes 0..95
@@ -91,74 +155,213 @@ export function createReadonlySqlitePool(options = {}) {
     if (entry.db) {
       try { entry.db.close(); } catch {}
       entry.db = null;
+      entry.fileIdentity = '';
     }
   }
 
   function scheduleIdleClose(absPath) {
     const entry = entries.get(absPath);
     if (!entry) return;
+    if (entry.inFlight > 0) return;
     if (entry.timer) clearTimeout(entry.timer);
     entry.timer = setTimeout(() => {
+      if (entry.inFlight > 0) return;
       closeEntry(absPath);
     }, idleTimeoutMs);
     if (typeof entry.timer.unref === 'function') entry.timer.unref();
   }
 
-  function getOrOpen(absPath, opts = {}) {
+  function ensureEntry(absPath) {
     let entry = entries.get(absPath);
-    const immutable = opts.immutable !== false;
     if (!entry) {
-      entry = { db: null, timer: null, lastSnapshot: null, uri: buildReadonlyUri(absPath, { immutable }), immutable };
+      entry = {
+        db: null,
+        timer: null,
+        inFlight: 0,
+        lastSnapshot: null,
+        lastSnapshotAt: null,
+        uri: buildReadonlyUri(absPath, { immutable: true }),
+        immutable: true,
+        fileIdentity: '',
+        stale: false,
+      };
       entries.set(absPath, entry);
     }
-    if (!entry.db || entry.immutable !== immutable) {
+    return entry;
+  }
+
+  function acquireDbForIdentity(absPath, fileIdentity) {
+    const entry = ensureEntry(absPath);
+    if (entry.timer) {
+      clearTimeout(entry.timer);
+      entry.timer = null;
+    }
+    const uri = buildReadonlyUri(absPath, { immutable: true });
+    const identityMatches = Boolean(entry.db && entry.immutable === true && entry.fileIdentity === fileIdentity);
+    if (identityMatches) {
+      return { entry, db: entry.db, transient: false, error: null };
+    }
+    if (entry.inFlight === 0) {
       if (entry.db) {
         try { entry.db.close(); } catch {}
+        entry.db = null;
       }
-      entry.immutable = immutable;
-      entry.uri = buildReadonlyUri(absPath, { immutable });
-      entry.db = new DatabaseSync(entry.uri, { readOnly: true });
+      entry.immutable = true;
+      entry.uri = uri;
+      entry.fileIdentity = fileIdentity;
+      entry.stale = false;
+      try {
+        entry.db = new DatabaseSync(uri, { readOnly: true });
+        return { entry, db: entry.db, transient: false, error: null };
+      } catch (err) {
+        entry.db = null;
+        entry.fileIdentity = '';
+        return { entry, db: null, transient: false, error: err };
+      }
     }
-    scheduleIdleClose(absPath);
-    return entry;
+    // Another async query is still using the old handle; open a short-lived immutable handle for the new file identity
+    entry.stale = true;
+    try {
+      const transientDb = new DatabaseSync(uri, { readOnly: true });
+      return { entry, db: transientDb, transient: true, error: null };
+    } catch (err) {
+      return { entry, db: null, transient: true, error: err };
+    }
   }
 
   async function querySafe(dbPath, fn, opts = {}) {
     const absPath = path.resolve(dbPath);
-    if (!fs.existsSync(absPath)) {
-      return { ok: false, missing: true, conflict: false, data: null };
-    }
     const maxRetries = Number.isInteger(opts.maxRetries) && opts.maxRetries >= 0 ? opts.maxRetries : 2;
     let lastError = null;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      if (!fs.existsSync(absPath)) {
+        const prevEntry = entries.get(absPath);
+        if (prevEntry && prevEntry.inFlight === 0) closeEntry(absPath);
+        return {
+          ok: false,
+          missing: true,
+          conflict: false,
+          data: prevEntry?.lastSnapshot ?? null,
+          staleAsOf: prevEntry?.lastSnapshotAt ?? null,
+        };
+      }
+      if (!isRegularFile(absPath)) {
+        const prevEntry = entries.get(absPath);
+        if (prevEntry && prevEntry.inFlight === 0) closeEntry(absPath);
+        return {
+          ok: false,
+          missing: false,
+          openFailed: true,
+          conflict: false,
+          error: `Target path is not a regular file: ${absPath}`,
+          data: prevEntry?.lastSnapshot ?? null,
+          snapshot: prevEntry?.lastSnapshot ?? null,
+          staleAsOf: prevEntry?.lastSnapshotAt ?? null,
+        };
+      }
+      if (hasNonEmptyWalFile(absPath)) {
+        const prevEntry = entries.get(absPath);
+        if (prevEntry && prevEntry.inFlight === 0) closeEntry(absPath);
+        return {
+          ok: false,
+          liveWal: true,
+          conflict: false,
+          dirty: false,
+          staleAsOf: prevEntry?.lastSnapshotAt ?? null,
+          data: prevEntry?.lastSnapshot ?? null,
+          snapshot: prevEntry?.lastSnapshot ?? null,
+        };
+      }
+
       const pre = captureFingerprint(absPath);
-      const entry = getOrOpen(absPath, opts);
+      const identityKey = `${pre.fileStamp}:${pre.dbChangeCounter ?? ''}`;
+      const acquired = acquireDbForIdentity(absPath, identityKey);
+      const { entry, db, transient, error: openErr } = acquired;
+      if (openErr || !db) {
+        lastError = openErr || new Error('Failed to open SQLite database');
+        if (attempt === maxRetries) {
+          return {
+            ok: false,
+            openFailed: true,
+            conflict: false,
+            error: lastError?.message || String(lastError),
+            staleAsOf: entry?.lastSnapshotAt ?? null,
+            data: entry?.lastSnapshot ?? null,
+            snapshot: entry?.lastSnapshot ?? null,
+          };
+        }
+        continue;
+      }
+      entry.inFlight += 1;
       let result;
+      let queryThrew = false;
       try {
-        result = await fn(entry.db, pre);
+        result = await fn(db, pre);
       } catch (err) {
+        queryThrew = true;
         lastError = err;
-        closeEntry(absPath);
+      } finally {
+        entry.inFlight = Math.max(0, entry.inFlight - 1);
+        if (queryThrew && entry.inFlight > 0) {
+          entry.stale = true;
+        }
+        if (transient) {
+          try { db.close(); } catch {}
+        }
+        if (entry.inFlight === 0 && entry.stale) {
+          closeEntry(absPath);
+        }
+      }
+
+      if (queryThrew) {
+        if (entry.inFlight === 0) closeEntry(absPath);
+        else entry.stale = true;
+        if (hasNonEmptyWalFile(absPath)) {
+          return {
+            ok: false,
+            liveWal: true,
+            conflict: false,
+            dirty: false,
+            staleAsOf: entry.lastSnapshotAt ?? null,
+            data: entry.lastSnapshot ?? null,
+            snapshot: entry.lastSnapshot ?? null,
+          };
+        }
         if (attempt === maxRetries) {
           return {
             ok: false,
             conflict: false,
-            error: err?.message || String(err),
+            error: lastError?.message || String(lastError),
+            staleAsOf: entry.lastSnapshotAt ?? null,
             data: entry.lastSnapshot ?? null,
           };
         }
         continue;
       }
+
+      if (hasNonEmptyWalFile(absPath)) {
+        if (entry.inFlight === 0) closeEntry(absPath);
+        return {
+          ok: false,
+          liveWal: true,
+          conflict: false,
+          dirty: true,
+          staleAsOf: entry.lastSnapshotAt ?? null,
+          data: entry.lastSnapshot ?? null,
+          snapshot: entry.lastSnapshot ?? null,
+        };
+      }
+
       const post = captureFingerprint(absPath);
       if (!fingerprintsEqual(pre, post)) {
-        // Concurrent write occurred during read: discard dirty result and close cached handle
-        closeEntry(absPath);
+        if (entry.inFlight === 0) closeEntry(absPath);
         if (attempt === maxRetries) {
           return {
             ok: false,
             conflict: true,
             dirty: true,
+            staleAsOf: entry.lastSnapshotAt ?? null,
             data: entry.lastSnapshot ?? null,
             snapshot: entry.lastSnapshot ?? null,
             pre,
@@ -168,18 +371,26 @@ export function createReadonlySqlitePool(options = {}) {
         continue;
       }
       entry.lastSnapshot = result;
-      scheduleIdleClose(absPath);
+      entry.lastSnapshotAt = new Date().toISOString();
+      if (entry.inFlight === 0) scheduleIdleClose(absPath);
       return {
         ok: true,
         conflict: false,
         dirty: false,
         data: result,
+        snapshotAt: entry.lastSnapshotAt,
         fingerprint: post,
       };
     }
 
-    const fallback = entries.get(absPath)?.lastSnapshot ?? null;
-    return { ok: false, conflict: false, error: lastError?.message || 'Read failed', data: fallback };
+    const prev = entries.get(absPath);
+    return {
+      ok: false,
+      conflict: false,
+      error: lastError?.message || 'Read failed',
+      staleAsOf: prev?.lastSnapshotAt ?? null,
+      data: prev?.lastSnapshot ?? null,
+    };
   }
 
   return {
@@ -207,6 +418,10 @@ const defaultPool = createReadonlySqlitePool();
 
 export function querySqliteReadonly(dbPath, fn, opts = {}) {
   return defaultPool.querySafe(dbPath, fn, opts);
+}
+
+export function closeReadonlyDb(dbPath) {
+  defaultPool.close(dbPath);
 }
 
 export function closeAllPools() {

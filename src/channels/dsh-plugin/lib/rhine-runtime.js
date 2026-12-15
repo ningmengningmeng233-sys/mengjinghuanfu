@@ -1,0 +1,769 @@
+(function initPrismRhineRuntime() {
+  'use strict';
+  var RUNTIME_VERSION = "5.0.1";
+  if (window.__PRISM_RHINE_RUNTIME__) {
+    if (window.__PRISM_RHINE_RUNTIME__.version === RUNTIME_VERSION) {
+      return;
+    }
+    try {
+      if (typeof window.__PRISM_RHINE_RUNTIME__.destroy === 'function') {
+        window.__PRISM_RHINE_RUNTIME__.destroy();
+      }
+    } catch (_) {}
+  }
+  var EMBEDDED_RHINE_CSS = "\n/* === DreamSkin Prism v5 — Rhine Lab (莱茵生命) Theme, Canvas, Splash & Resume FX === */\nhtml {\n  --ds-rl-accent-rhine-light: #e46f24;\n  --ds-rl-accent-rhine-dark: #f0893e;\n  --ds-rl-accent-life-light: #5f9420;\n  --ds-rl-accent-life-dark: #7fb23a;\n  --ds-rl-accent-ocean-light: #2f6bd8;\n  --ds-rl-accent-ocean-dark: #5a8ef0;\n  --ds-rl-accent-crimson-light: #d63a4f;\n  --ds-rl-accent-crimson-dark: #e8606f;\n  --ds-rl-mono: \"Cascadia Mono\", \"JetBrains Mono\", Consolas, ui-monospace, monospace;\n  --ds-rl-sans: \"Bahnschrift\", \"DIN Alternate\", \"Plus Jakarta Sans\", \"PingFang SC\", \"Microsoft YaHei UI\", sans-serif;\n}\n\n/* Token-first Rhine Lab override (activates only when html[data-ds-rhine=\"1\"]) */\nhtml[data-ds-rhine=\"1\"] {\n  --ds-rl-accent: var(--ds-rl-accent-rhine-light);\n  --primary: var(--ds-rl-accent) !important;\n  --primary-foreground: #fbfaf7 !important;\n  --link: var(--ds-rl-accent) !important;\n  --radius-xs: 2px !important;\n  --radius-sm: 3px !important;\n  --radius-md: 4px !important;\n  --radius-lg: 6px !important;\n  --radius-xl: 8px !important;\n  --radius-2xl: 10px !important;\n}\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-mode=\"dark\"] {\n  --ds-rl-accent: var(--ds-rl-accent-rhine-dark);\n  --primary-foreground: #12110f !important;\n  --code-foreground: #e5c07b !important;\n}\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-accent=\"life\"] { --ds-rl-accent: var(--ds-rl-accent-life-light); }\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-accent=\"life\"][data-ds-rhine-mode=\"dark\"] { --ds-rl-accent: var(--ds-rl-accent-life-dark); }\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-accent=\"ocean\"] { --ds-rl-accent: var(--ds-rl-accent-ocean-light); }\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-accent=\"ocean\"][data-ds-rhine-mode=\"dark\"] { --ds-rl-accent: var(--ds-rl-accent-ocean-dark); }\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-accent=\"crimson\"] { --ds-rl-accent: var(--ds-rl-accent-crimson-light); }\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-accent=\"crimson\"][data-ds-rhine-mode=\"dark\"] { --ds-rl-accent: var(--ds-rl-accent-crimson-dark); }\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-accent=\"custom\"] { --ds-rl-accent: var(--ds-rl-custom-accent, #e46f24); }\n\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-base=\"warm\"][data-ds-rhine-mode=\"light\"] {\n  --background: #f5f4ef !important;\n  --content: #f5f4ef !important;\n  --foreground: #181715 !important;\n  --sidebar: #eeece5 !important;\n  --card: #fbfaf7 !important;\n  --border: #dfdcd3 !important;\n  --muted: #eceae2 !important;\n  --muted-foreground: #6f6b63 !important;\n  --vscode-editor-background: #f5f4ef !important;\n  --vscode-sideBar-background: #eeece5 !important;\n  --vscode-activityBar-background: #eeece5 !important;\n  --vscode-panel-background: #fbfaf7 !important;\n  --vscode-foreground: #181715 !important;\n  --vscode-editor-foreground: #181715 !important;\n  --vscode-focusBorder: var(--ds-rl-accent) !important;\n  --vscode-sideBar-border: #dfdcd3 !important;\n}\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-base=\"warm\"][data-ds-rhine-mode=\"dark\"] {\n  --background: #171715 !important;\n  --content: #171715 !important;\n  --foreground: #eceae4 !important;\n  --sidebar: #12110f !important;\n  --card: #1f1e1b !important;\n  --border: #282723 !important;\n  --muted: #1c1b19 !important;\n  --muted-foreground: #8a867d !important;\n  --vscode-editor-background: #171715 !important;\n  --vscode-sideBar-background: #12110f !important;\n  --vscode-activityBar-background: #12110f !important;\n  --vscode-panel-background: #1f1e1b !important;\n  --vscode-foreground: #eceae4 !important;\n  --vscode-editor-foreground: #eceae4 !important;\n  --vscode-focusBorder: var(--ds-rl-accent) !important;\n  --vscode-sideBar-border: #282723 !important;\n}\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-base=\"neutral\"][data-ds-rhine-mode=\"light\"] {\n  --background: #f5f5f5 !important;\n  --foreground: #161616 !important;\n  --sidebar: #ececec !important;\n  --card: #fafafa !important;\n  --border: #dedede !important;\n  --vscode-editor-background: #f5f5f5 !important;\n  --vscode-sideBar-background: #ececec !important;\n  --vscode-activityBar-background: #ececec !important;\n  --vscode-panel-background: #fafafa !important;\n  --vscode-foreground: #161616 !important;\n  --vscode-focusBorder: var(--ds-rl-accent) !important;\n}\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-base=\"neutral\"][data-ds-rhine-mode=\"dark\"] {\n  --background: #161616 !important;\n  --foreground: #ebebeb !important;\n  --sidebar: #111111 !important;\n  --card: #1d1d1d !important;\n  --border: #262626 !important;\n  --vscode-editor-background: #161616 !important;\n  --vscode-sideBar-background: #111111 !important;\n  --vscode-activityBar-background: #111111 !important;\n  --vscode-panel-background: #1d1d1d !important;\n  --vscode-foreground: #ebebeb !important;\n  --vscode-focusBorder: var(--ds-rl-accent) !important;\n}\n\n/* 2px top telemetry hairline + archival dot grid (scoped on html::before so body::before static wallpaper is never clobbered) */\nhtml[data-ds-rhine=\"1\"][data-ds-rhine-details=\"1\"]::before {\n  content: \"\";\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  height: 2px;\n  z-index: 2147482000;\n  pointer-events: none;\n  background: linear-gradient(90deg, var(--ds-rl-accent) 0%, color-mix(in srgb, var(--ds-rl-accent) 52%, transparent) 34%, transparent 72%);\n}\n#ds-rhine-watermark {\n  position: fixed;\n  left: 16px;\n  bottom: 10px;\n  z-index: 14;\n  pointer-events: none;\n  user-select: none;\n  font: 600 9px/1 var(--ds-rl-mono);\n  letter-spacing: 0.22em;\n  color: color-mix(in srgb, var(--foreground, #eceae4) 36%, transparent);\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n#ds-rhine-watermark i { width: 5px; height: 5px; display: inline-block; background: var(--ds-rl-accent, #e46f24); }\n\n/* Archival Chat Canvas Layer (also reusable inside Studio 16:10 preview stage via .ds-rhine-canvas) */\n.ds-rhine-canvas {\n  position: absolute;\n  inset: 0;\n  z-index: 1;\n  pointer-events: none;\n  user-select: none;\n  overflow: hidden;\n  --rc-ink: color-mix(in srgb, var(--rc-fg, #181715) 18%, transparent);\n  --rc-ink-strong: color-mix(in srgb, var(--rc-fg, #181715) 34%, transparent);\n  --rc-ink-faint: color-mix(in srgb, var(--rc-fg, #181715) 8%, transparent);\n  --rc-accent: var(--ds-rl-accent, #e46f24);\n  --rc-accent-glow: color-mix(in srgb, var(--rc-accent) 12%, transparent);\n}\n#ds-rhine-canvas.ds-rhine-canvas { position: fixed; z-index: 2; }\n.ds-rhine-canvas.is-dark { --rc-fg: #eceae4; }\n.ds-rhine-canvas.is-light { --rc-fg: #181715; }\n.ds-rhine-canvas i, .ds-rhine-canvas b { position: absolute; display: block; font-style: normal; }\n.ds-rhine-canvas .rc-top-line {\n  top: 0; left: 0; right: 0; height: 2px;\n  background: linear-gradient(90deg, var(--rc-accent) 0%, color-mix(in srgb, var(--rc-accent) 55%, transparent) 38%, transparent 76%);\n}\n.ds-rhine-canvas .rc-halo {\n  inset: 0;\n  background: radial-gradient(52% 36% at 56% 72%, var(--rc-accent-glow) 0%, transparent 74%);\n}\n.ds-rhine-canvas .rc-grid {\n  inset: 0;\n  background-image:\n    radial-gradient(var(--rc-ink) 1px, transparent 1.25px),\n    linear-gradient(to right, var(--rc-ink-faint) 1px, transparent 1px),\n    linear-gradient(to bottom, var(--rc-ink-faint) 1px, transparent 1px);\n  background-size: 20px 20px, 96px 96px, 96px 96px;\n  background-position: 10px 10px, 10px 10px, 10px 10px;\n}\n.ds-rhine-canvas .rc-corner { width: 14px; height: 14px; border: 0 solid var(--rc-ink-strong); }\n.ds-rhine-canvas .rc-c-tl { top: 14px; left: 14px; border-top-width: 1px; border-left-width: 1px; }\n.ds-rhine-canvas .rc-c-tl::after { content: \"\"; position: absolute; top: -2px; left: -2px; width: 4px; height: 4px; background: var(--rc-accent); }\n.ds-rhine-canvas .rc-c-tr { top: 14px; right: 14px; border-top-width: 1px; border-right-width: 1px; }\n.ds-rhine-canvas .rc-c-bl { bottom: 14px; left: 14px; border-bottom-width: 1px; border-left-width: 1px; }\n.ds-rhine-canvas .rc-c-br { bottom: 14px; right: 14px; border-bottom-width: 1px; border-right-width: 1px; }\n.ds-rhine-canvas .rc-ruler {\n  top: 42px; bottom: 42px; right: 8px; width: 7px;\n  background:\n    repeating-linear-gradient(to bottom, var(--rc-ink-strong) 0 1px, transparent 1px 36px),\n    repeating-linear-gradient(to bottom, var(--rc-ink) 0 1px, transparent 1px 9px);\n  background-size: 7px 100%, 4px 100%;\n  background-position: right top, right top;\n  background-repeat: no-repeat;\n  opacity: 0.72;\n}\n.ds-rhine-canvas .rc-cols {\n  position: absolute; top: 18px; left: 32px; right: 28px; display: flex;\n  font: 600 8.5px/1 var(--ds-rl-mono); letter-spacing: 0.14em; color: var(--rc-ink-strong);\n}\n.ds-rhine-canvas .rc-cols span { width: 96px; flex: none; padding-left: 8px; }\n.ds-rhine-canvas .rc-rows {\n  position: absolute; top: 68px; left: 16px; display: flex; flex-direction: column;\n  font: 600 8.5px/1 var(--ds-rl-mono); color: var(--rc-ink-strong);\n}\n.ds-rhine-canvas .rc-rows span { height: 96px; display: flex; align-items: center; }\n.ds-rhine-canvas .rc-b02 {\n  position: absolute; top: 68px; left: 106px; width: 96px; height: 96px;\n  border: 1px solid color-mix(in srgb, var(--rc-accent) 62%, transparent);\n  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--rc-accent) 20%, transparent) 0 1px, transparent 1px 7px);\n}\n.ds-rhine-canvas .rc-b02::before { content: \"\"; position: absolute; top: -2px; left: -2px; width: 4px; height: 4px; background: var(--rc-accent); }\n.ds-rhine-canvas .rc-b02::after {\n  content: \"B-02\"; position: absolute; top: 5px; left: 6px;\n  font: 600 8.5px/1 var(--ds-rl-mono); letter-spacing: 0.12em; color: color-mix(in srgb, var(--rc-accent) 84%, transparent);\n}\n.ds-rhine-canvas .rc-archive-hdr {\n  position: absolute; top: 22px; right: 26px; display: flex; align-items: center; gap: 12px; color: var(--rc-ink-strong);\n}\n.ds-rhine-canvas .rc-seal { width: 52px; height: 52px; color: color-mix(in srgb, var(--rc-accent) 76%, transparent); opacity: 0.78; }\n.ds-rhine-canvas .rc-meta-blk {\n  text-align: right; font: 500 8px/1.55 var(--ds-rl-mono); letter-spacing: 0.14em;\n  border-top: 1px solid var(--rc-ink); padding-top: 5px;\n}\n.ds-rhine-canvas .rc-meta-barcode {\n  margin-top: 4px; display: inline-block; width: 78px; height: 11px;\n  background: repeating-linear-gradient(90deg, var(--rc-ink-strong) 0 1px, transparent 1px 3px, var(--rc-ink-strong) 3px 5px, transparent 5px 6px, var(--rc-ink-strong) 6px 7px, transparent 7px 10px);\n  opacity: 0.7;\n}\n.ds-rhine-canvas .rc-wordmark {\n  position: absolute; right: 6px; bottom: 10px;\n  font: 800 clamp(38px, 6.5vw, 96px)/0.84 var(--ds-rl-sans); letter-spacing: -0.02em;\n  color: transparent; -webkit-text-stroke: 1.25px var(--rc-ink-strong); opacity: 0.34; white-space: nowrap;\n}\n.ds-rhine-canvas .rc-slats {\n  inset: 0 0 0 38%;\n  background: repeating-linear-gradient(\n    -62deg,\n    transparent 0 10px,\n    color-mix(in srgb, var(--rc-fg, #181715) 7%, transparent) 10px 12px,\n    transparent 12px 22px,\n    color-mix(in srgb, var(--rc-accent) 8%, transparent) 22px 23px\n  );\n  -webkit-mask-image: linear-gradient(108deg, transparent 18%, #000 58%);\n  mask-image: linear-gradient(108deg, transparent 18%, #000 58%);\n}\n.ds-rhine-canvas .rc-diag-svg, .ds-rhine-canvas .rc-horizon-svg {\n  position: absolute; inset: 0; width: 100%; height: 100%;\n}\n.ds-rhine-canvas .rc-panel-tag {\n  position: absolute; top: 24px; right: 28px;\n  font: 600 8.5px/1 var(--ds-rl-mono); letter-spacing: 0.2em; color: var(--rc-ink-strong);\n}\n\n/* === Window Resume Effects (scan / iris / glitch) === */\n.ds-rl-resume {\n  position: fixed; inset: 0; z-index: 2147483600; pointer-events: none; overflow: hidden; contain: strict;\n  --rl-rs-accent: var(--ds-rl-accent, #e46f24);\n  --rl-rs-ink: #eceae4;\n  --rl-rs-bg: #171715;\n  --rl-rs-cyan: #3fbfd0;\n  --rl-rs-io: cubic-bezier(.65, 0, .35, 1);\n  --rl-rs-out: cubic-bezier(.16, 1, .3, 1);\n}\n.ds-rl-resume.is-light { --rl-rs-ink: #181715; --rl-rs-bg: #f5f4ef; }\n.ds-rl-resume i, .ds-rl-resume b { position: absolute; display: block; font-style: normal; }\n.ds-rl-resume .rl-rs-label {\n  position: absolute; display: flex; align-items: center; gap: 9px;\n  font: 600 10px/1 var(--ds-rl-mono); letter-spacing: .24em;\n  color: color-mix(in srgb, var(--rl-rs-ink) 80%, transparent); white-space: nowrap;\n}\n.ds-rl-resume .rl-rs-label > b { position: static; width: 6px; height: 6px; flex: none; background: var(--rl-rs-accent); }\n.ds-rl-resume .rl-rs-rule {\n  left: 15px; right: 0; bottom: -7px; height: 1px;\n  background: linear-gradient(90deg, var(--rl-rs-accent), transparent);\n  transform-origin: left; animation: ds-rl-rule .52s var(--rl-rs-out) .14s both;\n}\n@keyframes ds-rl-rule { from { transform: scaleX(0); } }\n@property --ds-rl-n { syntax: '<integer>'; inherits: true; initial-value: 0; }\n.ds-rl-resume .rl-rs-grid {\n  inset: 0;\n  background: radial-gradient(circle, color-mix(in srgb, var(--rl-rs-accent) 70%, transparent) 1px, transparent 1.5px) 0 0 / 18px 18px, color-mix(in srgb, var(--rl-rs-accent) 6%, transparent);\n  -webkit-mask: linear-gradient(to bottom, transparent 34%, #000 49.6%, transparent 50%) 0 100% / 100% 200% no-repeat;\n  mask: linear-gradient(to bottom, transparent 34%, #000 49.6%, transparent 50%) 0 100% / 100% 200% no-repeat;\n  animation: ds-rl-reveal .76s var(--rl-rs-io) both;\n}\n.ds-rl-resume .rl-rs-line {\n  left: 0; right: 0; top: 0; height: 1px;\n  background: linear-gradient(90deg, transparent, var(--rl-rs-accent) 8%, var(--rl-rs-accent) 92%, transparent);\n  box-shadow: 0 0 12px 1px color-mix(in srgb, var(--rl-rs-accent) 55%, transparent);\n  animation: ds-rl-sweep .76s var(--rl-rs-io) both, ds-rl-count .76s var(--rl-rs-io) both;\n}\n.ds-rl-resume .rl-rs-line::after {\n  content: 'SYNC ' counter(ds-rl-n, decimal-leading-zero) '%';\n  counter-reset: ds-rl-n var(--ds-rl-n);\n  position: absolute; right: 26px; bottom: 7px;\n  font: 600 9px/1 var(--ds-rl-mono); letter-spacing: .26em; color: var(--rl-rs-accent);\n}\n.ds-rl-resume .rl-rs-c { width: 22px; height: 22px; border: 0 solid var(--rl-rs-accent); animation: ds-rl-corner .86s var(--rl-rs-out) both; }\n.ds-rl-resume .rl-rs-c--tl { top: 16px; left: 16px; border-top-width: 1px; border-left-width: 1px; --dx: -14px; --dy: -14px; }\n.ds-rl-resume .rl-rs-c--tr { top: 16px; right: 16px; border-top-width: 1px; border-right-width: 1px; --dx: 14px; --dy: -14px; }\n.ds-rl-resume .rl-rs-c--bl { bottom: 16px; left: 16px; border-bottom-width: 1px; border-left-width: 1px; --dx: -14px; --dy: 14px; }\n.ds-rl-resume .rl-rs-c--br { bottom: 16px; right: 16px; border-bottom-width: 1px; border-right-width: 1px; --dx: 14px; --dy: 14px; }\n.ds-rl-resume .rl-rs-tag { right: 42px; bottom: 26px; animation: ds-rl-tag .88s var(--rl-rs-out) .06s both; }\n@keyframes ds-rl-reveal { 0% { -webkit-mask-position: 0 100%; mask-position: 0 100%; } 80% { opacity: 1; } 100% { -webkit-mask-position: 0 0; mask-position: 0 0; opacity: 0; } }\n@keyframes ds-rl-sweep { 0% { transform: translateY(0); opacity: 0; } 8%, 88% { opacity: 1; } 100% { transform: translateY(100vh); opacity: 0; } }\n@keyframes ds-rl-count { to { --ds-rl-n: 100; } }\n@keyframes ds-rl-corner { 0% { opacity: 0; transform: translate(var(--dx), var(--dy)); } 28%, 74% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }\n@keyframes ds-rl-tag { 0% { opacity: 0; transform: translateX(12px); } 22%, 76% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }\n\n@property --ds-ri-s { syntax: '<number>'; inherits: true; initial-value: 0; }\n.ds-rl-resume .rl-ri-veil {\n  inset: 0;\n  background: radial-gradient(color-mix(in srgb, var(--rl-rs-ink) 10%, transparent) 1px, transparent 1.3px) 11px 11px / 22px 22px, color-mix(in srgb, var(--rl-rs-bg) 88%, transparent);\n  clip-path: polygon(\n    evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,\n    50% calc(50% - var(--ds-ri-s) * 100px),\n    calc(50% + var(--ds-ri-s) * 86.6px) calc(50% - var(--ds-ri-s) * 50px),\n    calc(50% + var(--ds-ri-s) * 86.6px) calc(50% + var(--ds-ri-s) * 50px),\n    50% calc(50% + var(--ds-ri-s) * 100px),\n    calc(50% - var(--ds-ri-s) * 86.6px) calc(50% + var(--ds-ri-s) * 50px),\n    calc(50% - var(--ds-ri-s) * 86.6px) calc(50% - var(--ds-ri-s) * 50px),\n    50% calc(50% - var(--ds-ri-s) * 100px), 0 0\n  );\n  animation: ds-ri-in .18s ease-out both, ds-ri-open .68s var(--rl-rs-io) .48s both;\n}\n.ds-rl-resume .rl-ri-emblem {\n  position: absolute; left: 50%; top: 50%; width: 140px; height: 140px; margin: -70px 0 0 -70px; fill: none;\n  animation: ds-ri-pop .48s cubic-bezier(.34, 1.56, .64, 1) .04s both;\n}\n.ds-rl-resume .rl-ri-ticks { stroke: var(--rl-rs-accent); stroke-width: 5; stroke-dasharray: 1.2 9.69; opacity: .65; transform-origin: 110px 110px; animation: ds-ri-spin .9s var(--rl-rs-out) both; }\n.ds-rl-resume .rl-ri-disc { stroke: var(--rl-rs-ink); stroke-width: 1.2; stroke-dasharray: 1; animation: ds-ri-draw .36s var(--rl-rs-out) .06s both; }\n.ds-rl-resume .rl-ri-hex, .ds-rl-resume .rl-ri-seal { stroke: var(--rl-rs-ink); stroke-width: 6; stroke-linejoin: miter; stroke-dasharray: 1; }\n.ds-rl-resume .rl-ri-seal { stroke: var(--rl-rs-accent); animation: ds-ri-draw .16s var(--rl-rs-io) .28s both; }\n.ds-rl-resume .rl-ri-emblem rect { fill: var(--rl-rs-accent); }\n.ds-rl-resume .rl-ri-cap { left: 50%; top: calc(50% + 98px); transform: translateX(-50%); animation: ds-ri-cap .48s var(--rl-rs-out) .12s both; }\n.ds-rl-resume .rl-ri-ring {\n  position: absolute; left: 50%; top: 50%; width: calc(var(--ds-ri-s) * 200px); height: calc(var(--ds-ri-s) * 200px);\n  fill: none; stroke: var(--rl-rs-accent); stroke-width: 1.5; transform: translate(-50%, -50%);\n  animation: ds-ri-open .68s var(--rl-rs-io) .48s both, ds-ri-fade .24s ease-in .92s both;\n}\n.ds-rl-resume .rl-ri-ring polygon { vector-effect: non-scaling-stroke; }\n@keyframes ds-ri-in { from { opacity: 0; } }\n@keyframes ds-ri-open { 0% { --ds-ri-s: 0; } 1% { --ds-ri-s: .33; } 100% { --ds-ri-s: var(--ds-ri-max, 18); } }\n@keyframes ds-ri-pop { from { opacity: 0; transform: scale(.82); } }\n@keyframes ds-ri-spin { from { opacity: 0; transform: rotate(-48deg); } }\n@keyframes ds-ri-cap { from { opacity: 0; letter-spacing: .5em; } }\n@keyframes ds-ri-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }\n@keyframes ds-ri-fade { to { opacity: 0; } }\n\n.ds-rl-resume .rl-rg-lines {\n  inset: 0; background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--rl-rs-ink) 7%, transparent) 0 1px, transparent 1px 3px);\n  animation: ds-rg-flick .42s steps(1, end) both;\n}\n.ds-rl-resume .rl-rg-s { left: var(--x, 0); width: var(--w, 100%); top: var(--y); height: var(--h); animation: ds-rg-jit .42s steps(1, end) var(--d, 0s) both; }\n.ds-rl-resume .rl-rg-s--hi { background: color-mix(in srgb, var(--rl-rs-accent) 16%, transparent); box-shadow: inset 0 1px color-mix(in srgb, var(--rl-rs-accent) 60%, transparent); }\n.ds-rl-resume .rl-rg-s--dim { background: color-mix(in srgb, var(--rl-rs-bg) 35%, transparent); }\n.ds-rl-resume .rl-rg-s--tint { background: color-mix(in srgb, var(--rl-rs-cyan) 18%, transparent); box-shadow: inset 0 -1px color-mix(in srgb, var(--rl-rs-cyan) 55%, transparent); }\n.ds-rl-resume .rl-rg-l { left: var(--x, 0); width: var(--w, 60%); top: var(--y); height: 1px; background: var(--rl-rs-accent); box-shadow: 0 2px 0 var(--rl-rs-cyan); animation: ds-rg-jit .36s steps(1, end) var(--d, 0s) both; }\n.ds-rl-resume .rl-rg-tag { right: 42px; bottom: 26px; animation: ds-rl-tag .56s var(--rl-rs-out) both; }\n@keyframes ds-rg-flick { 0%, 100% { opacity: 0; } 12%, 45%, 78% { opacity: 1; } 30%, 62% { opacity: .25; } }\n@keyframes ds-rg-jit {\n  0% { opacity: 0; transform: translateX(0); }\n  12% { opacity: 1; transform: translateX(var(--a, 14px)); }\n  36% { opacity: .9; transform: translateX(var(--b, -12px)); }\n  64% { opacity: .85; transform: translateX(var(--c, 6px)); }\n  100% { opacity: 0; transform: translateX(0); }\n}\n\n/* === Fullscreen Dual Boot Splash (Mode 1: Rhine Terminal 4.5s & Mode 2: Access Six-Act) === */\n#ds-rhine-splash {\n  position: fixed; inset: 0; z-index: 2147483640; overflow: hidden; user-select: none; cursor: pointer;\n  font-family: var(--ds-rl-sans);\n  --rl-bg: #171715; --rl-card: #1f1e1b; --rl-ink: #eceae4; --rl-muted: #8a867d;\n  --rl-line: rgb(236 234 228 / 12%); --rl-accent: #f0893e; --rl-cyan: #3fbfd0;\n  color: var(--rl-ink);\n  transition: opacity 280ms ease;\n}\n#ds-rhine-splash[data-theme=\"light\"] {\n  --rl-bg: #f5f4ef; --rl-card: #fbfaf7; --rl-ink: #181715; --rl-muted: #6f6b63;\n  --rl-line: rgb(24 23 21 / 12%); --rl-accent: #e46f24;\n}\n#ds-rhine-splash .rl-door {\n  position: absolute; left: 0; right: 0; height: 50%; background: var(--rl-bg);\n  transition: transform 640ms cubic-bezier(.65, 0, .35, 1);\n}\n#ds-rhine-splash .rl-door--top { top: 0; }\n#ds-rhine-splash .rl-door--bottom { bottom: 0; }\n#ds-rhine-splash.is-leaving[data-exit=\"doors\"] .rl-door--top { transform: translateY(-102%); }\n#ds-rhine-splash.is-leaving[data-exit=\"doors\"] .rl-door--bottom { transform: translateY(102%); }\n#ds-rhine-splash.is-leaving[data-exit=\"doors\"] .rl-stage { opacity: 0; transition: opacity 240ms ease; }\n#ds-rhine-splash.is-leaving[data-exit=\"fade\"] { opacity: 0; }\n#ds-rhine-splash.is-leaving[data-exit=\"glitch\"] { animation: ds-rl-glitch-out 560ms steps(2, end) forwards; }\n@keyframes ds-rl-glitch-out {\n  0% { transform: translateX(0); filter: none; opacity: 1; }\n  25% { transform: translateX(-16px) skewX(-4deg); filter: hue-rotate(30deg) contrast(1.3); opacity: .92; }\n  55% { transform: translateX(18px) skewX(3deg); filter: contrast(1.5); opacity: .7; }\n  100% { transform: scaleY(0.02); opacity: 0; }\n}\n#ds-rhine-splash.is-leaving[data-exit=\"iris\"] {\n  animation: ds-rl-iris-out 680ms cubic-bezier(.65, 0, .35, 1) forwards;\n}\n@keyframes ds-rl-iris-out {\n  0% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 1; }\n  100% { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); opacity: 0; }\n}\n#ds-rhine-splash .rl-stage {\n  position: relative; z-index: 2; width: 100%; height: 100%;\n  display: flex; flex-direction: column; justify-content: space-between; padding: 24px 32px;\n  background-image:\n    radial-gradient(color-mix(in srgb, var(--rl-ink) 11%, transparent) 1px, transparent 1.25px),\n    linear-gradient(to right, var(--rl-line) 1px, transparent 1px),\n    linear-gradient(to bottom, var(--rl-line) 1px, transparent 1px);\n  background-size: 22px 22px, 110px 110px, 110px 110px;\n}\n#ds-rhine-splash .rl-top {\n  display: flex; justify-content: space-between; align-items: center; gap: 12px;\n  font: 600 10.5px/1 var(--ds-rl-mono); letter-spacing: 0.2em; color: var(--rl-muted);\n  border-bottom: 1px solid var(--rl-line); padding-bottom: 12px;\n}\n#ds-rhine-splash .rl-top-l, #ds-rhine-splash .rl-top-r { display: flex; align-items: center; gap: 10px; }\n#ds-rhine-splash .rl-sq { width: 7px; height: 7px; background: var(--rl-accent); display: inline-block; }\n#ds-rhine-splash .rl-live { color: var(--rl-accent); display: inline-flex; align-items: center; gap: 5px; }\n#ds-rhine-splash .rl-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--rl-accent); display: inline-block; }\n#ds-rhine-splash .rl-main {\n  flex: 1; display: flex; align-items: center; justify-content: center; gap: 36px; flex-wrap: wrap; padding: 16px 0;\n}\n#ds-rhine-splash .rl-emblem { width: 152px; height: 152px; flex-shrink: 0; }\n#ds-rhine-splash .rl-emblem svg { width: 100%; height: 100%; fill: none; }\n#ds-rhine-splash .rl-e-ring { stroke: var(--rl-line); stroke-width: 1.5; }\n#ds-rhine-splash .rl-e-arc { stroke: var(--rl-accent); stroke-width: 2.6; transform-origin: 110px 110px; animation: ds-rl-spin 6s linear infinite; }\n#ds-rhine-splash .rl-e-hex { stroke: var(--rl-ink); stroke-width: 5.5; stroke-linejoin: miter; }\n#ds-rhine-splash .rl-e-seal { stroke: var(--rl-accent); stroke-width: 5.5; }\n#ds-rhine-splash .rl-e-core { fill: var(--rl-accent); }\n@keyframes ds-rl-spin { to { transform: rotate(360deg); } }\n#ds-rhine-splash .rl-copy { max-width: 480px; display: flex; flex-direction: column; gap: 8px; }\n#ds-rhine-splash .rl-over { font: 600 10px/1 var(--ds-rl-mono); letter-spacing: 0.24em; color: var(--rl-accent); display: flex; align-items: center; gap: 8px; }\n#ds-rhine-splash .rl-access-line { font: 700 12px/1.2 var(--ds-rl-mono); letter-spacing: 0.26em; color: var(--rl-ink); min-height: 16px; }\n#ds-rhine-splash .rl-title { font: 800 clamp(26px, 4.4vw, 44px)/1.02 var(--ds-rl-sans); letter-spacing: 0.04em; color: var(--rl-ink); }\n#ds-rhine-splash .rl-sub { font: 500 10.5px/1.5 var(--ds-rl-mono); letter-spacing: 0.16em; color: var(--rl-muted); }\n#ds-rhine-splash .rl-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }\n#ds-rhine-splash .rl-tile {\n  padding: 6px 10px; border: 1px solid var(--rl-line); background: var(--rl-card);\n  display: flex; flex-direction: column; gap: 2px; min-width: 74px;\n  font-family: var(--ds-rl-mono); opacity: 0.42; transition: opacity 220ms ease, border-color 220ms ease;\n}\n#ds-rhine-splash .rl-tile.is-lit { opacity: 1; border-color: var(--rl-accent); }\n#ds-rhine-splash .rl-tile-no { font-size: 8px; color: var(--rl-muted); letter-spacing: 0.12em; }\n#ds-rhine-splash .rl-tile-ab { font-size: 13px; font-weight: 700; color: var(--rl-ink); }\n#ds-rhine-splash .rl-tile.is-lit .rl-tile-ab { color: var(--rl-accent); }\n#ds-rhine-splash .rl-bot {\n  display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;\n  border-top: 1px solid var(--rl-line); padding-top: 12px;\n  font: 600 10px/1.4 var(--ds-rl-mono); letter-spacing: 0.18em; color: var(--rl-muted);\n}\n#ds-rhine-splash .rl-prog-wrap { min-width: 210px; display: flex; flex-direction: column; gap: 5px; }\n#ds-rhine-splash .rl-prog-head { display: flex; justify-content: space-between; align-items: baseline; color: var(--rl-ink); }\n#ds-rhine-splash .rl-pct { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rl-accent); }\n#ds-rhine-splash .rl-prog-track { height: 3px; background: var(--rl-line); overflow: hidden; }\n#ds-rhine-splash .rl-prog-fill { height: 100%; width: 0%; background: var(--rl-accent); }\n#ds-rhine-splash .rl-decode { position: absolute; inset: 0; z-index: 4; pointer-events: none; }\n\n/* Access Six-Act Card */\n#ds-rhine-splash .rl-access-card {\n  width: min(520px, 92vw); padding: 24px 26px; border: 1px solid var(--rl-line);\n  border-top: 2px solid var(--rl-accent); background: var(--rl-card);\n  display: flex; flex-direction: column; gap: 14px; cursor: default;\n}\n#ds-rhine-splash .rl-ac-meta { display: flex; justify-content: space-between; font: 600 10px/1 var(--ds-rl-mono); letter-spacing: 0.18em; color: var(--rl-muted); }\n#ds-rhine-splash .rl-ac-step { font: 700 22px/1.25 var(--ds-rl-sans); color: var(--rl-ink); }\n#ds-rhine-splash .rl-ac-en { font: 600 10.5px/1 var(--ds-rl-mono); letter-spacing: 0.22em; color: var(--rl-accent); }\n#ds-rhine-splash .rl-ac-idbox {\n  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;\n  padding: 10px 12px; border: 1px solid var(--rl-line); background: var(--rl-bg);\n  font-family: var(--ds-rl-mono); font-size: 11px;\n}\n#ds-rhine-splash .rl-ac-idbox span { display: block; font-size: 8.5px; color: var(--rl-muted); letter-spacing: 0.14em; }\n#ds-rhine-splash .rl-ac-idbox b { font-size: 12.5px; color: var(--rl-ink); }\n#ds-rhine-splash .rl-ac-btn {\n  align-self: flex-start; border: 1px solid var(--rl-accent); background: var(--rl-accent); color: #fff;\n  padding: 8px 18px; font: 700 12px/1 var(--ds-rl-sans); letter-spacing: 0.08em; cursor: pointer;\n}\n#ds-rhine-splash .rl-ac-btn:hover { filter: brightness(1.08); }\n#ds-rhine-splash .rl-welcome-box {\n  display: inline-block; padding: 6px 14px; border: 1.5px solid var(--rl-accent);\n  color: var(--rl-accent); font: 800 24px/1.1 var(--ds-rl-sans); letter-spacing: 0.08em;\n}\n.ds-rl-resume.is-inline {\n  position: absolute;\n  z-index: 26;\n}\n#ds-rhine-splash.is-inline {\n  position: absolute;\n  z-index: 28;\n}\n#ds-rhine-splash.is-inline .rl-stage {\n  padding: 12px 16px;\n}\n#ds-rhine-splash.is-inline .rl-main {\n  gap: 14px;\n  padding: 6px 0;\n}\n#ds-rhine-splash.is-inline .rl-emblem {\n  width: 72px;\n  height: 72px;\n}\n#ds-rhine-splash.is-inline .rl-title {\n  font-size: clamp(16px, 3vw, 24px);\n}\n#ds-rhine-splash.is-inline .rl-tiles {\n  gap: 4px;\n}\n#ds-rhine-splash.is-inline .rl-tile {\n  padding: 3px 6px;\n  min-width: 48px;\n}\n#ds-rhine-splash.is-inline .rl-access-card {\n  width: min(360px, 92%);\n  padding: 12px 14px;\n  gap: 8px;\n}\n#ds-rhine-splash.is-inline .rl-ac-step {\n  font-size: 16px;\n}\n#ds-rhine-splash .rl-close-btn {\n  border: 1px solid var(--rl-line);\n  background: var(--rl-card);\n  color: var(--rl-ink);\n  font: 600 10.5px/1 var(--ds-rl-mono);\n  padding: 4px 8px;\n  cursor: pointer;\n  letter-spacing: 0.08em;\n}\n#ds-rhine-splash .rl-close-btn:hover {\n  border-color: var(--rl-accent);\n  color: var(--rl-accent);\n}\n@media (prefers-reduced-motion: reduce) {\n  .ds-rl-resume, .ds-rl-resume *, #ds-rhine-splash, #ds-rhine-splash * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }\n}\n";
+  var RHINE_STYLE_ID = 'ds-rhine-theme-css';
+  var ACCENTS = {
+    rhine: { light: '#e46f24', dark: '#f0893e' },
+    life: { light: '#5f9420', dark: '#7fb23a' },
+    ocean: { light: '#2f6bd8', dark: '#5a8ef0' },
+    crimson: { light: '#d63a4f', dark: '#e8606f' }
+  };
+  var activeSplashCleanup = null;
+  var activeResumeEl = null;
+  var activeResumeTimer = 0;
+  var activeAudioContexts = [];
+  var lastResumeKind = '';
+  var lastHostCfg = null;
+  var lastHostOpts = null;
+  var lastAppliedSig = '';
+  var hiddenSinceMs = 0;
+  var visBound = false;
+  var savedCustomAccent = null;
+  var hasSavedCustomAccent = false;
+  var activeSplashMode = '';
+  var activeSplashFreeze = null;
+
+  function resolveSoundVolume(cfg) {
+    if (!cfg || !cfg.sound) return 0;
+    var raw = cfg.soundVolume;
+    if (raw === undefined || raw === null || raw === '') return 0.45;
+    var n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(1, n);
+  }
+
+  function isInstantMotion(cfg, opts) {
+    if (opts && opts.instantMotionEndpoint === true) return true;
+    if (cfg && cfg.motionTier === 'off') return true;
+    if (cfg && cfg.ignoreReducedMotion) return false;
+    try {
+      if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function closeAllAudio() {
+    while (activeAudioContexts.length) {
+      var ctx = activeAudioContexts.pop();
+      try { if (ctx && typeof ctx.close === 'function') ctx.close(); } catch (_) {}
+    }
+  }
+
+  function clearActiveResume() {
+    if (activeResumeTimer) {
+      clearTimeout(activeResumeTimer);
+      activeResumeTimer = 0;
+    }
+    if (activeResumeEl) {
+      try { if (activeResumeEl.parentNode) activeResumeEl.parentNode.removeChild(activeResumeEl); } catch (_) {}
+      activeResumeEl = null;
+    }
+    try {
+      var leftovers = document.querySelectorAll('.ds-rl-resume');
+      for (var i = 0; i < leftovers.length; i++) {
+        if (leftovers[i] && leftovers[i].parentNode) leftovers[i].parentNode.removeChild(leftovers[i]);
+      }
+    } catch (_) {}
+  }
+
+  function clearActiveSplash() {
+    activeSplashMode = '';
+    activeSplashFreeze = null;
+    if (activeSplashCleanup) {
+      try { activeSplashCleanup(); } catch (_) {}
+      activeSplashCleanup = null;
+    }
+    try {
+      var oldSp = document.getElementById('ds-rhine-splash');
+      if (oldSp && oldSp.parentNode) oldSp.parentNode.removeChild(oldSp);
+    } catch (_) {}
+  }
+
+  function onHostVisibilityChange() {
+    if (!lastHostCfg || !lastHostCfg.enabled) return;
+    if (document.hidden) {
+      hiddenSinceMs = Date.now();
+      return;
+    }
+    var awayMs = hiddenSinceMs > 0 ? (Date.now() - hiddenSinceMs) : 0;
+    hiddenSinceMs = 0;
+    if (awayMs >= 1200 && lastHostCfg.resumeEffect && lastHostCfg.resumeEffect !== 'off') {
+      playResume(lastHostCfg.resumeEffect, lastHostCfg, lastHostOpts || {});
+    }
+  }
+
+  function resolveAccent(cfg, dark) {
+    cfg = cfg || {};
+    if (cfg.accent === 'custom' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(cfg.accentColor || '')) return cfg.accentColor;
+    var p = ACCENTS[cfg.accent] || ACCENTS.rhine;
+    return dark ? p.dark : p.light;
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;';
+    });
+  }
+
+  function playSynthTone(freq, dur, vol, type) {
+    var safeVol = Number(vol);
+    if (!Number.isFinite(safeVol) || safeVol <= 0) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ctx = new AC();
+      activeAudioContexts.push(ctx);
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(Math.max(0.001, Math.min(0.35, safeVol)), ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + (dur || 0.18));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + (dur || 0.18) + 0.02);
+      setTimeout(function () {
+        var idx = activeAudioContexts.indexOf(ctx);
+        if (idx >= 0) activeAudioContexts.splice(idx, 1);
+        try { ctx.close(); } catch (_) {}
+      }, Math.round(((dur || 0.18) + 0.1) * 1000));
+    } catch (_) {}
+  }
+
+  function buildCanvasInnerHtml(cfg, appName) {
+    cfg = cfg || {};
+    var mode = cfg.chatBackground || 'grid';
+    if (mode === 'off') return '';
+    if (mode === 'random') {
+      var opts = ['grid', 'diagonal', 'horizon', 'plain'];
+      mode = opts[Math.floor(Math.random() * opts.length)];
+    }
+    var code = escHtml(cfg.rhineCode || 'RL-DS/5.0');
+    var word = escHtml(String(cfg.rhineTitle || appName || 'ANTIGRAVITY').split(/\s+/)[0].toUpperCase());
+    var baseFrame =
+      '<i class="rc-top-line"></i>' +
+      '<i class="rc-halo"></i>' +
+      '<i class="rc-grid"></i>' +
+      '<i class="rc-corner rc-c-tl"></i><i class="rc-corner rc-c-tr"></i>' +
+      '<i class="rc-corner rc-c-bl"></i><i class="rc-corner rc-c-br"></i>' +
+      '<i class="rc-ruler"></i>';
+
+    if (mode === 'grid') {
+      var cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(function (c) { return '<span>' + c + '</span>'; }).join('');
+      var rows = ['02', '03', '04', '05'].map(function (r) { return '<span>' + r + '</span>'; }).join('');
+      var sealSvg =
+        '<svg class="rc-seal" viewBox="0 0 120 120" fill="none">' +
+          '<circle cx="60" cy="60" r="52" stroke="currentColor" stroke-width="1.2"/>' +
+          '<circle cx="60" cy="60" r="44" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3 3"/>' +
+          '<path d="M78 49.5V70.5L60 81L42 70.5V49.5L60 39" stroke="currentColor" stroke-width="2.4" stroke-linejoin="miter"/>' +
+          '<rect x="56" y="56" width="8" height="8" fill="currentColor"/>' +
+        '</svg>';
+      return baseFrame +
+        '<div class="rc-cols">' + cols + '</div>' +
+        '<div class="rc-rows">' + rows + '</div>' +
+        '<div class="rc-b02"></div>' +
+        '<div class="rc-archive-hdr">' +
+          sealSvg +
+          '<div class="rc-meta-blk">' +
+            '<div>RHINE LAB · ARCHIVE GRID</div>' +
+            '<div>FILE RL-07 · SHEET 01/01</div>' +
+            '<div class="rc-meta-barcode"></div>' +
+            '<div>' + code + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rc-wordmark">' + word + '</div>';
+    }
+    if (mode === 'diagonal') {
+      return baseFrame +
+        '<i class="rc-slats"></i>' +
+        '<svg class="rc-diag-svg" viewBox="0 0 1600 900" preserveAspectRatio="none" fill="none">' +
+          '<line x1="1040" y1="0" x2="770" y2="900" stroke="var(--rc-accent)" stroke-width="1.4" opacity="0.72"/>' +
+          '<line x1="1040" y1="0" x2="1600" y2="340" stroke="var(--rc-ink-strong)" stroke-width="0.9" opacity="0.55"/>' +
+          '<rect x="899" y="468" width="6" height="6" fill="var(--rc-accent)" opacity="0.85"/>' +
+        '</svg>' +
+        '<div class="rc-panel-tag">PANEL 07 · STRUCTURE // SLOPE 0.30</div>' +
+        '<div class="rc-wordmark">' + word + '</div>';
+    }
+    if (mode === 'horizon') {
+      return baseFrame +
+        '<svg class="rc-horizon-svg" viewBox="0 0 1600 900" preserveAspectRatio="none" fill="none">' +
+          '<line x1="140" y1="620" x2="1520" y2="620" stroke="var(--rc-accent)" stroke-width="1.3" opacity="0.75"/>' +
+          '<circle cx="480" cy="620" r="48" stroke="var(--rc-accent)" stroke-width="1.1" opacity="0.6"/>' +
+          '<circle cx="480" cy="620" r="72" stroke="var(--rc-ink-strong)" stroke-width="0.85" stroke-dasharray="4 4" opacity="0.5"/>' +
+          '<path d="M452 620 A28 28 0 0 1 508 620 Z" fill="var(--rc-accent)" opacity="0.24"/>' +
+          '<line x1="480" y1="620" x2="200" y2="880" stroke="var(--rc-ink)" stroke-width="0.9"/>' +
+          '<line x1="480" y1="620" x2="480" y2="900" stroke="var(--rc-ink)" stroke-width="0.9"/>' +
+          '<line x1="480" y1="620" x2="820" y2="900" stroke="var(--rc-ink)" stroke-width="0.9"/>' +
+          '<line x1="480" y1="620" x2="1220" y2="900" stroke="var(--rc-ink)" stroke-width="0.9"/>' +
+          '<line x1="480" y1="620" x2="1540" y2="820" stroke="var(--rc-ink)" stroke-width="0.9"/>' +
+        '</svg>' +
+        '<div class="rc-panel-tag">PANEL 07 · HORIZON // AZ 248.4°</div>' +
+        '<div class="rc-wordmark">' + word + '</div>';
+    }
+    return baseFrame + '<div class="rc-wordmark">' + word + '</div>';
+  }
+
+  function renderPreviewStageOverlay(cfg, appName, isLight) {
+    if (!cfg || !cfg.enabled || cfg.chatBackground === 'off') return '';
+    var accent = resolveAccent(cfg, !isLight);
+    return '<div class="ds-rhine-canvas ' + (isLight ? 'is-light' : 'is-dark') + '" style="--ds-rl-accent:' + accent + '">' +
+      buildCanvasInnerHtml(cfg, appName) +
+    '</div>';
+  }
+
+  function playResume(kind, cfg, opts) {
+    cfg = cfg || {};
+    opts = opts || {};
+    var doc = document;
+    var mountTarget = opts.container || doc.body;
+    if (!mountTarget) return;
+    if (isInstantMotion(cfg, opts)) {
+      clearActiveResume();
+      return;
+    }
+    if (kind === 'rhine') {
+      playSplash('rhine', Object.assign({}, cfg, { rhineDuration: Math.min(Number(cfg.rhineDuration) || 4200, 3400) }), opts);
+      return;
+    }
+    var kinds = ['scan', 'iris', 'glitch'];
+    var picked = kinds.indexOf(kind) >= 0 ? kind : kinds.filter(function (k) { return k !== lastResumeKind; })[Math.floor(Math.random() * 2)];
+    lastResumeKind = picked;
+    clearActiveResume();
+    var isLight = doc.documentElement.getAttribute('data-prism-theme') === 'light';
+    var accent = resolveAccent(cfg, !isLight);
+    var vol = resolveSoundVolume(cfg);
+    var isInline = Boolean(opts.container && opts.container !== doc.body);
+    var root = doc.createElement('div');
+    root.className = 'ds-rl-resume ' + (isLight ? 'is-light' : 'is-dark') + (isInline ? ' is-inline' : '');
+    root.style.setProperty('--ds-rl-accent', accent);
+    root.setAttribute('aria-hidden', 'true');
+
+    if (picked === 'scan') {
+      root.innerHTML =
+        '<i class="rl-rs-grid"></i><i class="rl-rs-line"></i>' +
+        '<i class="rl-rs-c rl-rs-c--tl"></i><i class="rl-rs-c rl-rs-c--tr"></i><i class="rl-rs-c rl-rs-c--bl"></i><i class="rl-rs-c rl-rs-c--br"></i>' +
+        '<span class="rl-rs-label rl-rs-tag"><b></b>LINK RESTORED<i class="rl-rs-rule"></i></span>';
+      if (vol > 0) playSynthTone(640, 0.14, vol * 0.25, 'triangle');
+    } else if (picked === 'iris') {
+      var rw = isInline && mountTarget.clientWidth ? mountTarget.clientWidth : (window.innerWidth || 1400);
+      var rh = isInline && mountTarget.clientHeight ? mountTarget.clientHeight : (window.innerHeight || 900);
+      var reach = Math.hypot(rw / 2, rh / 2);
+      root.style.setProperty('--ds-ri-max', String(reach / 0.866 / 100 + 0.4));
+      root.innerHTML =
+        '<i class="rl-ri-veil">' +
+          '<svg class="rl-ri-emblem" viewBox="0 0 220 220">' +
+            '<circle class="rl-ri-ticks" cx="110" cy="110" r="104"/>' +
+            '<circle class="rl-ri-disc" cx="110" cy="110" r="90" pathLength="1" transform="rotate(-90 110 110)"/>' +
+            '<path class="rl-ri-hex" pathLength="1" d="M151.57 86V134L110 158L68.43 134V86L110 62"/>' +
+            '<path class="rl-ri-seal" pathLength="1" d="M110 62L151.57 86"/><rect x="102" y="102" width="16" height="16"/>' +
+          '</svg>' +
+          '<span class="rl-rs-label rl-ri-cap"><b></b>RHINE LAB · RESUMING<i class="rl-rs-rule"></i></span>' +
+        '</i>' +
+        '<svg class="rl-ri-ring" viewBox="-100 -100 200 200"><polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50"/></svg>';
+      if (vol > 0) playSynthTone(523.25, 0.22, vol * 0.28, 'sine');
+    } else {
+      root.innerHTML =
+        '<i class="rl-rg-lines"></i>' +
+        '<i class="rl-rg-s rl-rg-s--hi" style="--y:15%;--h:3%;--x:0%;--w:100%;--a:18px;--b:-10px;--c:4px;--d:0s"></i>' +
+        '<i class="rl-rg-s rl-rg-s--dim" style="--y:32%;--h:5.5%;--x:16%;--w:84%;--a:-24px;--b:12px;--c:-4px;--d:.04s"></i>' +
+        '<i class="rl-rg-s rl-rg-s--tint" style="--y:48%;--h:1.8%;--x:0%;--w:66%;--a:30px;--b:-14px;--c:6px;--d:.02s"></i>' +
+        '<i class="rl-rg-s rl-rg-s--hi" style="--y:68%;--h:2.5%;--x:25%;--w:75%;--a:-20px;--b:14px;--c:-5px;--d:.06s"></i>' +
+        '<b class="rl-rg-l" style="--y:24%;--x:0%;--w:58%;--a:-26px;--b:16px;--d:0s"></b>' +
+        '<b class="rl-rg-l" style="--y:56%;--x:34%;--w:62%;--a:22px;--b:-14px;--d:.05s"></b>' +
+        '<span class="rl-rs-label rl-rg-tag"><b></b>SIGNAL RESYNC</span>';
+      if (vol > 0) playSynthTone(220, 0.12, vol * 0.22, 'sawtooth');
+    }
+    mountTarget.appendChild(root);
+    activeResumeEl = root;
+    var ms = picked === 'iris' ? 1280 : picked === 'scan' ? 980 : 620;
+    activeResumeTimer = setTimeout(function () {
+      activeResumeTimer = 0;
+      if (activeResumeEl === root) activeResumeEl = null;
+      if (root.parentNode) root.remove();
+    }, ms);
+  }
+
+  function playSplash(style, cfg, opts) {
+    clearActiveSplash();
+    cfg = cfg || {};
+    opts = opts || {};
+    var doc = document;
+    var mountTarget = opts.container || doc.body;
+    if (!mountTarget) return null;
+    var mode = style || cfg.splashStyle || 'rhine';
+    var reduced = isInstantMotion(cfg, opts);
+    // Decorative Rhine boot splash skips rAF/timers completely when reduced-motion / motionTier=off is active
+    if (reduced && mode !== 'access') {
+      return null;
+    }
+
+    var isLight = doc.documentElement.getAttribute('data-prism-theme') === 'light';
+    var accent = resolveAccent(cfg, !isLight);
+    var vol = resolveSoundVolume(cfg);
+    var isInline = Boolean(opts.container && opts.container !== doc.body);
+    var exits = ['doors', 'decode', 'glitch', 'iris'];
+    var exitMode = exits.indexOf(cfg.rhineExit) >= 0 ? cfg.rhineExit : exits[Math.floor(Math.random() * exits.length)];
+    var title = escHtml(cfg.rhineTitle || 'ANTIGRAVITY');
+    var sub = escHtml(cfg.rhineSubtitle || 'RHINE LAB EDITION · AGENTIC TERMINAL');
+    var code = escHtml(cfg.rhineCode || 'RL-DS/5.0');
+    var returnFocusEl = opts.returnFocusTo || (doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null);
+
+    var root = doc.createElement('div');
+    root.id = 'ds-rhine-splash';
+    if (isInline) root.className = 'is-inline';
+    root.setAttribute('data-theme', isLight ? 'light' : 'dark');
+    root.setAttribute('data-exit', reduced ? 'fade' : exitMode);
+    root.style.setProperty('--rl-accent', accent);
+
+    var timers = [];
+    var rafId = 0;
+    var leaving = false;
+    var closed = false;
+    var later = function (fn, ms) { var t = setTimeout(fn, ms); timers.push(t); return t; };
+
+    function cleanup() {
+      if (closed) return;
+      closed = true;
+      timers.forEach(clearTimeout);
+      timers.length = 0;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      window.removeEventListener('keydown', onKey, true);
+      if (root.parentNode) root.remove();
+      if (activeSplashCleanup === cleanup) {
+        activeSplashCleanup = null;
+        activeSplashMode = '';
+        activeSplashFreeze = null;
+      }
+      if (returnFocusEl && typeof returnFocusEl.focus === 'function' && returnFocusEl.isConnected !== false) {
+        try { returnFocusEl.focus({ preventScroll: true }); } catch (_) {}
+      }
+      if (typeof opts.onClose === 'function') {
+        try { opts.onClose(); } catch (_) {}
+      }
+    }
+    function runDecodeCanvas() {
+      var cvs = doc.createElement('canvas');
+      cvs.className = 'rl-decode';
+      root.appendChild(cvs);
+      var w = (isInline && mountTarget.clientWidth) ? mountTarget.clientWidth : (window.innerWidth || 1280);
+      var h = (isInline && mountTarget.clientHeight) ? mountTarget.clientHeight : (window.innerHeight || 720);
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
+      var ctx = cvs.getContext('2d');
+      if (!ctx) return;
+      ctx.scale(dpr, dpr);
+      ctx.font = '600 11px Consolas, monospace';
+      var glyphs = '0123456789ABCDEF<>[]=+*#';
+      var bg = isLight ? '#f5f4ef' : '#171715';
+      var ink = isLight ? '#181715' : '#eceae4';
+      var cols = Math.ceil(w / 18), rows = Math.ceil(h / 22);
+      var t0 = performance.now();
+      function step(now) {
+        if (closed) return;
+        var dt = now - t0;
+        ctx.clearRect(0, 0, w, h);
+        if (dt > 240) {
+          var st = root.querySelector('.rl-stage');
+          if (st) st.style.opacity = '0';
+          root.querySelectorAll('.rl-door').forEach(function (d) { d.style.opacity = '0'; });
+        }
+        if (dt > 820) return;
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols; c++) {
+            var xNorm = c / Math.max(1, cols);
+            var startAt = xNorm * 200;
+            var endAt = 280 + xNorm * 460;
+            if (dt < startAt || dt >= endAt) continue;
+            ctx.fillStyle = bg; ctx.fillRect(c * 18, r * 22, 18, 22);
+            ctx.fillStyle = (endAt - dt < 70) ? accent : ink;
+            ctx.globalAlpha = (endAt - dt < 70) ? 1 : 0.6;
+            ctx.fillText(glyphs[(r * 13 + c * 7 + Math.floor(dt / 60)) % glyphs.length], c * 18 + 5, r * 22 + 14);
+          }
+        }
+        ctx.globalAlpha = 1;
+        rafId = requestAnimationFrame(step);
+      }
+      rafId = requestAnimationFrame(step);
+    }
+    function leave(instant) {
+      if (leaving || closed) return;
+      leaving = true;
+      if (instant || reduced) {
+        cleanup();
+        return;
+      }
+      if (exitMode === 'decode') {
+        runDecodeCanvas();
+        later(cleanup, 860);
+      } else {
+        root.classList.add('is-leaving');
+        later(cleanup, 680);
+      }
+    }
+    function onKey(e) {
+      if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        leave(true);
+      }
+    }
+    window.addEventListener('keydown', onKey, true);
+    activeSplashCleanup = cleanup;
+    activeSplashMode = mode;
+
+    if (mode === 'access') {
+      var steps = [
+        { zh: '需要访问许可', en: 'ACCESS PERMISSION REQUIRED', btn: '授予访问权限 · GRANT ACCESS', pct: 32, manual: true },
+        { zh: '身份资料确认', en: 'IDENTITY VERIFICATION', btn: '确认身份 · CONFIRM IDENTITY', pct: 54, manual: true },
+        { zh: '建立终端链路', en: 'HANDSHAKE ESTABLISHED', pct: 74, manual: false },
+        { zh: '开始读取权限', en: 'READING PERMISSION SET', pct: 88, manual: false },
+        { zh: '核验通过 · 准予访问', en: 'PERMISSION AUTHORIZED', pct: 100, manual: false }
+      ];
+      root.innerHTML =
+        '<div class="rl-door rl-door--top"></div><div class="rl-door rl-door--bottom"></div>' +
+        '<div class="rl-stage">' +
+          '<div class="rl-top"><div class="rl-top-l"><span class="rl-sq"></span><span>RHINE ACCESS PROTOCOL</span></div><div class="rl-top-r"><span class="rl-live"><i></i>LIVE</span><span>' + code + '</span><button type="button" class="rl-close-btn" id="ds-rl-close-btn" aria-label="关闭试播">关闭 ESC</button></div></div>' +
+          '<div class="rl-main">' +
+            '<div class="rl-access-card" id="ds-rl-ac-card">' +
+              '<div class="rl-ac-meta"><span id="ds-rl-ac-badge">STEP 01 / 05</span><span>点击背景任意处可跳过</span></div>' +
+              '<div class="rl-ac-en" id="ds-rl-ac-en">ACCESS PERMISSION REQUIRED</div>' +
+              '<div class="rl-ac-step" id="ds-rl-ac-zh">需要访问许可</div>' +
+              '<div class="rl-ac-idbox">' +
+                '<div><span>IDENTITY</span><b>' + escHtml(cfg.identity || 'RHINE LAB') + '</b></div>' +
+                '<div><span>OPERATOR ID</span><b>' + escHtml(cfg.identityId || '0001') + '</b></div>' +
+                '<div><span>CLEARANCE</span><b>LV.' + escHtml(cfg.accessLevel || '3') + '</b></div>' +
+              '</div>' +
+              '<div id="ds-rl-ac-action"><button type="button" class="rl-ac-btn" id="ds-rl-ac-btn">授予访问权限 · GRANT ACCESS</button></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="rl-bot"><span>DREAMSKIN PRISM · RHINE EDITION</span><div class="rl-prog-wrap"><div class="rl-prog-head"><span>AUTHORIZATION</span><span class="rl-pct" id="ds-rl-pct">032%</span></div><div class="rl-prog-track"><div class="rl-prog-fill" id="ds-rl-fill" style="width:32%"></div></div></div></div>' +
+        '</div>';
+      mountTarget.appendChild(root);
+      var idx = 0;
+      activeSplashFreeze = function () {
+        reduced = true;
+        timers.forEach(clearTimeout);
+        timers.length = 0;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        closeAllAudio();
+        if (!steps[idx] || !steps[idx].manual) {
+          leave(true);
+        }
+      };
+      var card = root.querySelector('#ds-rl-ac-card');
+      if (card) card.addEventListener('click', function (e) { e.stopPropagation(); });
+      var closeBtn = root.querySelector('#ds-rl-close-btn');
+      if (closeBtn) closeBtn.addEventListener('click', function (e) { e.stopPropagation(); leave(true); });
+      root.addEventListener('click', function () { leave(false); });
+      function renderStep(i) {
+        if (closed) return;
+        idx = i;
+        if (i >= steps.length) {
+          var actBox = root.querySelector('#ds-rl-ac-action');
+          var zhEl = root.querySelector('#ds-rl-ac-zh');
+          var enEl = root.querySelector('#ds-rl-ac-en');
+          if (enEl) enEl.textContent = 'WELCOME TO TERMINAL';
+          if (zhEl) zhEl.innerHTML = '<span class="rl-welcome-box">WELCOME TO ' + title + '</span>';
+          if (actBox) actBox.innerHTML = '';
+          if (vol > 0) {
+            playSynthTone(523.25, 0.35, vol * 0.25, 'sine');
+            later(function () { playSynthTone(659.25, 0.4, vol * 0.22, 'sine'); }, 110);
+          }
+          if (reduced) leave(true);
+          else later(function () { leave(false); }, 1100);
+          return;
+        }
+        var s = steps[i];
+        var bEl = root.querySelector('#ds-rl-ac-badge');
+        var en = root.querySelector('#ds-rl-ac-en');
+        var zh = root.querySelector('#ds-rl-ac-zh');
+        var pEl = root.querySelector('#ds-rl-pct');
+        var fEl = root.querySelector('#ds-rl-fill');
+        var act = root.querySelector('#ds-rl-ac-action');
+        if (bEl) bEl.textContent = 'STEP 0' + (i + 1) + ' / 05';
+        if (en) en.textContent = s.en;
+        if (zh) zh.textContent = s.zh;
+        if (pEl) pEl.textContent = String(s.pct).padStart(3, '0') + '%';
+        if (fEl) fEl.style.width = s.pct + '%';
+        if (vol > 0) playSynthTone(420 + i * 70, 0.1, vol * 0.2, 'triangle');
+        if (s.manual && act) {
+          act.innerHTML = '<button type="button" class="rl-ac-btn" id="ds-rl-ac-btn">' + escHtml(s.btn) + '</button>';
+          var btn = root.querySelector('#ds-rl-ac-btn');
+          if (btn) btn.addEventListener('click', function () { renderStep(i + 1); });
+        } else if (reduced) {
+          renderStep(i + 1);
+        } else {
+          if (act) act.innerHTML = '<span style="font:600 10px/1 var(--ds-rl-mono);color:var(--rl-muted);letter-spacing:0.18em">VERIFYING STREAM…</span>';
+          later(function () { renderStep(i + 1); }, 680);
+        }
+      }
+      renderStep(idx);
+      return cleanup;
+    }
+
+    // Mode 2: Rhine Lab Terminal 4.2s Boot Splash
+    var tiles = [['GEM', 'GEMINI'], ['MCP', 'CONNECTOR'], ['SBX', 'SANDBOX'], ['CTX', 'CONTEXT'], ['AGT', 'AGENT']];
+    root.innerHTML =
+      '<div class="rl-door rl-door--top"></div><div class="rl-door rl-door--bottom"></div>' +
+      '<div class="rl-stage">' +
+        '<div class="rl-top">' +
+          '<div class="rl-top-l"><span class="rl-sq"></span><span id="ds-rl-status">REQUESTING ACCESS</span><span>// 启动序列</span></div>' +
+          '<div class="rl-top-r"><span class="rl-live"><i></i>LIVE</span><span>' + code + '</span><button type="button" class="rl-close-btn" id="ds-rl-close-btn" aria-label="关闭试播">关闭 ESC</button></div>' +
+        '</div>' +
+        '<div class="rl-main">' +
+          '<div class="rl-emblem">' +
+            '<svg viewBox="0 0 220 220">' +
+              '<circle class="rl-e-ring" cx="110" cy="110" r="92"/>' +
+              '<circle class="rl-e-arc" cx="110" cy="110" r="92" pathLength="360" stroke-dasharray="56 304"/>' +
+              '<path class="rl-e-hex" d="M151.57 86V134L110 158L68.43 134V86L110 62"/>' +
+              '<path class="rl-e-seal" d="M110 62L151.57 86"/>' +
+              '<rect class="rl-e-core" x="102" y="102" width="16" height="16"/>' +
+            '</svg>' +
+          '</div>' +
+          '<div class="rl-copy">' +
+            '<div class="rl-over"><span class="rl-sq"></span><span>ACCESS LEVEL // ' + escHtml(cfg.identity || 'RHINE LAB') + ' · LV.' + escHtml(cfg.accessLevel || '3') + '</span></div>' +
+            '<div class="rl-access-line" id="ds-rl-scramble">REQUESTING ACCESS...</div>' +
+            '<div class="rl-title">WELCOME TO ' + title + '</div>' +
+            '<div class="rl-sub">' + sub + '</div>' +
+            '<div class="rl-tiles">' + tiles.map(function (t, i) {
+              return '<div class="rl-tile" data-rl-tile="' + i + '"><span class="rl-tile-no">M-0' + (i + 1) + '</span><span class="rl-tile-ab">' + t[0] + '</span><span class="rl-tile-no">' + t[1] + '</span></div>';
+            }).join('') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rl-bot">' +
+          '<span>点击任意处或按 ESC 跳过 · EXIT: ' + exitMode.toUpperCase() + '</span>' +
+          '<div class="rl-prog-wrap"><div class="rl-prog-head"><span>LOADING</span><span class="rl-pct" id="ds-rl-pct">000%</span></div><div class="rl-prog-track"><div class="rl-prog-fill" id="ds-rl-fill"></div></div></div>' +
+        '</div>' +
+      '</div>';
+    mountTarget.appendChild(root);
+    var closeBtn2 = root.querySelector('#ds-rl-close-btn');
+    if (closeBtn2) closeBtn2.addEventListener('click', function (e) { e.stopPropagation(); leave(true); });
+    root.addEventListener('click', function () { leave(false); });
+
+    var dur = Math.max(1600, Math.min(12000, Number(cfg.rhineDuration) || 4200));
+    var tStart = performance.now();
+    var targetTxt = 'PERMISSION AUTHORIZED';
+    var glyphs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&/+=';
+    var scEl = root.querySelector('#ds-rl-scramble');
+    var stEl = root.querySelector('#ds-rl-status');
+    var pEl = root.querySelector('#ds-rl-pct');
+    var fEl = root.querySelector('#ds-rl-fill');
+    var tileEls = root.querySelectorAll('[data-rl-tile]');
+    var granted = false;
+
+    if (vol > 0) playSynthTone(440, 0.14, vol * 0.2, 'triangle');
+
+    activeSplashFreeze = function () {
+      reduced = true;
+      leave(true);
+    };
+    function frame(now) {
+      if (closed || leaving || reduced) {
+        if (!closed && reduced) leave(true);
+        return;
+      }
+      var ratio = Math.min(1, (now - tStart) / (dur - 720));
+      var pct = Math.min(100, Math.round(ratio * 100));
+      if (pEl) pEl.textContent = String(pct).padStart(3, '0') + '%';
+      if (fEl) fEl.style.width = pct + '%';
+      if (ratio >= 0.25 && scEl) {
+        if (!granted) {
+          granted = true;
+          if (stEl) stEl.textContent = 'ACCESS GRANTED';
+          if (vol > 0) playSynthTone(587.33, 0.22, vol * 0.24, 'sine');
+        }
+        var revealN = Math.floor(((ratio - 0.25) / 0.35) * targetTxt.length);
+        var out = '';
+        for (var i = 0; i < targetTxt.length; i++) {
+          if (targetTxt[i] === ' ' || i < revealN) out += targetTxt[i];
+          else out += glyphs[(i * 7 + Math.floor(now / 45)) % glyphs.length];
+        }
+        scEl.textContent = out;
+      }
+      var litCount = Math.floor(ratio * (tileEls.length + 1));
+      for (var k = 0; k < tileEls.length; k++) {
+        if (k < litCount) tileEls[k].classList.add('is-lit');
+      }
+      if (ratio >= 0.92 && stEl) stEl.textContent = 'TERMINAL READY';
+      if (ratio >= 1) { leave(false); return; }
+      rafId = requestAnimationFrame(frame);
+    }
+    rafId = requestAnimationFrame(frame);
+    return cleanup;
+  }
+
+  function teardownAllRhineResources() {
+    clearActiveSplash();
+    clearActiveResume();
+    closeAllAudio();
+    lastHostCfg = null;
+    lastHostOpts = null;
+    lastAppliedSig = '';
+    hiddenSinceMs = 0;
+    var doc = document;
+    var html = doc.documentElement;
+    if (visBound) {
+      doc.removeEventListener('visibilitychange', onHostVisibilityChange);
+      visBound = false;
+    }
+    if (html) {
+      html.removeAttribute('data-ds-rhine');
+      html.removeAttribute('data-ds-rhine-mode');
+      html.removeAttribute('data-ds-rhine-accent');
+      html.removeAttribute('data-ds-rhine-base');
+      html.removeAttribute('data-ds-rhine-details');
+      if (hasSavedCustomAccent) {
+        if (savedCustomAccent) html.style.setProperty('--ds-rl-custom-accent', savedCustomAccent);
+        else html.style.removeProperty('--ds-rl-custom-accent');
+        savedCustomAccent = null;
+        hasSavedCustomAccent = false;
+      } else {
+        html.style.removeProperty('--ds-rl-custom-accent');
+      }
+    }
+    var oldC = doc.getElementById('ds-rhine-canvas');
+    if (oldC) oldC.remove();
+    var oldW = doc.getElementById('ds-rhine-watermark');
+    if (oldW) oldW.remove();
+    var oldS = doc.getElementById(RHINE_STYLE_ID);
+    if (oldS) oldS.remove();
+  }
+
+  function applyHostTheme(cfg, opts) {
+    cfg = cfg || {};
+    opts = opts || {};
+    var doc = document;
+    var html = doc.documentElement;
+    if (!cfg.enabled) {
+      teardownAllRhineResources();
+      return;
+    }
+    var instantNow = isInstantMotion(cfg, opts);
+    if (instantNow) {
+      clearActiveResume();
+      closeAllAudio();
+      if (typeof activeSplashFreeze === 'function') {
+        try { activeSplashFreeze(); } catch (_) {}
+      } else if (activeSplashMode && activeSplashMode !== 'access') {
+        clearActiveSplash();
+      }
+    }
+    var dark = opts.isDark !== undefined ? Boolean(opts.isDark) : (html.getAttribute('data-prism-theme') !== 'light');
+    var nextSig = JSON.stringify({
+      dark: dark,
+      instantMotion: instantNow,
+      accent: cfg.accent || 'rhine',
+      accentColor: cfg.accentColor || '',
+      base: cfg.base || 'warm',
+      uiDetails: cfg.uiDetails !== false,
+      chatBackground: cfg.chatBackground || 'grid',
+      rhineCode: cfg.rhineCode || 'RL-DS/5.0',
+      rhineTitle: cfg.rhineTitle || '',
+      resumeEffect: cfg.resumeEffect || 'off',
+      sound: Boolean(cfg.sound),
+      soundVolume: resolveSoundVolume(cfg),
+      appName: opts.appName || 'ANTIGRAVITY',
+    });
+
+    lastHostCfg = cfg;
+    lastHostOpts = opts;
+    if (!visBound && opts.bindVisibility !== false) {
+      doc.addEventListener('visibilitychange', onHostVisibilityChange);
+      visBound = true;
+    }
+    if (EMBEDDED_RHINE_CSS && !doc.getElementById(RHINE_STYLE_ID)) {
+      var stEl = doc.createElement('style');
+      stEl.id = RHINE_STYLE_ID;
+      stEl.textContent = EMBEDDED_RHINE_CSS;
+      (doc.head || html).appendChild(stEl);
+    }
+
+    var missingDom = Boolean(
+      doc.body && opts.mountCanvas !== false && (
+        (cfg.chatBackground !== 'off' && !doc.getElementById('ds-rhine-canvas')) ||
+        (cfg.uiDetails !== false && !doc.getElementById('ds-rhine-watermark'))
+      )
+    );
+    if (nextSig !== lastAppliedSig || missingDom) {
+      lastAppliedSig = nextSig;
+      html.setAttribute('data-ds-rhine', '1');
+      html.setAttribute('data-ds-rhine-mode', dark ? 'dark' : 'light');
+      html.setAttribute('data-ds-rhine-accent', cfg.accent || 'rhine');
+      html.setAttribute('data-ds-rhine-base', cfg.base || 'warm');
+      html.setAttribute('data-ds-rhine-details', cfg.uiDetails !== false ? '1' : '0');
+      if (cfg.accent === 'custom' && cfg.accentColor) {
+        if (!hasSavedCustomAccent) {
+          savedCustomAccent = html.style.getPropertyValue('--ds-rl-custom-accent') || '';
+          hasSavedCustomAccent = true;
+        }
+        html.style.setProperty('--ds-rl-custom-accent', cfg.accentColor);
+      } else if (hasSavedCustomAccent) {
+        if (savedCustomAccent) html.style.setProperty('--ds-rl-custom-accent', savedCustomAccent);
+        else html.style.removeProperty('--ds-rl-custom-accent');
+        savedCustomAccent = null;
+        hasSavedCustomAccent = false;
+      } else {
+        html.style.removeProperty('--ds-rl-custom-accent');
+      }
+      if (doc.body && opts.mountCanvas !== false) {
+        var cv = doc.getElementById('ds-rhine-canvas');
+        if (cfg.chatBackground === 'off') {
+          if (cv) cv.remove();
+        } else {
+          if (!cv) {
+            cv = doc.createElement('div');
+            cv.id = 'ds-rhine-canvas';
+            cv.setAttribute('aria-hidden', 'true');
+            doc.body.appendChild(cv);
+          }
+          cv.className = 'ds-rhine-canvas ' + (dark ? 'is-dark' : 'is-light');
+          cv.innerHTML = buildCanvasInnerHtml(cfg, opts.appName || 'ANTIGRAVITY');
+        }
+        if (cfg.uiDetails !== false) {
+          var wm = doc.getElementById('ds-rhine-watermark');
+          if (!wm) {
+            wm = doc.createElement('div');
+            wm.id = 'ds-rhine-watermark';
+            wm.setAttribute('aria-hidden', 'true');
+            doc.body.appendChild(wm);
+          }
+          wm.innerHTML = '<i></i><span>' + escHtml(cfg.rhineCode || 'RL-DS/5.0') + ' · TERMINAL READY</span>';
+        } else {
+          var oldWm = doc.getElementById('ds-rhine-watermark');
+          if (oldWm) oldWm.remove();
+        }
+      }
+    }
+
+    if (doc.body && opts.mountCanvas !== false && cfg.splashEnabled && opts.allowBootSplash !== false && !window.__PRISM_RHINE_SPLASH_PLAYED__) {
+      window.__PRISM_RHINE_SPLASH_PLAYED__ = true;
+      playSplash(cfg.splashStyle || 'rhine', cfg, opts);
+    }
+  }
+
+  window.__PRISM_RHINE_RUNTIME__ = {
+    version: RUNTIME_VERSION,
+    applyHostTheme: applyHostTheme,
+    renderPreviewStageOverlay: renderPreviewStageOverlay,
+    playSplash: playSplash,
+    playResume: playResume,
+    closeActivePreview: function () {
+      clearActiveSplash();
+      clearActiveResume();
+    },
+    destroy: teardownAllRhineResources
+  };
+})();

@@ -6,6 +6,8 @@
 //   - Inspired by & adapted from antigravity-rhine-theme (MIT, soulunamoonyue),
 //     dsh-startup-screen (MIT, 沈宏宏), and dsh-rhine-splash (MIT, ArtemisFowl / Respawn-ID).
 
+export const RHINE_RUNTIME_VERSION = '5.0.1';
+
 export const RHINE_ACCENTS = Object.freeze({
   rhine: Object.freeze({ id: 'rhine', nameZh: '莱茵橙', light: '#e46f24', dark: '#f0893e' }),
   life: Object.freeze({ id: 'life', nameZh: '生命绿', light: '#5f9420', dark: '#7fb23a' }),
@@ -145,6 +147,14 @@ html[data-ds-rhine="1"][data-ds-rhine-base="warm"][data-ds-rhine-mode="light"] {
   --border: #dfdcd3 !important;
   --muted: #eceae2 !important;
   --muted-foreground: #6f6b63 !important;
+  --vscode-editor-background: #f5f4ef !important;
+  --vscode-sideBar-background: #eeece5 !important;
+  --vscode-activityBar-background: #eeece5 !important;
+  --vscode-panel-background: #fbfaf7 !important;
+  --vscode-foreground: #181715 !important;
+  --vscode-editor-foreground: #181715 !important;
+  --vscode-focusBorder: var(--ds-rl-accent) !important;
+  --vscode-sideBar-border: #dfdcd3 !important;
 }
 html[data-ds-rhine="1"][data-ds-rhine-base="warm"][data-ds-rhine-mode="dark"] {
   --background: #171715 !important;
@@ -155,6 +165,14 @@ html[data-ds-rhine="1"][data-ds-rhine-base="warm"][data-ds-rhine-mode="dark"] {
   --border: #282723 !important;
   --muted: #1c1b19 !important;
   --muted-foreground: #8a867d !important;
+  --vscode-editor-background: #171715 !important;
+  --vscode-sideBar-background: #12110f !important;
+  --vscode-activityBar-background: #12110f !important;
+  --vscode-panel-background: #1f1e1b !important;
+  --vscode-foreground: #eceae4 !important;
+  --vscode-editor-foreground: #eceae4 !important;
+  --vscode-focusBorder: var(--ds-rl-accent) !important;
+  --vscode-sideBar-border: #282723 !important;
 }
 html[data-ds-rhine="1"][data-ds-rhine-base="neutral"][data-ds-rhine-mode="light"] {
   --background: #f5f5f5 !important;
@@ -162,6 +180,12 @@ html[data-ds-rhine="1"][data-ds-rhine-base="neutral"][data-ds-rhine-mode="light"
   --sidebar: #ececec !important;
   --card: #fafafa !important;
   --border: #dedede !important;
+  --vscode-editor-background: #f5f5f5 !important;
+  --vscode-sideBar-background: #ececec !important;
+  --vscode-activityBar-background: #ececec !important;
+  --vscode-panel-background: #fafafa !important;
+  --vscode-foreground: #161616 !important;
+  --vscode-focusBorder: var(--ds-rl-accent) !important;
 }
 html[data-ds-rhine="1"][data-ds-rhine-base="neutral"][data-ds-rhine-mode="dark"] {
   --background: #161616 !important;
@@ -169,10 +193,16 @@ html[data-ds-rhine="1"][data-ds-rhine-base="neutral"][data-ds-rhine-mode="dark"]
   --sidebar: #111111 !important;
   --card: #1d1d1d !important;
   --border: #262626 !important;
+  --vscode-editor-background: #161616 !important;
+  --vscode-sideBar-background: #111111 !important;
+  --vscode-activityBar-background: #111111 !important;
+  --vscode-panel-background: #1d1d1d !important;
+  --vscode-foreground: #ebebeb !important;
+  --vscode-focusBorder: var(--ds-rl-accent) !important;
 }
 
-/* 2px top telemetry hairline + archival dot grid */
-html[data-ds-rhine="1"][data-ds-rhine-details="1"] body::before {
+/* 2px top telemetry hairline + archival dot grid (scoped on html::before so body::before static wallpaper is never clobbered) */
+html[data-ds-rhine="1"][data-ds-rhine-details="1"]::before {
   content: "";
   position: fixed;
   top: 0;
@@ -213,7 +243,7 @@ html[data-ds-rhine="1"][data-ds-rhine-details="1"] body::before {
   --rc-accent: var(--ds-rl-accent, #e46f24);
   --rc-accent-glow: color-mix(in srgb, var(--rc-accent) 12%, transparent);
 }
-#ds-rhine-canvas.ds-rhine-canvas { position: fixed; z-index: 12; }
+#ds-rhine-canvas.ds-rhine-canvas { position: fixed; z-index: 2; }
 .ds-rhine-canvas.is-dark { --rc-fg: #eceae4; }
 .ds-rhine-canvas.is-light { --rc-fg: #181715; }
 .ds-rhine-canvas i, .ds-rhine-canvas b { position: absolute; display: block; font-style: normal; }
@@ -541,6 +571,56 @@ html[data-ds-rhine="1"][data-ds-rhine-details="1"] body::before {
   display: inline-block; padding: 6px 14px; border: 1.5px solid var(--rl-accent);
   color: var(--rl-accent); font: 800 24px/1.1 var(--ds-rl-sans); letter-spacing: 0.08em;
 }
+.ds-rl-resume.is-inline {
+  position: absolute;
+  z-index: 26;
+}
+#ds-rhine-splash.is-inline {
+  position: absolute;
+  z-index: 28;
+}
+#ds-rhine-splash.is-inline .rl-stage {
+  padding: 12px 16px;
+}
+#ds-rhine-splash.is-inline .rl-main {
+  gap: 14px;
+  padding: 6px 0;
+}
+#ds-rhine-splash.is-inline .rl-emblem {
+  width: 72px;
+  height: 72px;
+}
+#ds-rhine-splash.is-inline .rl-title {
+  font-size: clamp(16px, 3vw, 24px);
+}
+#ds-rhine-splash.is-inline .rl-tiles {
+  gap: 4px;
+}
+#ds-rhine-splash.is-inline .rl-tile {
+  padding: 3px 6px;
+  min-width: 48px;
+}
+#ds-rhine-splash.is-inline .rl-access-card {
+  width: min(360px, 92%);
+  padding: 12px 14px;
+  gap: 8px;
+}
+#ds-rhine-splash.is-inline .rl-ac-step {
+  font-size: 16px;
+}
+#ds-rhine-splash .rl-close-btn {
+  border: 1px solid var(--rl-line);
+  background: var(--rl-card);
+  color: var(--rl-ink);
+  font: 600 10.5px/1 var(--ds-rl-mono);
+  padding: 4px 8px;
+  cursor: pointer;
+  letter-spacing: 0.08em;
+}
+#ds-rhine-splash .rl-close-btn:hover {
+  border-color: var(--rl-accent);
+  color: var(--rl-accent);
+}
 @media (prefers-reduced-motion: reduce) {
   .ds-rl-resume, .ds-rl-resume *, #ds-rhine-splash, #ds-rhine-splash * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
@@ -551,6 +631,17 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
   const cssLiteral = embedCss ? JSON.stringify(buildRhineThemeCss()) : '""';
   return `(function initPrismRhineRuntime() {
   'use strict';
+  var RUNTIME_VERSION = ${JSON.stringify(RHINE_RUNTIME_VERSION)};
+  if (window.__PRISM_RHINE_RUNTIME__) {
+    if (window.__PRISM_RHINE_RUNTIME__.version === RUNTIME_VERSION) {
+      return;
+    }
+    try {
+      if (typeof window.__PRISM_RHINE_RUNTIME__.destroy === 'function') {
+        window.__PRISM_RHINE_RUNTIME__.destroy();
+      }
+    } catch (_) {}
+  }
   var EMBEDDED_RHINE_CSS = ${cssLiteral};
   var RHINE_STYLE_ID = 'ds-rhine-theme-css';
   var ACCENTS = {
@@ -560,10 +651,77 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
     crimson: { light: '#d63a4f', dark: '#e8606f' }
   };
   var activeSplashCleanup = null;
+  var activeResumeEl = null;
+  var activeResumeTimer = 0;
+  var activeAudioContexts = [];
   var lastResumeKind = '';
   var lastHostCfg = null;
+  var lastHostOpts = null;
+  var lastAppliedSig = '';
   var hiddenSinceMs = 0;
   var visBound = false;
+  var savedCustomAccent = null;
+  var hasSavedCustomAccent = false;
+  var activeSplashMode = '';
+  var activeSplashFreeze = null;
+
+  function resolveSoundVolume(cfg) {
+    if (!cfg || !cfg.sound) return 0;
+    var raw = cfg.soundVolume;
+    if (raw === undefined || raw === null || raw === '') return 0.45;
+    var n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(1, n);
+  }
+
+  function isInstantMotion(cfg, opts) {
+    if (opts && opts.instantMotionEndpoint === true) return true;
+    if (cfg && cfg.motionTier === 'off') return true;
+    if (cfg && cfg.ignoreReducedMotion) return false;
+    try {
+      if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function closeAllAudio() {
+    while (activeAudioContexts.length) {
+      var ctx = activeAudioContexts.pop();
+      try { if (ctx && typeof ctx.close === 'function') ctx.close(); } catch (_) {}
+    }
+  }
+
+  function clearActiveResume() {
+    if (activeResumeTimer) {
+      clearTimeout(activeResumeTimer);
+      activeResumeTimer = 0;
+    }
+    if (activeResumeEl) {
+      try { if (activeResumeEl.parentNode) activeResumeEl.parentNode.removeChild(activeResumeEl); } catch (_) {}
+      activeResumeEl = null;
+    }
+    try {
+      var leftovers = document.querySelectorAll('.ds-rl-resume');
+      for (var i = 0; i < leftovers.length; i++) {
+        if (leftovers[i] && leftovers[i].parentNode) leftovers[i].parentNode.removeChild(leftovers[i]);
+      }
+    } catch (_) {}
+  }
+
+  function clearActiveSplash() {
+    activeSplashMode = '';
+    activeSplashFreeze = null;
+    if (activeSplashCleanup) {
+      try { activeSplashCleanup(); } catch (_) {}
+      activeSplashCleanup = null;
+    }
+    try {
+      var oldSp = document.getElementById('ds-rhine-splash');
+      if (oldSp && oldSp.parentNode) oldSp.parentNode.removeChild(oldSp);
+    } catch (_) {}
+  }
 
   function onHostVisibilityChange() {
     if (!lastHostCfg || !lastHostCfg.enabled) return;
@@ -574,7 +732,7 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
     var awayMs = hiddenSinceMs > 0 ? (Date.now() - hiddenSinceMs) : 0;
     hiddenSinceMs = 0;
     if (awayMs >= 1200 && lastHostCfg.resumeEffect && lastHostCfg.resumeEffect !== 'off') {
-      playResume(lastHostCfg.resumeEffect, lastHostCfg);
+      playResume(lastHostCfg.resumeEffect, lastHostCfg, lastHostOpts || {});
     }
   }
 
@@ -592,21 +750,28 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
   }
 
   function playSynthTone(freq, dur, vol, type) {
+    var safeVol = Number(vol);
+    if (!Number.isFinite(safeVol) || safeVol <= 0) return;
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       var ctx = new AC();
+      activeAudioContexts.push(ctx);
       var osc = ctx.createOscillator();
       var gain = ctx.createGain();
       osc.type = type || 'sine';
       osc.frequency.value = freq;
-      gain.gain.setValueAtTime(Math.max(0.001, Math.min(0.35, vol || 0.12)), ctx.currentTime);
+      gain.gain.setValueAtTime(Math.max(0.001, Math.min(0.35, safeVol)), ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + (dur || 0.18));
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + (dur || 0.18) + 0.02);
-      setTimeout(function () { try { ctx.close(); } catch (_) {} }, Math.round(((dur || 0.18) + 0.1) * 1000));
+      setTimeout(function () {
+        var idx = activeAudioContexts.indexOf(ctx);
+        if (idx >= 0) activeAudioContexts.splice(idx, 1);
+        try { ctx.close(); } catch (_) {}
+      }, Math.round(((dur || 0.18) + 0.1) * 1000));
     } catch (_) {}
   }
 
@@ -691,23 +856,30 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
     '</div>';
   }
 
-  function playResume(kind, cfg) {
+  function playResume(kind, cfg, opts) {
     cfg = cfg || {};
+    opts = opts || {};
     var doc = document;
-    if (!doc.body) return;
+    var mountTarget = opts.container || doc.body;
+    if (!mountTarget) return;
+    if (isInstantMotion(cfg, opts)) {
+      clearActiveResume();
+      return;
+    }
     if (kind === 'rhine') {
-      playSplash('rhine', Object.assign({}, cfg, { rhineDuration: Math.min(Number(cfg.rhineDuration) || 4200, 3400) }));
+      playSplash('rhine', Object.assign({}, cfg, { rhineDuration: Math.min(Number(cfg.rhineDuration) || 4200, 3400) }), opts);
       return;
     }
     var kinds = ['scan', 'iris', 'glitch'];
     var picked = kinds.indexOf(kind) >= 0 ? kind : kinds.filter(function (k) { return k !== lastResumeKind; })[Math.floor(Math.random() * 2)];
     lastResumeKind = picked;
-    var prev = doc.querySelector('.ds-rl-resume');
-    if (prev) prev.remove();
+    clearActiveResume();
     var isLight = doc.documentElement.getAttribute('data-prism-theme') === 'light';
     var accent = resolveAccent(cfg, !isLight);
+    var vol = resolveSoundVolume(cfg);
+    var isInline = Boolean(opts.container && opts.container !== doc.body);
     var root = doc.createElement('div');
-    root.className = 'ds-rl-resume ' + (isLight ? 'is-light' : 'is-dark');
+    root.className = 'ds-rl-resume ' + (isLight ? 'is-light' : 'is-dark') + (isInline ? ' is-inline' : '');
     root.style.setProperty('--ds-rl-accent', accent);
     root.setAttribute('aria-hidden', 'true');
 
@@ -716,9 +888,11 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
         '<i class="rl-rs-grid"></i><i class="rl-rs-line"></i>' +
         '<i class="rl-rs-c rl-rs-c--tl"></i><i class="rl-rs-c rl-rs-c--tr"></i><i class="rl-rs-c rl-rs-c--bl"></i><i class="rl-rs-c rl-rs-c--br"></i>' +
         '<span class="rl-rs-label rl-rs-tag"><b></b>LINK RESTORED<i class="rl-rs-rule"></i></span>';
-      if (cfg.sound) playSynthTone(640, 0.14, (cfg.soundVolume || 0.45) * 0.25, 'triangle');
+      if (vol > 0) playSynthTone(640, 0.14, vol * 0.25, 'triangle');
     } else if (picked === 'iris') {
-      var reach = Math.hypot((window.innerWidth || 1400) / 2, (window.innerHeight || 900) / 2);
+      var rw = isInline && mountTarget.clientWidth ? mountTarget.clientWidth : (window.innerWidth || 1400);
+      var rh = isInline && mountTarget.clientHeight ? mountTarget.clientHeight : (window.innerHeight || 900);
+      var reach = Math.hypot(rw / 2, rh / 2);
       root.style.setProperty('--ds-ri-max', String(reach / 0.866 / 100 + 0.4));
       root.innerHTML =
         '<i class="rl-ri-veil">' +
@@ -731,7 +905,7 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
           '<span class="rl-rs-label rl-ri-cap"><b></b>RHINE LAB · RESUMING<i class="rl-rs-rule"></i></span>' +
         '</i>' +
         '<svg class="rl-ri-ring" viewBox="-100 -100 200 200"><polygon points="0,-100 86.6,-50 86.6,50 0,100 -86.6,50 -86.6,-50"/></svg>';
-      if (cfg.sound) playSynthTone(523.25, 0.22, (cfg.soundVolume || 0.45) * 0.28, 'sine');
+      if (vol > 0) playSynthTone(523.25, 0.22, vol * 0.28, 'sine');
     } else {
       root.innerHTML =
         '<i class="rl-rg-lines"></i>' +
@@ -742,31 +916,48 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
         '<b class="rl-rg-l" style="--y:24%;--x:0%;--w:58%;--a:-26px;--b:16px;--d:0s"></b>' +
         '<b class="rl-rg-l" style="--y:56%;--x:34%;--w:62%;--a:22px;--b:-14px;--d:.05s"></b>' +
         '<span class="rl-rs-label rl-rg-tag"><b></b>SIGNAL RESYNC</span>';
-      if (cfg.sound) playSynthTone(220, 0.12, (cfg.soundVolume || 0.45) * 0.22, 'sawtooth');
+      if (vol > 0) playSynthTone(220, 0.12, vol * 0.22, 'sawtooth');
     }
-    doc.body.appendChild(root);
+    mountTarget.appendChild(root);
+    activeResumeEl = root;
     var ms = picked === 'iris' ? 1280 : picked === 'scan' ? 980 : 620;
-    setTimeout(function () { if (root.parentNode) root.remove(); }, ms);
+    activeResumeTimer = setTimeout(function () {
+      activeResumeTimer = 0;
+      if (activeResumeEl === root) activeResumeEl = null;
+      if (root.parentNode) root.remove();
+    }, ms);
   }
 
-  function playSplash(style, cfg) {
-    if (activeSplashCleanup) { try { activeSplashCleanup(); } catch (_) {} activeSplashCleanup = null; }
+  function playSplash(style, cfg, opts) {
+    clearActiveSplash();
     cfg = cfg || {};
+    opts = opts || {};
     var doc = document;
-    if (!doc.body) return null;
+    var mountTarget = opts.container || doc.body;
+    if (!mountTarget) return null;
+    var mode = style || cfg.splashStyle || 'rhine';
+    var reduced = isInstantMotion(cfg, opts);
+    // Decorative Rhine boot splash skips rAF/timers completely when reduced-motion / motionTier=off is active
+    if (reduced && mode !== 'access') {
+      return null;
+    }
+
     var isLight = doc.documentElement.getAttribute('data-prism-theme') === 'light';
     var accent = resolveAccent(cfg, !isLight);
-    var mode = style || cfg.splashStyle || 'rhine';
+    var vol = resolveSoundVolume(cfg);
+    var isInline = Boolean(opts.container && opts.container !== doc.body);
     var exits = ['doors', 'decode', 'glitch', 'iris'];
     var exitMode = exits.indexOf(cfg.rhineExit) >= 0 ? cfg.rhineExit : exits[Math.floor(Math.random() * exits.length)];
     var title = escHtml(cfg.rhineTitle || 'ANTIGRAVITY');
     var sub = escHtml(cfg.rhineSubtitle || 'RHINE LAB EDITION · AGENTIC TERMINAL');
     var code = escHtml(cfg.rhineCode || 'RL-DS/5.0');
+    var returnFocusEl = opts.returnFocusTo || (doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : null);
 
     var root = doc.createElement('div');
     root.id = 'ds-rhine-splash';
+    if (isInline) root.className = 'is-inline';
     root.setAttribute('data-theme', isLight ? 'light' : 'dark');
-    root.setAttribute('data-exit', exitMode);
+    root.setAttribute('data-exit', reduced ? 'fade' : exitMode);
     root.style.setProperty('--rl-accent', accent);
 
     var timers = [];
@@ -779,16 +970,29 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
       if (closed) return;
       closed = true;
       timers.forEach(clearTimeout);
-      if (rafId) cancelAnimationFrame(rafId);
+      timers.length = 0;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       window.removeEventListener('keydown', onKey, true);
       if (root.parentNode) root.remove();
-      if (activeSplashCleanup === cleanup) activeSplashCleanup = null;
+      if (activeSplashCleanup === cleanup) {
+        activeSplashCleanup = null;
+        activeSplashMode = '';
+        activeSplashFreeze = null;
+      }
+      if (returnFocusEl && typeof returnFocusEl.focus === 'function' && returnFocusEl.isConnected !== false) {
+        try { returnFocusEl.focus({ preventScroll: true }); } catch (_) {}
+      }
+      if (typeof opts.onClose === 'function') {
+        try { opts.onClose(); } catch (_) {}
+      }
     }
     function runDecodeCanvas() {
       var cvs = doc.createElement('canvas');
       cvs.className = 'rl-decode';
       root.appendChild(cvs);
-      var w = window.innerWidth || 1280, h = window.innerHeight || 720, dpr = Math.min(2, window.devicePixelRatio || 1);
+      var w = (isInline && mountTarget.clientWidth) ? mountTarget.clientWidth : (window.innerWidth || 1280);
+      var h = (isInline && mountTarget.clientHeight) ? mountTarget.clientHeight : (window.innerHeight || 720);
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
       cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
       var ctx = cvs.getContext('2d');
       if (!ctx) return;
@@ -826,9 +1030,13 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
       }
       rafId = requestAnimationFrame(step);
     }
-    function leave() {
+    function leave(instant) {
       if (leaving || closed) return;
       leaving = true;
+      if (instant || reduced) {
+        cleanup();
+        return;
+      }
       if (exitMode === 'decode') {
         runDecodeCanvas();
         later(cleanup, 860);
@@ -840,11 +1048,12 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
     function onKey(e) {
       if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        leave();
+        leave(true);
       }
     }
     window.addEventListener('keydown', onKey, true);
     activeSplashCleanup = cleanup;
+    activeSplashMode = mode;
 
     if (mode === 'access') {
       var steps = [
@@ -857,7 +1066,7 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
       root.innerHTML =
         '<div class="rl-door rl-door--top"></div><div class="rl-door rl-door--bottom"></div>' +
         '<div class="rl-stage">' +
-          '<div class="rl-top"><div class="rl-top-l"><span class="rl-sq"></span><span>RHINE ACCESS PROTOCOL</span></div><div class="rl-top-r"><span class="rl-live"><i></i>LIVE</span><span>' + code + '</span></div></div>' +
+          '<div class="rl-top"><div class="rl-top-l"><span class="rl-sq"></span><span>RHINE ACCESS PROTOCOL</span></div><div class="rl-top-r"><span class="rl-live"><i></i>LIVE</span><span>' + code + '</span><button type="button" class="rl-close-btn" id="ds-rl-close-btn" aria-label="关闭试播">关闭 ESC</button></div></div>' +
           '<div class="rl-main">' +
             '<div class="rl-access-card" id="ds-rl-ac-card">' +
               '<div class="rl-ac-meta"><span id="ds-rl-ac-badge">STEP 01 / 05</span><span>点击背景任意处可跳过</span></div>' +
@@ -873,13 +1082,26 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
           '</div>' +
           '<div class="rl-bot"><span>DREAMSKIN PRISM · RHINE EDITION</span><div class="rl-prog-wrap"><div class="rl-prog-head"><span>AUTHORIZATION</span><span class="rl-pct" id="ds-rl-pct">032%</span></div><div class="rl-prog-track"><div class="rl-prog-fill" id="ds-rl-fill" style="width:32%"></div></div></div></div>' +
         '</div>';
-      doc.body.appendChild(root);
+      mountTarget.appendChild(root);
       var idx = 0;
+      activeSplashFreeze = function () {
+        reduced = true;
+        timers.forEach(clearTimeout);
+        timers.length = 0;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        closeAllAudio();
+        if (!steps[idx] || !steps[idx].manual) {
+          leave(true);
+        }
+      };
       var card = root.querySelector('#ds-rl-ac-card');
       if (card) card.addEventListener('click', function (e) { e.stopPropagation(); });
-      root.addEventListener('click', leave);
+      var closeBtn = root.querySelector('#ds-rl-close-btn');
+      if (closeBtn) closeBtn.addEventListener('click', function (e) { e.stopPropagation(); leave(true); });
+      root.addEventListener('click', function () { leave(false); });
       function renderStep(i) {
         if (closed) return;
+        idx = i;
         if (i >= steps.length) {
           var actBox = root.querySelector('#ds-rl-ac-action');
           var zhEl = root.querySelector('#ds-rl-ac-zh');
@@ -887,11 +1109,12 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
           if (enEl) enEl.textContent = 'WELCOME TO TERMINAL';
           if (zhEl) zhEl.innerHTML = '<span class="rl-welcome-box">WELCOME TO ' + title + '</span>';
           if (actBox) actBox.innerHTML = '';
-          if (cfg.sound) {
-            playSynthTone(523.25, 0.35, (cfg.soundVolume || 0.45) * 0.25, 'sine');
-            later(function () { playSynthTone(659.25, 0.4, (cfg.soundVolume || 0.45) * 0.22, 'sine'); }, 110);
+          if (vol > 0) {
+            playSynthTone(523.25, 0.35, vol * 0.25, 'sine');
+            later(function () { playSynthTone(659.25, 0.4, vol * 0.22, 'sine'); }, 110);
           }
-          later(leave, 1100);
+          if (reduced) leave(true);
+          else later(function () { leave(false); }, 1100);
           return;
         }
         var s = steps[i];
@@ -906,11 +1129,13 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
         if (zh) zh.textContent = s.zh;
         if (pEl) pEl.textContent = String(s.pct).padStart(3, '0') + '%';
         if (fEl) fEl.style.width = s.pct + '%';
-        if (cfg.sound) playSynthTone(420 + i * 70, 0.1, (cfg.soundVolume || 0.45) * 0.2, 'triangle');
+        if (vol > 0) playSynthTone(420 + i * 70, 0.1, vol * 0.2, 'triangle');
         if (s.manual && act) {
           act.innerHTML = '<button type="button" class="rl-ac-btn" id="ds-rl-ac-btn">' + escHtml(s.btn) + '</button>';
           var btn = root.querySelector('#ds-rl-ac-btn');
           if (btn) btn.addEventListener('click', function () { renderStep(i + 1); });
+        } else if (reduced) {
+          renderStep(i + 1);
         } else {
           if (act) act.innerHTML = '<span style="font:600 10px/1 var(--ds-rl-mono);color:var(--rl-muted);letter-spacing:0.18em">VERIFYING STREAM…</span>';
           later(function () { renderStep(i + 1); }, 680);
@@ -927,7 +1152,7 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
       '<div class="rl-stage">' +
         '<div class="rl-top">' +
           '<div class="rl-top-l"><span class="rl-sq"></span><span id="ds-rl-status">REQUESTING ACCESS</span><span>// 启动序列</span></div>' +
-          '<div class="rl-top-r"><span class="rl-live"><i></i>LIVE</span><span>' + code + '</span></div>' +
+          '<div class="rl-top-r"><span class="rl-live"><i></i>LIVE</span><span>' + code + '</span><button type="button" class="rl-close-btn" id="ds-rl-close-btn" aria-label="关闭试播">关闭 ESC</button></div>' +
         '</div>' +
         '<div class="rl-main">' +
           '<div class="rl-emblem">' +
@@ -954,8 +1179,10 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
           '<div class="rl-prog-wrap"><div class="rl-prog-head"><span>LOADING</span><span class="rl-pct" id="ds-rl-pct">000%</span></div><div class="rl-prog-track"><div class="rl-prog-fill" id="ds-rl-fill"></div></div></div>' +
         '</div>' +
       '</div>';
-    doc.body.appendChild(root);
-    root.addEventListener('click', leave);
+    mountTarget.appendChild(root);
+    var closeBtn2 = root.querySelector('#ds-rl-close-btn');
+    if (closeBtn2) closeBtn2.addEventListener('click', function (e) { e.stopPropagation(); leave(true); });
+    root.addEventListener('click', function () { leave(false); });
 
     var dur = Math.max(1600, Math.min(12000, Number(cfg.rhineDuration) || 4200));
     var tStart = performance.now();
@@ -968,10 +1195,17 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
     var tileEls = root.querySelectorAll('[data-rl-tile]');
     var granted = false;
 
-    if (cfg.sound) playSynthTone(440, 0.14, (cfg.soundVolume || 0.45) * 0.2, 'triangle');
+    if (vol > 0) playSynthTone(440, 0.14, vol * 0.2, 'triangle');
 
+    activeSplashFreeze = function () {
+      reduced = true;
+      leave(true);
+    };
     function frame(now) {
-      if (closed || leaving) return;
+      if (closed || leaving || reduced) {
+        if (!closed && reduced) leave(true);
+        return;
+      }
       var ratio = Math.min(1, (now - tStart) / (dur - 720));
       var pct = Math.min(100, Math.round(ratio * 100));
       if (pEl) pEl.textContent = String(pct).padStart(3, '0') + '%';
@@ -980,7 +1214,7 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
         if (!granted) {
           granted = true;
           if (stEl) stEl.textContent = 'ACCESS GRANTED';
-          if (cfg.sound) playSynthTone(587.33, 0.22, (cfg.soundVolume || 0.45) * 0.24, 'sine');
+          if (vol > 0) playSynthTone(587.33, 0.22, vol * 0.24, 'sine');
         }
         var revealN = Math.floor(((ratio - 0.25) / 0.35) * targetTxt.length);
         var out = '';
@@ -995,11 +1229,48 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
         if (k < litCount) tileEls[k].classList.add('is-lit');
       }
       if (ratio >= 0.92 && stEl) stEl.textContent = 'TERMINAL READY';
-      if (ratio >= 1) { leave(); return; }
+      if (ratio >= 1) { leave(false); return; }
       rafId = requestAnimationFrame(frame);
     }
     rafId = requestAnimationFrame(frame);
     return cleanup;
+  }
+
+  function teardownAllRhineResources() {
+    clearActiveSplash();
+    clearActiveResume();
+    closeAllAudio();
+    lastHostCfg = null;
+    lastHostOpts = null;
+    lastAppliedSig = '';
+    hiddenSinceMs = 0;
+    var doc = document;
+    var html = doc.documentElement;
+    if (visBound) {
+      doc.removeEventListener('visibilitychange', onHostVisibilityChange);
+      visBound = false;
+    }
+    if (html) {
+      html.removeAttribute('data-ds-rhine');
+      html.removeAttribute('data-ds-rhine-mode');
+      html.removeAttribute('data-ds-rhine-accent');
+      html.removeAttribute('data-ds-rhine-base');
+      html.removeAttribute('data-ds-rhine-details');
+      if (hasSavedCustomAccent) {
+        if (savedCustomAccent) html.style.setProperty('--ds-rl-custom-accent', savedCustomAccent);
+        else html.style.removeProperty('--ds-rl-custom-accent');
+        savedCustomAccent = null;
+        hasSavedCustomAccent = false;
+      } else {
+        html.style.removeProperty('--ds-rl-custom-accent');
+      }
+    }
+    var oldC = doc.getElementById('ds-rhine-canvas');
+    if (oldC) oldC.remove();
+    var oldW = doc.getElementById('ds-rhine-watermark');
+    if (oldW) oldW.remove();
+    var oldS = doc.getElementById(RHINE_STYLE_ID);
+    if (oldS) oldS.remove();
   }
 
   function applyHostTheme(cfg, opts) {
@@ -1008,23 +1279,41 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
     var doc = document;
     var html = doc.documentElement;
     if (!cfg.enabled) {
-      lastHostCfg = null;
-      if (visBound) {
-        doc.removeEventListener('visibilitychange', onHostVisibilityChange);
-        visBound = false;
-      }
-      html.removeAttribute('data-ds-rhine');
-      html.removeAttribute('data-ds-rhine-mode');
-      html.removeAttribute('data-ds-rhine-accent');
-      html.removeAttribute('data-ds-rhine-base');
-      html.removeAttribute('data-ds-rhine-details');
-      var oldC = doc.getElementById('ds-rhine-canvas');
-      if (oldC) oldC.remove();
-      var oldW = doc.getElementById('ds-rhine-watermark');
-      if (oldW) oldW.remove();
-      var oldS = doc.getElementById(RHINE_STYLE_ID);
-      if (oldS) oldS.remove();
+      teardownAllRhineResources();
       return;
+    }
+    var instantNow = isInstantMotion(cfg, opts);
+    if (instantNow) {
+      clearActiveResume();
+      closeAllAudio();
+      if (typeof activeSplashFreeze === 'function') {
+        try { activeSplashFreeze(); } catch (_) {}
+      } else if (activeSplashMode && activeSplashMode !== 'access') {
+        clearActiveSplash();
+      }
+    }
+    var dark = opts.isDark !== undefined ? Boolean(opts.isDark) : (html.getAttribute('data-prism-theme') !== 'light');
+    var nextSig = JSON.stringify({
+      dark: dark,
+      instantMotion: instantNow,
+      accent: cfg.accent || 'rhine',
+      accentColor: cfg.accentColor || '',
+      base: cfg.base || 'warm',
+      uiDetails: cfg.uiDetails !== false,
+      chatBackground: cfg.chatBackground || 'grid',
+      rhineCode: cfg.rhineCode || 'RL-DS/5.0',
+      rhineTitle: cfg.rhineTitle || '',
+      resumeEffect: cfg.resumeEffect || 'off',
+      sound: Boolean(cfg.sound),
+      soundVolume: resolveSoundVolume(cfg),
+      appName: opts.appName || 'ANTIGRAVITY',
+    });
+
+    lastHostCfg = cfg;
+    lastHostOpts = opts;
+    if (!visBound && opts.bindVisibility !== false) {
+      doc.addEventListener('visibilitychange', onHostVisibilityChange);
+      visBound = true;
     }
     if (EMBEDDED_RHINE_CSS && !doc.getElementById(RHINE_STYLE_ID)) {
       var stEl = doc.createElement('style');
@@ -1032,65 +1321,81 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
       stEl.textContent = EMBEDDED_RHINE_CSS;
       (doc.head || html).appendChild(stEl);
     }
-    lastHostCfg = cfg;
-    if (!visBound && opts.bindVisibility !== false) {
-      doc.addEventListener('visibilitychange', onHostVisibilityChange);
-      visBound = true;
-    }
-    var dark = opts.isDark !== undefined ? Boolean(opts.isDark) : (html.getAttribute('data-prism-theme') !== 'light');
-    html.setAttribute('data-ds-rhine', '1');
-    html.setAttribute('data-ds-rhine-mode', dark ? 'dark' : 'light');
-    html.setAttribute('data-ds-rhine-accent', cfg.accent || 'rhine');
-    html.setAttribute('data-ds-rhine-base', cfg.base || 'warm');
-    html.setAttribute('data-ds-rhine-details', cfg.uiDetails !== false ? '1' : '0');
-    if (cfg.accent === 'custom' && cfg.accentColor) {
-      html.style.setProperty('--ds-rl-custom-accent', cfg.accentColor);
-    } else {
-      html.style.removeProperty('--ds-rl-custom-accent');
-    }
-    if (doc.body && opts.mountCanvas !== false) {
-      var cv = doc.getElementById('ds-rhine-canvas');
-      if (cfg.chatBackground === 'off') {
-        if (cv) cv.remove();
-      } else {
-        if (!cv) {
-          cv = doc.createElement('div');
-          cv.id = 'ds-rhine-canvas';
-          cv.setAttribute('aria-hidden', 'true');
-          doc.body.appendChild(cv);
+
+    var missingDom = Boolean(
+      doc.body && opts.mountCanvas !== false && (
+        (cfg.chatBackground !== 'off' && !doc.getElementById('ds-rhine-canvas')) ||
+        (cfg.uiDetails !== false && !doc.getElementById('ds-rhine-watermark'))
+      )
+    );
+    if (nextSig !== lastAppliedSig || missingDom) {
+      lastAppliedSig = nextSig;
+      html.setAttribute('data-ds-rhine', '1');
+      html.setAttribute('data-ds-rhine-mode', dark ? 'dark' : 'light');
+      html.setAttribute('data-ds-rhine-accent', cfg.accent || 'rhine');
+      html.setAttribute('data-ds-rhine-base', cfg.base || 'warm');
+      html.setAttribute('data-ds-rhine-details', cfg.uiDetails !== false ? '1' : '0');
+      if (cfg.accent === 'custom' && cfg.accentColor) {
+        if (!hasSavedCustomAccent) {
+          savedCustomAccent = html.style.getPropertyValue('--ds-rl-custom-accent') || '';
+          hasSavedCustomAccent = true;
         }
-        cv.className = 'ds-rhine-canvas ' + (dark ? 'is-dark' : 'is-light');
-        cv.innerHTML = buildCanvasInnerHtml(cfg, opts.appName || 'ANTIGRAVITY');
-      }
-      if (cfg.uiDetails !== false) {
-        var wm = doc.getElementById('ds-rhine-watermark');
-        if (!wm) {
-          wm = doc.createElement('div');
-          wm.id = 'ds-rhine-watermark';
-          wm.setAttribute('aria-hidden', 'true');
-          doc.body.appendChild(wm);
-        }
-        wm.innerHTML = '<i></i><span>' + escHtml(cfg.rhineCode || 'RL-DS/5.0') + ' · TERMINAL READY</span>';
+        html.style.setProperty('--ds-rl-custom-accent', cfg.accentColor);
+      } else if (hasSavedCustomAccent) {
+        if (savedCustomAccent) html.style.setProperty('--ds-rl-custom-accent', savedCustomAccent);
+        else html.style.removeProperty('--ds-rl-custom-accent');
+        savedCustomAccent = null;
+        hasSavedCustomAccent = false;
       } else {
-        var oldWm = doc.getElementById('ds-rhine-watermark');
-        if (oldWm) oldWm.remove();
+        html.style.removeProperty('--ds-rl-custom-accent');
       }
-      if (cfg.splashEnabled && opts.allowBootSplash !== false && !window.__PRISM_RHINE_SPLASH_PLAYED__) {
-        window.__PRISM_RHINE_SPLASH_PLAYED__ = true;
-        playSplash(cfg.splashStyle || 'rhine', cfg);
+      if (doc.body && opts.mountCanvas !== false) {
+        var cv = doc.getElementById('ds-rhine-canvas');
+        if (cfg.chatBackground === 'off') {
+          if (cv) cv.remove();
+        } else {
+          if (!cv) {
+            cv = doc.createElement('div');
+            cv.id = 'ds-rhine-canvas';
+            cv.setAttribute('aria-hidden', 'true');
+            doc.body.appendChild(cv);
+          }
+          cv.className = 'ds-rhine-canvas ' + (dark ? 'is-dark' : 'is-light');
+          cv.innerHTML = buildCanvasInnerHtml(cfg, opts.appName || 'ANTIGRAVITY');
+        }
+        if (cfg.uiDetails !== false) {
+          var wm = doc.getElementById('ds-rhine-watermark');
+          if (!wm) {
+            wm = doc.createElement('div');
+            wm.id = 'ds-rhine-watermark';
+            wm.setAttribute('aria-hidden', 'true');
+            doc.body.appendChild(wm);
+          }
+          wm.innerHTML = '<i></i><span>' + escHtml(cfg.rhineCode || 'RL-DS/5.0') + ' · TERMINAL READY</span>';
+        } else {
+          var oldWm = doc.getElementById('ds-rhine-watermark');
+          if (oldWm) oldWm.remove();
+        }
       }
+    }
+
+    if (doc.body && opts.mountCanvas !== false && cfg.splashEnabled && opts.allowBootSplash !== false && !window.__PRISM_RHINE_SPLASH_PLAYED__) {
+      window.__PRISM_RHINE_SPLASH_PLAYED__ = true;
+      playSplash(cfg.splashStyle || 'rhine', cfg, opts);
     }
   }
 
   window.__PRISM_RHINE_RUNTIME__ = {
+    version: RUNTIME_VERSION,
     applyHostTheme: applyHostTheme,
     renderPreviewStageOverlay: renderPreviewStageOverlay,
     playSplash: playSplash,
     playResume: playResume,
-    destroy: function () {
-      if (activeSplashCleanup) { try { activeSplashCleanup(); } catch (_) {} activeSplashCleanup = null; }
-      applyHostTheme({ enabled: false });
-    }
+    closeActivePreview: function () {
+      clearActiveSplash();
+      clearActiveResume();
+    },
+    destroy: teardownAllRhineResources
   };
 })();`;
 }

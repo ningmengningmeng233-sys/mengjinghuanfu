@@ -10,6 +10,7 @@ import {
   DEFAULT_V5_GLOBAL_EXT,
   PRISM_DOM,
   resolveEffectiveConfig,
+  resolveExplicitRhineEnabled,
   resolveSchemeTokens,
   resolveSkinComposition,
   sanitizeConfig,
@@ -264,11 +265,13 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
         uiFontSize: effective.uiFontSize || 0,
       },
       workbench: effective.workbench || baseClean.workbench || { ...DEFAULT_V5_GLOBAL_EXT.workbench },
-      rhine: sanitizeRhineConfig(
-        effective.skinMode === 'rhine-lab' && !(config?.rhine && config.rhine.enabled === false)
-          ? { ...(effective.rhine || {}), enabled: true }
-          : (effective.rhine || {}),
-      ),
+      rhine: sanitizeRhineConfig({
+        ...(effective.rhine || {}),
+        enabled: resolveExplicitRhineEnabled(
+          effective,
+          config && config.rhine && typeof config.rhine.enabled === 'boolean' ? config.rhine : effective.rhine,
+        ),
+      }),
     },
     ...(slides ? { slides } : {}),
     ...(adapterProfile ? { adapterProfile } : {}),
@@ -298,7 +301,7 @@ export function buildV5SupplementalCss(config = DEFAULT_CONFIG, isDark = true) {
   ];
   const fontCss = buildFontRulesCss(cfg);
   if (fontCss) parts.push(fontCss);
-  if (cfg.skinMode === 'rhine-lab' || cfg.rhine?.enabled) {
+  if (resolveExplicitRhineEnabled(cfg, config && config.rhine)) {
     parts.push(buildRhineThemeCss());
   }
   return parts.join('\n\n');
@@ -423,7 +426,7 @@ pre, .code-block, .md-code-block {
   background-color: var(--prism-surface-code-block) !important;
   border: 1px solid var(--prism-border-card) !important;
 }
-${(cfg.skinMode === 'rhine-lab' || cfg.rhine?.enabled) ? buildRhineThemeCss() : ''}
+${resolveExplicitRhineEnabled(cfg, payload?.v5?.rhine || rawCfg?.rhine) ? buildRhineThemeCss() : ''}
 `;
   }
 

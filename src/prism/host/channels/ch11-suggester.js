@@ -56,6 +56,7 @@
   }
 
   function mount(cfg) {
+    destroy();
     if (!isEnabled(cfg)) return false;
     keyHandler = function (ev) {
       var el = ev.target;

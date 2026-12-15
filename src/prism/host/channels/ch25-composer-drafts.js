@@ -50,6 +50,7 @@
   }
 
   function mount(cfg) {
+    destroy();
     var wb = (cfg && cfg.workbench) || {};
     if (wb.composerDrafts === false) return false;
     inputHandler = function (ev) {

@@ -210,6 +210,9 @@ function compileAppPayload(appId, rawCfg, selectedWallpaper, origin) {
     extraCss: profile.extraCss,
     mode: 'full',
     composition,
+    colorScheme: cleanCfg.colorScheme,
+    rhine: cleanCfg.rhine,
+    isDark: cleanCfg.themeMode !== 'light',
   });
   const payload = buildClientSkinPayload(cleanCfg, selectedWallpaper, origin, {
     skinEnabled: true,
@@ -1111,7 +1114,7 @@ export function renderPreviewHtml() {
   .studio-hab-btn {
     height: 23px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--op-kb);
     background: transparent; color: var(--dsw-alias-label-secondary, #9ea3b4);
-    font-size: 10.8px; cursor: pointer; transition: all 130ms ease;
+    font-size: 10.8px; cursor: pointer; transition: color 130ms ease, background-color 130ms ease, border-color 130ms ease;
   }
   .studio-hab-btn:hover { color: var(--dsw-alias-label-primary, #fff); background: rgba(128,136,156,0.10); }
   .studio-hab-btn[data-active="1"] {
@@ -1145,7 +1148,7 @@ export function renderPreviewHtml() {
   .cl-item {
     width: 100%; border: 1px solid transparent; border-radius: 9px; padding: 6px 8px;
     background: transparent; color: inherit; cursor: pointer; text-align: left;
-    display: flex; align-items: center; gap: 9px; transition: all 120ms ease;
+    display: flex; align-items: center; gap: 9px; transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
   .cl-item:hover { background: rgba(128,136,156,0.10); }
   .cl-item[data-active="1"] {
@@ -1442,7 +1445,7 @@ export function renderPreviewHtml() {
     display: flex; flex-direction: column; align-items: center; gap: 4px;
     padding: 8px 4px 7px; border-radius: 10px;
     border: 1px solid var(--op-kb); background: rgba(128,136,156,0.04);
-    color: inherit; cursor: pointer; transition: all 140ms ease; position: relative;
+    color: inherit; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease; position: relative;
   }
   .op-cast-card:hover { border-color: rgba(128,136,156,0.34); background: rgba(128,136,156,0.08); }
   .op-cast-card[data-active="1"] {
@@ -1808,12 +1811,13 @@ export function renderPreviewHtml() {
       <button class="op-close" id="btn-close-drawer" title="收起"><span data-icon-slot="x-close"></span></button>
     </div>
 
-    <!-- Top 4-Mode Switcher (Unshackled v5.0) -->
+    <!-- Top 5-Mode Switcher (Unshackled v5.0) -->
     <div class="op-subtabs" id="dr-mode-seg" role="tablist">
       <button class="op-subtab-btn" data-mode="optical" aria-selected="true">纯黑曜光学</button>
       <button class="op-subtab-btn" data-mode="wallpaper" aria-selected="false">纯梦境壁纸</button>
       <button class="op-subtab-btn" data-mode="hybrid" aria-selected="false">自由混搭</button>
       <button class="op-subtab-btn" data-mode="codex-minimal" aria-selected="false">Codex 极简</button>
+      <button class="op-subtab-btn" data-mode="rhine-lab" aria-selected="false">莱茵生命终端</button>
     </div>
 
     <!-- 4 Subtabs (Obsidian Prism Settings Style) -->
@@ -2425,6 +2429,7 @@ export function renderPreviewHtml() {
         if (mode === 'optical') return { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: true, rippleField: true, microMotion: true, pixelCompanion: true };
         if (mode === 'wallpaper') return { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false };
         if (mode === 'codex-minimal') return { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false };
+        if (mode === 'rhine-lab') return { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: true, pixelCompanion: false };
         return { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: true, rippleField: false, microMotion: true, pixelCompanion: true };
       }
       if (qs.get('mode')) {
@@ -2647,7 +2652,11 @@ export function renderPreviewHtml() {
       }
 
       function modeLabel(m) {
-        return m === 'optical' ? '纯黑曜光学' : m === 'wallpaper' ? '纯梦境壁纸' : '自由混搭';
+        if (m === 'optical') return '纯黑曜光学';
+        if (m === 'wallpaper') return '纯梦境壁纸';
+        if (m === 'codex-minimal') return 'Codex 极简昼夜纯净';
+        if (m === 'rhine-lab') return '莱茵生命终端';
+        return '自由混搭';
       }
 
       function syncHtmlThemeClass() {
@@ -3717,6 +3726,8 @@ export function renderPreviewHtml() {
           { title: '切换模式：纯黑曜光学', sub: 'WebGL2 棱镜地平线 + 300Hz 光带 + 双宠', run: function () { state.config.skinMode = 'optical'; state.config.modules = presetModulesForMode('optical'); state.config.glassSurfaces = false; applyNow(); } },
           { title: '切换模式：纯梦境壁纸', sub: '本机/动态壁纸 + 浮岛液态玻璃', run: function () { state.config.skinMode = 'wallpaper'; state.config.modules = presetModulesForMode('wallpaper'); state.config.glassSurfaces = true; applyNow(); } },
           { title: '切换模式：自由混搭', sub: '壁纸液态玻璃 + 300Hz 棱镜 + 像素双宠', run: function () { state.config.skinMode = 'hybrid'; state.config.modules = presetModulesForMode('hybrid'); state.config.glassSurfaces = true; applyNow(); } },
+          { title: '切换模式：Codex 极简昼夜纯净', sub: 'Codex 纯白/炭灰昼夜配色与原生几何', run: function () { state.config.skinMode = 'codex-minimal'; state.config.modules = presetModulesForMode('codex-minimal'); state.config.glassSurfaces = false; applyNow(); } },
+          { title: '切换模式：莱茵生命终端', sub: '暖白暖炭纸感、档案图纸与开屏动效', run: function () { state.config.skinMode = 'rhine-lab'; state.config.modules = presetModulesForMode('rhine-lab'); state.config.glassSurfaces = false; applyNow(); } },
           { title: '点亮 / 关闭小紫猫彩虹极光羽衣', sub: '原版隐藏彩蛋', run: function () { document.getElementById('btn-home-rainbow').click(); } },
           { title: '召唤四宠同台 (Clawd + 小紫猫 + 银白龙 + Deepy)', sub: '桌宠选角舞台', run: function () { state.config.mascotSpec = 'quad'; state.config.modules = Object.assign({}, state.config.modules, { pixelCompanion: true }); applyNow(); } },
           { title: '打开自适应上下文试管与多源配额浮窗', sub: 'DeepSeek / Claude / Gemini / Codex', run: function () { toggleTelPop(true); } },
@@ -3892,6 +3903,32 @@ export function startPreviewServer() {
           body.activeItem || null,
           origin,
         );
+        const overridePatch = {
+          skinEnabled: true,
+          skinMode: cleanCfg.skinMode,
+          modules: cleanCfg.modules,
+          colorScheme: cleanCfg.colorScheme,
+          themeMode: cleanCfg.themeMode,
+          mascotSpec: cleanCfg.mascotSpec,
+          prismaticCoat: cleanCfg.prismaticCoat,
+          rimTone: cleanCfg.rimTone,
+          cornerStyle: cleanCfg.cornerStyle,
+          motionTier: cleanCfg.motionTier,
+          ambientIntensity: cleanCfg.ambientIntensity,
+          vividness: cleanCfg.vividness,
+          fontStyle: cleanCfg.fontStyle,
+          textStyle: cleanCfg.textStyle,
+          habitatMode: cleanCfg.habitatMode,
+          codeFont: cleanCfg.codeFont,
+          codeLigatures: cleanCfg.codeLigatures,
+          sidebarCompact: cleanCfg.sidebarCompact,
+          glassSurfaces: cleanCfg.glassSurfaces,
+          glassOpacity: cleanCfg.glassOpacity,
+          glassBlur: cleanCfg.glassBlur,
+          scrimOpacity: cleanCfg.scrimOpacity,
+          layoutMode: cleanCfg.layoutMode,
+          ...(cleanCfg.rhine ? { rhine: cleanCfg.rhine } : {}),
+        };
         let store = sanitizeV4Store(DEFAULT_V4_STORE);
         if (existsSync(V4_STORE_FILE)) {
           try { store = sanitizeV4Store(JSON.parse(readFileSync(V4_STORE_FILE, 'utf8').replace(/^\uFEFF/, ''))); } catch {}
@@ -3902,34 +3939,29 @@ export function startPreviewServer() {
           inheritGlobal: false,
           overrides: {
             ...(prev.overrides || {}),
-            skinEnabled: true,
-            skinMode: cleanCfg.skinMode,
-            modules: cleanCfg.modules,
-            colorScheme: cleanCfg.colorScheme,
-            themeMode: cleanCfg.themeMode,
-            mascotSpec: cleanCfg.mascotSpec,
-            prismaticCoat: cleanCfg.prismaticCoat,
-            rimTone: cleanCfg.rimTone,
-            cornerStyle: cleanCfg.cornerStyle,
-            motionTier: cleanCfg.motionTier,
-            ambientIntensity: cleanCfg.ambientIntensity,
-            vividness: cleanCfg.vividness,
-            fontStyle: cleanCfg.fontStyle,
-            textStyle: cleanCfg.textStyle,
-            habitatMode: cleanCfg.habitatMode,
-            codeFont: cleanCfg.codeFont,
-            codeLigatures: cleanCfg.codeLigatures,
-            sidebarCompact: cleanCfg.sidebarCompact,
-            glassSurfaces: cleanCfg.glassSurfaces,
-            glassOpacity: cleanCfg.glassOpacity,
-            glassBlur: cleanCfg.glassBlur,
-            scrimOpacity: cleanCfg.scrimOpacity,
-            layoutMode: cleanCfg.layoutMode,
+            ...overridePatch,
           },
         };
         store = sanitizeV4Store(store);
         mkdirSync(LOCAL_DATA, { recursive: true });
         writeFileSync(V4_STORE_FILE, JSON.stringify(store, null, 2) + '\n', 'utf8');
+
+        let v5Store = sanitizeV5Store(DEFAULT_V5_STORE);
+        if (existsSync(V5_STORE_FILE)) {
+          try { v5Store = sanitizeV5Store(JSON.parse(readFileSync(V5_STORE_FILE, 'utf8').replace(/^\uFEFF/, ''))); } catch {}
+        }
+        const prevV5 = v5Store.apps[profile.id] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
+        v5Store.apps[profile.id] = {
+          skinEnabled: true,
+          inheritGlobal: false,
+          overrides: {
+            ...(prevV5.overrides || {}),
+            ...overridePatch,
+          },
+        };
+        v5Store = sanitizeV5Store(v5Store);
+        mkdirSync(LOCAL_V5_DATA, { recursive: true });
+        writeFileSync(V5_STORE_FILE, JSON.stringify(v5Store, null, 2) + '\n', 'utf8');
 
         if (profile.id === 'dsh') {
           const st = await dshPluginChannel.status(profile);
@@ -3978,7 +4010,12 @@ export function startPreviewServer() {
           glassBlur: cleanCfg.glassBlur,
           scrimOpacity: cleanCfg.scrimOpacity,
           layoutMode: cleanCfg.layoutMode,
+          ...(cleanCfg.rhine ? { rhine: cleanCfg.rhine } : {}),
         };
+        let v5Store = sanitizeV5Store(DEFAULT_V5_STORE);
+        if (existsSync(V5_STORE_FILE)) {
+          try { v5Store = sanitizeV5Store(JSON.parse(readFileSync(V5_STORE_FILE, 'utf8').replace(/^\uFEFF/, ''))); } catch {}
+        }
         const synced = [];
         for (const prof of listRuntimeProfiles()) {
           if (prof.id === 'antigravity') continue; // Peaceful coexistence with Obsidian Prism!
@@ -3988,11 +4025,20 @@ export function startPreviewServer() {
             inheritGlobal: false,
             overrides: { ...(prev.overrides || {}), ...snap },
           };
+          const prevV5 = v5Store.apps[prof.id] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
+          v5Store.apps[prof.id] = {
+            skinEnabled: true,
+            inheritGlobal: false,
+            overrides: { ...(prevV5.overrides || {}), ...snap },
+          };
           synced.push(prof.id);
         }
         store = sanitizeV4Store(store);
         mkdirSync(LOCAL_DATA, { recursive: true });
         writeFileSync(V4_STORE_FILE, JSON.stringify(store, null, 2) + '\n', 'utf8');
+        v5Store = sanitizeV5Store(v5Store);
+        mkdirSync(LOCAL_V5_DATA, { recursive: true });
+        writeFileSync(V5_STORE_FILE, JSON.stringify(v5Store, null, 2) + '\n', 'utf8');
         // Hot-push DSH NEXT native plugin as well
         const { profile: dshProf, compiled: dshCompiled, payload: dshPayload } = compileAppPayload('dsh', cleanCfg, body.activeItem || null, origin);
         const st = await dshPluginChannel.status(dshProf);

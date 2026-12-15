@@ -362,7 +362,7 @@ export function buildLiquidGlassSvgMountScript(appearance = {}) {
 export function buildAutoRefractionRuntimeScript() {
   return `(function(){
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
-  if (window.__PRISM_REFRACTION_CTRL__) return;
+  if (window.__PRISM_REFRACTION_CTRL__ && !window.__PRISM_REFRACTION_CTRL__._stopped) return;
   var state = { mode: 'auto', streaming: false, scrolling: false, blurred: false, cpuThrottled: false };
   var scrollTimer = null;
   var coolTimer = null;
@@ -371,6 +371,8 @@ export function buildAutoRefractionRuntimeScript() {
   var lastFrameTs = 0;
   var rafRunning = false;
   var rafId = 0;
+  var po = null;
+  var disposed = false;
 
   function syncAttr() {
     var root = document.documentElement;
@@ -449,6 +451,7 @@ export function buildAutoRefractionRuntimeScript() {
   }
 
   function startProbeLoop() {
+    if (disposed) return;
     if (typeof window.requestAnimationFrame !== 'function') return;
     var ctrl = window.__PRISM_REFRACTION_CTRL__;
     if (ctrl && ctrl._stopped) return;
@@ -465,45 +468,74 @@ export function buildAutoRefractionRuntimeScript() {
 
   if (typeof window.PerformanceObserver === 'function') {
     try {
-      var po = new window.PerformanceObserver(function(list) {
+      po = new window.PerformanceObserver(function(list) {
+        if (disposed) return;
         var entries = list && typeof list.getEntries === 'function' ? list.getEntries() : [];
         for (var i = 0; i < entries.length; i += 1) {
           recordLongTask(entries[i].duration);
         }
       });
       po.observe({ entryTypes: ['longtask'] });
-    } catch (_) {}
+    } catch (_) {
+      po = null;
+    }
   }
 
+  var onVisChange = function() {
+    if (disposed) return;
+    if (document.visibilityState === 'hidden') {
+      stopProbeLoop();
+    } else {
+      startProbeLoop();
+    }
+  };
+  var onScroll = function() {
+    if (disposed) return;
+    state.scrolling = true;
+    syncAttr();
+    startProbeLoop();
+    if (scrollTimer) clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(function() {
+      scrollTimer = null;
+      if (disposed) return;
+      state.scrolling = false;
+      syncAttr();
+    }, 220);
+  };
+  var onInputWake = function() {
+    if (disposed) return;
+    startProbeLoop();
+  };
+  var onBlur = function() {
+    if (disposed) return;
+    state.blurred = true;
+    syncAttr();
+    stopProbeLoop();
+  };
+  var onFocus = function() {
+    if (disposed) return;
+    state.blurred = false;
+    syncAttr();
+    startProbeLoop();
+  };
+
   if (typeof document.addEventListener === 'function') {
-    document.addEventListener('visibilitychange', function() {
-      if (document.visibilityState === 'hidden') {
-        stopProbeLoop();
-      } else {
-        startProbeLoop();
-      }
-    });
+    document.addEventListener('visibilitychange', onVisChange);
   }
 
   if (typeof window.addEventListener === 'function') {
-    window.addEventListener('scroll', function() {
-      state.scrolling = true;
-      syncAttr();
-      startProbeLoop();
-      if (scrollTimer) clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(function() { state.scrolling = false; syncAttr(); }, 220);
-    }, { passive: true, capture: true });
-    window.addEventListener('pointerdown', startProbeLoop, { passive: true, capture: true });
-    window.addEventListener('keydown', startProbeLoop, { passive: true, capture: true });
-    window.addEventListener('blur', function() { state.blurred = true; syncAttr(); stopProbeLoop(); });
-    window.addEventListener('focus', function() { state.blurred = false; syncAttr(); startProbeLoop(); });
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    window.addEventListener('pointerdown', onInputWake, { passive: true, capture: true });
+    window.addEventListener('keydown', onInputWake, { passive: true, capture: true });
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
   }
 
-  window.__PRISM_REFRACTION_CTRL__ = {
+  var ctrlApi = {
     _stopped: false,
-    setMode: function(m) { state.mode = m || 'auto'; syncAttr(); },
-    setStreaming: function(flag) { state.streaming = Boolean(flag); syncAttr(); if (state.streaming) startProbeLoop(); },
-    setCpuThrottled: function(flag) { state.cpuThrottled = Boolean(flag); syncAttr(); },
+    setMode: function(m) { if (disposed) return; state.mode = m || 'auto'; syncAttr(); },
+    setStreaming: function(flag) { if (disposed) return; state.streaming = Boolean(flag); syncAttr(); if (state.streaming) startProbeLoop(); },
+    setCpuThrottled: function(flag) { if (disposed) return; state.cpuThrottled = Boolean(flag); syncAttr(); },
     recordFrameDelta: recordFrameDelta,
     recordLongTask: recordLongTask,
     startProbeLoop: startProbeLoop,
@@ -512,12 +544,32 @@ export function buildAutoRefractionRuntimeScript() {
     getState: function() { return Object.assign({}, state); },
     sync: syncAttr,
     destroy: function() {
+      if (disposed) return;
+      disposed = true;
       this._stopped = true;
       stopProbeLoop();
-      if (scrollTimer) clearTimeout(scrollTimer);
-      if (coolTimer) clearTimeout(coolTimer);
+      if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = null; }
+      if (coolTimer) { clearTimeout(coolTimer); coolTimer = null; }
+      if (po) {
+        try { po.disconnect(); } catch (_) {}
+        po = null;
+      }
+      if (typeof document.removeEventListener === 'function') {
+        try { document.removeEventListener('visibilitychange', onVisChange); } catch (_) {}
+      }
+      if (typeof window.removeEventListener === 'function') {
+        try { window.removeEventListener('scroll', onScroll, true); } catch (_) {}
+        try { window.removeEventListener('pointerdown', onInputWake, true); } catch (_) {}
+        try { window.removeEventListener('keydown', onInputWake, true); } catch (_) {}
+        try { window.removeEventListener('blur', onBlur); } catch (_) {}
+        try { window.removeEventListener('focus', onFocus); } catch (_) {}
+      }
+      try {
+        if (document.documentElement) document.documentElement.removeAttribute('data-prism-refraction');
+      } catch (_) {}
     }
   };
+  window.__PRISM_REFRACTION_CTRL__ = ctrlApi;
   syncAttr();
   startProbeLoop();
 })();`;

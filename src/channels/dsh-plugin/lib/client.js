@@ -1,6 +1,6 @@
 // dsh-plugin-dreamskin 前端半体（DreamSkin Prism v5.0）：
 // 走 DSH NEXT 官方 window.__ModuleLoader__ 协议挂载，无需 CDP、无需重启、零改动 app.asar。
-// 支持四起手模式热同步、壁纸底图舞台、通用时间轴/气泡标色、按 active-payload.json mtime 热加载微交互片段、
+// 支持五起手模式热同步、壁纸底图舞台、通用时间轴/气泡标色、按 active-payload.json mtime 热加载微交互片段、
 // glisse Liquid Glass --lg-* 变量透传与流式输出自动设置 data-prism-refraction="off" 防卡顿。
 // 严格红线：仅请求同源只读端点 /dsh-plugin-dreamskin/{state,optical.js,micro.js}，
 // 零外网请求、零读取会话/凭证/Cookie/浏览器存储，默认关闭 6x6 配额胶囊礼让 dsh-quota-panel。
@@ -23,8 +23,10 @@
         var STATE_ENDPOINT = '/dsh-plugin-dreamskin/state';
         var OPTICAL_ENDPOINT = '/dsh-plugin-dreamskin/optical.js';
         var MICRO_ENDPOINT = '/dsh-plugin-dreamskin/micro.js';
+        var RHINE_ENDPOINT = '/dsh-plugin-dreamskin/rhine.js';
         var OPTICAL_SCRIPT_ID = 'dsh-dreamskin-optical-script';
         var MICRO_SCRIPT_ID = 'dsh-dreamskin-micro-script';
+        var RHINE_SCRIPT_ID = 'dsh-dreamskin-rhine-script';
         var STYLE_IDS = {
           parts: 'dream-skin-2-dsh',
           vars: 'dream-skin-2-dsh-vars',
@@ -49,8 +51,138 @@
         var lastPayloadMtime = -1;
         var lastState = null;
         var opticalLoading = false;
+        var opticalPendingApply = null;
+        var opticalDesired = false;
+        var rhineLoading = false;
+        var rhinePendingApply = null;
+        var rhineDesired = false;
+        var mountGen = 0;
+        var disposed = false;
+        var activeFetchAbort = null;
         var domObserver = null;
         var rafSyncPending = false;
+        var pendingBodyMount = false;
+        var bodyReadyCleanup = null;
+        var lastLgValues = Object.create(null);
+        var lastRefractionDisabled = null;
+
+        function resolveDshThemeMode(cfg) {
+          var raw = String((cfg && cfg.themeMode) || 'auto').toLowerCase();
+          if (raw === 'light' || raw === 'dark') return raw;
+          var root = document.documentElement;
+          var body = document.body;
+          var hostAttr = (root && typeof root.getAttribute === 'function' && (root.getAttribute('data-theme') || root.getAttribute('data-color-scheme'))) || '';
+          if (hostAttr === 'light' || hostAttr === 'dark') return hostAttr;
+          if (root && root.classList) {
+            if (root.classList.contains('light') || root.classList.contains('theme-light')) return 'light';
+            if (root.classList.contains('dark') || root.classList.contains('theme-dark')) return 'dark';
+          }
+          if (body && body.classList) {
+            if (body.classList.contains('light') || body.classList.contains('theme-light')) return 'light';
+            if (body.classList.contains('dark') || body.classList.contains('theme-dark')) return 'dark';
+          }
+          try {
+            if (typeof window.matchMedia === 'function') {
+              if (window.matchMedia('(prefers-color-scheme: light)').matches) return 'light';
+              if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
+            }
+          } catch (_) {}
+          var scheme = String((cfg && cfg.colorScheme) || '');
+          if (scheme === 'rhine-warm' || scheme === 'codex-pure-white' || scheme === 'daylight-crystal' || scheme === 'warm-alabaster') {
+            return 'light';
+          }
+          return 'dark';
+        }
+
+        function removeScriptTag(id) {
+          var el = document.getElementById(id);
+          if (el) {
+            try { el.onload = null; el.onerror = null; } catch (_) {}
+            if (el.parentNode) el.parentNode.removeChild(el);
+          }
+        }
+
+        function ensureRhineRuntimeLoaded(onReady, gen) {
+          var loadGen = typeof gen === 'number' ? gen : mountGen;
+          if (disposed || loadGen !== mountGen || !rhineDesired) {
+            rhinePendingApply = null;
+            return;
+          }
+          if (window.__PRISM_RHINE_RUNTIME__ && typeof window.__PRISM_RHINE_RUNTIME__.applyHostTheme === 'function') {
+            rhinePendingApply = null;
+            if (onReady) onReady();
+            return;
+          }
+          rhinePendingApply = onReady || null;
+          if (rhineLoading) return;
+          rhineLoading = true;
+          removeScriptTag(RHINE_SCRIPT_ID);
+          var sc = document.createElement('script');
+          sc.id = RHINE_SCRIPT_ID;
+          sc.src = RHINE_ENDPOINT;
+          sc.async = true;
+          sc.onload = function () {
+            rhineLoading = false;
+            var fn = rhinePendingApply;
+            rhinePendingApply = null;
+            if (disposed || loadGen !== mountGen || !lastState || !lastState.active || !rhineDesired) {
+              try {
+                if (window.__PRISM_RHINE_RUNTIME__ && typeof window.__PRISM_RHINE_RUNTIME__.destroy === 'function') {
+                  window.__PRISM_RHINE_RUNTIME__.destroy();
+                }
+              } catch (_) {}
+              removeScriptTag(RHINE_SCRIPT_ID);
+              return;
+            }
+            if (typeof fn === 'function') fn();
+          };
+          sc.onerror = function () {
+            rhineLoading = false;
+            rhinePendingApply = null;
+          };
+          (document.head || document.documentElement).appendChild(sc);
+        }
+
+        function syncRhineRuntime(payload, themeMode, rhineOn, rhineCfg) {
+          var activeGen = mountGen;
+          rhineDesired = Boolean(rhineOn && !disposed);
+          if (!rhineDesired) {
+            rhinePendingApply = null;
+            rhineLoading = false;
+            removeScriptTag(RHINE_SCRIPT_ID);
+            try {
+              if (window.__PRISM_RHINE_RUNTIME__ && typeof window.__PRISM_RHINE_RUNTIME__.destroy === 'function') {
+                window.__PRISM_RHINE_RUNTIME__.destroy();
+              }
+            } catch (_) {}
+            return;
+          }
+          var comp = (payload && payload.composition) || {};
+          var cfg = (payload && payload.config) || {};
+          var instantEndpoint = Boolean(
+            (comp.physicalMutex && comp.physicalMutex.instantMotionEndpoint) ||
+            cfg.motionTier === 'off'
+          );
+          var normalized = Object.assign({}, rhineCfg || {}, {
+            enabled: true,
+            motionTier: cfg.motionTier || 'standard',
+            ignoreReducedMotion: Boolean(cfg.ignoreReducedMotion),
+          });
+          var applyNow = function () {
+            if (disposed || activeGen !== mountGen || !lastState || !lastState.active || !rhineDesired) return;
+            try {
+              if (window.__PRISM_RHINE_RUNTIME__ && typeof window.__PRISM_RHINE_RUNTIME__.applyHostTheme === 'function') {
+                window.__PRISM_RHINE_RUNTIME__.applyHostTheme(normalized, {
+                  isDark: themeMode !== 'light',
+                  instantMotionEndpoint: instantEndpoint,
+                  appName: 'DSH NEXT',
+                });
+              }
+            } catch (_) {}
+          };
+          if (window.__PRISM_RHINE_RUNTIME__) applyNow();
+          else ensureRhineRuntimeLoaded(applyNow, activeGen);
+        }
 
         function setStyleText(id, css) {
           var head = document.head || document.documentElement;
@@ -101,7 +233,10 @@
                 root.style.removeProperty(LG_VARS[k]);
               }
             }
+            root.style.removeProperty('--ds-rl-custom-accent');
           }
+          lastLgValues = Object.create(null);
+          lastRefractionDisabled = null;
         }
 
         function isDshStreaming() {
@@ -143,9 +278,24 @@
           if (root.style && typeof root.style.setProperty === 'function') {
             for (var key in LG_VARS) {
               if (Object.prototype.hasOwnProperty.call(LG_VARS, key)) {
+                var propName = LG_VARS[key];
                 var formatted = formatLgValue(key, lg[key]);
+                var hasCached = Object.prototype.hasOwnProperty.call(lastLgValues, propName);
+                var curDomVal = (typeof root.style.getPropertyValue === 'function')
+                  ? root.style.getPropertyValue(propName)
+                  : undefined;
                 if (formatted) {
-                  root.style.setProperty(LG_VARS[key], formatted);
+                  if (!hasCached || lastLgValues[propName] !== formatted || (curDomVal !== undefined && curDomVal !== formatted)) {
+                    root.style.setProperty(propName, formatted);
+                    lastLgValues[propName] = formatted;
+                  }
+                } else {
+                  if (!hasCached || lastLgValues[propName] !== '' || (curDomVal !== undefined && curDomVal !== '')) {
+                    if (typeof root.style.removeProperty === 'function') {
+                      root.style.removeProperty(propName);
+                    }
+                    lastLgValues[propName] = '';
+                  }
                 }
               }
             }
@@ -156,37 +306,59 @@
           var reduced = (!cfg.ignoreReducedMotion && prefersReducedFlag('(prefers-reduced-motion: reduce)'))
             || prefersReducedFlag('(prefers-reduced-transparency: reduce)');
           var disableRefraction = mode === 'off' || (mode === 'auto' && (streaming || hidden)) || reduced;
+          var curAttr = (typeof root.getAttribute === 'function') ? root.getAttribute('data-prism-refraction') : undefined;
           if (disableRefraction) {
-            root.setAttribute('data-prism-refraction', 'off');
+            if (lastRefractionDisabled !== true || (curAttr !== undefined && curAttr !== 'off')) {
+              root.setAttribute('data-prism-refraction', 'off');
+              lastRefractionDisabled = true;
+            }
           } else {
-            root.removeAttribute('data-prism-refraction');
+            if (lastRefractionDisabled !== false || (curAttr !== undefined && curAttr !== null)) {
+              root.removeAttribute('data-prism-refraction');
+              lastRefractionDisabled = false;
+            }
           }
         }
 
-        function ensureOpticalSuiteLoaded(onReady) {
+        function ensureOpticalSuiteLoaded(onReady, gen) {
+          var loadGen = typeof gen === 'number' ? gen : mountGen;
+          if (disposed || loadGen !== mountGen || !opticalDesired) {
+            opticalPendingApply = null;
+            return;
+          }
           if (window.__dreamSkinOptical && typeof window.__dreamSkinOptical.apply === 'function') {
+            opticalPendingApply = null;
             if (onReady) onReady();
             return;
           }
+          opticalPendingApply = onReady || null;
           if (opticalLoading || !document.head) return;
           opticalLoading = true;
-          var script = document.getElementById(OPTICAL_SCRIPT_ID);
-          if (!script) {
-            script = document.createElement('script');
-            script.id = OPTICAL_SCRIPT_ID;
-            script.src = OPTICAL_ENDPOINT;
-            script.async = true;
-            script.onload = function () {
-              opticalLoading = false;
-              if (onReady) onReady();
-            };
-            script.onerror = function () {
-              opticalLoading = false;
-            };
-            document.head.appendChild(script);
-          } else {
+          removeScriptTag(OPTICAL_SCRIPT_ID);
+          var script = document.createElement('script');
+          script.id = OPTICAL_SCRIPT_ID;
+          script.src = OPTICAL_ENDPOINT;
+          script.async = true;
+          script.onload = function () {
             opticalLoading = false;
-          }
+            var fn = opticalPendingApply;
+            opticalPendingApply = null;
+            if (disposed || loadGen !== mountGen || !lastState || !lastState.active || !opticalDesired) {
+              try {
+                if (window.__dreamSkinOptical && typeof window.__dreamSkinOptical.teardown === 'function') {
+                  window.__dreamSkinOptical.teardown();
+                }
+              } catch (_) {}
+              removeScriptTag(OPTICAL_SCRIPT_ID);
+              return;
+            }
+            if (typeof fn === 'function') fn();
+          };
+          script.onerror = function () {
+            opticalLoading = false;
+            opticalPendingApply = null;
+          };
+          document.head.appendChild(script);
         }
 
         function teardownMicroScript() {
@@ -223,6 +395,27 @@
           document.head.appendChild(script);
         }
 
+        function clearBubbleElement(el) {
+          if (!el) return;
+          if (typeof el.removeAttribute === 'function') {
+            el.removeAttribute('data-ds-bubble-color');
+            el.removeAttribute('data-ds-bubble-accent');
+          }
+          if (el.style && typeof el.style.removeProperty === 'function') {
+            el.style.removeProperty('--ds-bubble-accent');
+          }
+        }
+
+        function clearBubbleStyles() {
+          if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+          try {
+            var styled = document.querySelectorAll('[data-ds-bubble-color], [data-ds-bubble-accent="1"], [data-chat-flow-kind="user"], [data-chat-group-part="response"]');
+            for (var i = 0; i < styled.length; i += 1) {
+              clearBubbleElement(styled[i]);
+            }
+          } catch (_) {}
+        }
+
         function syncTimelineAndBubbles(payload) {
           var cfg = (payload && payload.config) || {};
           var eff = (payload && payload.composition && payload.composition.effectiveModules) || {};
@@ -232,6 +425,7 @@
           if (!enabled || !document.body) {
             if (root) root.removeAttribute('data-ds-timeline-enabled');
             removeNode(TIMELINE_HOST_ID);
+            clearBubbleStyles();
             return;
           }
           root.setAttribute('data-ds-timeline-enabled', 'on');
@@ -241,6 +435,7 @@
           var host = document.getElementById(TIMELINE_HOST_ID);
           if (bubbles.length === 0) {
             if (host && host.parentNode) host.parentNode.removeChild(host);
+            clearBubbleStyles();
             return;
           }
           if (!host) {
@@ -252,15 +447,24 @@
           }
           var frag = document.createDocumentFragment();
           var maxNodes = Math.min(bubbles.length, 60);
-          for (var i = 0; i < maxNodes; i += 1) {
+          for (var i = 0; i < bubbles.length; i += 1) {
             var nodeEl = bubbles[i];
+            if (i >= maxNodes) {
+              clearBubbleElement(nodeEl);
+              continue;
+            }
             var msgId = nodeEl.getAttribute('data-message-id') || nodeEl.getAttribute('data-row-key') || String(i);
             var customColor = perMsg[msgId] || '';
             if (customColor) {
               nodeEl.setAttribute('data-ds-bubble-color', String(customColor));
+              nodeEl.setAttribute('data-ds-bubble-accent', '1');
               nodeEl.style.setProperty('--ds-bubble-accent', String(customColor));
             } else if (themeAccent) {
+              nodeEl.removeAttribute('data-ds-bubble-color');
+              nodeEl.setAttribute('data-ds-bubble-accent', '1');
               nodeEl.style.setProperty('--ds-bubble-accent', String(themeAccent));
+            } else {
+              clearBubbleElement(nodeEl);
             }
             var dot = document.createElement('button');
             dot.type = 'button';
@@ -367,13 +571,19 @@
         }
 
         function syncOpticalSuite(payload) {
+          var activeGen = mountGen;
           var eff = payload && payload.composition && payload.composition.effectiveModules;
           var needOptical = Boolean(eff && (eff.opticalPalette || eff.opticalFacet || eff.rippleField || eff.microMotion || eff.pixelCompanion));
-          if (!needOptical) {
+          opticalDesired = Boolean(needOptical && !disposed);
+          if (!opticalDesired) {
+            opticalPendingApply = null;
+            opticalLoading = false;
+            removeScriptTag(OPTICAL_SCRIPT_ID);
             try { if (window.__dreamSkinOptical && window.__dreamSkinOptical.teardown) window.__dreamSkinOptical.teardown(); } catch (_) {}
             return;
           }
           var applyNow = function () {
+            if (disposed || activeGen !== mountGen || !lastState || !lastState.active || !opticalDesired) return;
             try {
               if (window.__dreamSkinOptical && typeof window.__dreamSkinOptical.apply === 'function') {
                 var patched = Object.assign({}, payload, {
@@ -383,8 +593,12 @@
               }
             } catch (_) {}
           };
-          if (window.__dreamSkinOptical) applyNow();
-          else ensureOpticalSuiteLoaded(applyNow);
+          if (window.__dreamSkinOptical && typeof window.__dreamSkinOptical.apply === 'function') {
+            opticalPendingApply = null;
+            applyNow();
+          } else {
+            ensureOpticalSuiteLoaded(applyNow, activeGen);
+          }
         }
 
         function stopDomObserver() {
@@ -413,15 +627,91 @@
           }
         }
 
+        function clearBodyReadyWait() {
+          if (bodyReadyCleanup) {
+            try { bodyReadyCleanup(); } catch (_) {}
+            bodyReadyCleanup = null;
+          }
+        }
+
+        function scheduleBodyReadyApply(gen) {
+          if (disposed || gen !== mountGen || bodyReadyCleanup) return;
+          var done = false;
+          var domObs = null;
+          var retryTimer = null;
+          var tryApply = function () {
+            if (done || disposed || gen !== mountGen) return;
+            if (!document.body) return;
+            done = true;
+            clearBodyReadyWait();
+            pendingBodyMount = false;
+            if (lastState && lastState.active) {
+              applyRemoteState(lastState);
+            }
+          };
+          var onReady = function () {
+            tryApply();
+          };
+          try {
+            if (typeof document.addEventListener === 'function') {
+              document.addEventListener('DOMContentLoaded', onReady);
+            }
+          } catch (_) {}
+          try {
+            if (typeof MutationObserver === 'function' && document.documentElement) {
+              domObs = new MutationObserver(tryApply);
+              domObs.observe(document.documentElement, { childList: true });
+            }
+          } catch (_) {
+            domObs = null;
+          }
+          try {
+            if (typeof setTimeout === 'function') {
+              retryTimer = setTimeout(function () {
+                retryTimer = null;
+                tryApply();
+              }, 60);
+            }
+          } catch (_) {}
+          bodyReadyCleanup = function () {
+            done = true;
+            try {
+              if (typeof document.removeEventListener === 'function') {
+                document.removeEventListener('DOMContentLoaded', onReady);
+              }
+            } catch (_) {}
+            if (domObs) {
+              try { domObs.disconnect(); } catch (_) {}
+              domObs = null;
+            }
+            if (retryTimer && typeof clearTimeout === 'function') {
+              clearTimeout(retryTimer);
+              retryTimer = null;
+            }
+          };
+        }
+
         function teardownAll() {
           stopDomObserver();
+          clearBodyReadyWait();
+          pendingBodyMount = false;
+          rhinePendingApply = null;
+          rhineDesired = false;
+          rhineLoading = false;
+          opticalPendingApply = null;
+          opticalDesired = false;
+          opticalLoading = false;
           setStyleText(STYLE_IDS.parts, '');
           setStyleText(STYLE_IDS.vars, '');
           setStyleText(STYLE_IDS.extra, '');
           removeNode(STAGE_ID);
           removeNode(TIMELINE_HOST_ID);
           removeNode(QUOTA_CAPSULE_ID);
+          clearBubbleStyles();
+          removeScriptTag(RHINE_SCRIPT_ID);
+          removeScriptTag(OPTICAL_SCRIPT_ID);
           teardownMicroScript();
+          try { if (window.__PRISM_RHINE_RUNTIME__ && window.__PRISM_RHINE_RUNTIME__.destroy) window.__PRISM_RHINE_RUNTIME__.destroy(); } catch (_) {}
           try { if (window.__dreamSkinOptical && window.__dreamSkinOptical.teardown) window.__dreamSkinOptical.teardown(); } catch (_) {}
           clearRootAttrs();
         }
@@ -432,6 +722,13 @@
             teardownAll();
             return;
           }
+          if (!document.body) {
+            pendingBodyMount = true;
+            scheduleBodyReadyApply(mountGen);
+          } else {
+            pendingBodyMount = false;
+            clearBodyReadyWait();
+          }
           var layers = data.layers || {};
           var payload = data.payload || {};
           var comp = payload.composition || {};
@@ -439,7 +736,7 @@
           var mode = comp.skinMode || (payload.config && payload.config.skinMode) || 'wallpaper';
 
           var cfg = (payload && payload.config) || {};
-          var themeMode = cfg.themeMode === 'light' ? 'light' : 'dark';
+          var themeMode = resolveDshThemeMode(cfg);
           var root = document.documentElement;
           root.setAttribute('data-agy-prism-skin', PLUGIN_VERSION);
           root.setAttribute('data-agy-prism-glass', 'ready');
@@ -452,15 +749,17 @@
           root.setAttribute('data-prism-companion', eff.pixelCompanion ? 'on' : 'off');
 
           var rhineCfg = (payload && payload.v5 && payload.v5.rhine) || (cfg && cfg.rhine) || null;
-          var rhineOn = Boolean((rhineCfg && rhineCfg.enabled) || (mode === 'rhine-lab' && (!rhineCfg || rhineCfg.enabled !== false)));
+          var rhineOn = rhineCfg && typeof rhineCfg.enabled === 'boolean'
+            ? rhineCfg.enabled
+            : (mode === 'rhine-lab');
           if (rhineOn) {
             root.setAttribute('data-ds-rhine', '1');
             root.setAttribute('data-ds-rhine-mode', themeMode);
             root.setAttribute('data-ds-rhine-accent', String((rhineCfg && rhineCfg.accent) || 'rhine'));
             root.setAttribute('data-ds-rhine-base', String((rhineCfg && rhineCfg.base) || 'warm'));
             root.setAttribute('data-ds-rhine-details', (rhineCfg && rhineCfg.uiDetails === false) ? '0' : '1');
-            if (rhineCfg && rhineCfg.accent === 'custom' && rhineCfg.accentColor) {
-              root.style.setProperty('--ds-rl-custom-accent', String(rhineCfg.accentColor));
+            if (rhineCfg && rhineCfg.accent !== 'custom' && root.style && typeof root.style.removeProperty === 'function') {
+              root.style.removeProperty('--ds-rl-custom-accent');
             }
           } else {
             root.removeAttribute('data-ds-rhine');
@@ -468,6 +767,9 @@
             root.removeAttribute('data-ds-rhine-accent');
             root.removeAttribute('data-ds-rhine-base');
             root.removeAttribute('data-ds-rhine-details');
+            if (root.style && typeof root.style.removeProperty === 'function') {
+              root.style.removeProperty('--ds-rl-custom-accent');
+            }
           }
 
           setStyleText(STYLE_IDS.parts, layers.parts || '');
@@ -476,6 +778,7 @@
           syncGlisseOptics(payload);
           syncStage(payload);
           syncOpticalSuite(payload);
+          syncRhineRuntime(payload, themeMode, rhineOn, rhineCfg);
           syncMicroScript(payload, data.payloadMtimeMs || data.mtimeMs || 0);
           syncTimelineAndBubbles(payload);
           syncQuotaCapsuleDeference(payload);
@@ -495,17 +798,38 @@
           }
         }
 
-        function pollOnce() {
+        function pollOnce(gen) {
+          var pollGen = typeof gen === 'number' ? gen : mountGen;
+          if (disposed || pollGen !== mountGen) return;
           if (typeof fetch !== 'function') return;
           if (typeof document !== 'undefined' && document.hidden) return;
-          var url = lastMtime >= 0 ? (STATE_ENDPOINT + '?since=' + encodeURIComponent(String(lastMtime))) : STATE_ENDPOINT;
-          fetch(url, { cache: 'no-store', credentials: 'same-origin' })
+          if (activeFetchAbort) {
+            try { activeFetchAbort.abort(); } catch (_) {}
+            activeFetchAbort = null;
+          }
+          var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+          activeFetchAbort = ctrl;
+          var url = (lastMtime >= 0 && !pendingBodyMount) ? (STATE_ENDPOINT + '?since=' + encodeURIComponent(String(lastMtime))) : STATE_ENDPOINT;
+          var fetchOpts = { cache: 'no-store', credentials: 'same-origin' };
+          if (ctrl) fetchOpts.signal = ctrl.signal;
+          fetch(url, fetchOpts)
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (data) {
-              if (!data || !data.ok || data.unchanged) return;
+              if (activeFetchAbort === ctrl) activeFetchAbort = null;
+              if (disposed || pollGen !== mountGen) return;
+              if (!data || !data.ok) return;
+              if (data.unchanged) {
+                if (pendingBodyMount && document.body && lastState && lastState.active) {
+                  pendingBodyMount = false;
+                  clearBodyReadyWait();
+                  applyRemoteState(lastState);
+                }
+                return;
+              }
               var curPayloadMtime = data.payloadMtimeMs || data.mtimeMs || 0;
               if (
-                data.mtimeMs === lastMtime
+                !pendingBodyMount
+                && data.mtimeMs === lastMtime
                 && curPayloadMtime === lastPayloadMtime
                 && Boolean(data.active) === Boolean(lastState && lastState.active)
               ) {
@@ -514,21 +838,30 @@
               lastMtime = data.mtimeMs;
               applyRemoteState(data);
             })
-            .catch(function () {});
+            .catch(function () {
+              if (activeFetchAbort === ctrl) activeFetchAbort = null;
+            });
         }
 
         exports.name = 'dsh-plugin-dreamskin';
         exports.inject = ['slots'];
         exports.apply = function applyClient(ctx) {
-          pollOnce();
+          mountGen += 1;
+          var myGen = mountGen;
+          disposed = false;
+          pollOnce(myGen);
           // 5s 低开销条件轮询（文件未变时服务端零读盘，切回窗口立即同步）
-          var timer = setInterval(pollOnce, 5000);
+          var timer = setInterval(function () { pollOnce(myGen); }, 5000);
           var onVis = function () {
+            if (disposed || myGen !== mountGen) return;
             syncStagePlayback();
             if (lastState && lastState.active) syncGlisseOptics(lastState.payload || {});
-            if (typeof document !== 'undefined' && !document.hidden) pollOnce();
+            if (typeof document !== 'undefined' && !document.hidden) pollOnce(myGen);
           };
-          var onFocus = function () { pollOnce(); };
+          var onFocus = function () {
+            if (disposed || myGen !== mountGen) return;
+            pollOnce(myGen);
+          };
           try { if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis); } catch (_) {}
           try { if (typeof window !== 'undefined') window.addEventListener('focus', onFocus, { passive: true }); } catch (_) {}
           var slotDisp = null;
@@ -536,16 +869,16 @@
             if (react && ctx && ctx.slots && typeof ctx.slots.register === 'function') {
               var h = react.createElement;
               var DreamskinSettingsSection = function DreamskinSettingsSection() {
-                var mode = (lastState && lastState.payload && lastState.payload.composition && lastState.payload.composition.skinMode) || '未启用';
-                var modeLabel = mode === 'optical'
-                  ? '纯黑曜光学'
-                  : mode === 'wallpaper'
-                    ? '纯梦境壁纸'
-                    : mode === 'hybrid'
-                      ? '自由混搭'
-                      : mode === 'codex-minimal'
-                        ? 'Codex 极简'
-                        : '未启用';
+                var isActive = Boolean(lastState && lastState.active);
+                var mode = isActive && lastState.payload && ((lastState.payload.composition && lastState.payload.composition.skinMode) || (lastState.payload.config && lastState.payload.config.skinMode)) || '';
+                var modeNames = {
+                  optical: '纯黑曜光学',
+                  wallpaper: '纯梦境壁纸',
+                  hybrid: '自由混搭',
+                  'codex-minimal': 'Codex 极简昼夜纯净',
+                  'rhine-lab': '莱茵生命终端',
+                };
+                var modeLabel = !isActive || !mode ? '未启用' : (modeNames[mode] || mode);
                 return h('div', {
                   style: {
                     padding: '14px',
@@ -581,6 +914,15 @@
             }
           } catch (_) {}
           return function disposeClient() {
+            disposed = true;
+            mountGen += 1;
+            if (activeFetchAbort) {
+              try { activeFetchAbort.abort(); } catch (_) {}
+              activeFetchAbort = null;
+            }
+            lastState = null;
+            lastMtime = -1;
+            lastPayloadMtime = -1;
             clearInterval(timer);
             try { if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis); } catch (_) {}
             try { if (typeof window !== 'undefined') window.removeEventListener('focus', onFocus); } catch (_) {}

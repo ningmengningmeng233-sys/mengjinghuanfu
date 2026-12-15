@@ -22,6 +22,7 @@
   }
 
   function mount(cfg) {
+    destroy();
     var wb = (cfg && cfg.workbench) || {};
     if (wb.hostPerf === false) return false;
 

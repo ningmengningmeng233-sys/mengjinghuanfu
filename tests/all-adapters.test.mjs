@@ -27,7 +27,7 @@ import {
   syncAntigravityPersistentTarget,
 } from '../src/prism/cdp/antigravity-cdp.mjs';
 import { compileAdapterPrismCss } from '../src/theme/prism-bridge.mjs';
-import { applySkinModePreset, DEFAULT_CONFIG, resolveSkinComposition } from '../src/prism/shared/schema.mjs';
+import { applySkinModePreset, DEFAULT_CONFIG, resolveSkinComposition, SKIN_MODES } from '../src/prism/shared/schema.mjs';
 import { findExe } from '../src/core/app-process.mjs';
 
 const EXPECTED_ADAPTERS = [
@@ -54,11 +54,13 @@ test('all 13 cross-platform adapters load with zero validation errors and zero a
   assert.equal(ids.includes('minimax-design'), false, 'minimax-design must stay excluded');
 });
 
-test('all 13 runtime profiles compile cleanly across optical, wallpaper, and hybrid modes with unique ports & bespoke SVG icons', () => {
+test('all 13 runtime profiles compile cleanly across all 5 modes (65 combinations) with unique ports & bespoke SVG icons', () => {
   const profiles = listRuntimeProfiles();
   assert.equal(profiles.length, EXPECTED_ADAPTERS.length);
+  assert.deepEqual([...SKIN_MODES], ['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab']);
 
   const seenPorts = new Map();
+  let compiledCount = 0;
   for (const p of profiles) {
     const port = p.prism?.defaultDebugPort || defaultPortForApp(p.id);
     assert.ok(port >= 9339 && port <= 9399, `port out of range for ${p.id}: ${port}`);
@@ -69,7 +71,7 @@ test('all 13 runtime profiles compile cleanly across optical, wallpaper, and hyb
     assert.match(svg, /^<svg\b/, `missing bespoke fallback SVG for ${p.id}`);
     assert.doesNotMatch(svg, /#15192B/, `${p.id} fell back to generic default icon instead of bespoke brand icon`);
 
-    for (const mode of ['optical', 'wallpaper', 'hybrid']) {
+    for (const mode of SKIN_MODES) {
       const cfg = applySkinModePreset(DEFAULT_CONFIG, mode);
       const comp = resolveSkinComposition(cfg, { appId: p.id, hasWallpaper: true });
       const res = compileAdapterPrismCss({
@@ -78,13 +80,27 @@ test('all 13 runtime profiles compile cleanly across optical, wallpaper, and hyb
         extraCss: p.extraCss,
         mode: 'full',
         composition: comp,
+        colorScheme: cfg.colorScheme,
+        rhine: cfg.rhine,
       });
+      compiledCount += 1;
       assert.equal(res.skinMode, mode);
       assert.ok(res.adapterCss.length > 80, `compiled CSS too short for ${p.id} (${mode})`);
       assert.ok(res.coveredParts.includes('chat.composer'), `${p.id} must cover chat.composer for unclipped mascot + prism rim`);
       assert.ok(res.coveredParts.includes('app.sidebar'), `${p.id} must cover app.sidebar`);
+      if (mode === 'codex-minimal') {
+        assert.equal(res.codexNativeGeometry, true, `${p.id} codex-minimal must enable codexNativeGeometry`);
+        assert.match(res.adapterCss, /--prism-r-card:\s*20px/, `${p.id} codex-minimal must apply 20px composer radius`);
+      }
+      if (mode === 'rhine-lab') {
+        assert.match(res.adapterCss, /html\[data-ds-rhine="1"\]/, `${p.id} rhine-lab must emit Rhine Lab token overrides`);
+        assert.match(res.adapterCss, /--ds-rl-accent/, `${p.id} rhine-lab must emit --ds-rl-accent variable`);
+        assert.match(res.adapterCss, /--ds-rl-accent-rhine-light/, `${p.id} rhine-lab must emit Rhine accent palette vars`);
+        assert.match(res.adapterCss, /--prism-native-floor:\s*#f5f4ef/, `${p.id} rhine-lab must emit rhine-warm floor variable`);
+      }
     }
   }
+  assert.equal(compiledCount, 65, 'expected 13 adapters x 5 modes = 65 compiled combinations');
 });
 
 test('real-machine discovery locates installed local Electron clients without hardcoded absolute paths', () => {

@@ -729,6 +729,8 @@
     var mascotRig = null;
     var mascotStageEl = null;
     var mascotHostEl = null;
+    var mascotStyledHostEl = null;
+    var mascotOrigStyle = null;
     var mascotSig = '';
     var inputCleanup = null;
     var inputPetCtl = null;
@@ -748,6 +750,7 @@
     var rippleRaf = 0;
     var rippleRo = null;
     var rippleCleanups = [];
+    var rippleEnsureAnim = null;
     var rippleState = {
       width: 0,
       height: 0,
@@ -804,6 +807,15 @@
           tagged[k].removeAttribute('data-ag-cs-prism-box');
           tagged[k].removeAttribute('data-ag-cs-prism-mirror');
           tagged[k].removeAttribute('data-dreamskin-prism-tagged');
+          if (tagged[k].getAttribute('data-dreamskin-added-composer-cls') === '1') {
+            if (tagged[k].classList) tagged[k].classList.remove('surface-composer-card');
+            tagged[k].removeAttribute('data-dreamskin-added-composer-cls');
+          }
+        }
+        var addedCls = D.querySelectorAll('[data-dreamskin-added-composer-cls="1"]');
+        for (var a = 0; a < addedCls.length; a += 1) {
+          if (addedCls[a].classList) addedCls[a].classList.remove('surface-composer-card');
+          addedCls[a].removeAttribute('data-dreamskin-added-composer-cls');
         }
         return null;
       }
@@ -929,6 +941,32 @@
       };
     }
 
+    function restoreMascotHostStyle() {
+      var host = mascotStyledHostEl;
+      var orig = mascotOrigStyle;
+      mascotStyledHostEl = null;
+      mascotOrigStyle = null;
+      if (!host) return;
+      try {
+        if (host.style) {
+          if (orig && orig.changedPos) {
+            if (orig.position) host.style.position = orig.position;
+            else if (typeof host.style.removeProperty === 'function') host.style.removeProperty('position');
+            else host.style.position = '';
+          }
+          if (orig) {
+            if (orig.overflow) host.style.overflow = orig.overflow;
+            else if (typeof host.style.removeProperty === 'function') host.style.removeProperty('overflow');
+            else host.style.overflow = '';
+          }
+        }
+        if (typeof host.removeAttribute === 'function') {
+          host.removeAttribute('data-ds-orig-position');
+          host.removeAttribute('data-ds-orig-overflow');
+        }
+      } catch (_) {}
+    }
+
     function teardownMascot() {
       unbindComposerInput();
       if (mascotRig) {
@@ -946,6 +984,7 @@
       if (mascotStageEl && mascotStageEl.parentNode) {
         mascotStageEl.parentNode.removeChild(mascotStageEl);
       }
+      restoreMascotHostStyle();
       var fallback = D.getElementById(FALLBACK_ANCHOR_ID);
       if (fallback && fallback.parentNode) fallback.parentNode.removeChild(fallback);
       mascotStageEl = null;
@@ -983,6 +1022,7 @@
           try { mascotRig.dispose(); } catch (_) {}
           mascotRig = null;
           if (mascotStageEl && mascotStageEl.parentNode) mascotStageEl.parentNode.removeChild(mascotStageEl);
+          restoreMascotHostStyle();
           mascotStageEl = null;
           mascotHostEl = null;
           mascotSig = '';
@@ -1055,9 +1095,19 @@
       }
 
       if (!anchor.isFallback && targetHost.style) {
+        var origPos = targetHost.style.position || '';
+        var origOv = targetHost.style.overflow || '';
+        var changedPos = false;
         var cs = typeof G.getComputedStyle === 'function' ? G.getComputedStyle(targetHost) : null;
-        if (cs && cs.position === 'static') targetHost.style.position = 'relative';
+        if (cs && cs.position === 'static') {
+          targetHost.style.position = 'relative';
+          changedPos = true;
+        }
         targetHost.style.overflow = 'visible';
+        mascotStyledHostEl = targetHost;
+        mascotOrigStyle = { changedPos: changedPos, position: origPos, overflow: origOv };
+        setAttrIfChanged(targetHost, 'data-ds-orig-position', origPos);
+        setAttrIfChanged(targetHost, 'data-ds-orig-overflow', origOv);
       }
 
       // CRITICAL: appendChild (EXACT match to Obsidian Prism ui-runtime.js line 605) so mascots' feet
@@ -1150,6 +1200,7 @@
       rippleWaves = null;
       rippleCanvas = null;
       rippleGlowCanvas = null;
+      rippleEnsureAnim = null;
       rippleState.width = 0;
       rippleState.height = 0;
     }
@@ -1175,6 +1226,7 @@
         rippleHostEl.style.opacity = String(rippleState.opacity);
         if (rippleField && rippleField.invalidate) rippleField.invalidate();
         if (rippleGlow && rippleGlow.invalidate) rippleGlow.invalidate();
+        if (typeof rippleEnsureAnim === 'function') rippleEnsureAnim();
         return;
       }
 
@@ -1257,10 +1309,60 @@
       }
 
       var lastDrawAt = 0;
+      function drawRippleFrame(now) {
+        var dt = rippleState.prevMs ? Math.min(0.05, Math.max(0, (now - rippleState.prevMs) / 1000)) : 0.016;
+        rippleState.prevMs = now;
+        var still = motionTier === 'off';
+        if (rippleWaves) rippleWaves.advance(still ? 0 : dt);
+        var tok = readPaletteTokens();
+        var auraOn = rippleState.aura.active && !still && (now - rippleState.lastMoveAt < 1800);
+        if (rippleGlow && rippleGlow.draw) {
+          var isMono = tok.spectrum === 'mono';
+          var vPrism = vividness === 'soft' ? 0.22 : vividness === 'vivid' ? 0.78 : 0.44;
+          var vReach = vividness === 'soft' ? 0.44 : vividness === 'vivid' ? 0.58 : 0.48;
+          var vSpeed = vividness === 'soft' ? 0.9 : vividness === 'vivid' ? 1.25 : 1.05;
+          var breathSurge = still || isMono || vividness !== 'vivid'
+            ? 0
+            : 0.08 + 0.08 * Math.sin(now * 0.0005);
+          var horizonPrism = isMono ? 0.18 : vPrism;
+          rippleGlow.draw(now, {
+            dark: isDark,
+            still: still,
+            strength: 1,
+            reach: vReach,
+            prism: horizonPrism,
+            surge: breathSurge,
+            speed: vSpeed,
+            ambientIntensity: ambientScale,
+            spectrum: tok.spectrum,
+          });
+        }
+        if (rippleField && rippleField.draw) {
+          var pGain = vividness === 'soft' ? 0.78 : vividness === 'vivid' ? 1.2 : 1.0;
+          rippleField.draw(now, {
+            ink: tok.ink,
+            wave: tok.wave,
+            dark: isDark,
+            fontFamily: 'ui-monospace, Consolas, monospace',
+            conv: false,
+            alphaScale: vividness === 'soft' ? 0.85 : 1.0,
+            nebulaLiftScale: vividness === 'vivid' ? 1.16 : 1.0,
+            auraLiftScale: vividness === 'vivid' ? 1.14 : 1.0,
+            prismStrength: Math.min(1.25, ambientScale * (tok.spectrum === 'mono' ? 0.45 : pGain)),
+            ambientIntensity: ambientScale,
+            spectrum: tok.spectrum,
+            aura: auraOn
+              ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 230, strength: ambientScale, active: true }
+              : { x: 0, y: 0, radius: 230, strength: 0, active: false },
+            auraPhase: now * 0.0006,
+          }, still);
+        }
+      }
+
       function tick(now) {
         rippleRaf = 0;
         if (destroyed || !active || !rippleHostEl || !rippleHostEl.isConnected) return;
-        if (D.hidden) return;
+        if (D.hidden || motionTier === 'off') return;
         // Streaming / scroll / glass adaptive frame pacing: silky 30fps on pointer interaction,
         // 12fps calm breathing when idle, and immediate yield during rapid scroll or AI token streaming bursts!
         var pointerActive = (now - rippleState.lastMoveAt) < 1600;
@@ -1271,58 +1373,39 @@
             : (pointerActive ? 32 : 84);
         if (now - lastDrawAt >= minGap) {
           lastDrawAt = now;
-          var dt = rippleState.prevMs ? Math.min(0.05, Math.max(0, (now - rippleState.prevMs) / 1000)) : 0.016;
-          rippleState.prevMs = now;
-          var still = motionTier === 'off';
-          if (rippleWaves) rippleWaves.advance(still ? 0 : dt);
-          var tok = readPaletteTokens();
-          var auraOn = rippleState.aura.active && !still && (now - rippleState.lastMoveAt < 1800);
-          if (rippleGlow && rippleGlow.draw) {
-            var isMono = tok.spectrum === 'mono';
-            var vPrism = vividness === 'soft' ? 0.22 : vividness === 'vivid' ? 0.78 : 0.44;
-            var vReach = vividness === 'soft' ? 0.44 : vividness === 'vivid' ? 0.58 : 0.48;
-            var vSpeed = vividness === 'soft' ? 0.9 : vividness === 'vivid' ? 1.25 : 1.05;
-            var breathSurge = still || isMono || vividness !== 'vivid'
-              ? 0
-              : 0.08 + 0.08 * Math.sin(now * 0.0005);
-            var horizonPrism = isMono ? 0.18 : vPrism;
-            rippleGlow.draw(now, {
-              dark: isDark,
-              still: still,
-              strength: 1,
-              reach: vReach,
-              prism: horizonPrism,
-              surge: breathSurge,
-              speed: vSpeed,
-              ambientIntensity: ambientScale,
-              spectrum: tok.spectrum,
-            });
-          }
-          if (rippleField && rippleField.draw) {
-            var pGain = vividness === 'soft' ? 0.78 : vividness === 'vivid' ? 1.2 : 1.0;
-            rippleField.draw(now, {
-              ink: tok.ink,
-              wave: tok.wave,
-              dark: isDark,
-              fontFamily: 'ui-monospace, Consolas, monospace',
-              conv: false,
-              alphaScale: vividness === 'soft' ? 0.85 : 1.0,
-              nebulaLiftScale: vividness === 'vivid' ? 1.16 : 1.0,
-              auraLiftScale: vividness === 'vivid' ? 1.14 : 1.0,
-              prismStrength: Math.min(1.25, ambientScale * (tok.spectrum === 'mono' ? 0.45 : pGain)),
-              ambientIntensity: ambientScale,
-              spectrum: tok.spectrum,
-              aura: auraOn
-                ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 230, strength: ambientScale, active: true }
-                : { x: 0, y: 0, radius: 230, strength: 0, active: false },
-              auraPhase: now * 0.0006,
-            }, still);
-          }
+          drawRippleFrame(now);
         }
-        if (typeof G.requestAnimationFrame === 'function') {
+        if (motionTier !== 'off' && !D.hidden && typeof G.requestAnimationFrame === 'function') {
           rippleRaf = G.requestAnimationFrame(tick);
         }
       }
+
+      function syncRippleAnim() {
+        if (destroyed || !active || !rippleHostEl || !rippleHostEl.isConnected) return;
+        if (motionTier === 'off') {
+          if (rippleRaf && typeof G.cancelAnimationFrame === 'function') {
+            G.cancelAnimationFrame(rippleRaf);
+            rippleRaf = 0;
+          }
+          if (!D.hidden) {
+            var nowOff = (G.performance && typeof G.performance.now === 'function') ? G.performance.now() : Date.now();
+            drawRippleFrame(nowOff);
+          }
+          return;
+        }
+        if (D.hidden) {
+          if (rippleRaf && typeof G.cancelAnimationFrame === 'function') {
+            G.cancelAnimationFrame(rippleRaf);
+            rippleRaf = 0;
+          }
+          return;
+        }
+        if (!rippleRaf && typeof G.requestAnimationFrame === 'function') {
+          rippleState.prevMs = (G.performance && typeof G.performance.now === 'function') ? G.performance.now() : Date.now();
+          rippleRaf = G.requestAnimationFrame(tick);
+        }
+      }
+      rippleEnsureAnim = syncRippleAnim;
 
       var onMove = function (ev) {
         if (!rippleCanvas || motionTier === 'off') return;
@@ -1373,11 +1456,16 @@
         }
       };
 
+      var onVisibilityChange = function () {
+        syncRippleAnim();
+      };
       parent.addEventListener('pointermove', onMove, { passive: true });
       parent.addEventListener('pointerdown', onPress, { passive: true });
+      D.addEventListener('visibilitychange', onVisibilityChange);
       rippleCleanups.push(function () {
         parent.removeEventListener('pointermove', onMove);
         parent.removeEventListener('pointerdown', onPress);
+        D.removeEventListener('visibilitychange', onVisibilityChange);
       });
 
       if (typeof G.ResizeObserver === 'function') {
@@ -1400,9 +1488,7 @@
           );
         } catch (_) {}
       }
-      if (typeof G.requestAnimationFrame === 'function') {
-        rippleRaf = G.requestAnimationFrame(tick);
-      }
+      syncRippleAnim();
     }
 
     // ── 4. 4-Tier Spring Motion Engine & Smooth Caret ───────────────────────
