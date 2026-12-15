@@ -63,9 +63,25 @@ const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
 const DEFAULT_STANDALONE_PORT = 17420;
 
 const PRELOAD_SHIM_JS = `(function() {
-  var params = new URLSearchParams(window.location.search);
-  var boot = window.__SIDECAR_BOOT__ || {};
-  var token = params.get('token') || boot.token || '';
+  function readTokenFromSearch(searchStr) {
+    try {
+      return new URLSearchParams(searchStr || '').get('token') || '';
+    } catch (_) {
+      return '';
+    }
+  }
+  var scriptToken = '';
+  try {
+    var cs = document.currentScript;
+    if (cs && cs.src) {
+      scriptToken = readTokenFromSearch(new URL(cs.src, window.location.href).search);
+    }
+  } catch (_) {}
+  var initialLocationToken = readTokenFromSearch(window.location.search);
+  function resolveToken() {
+    var boot = window.__SIDECAR_BOOT__ || {};
+    return initialLocationToken || scriptToken || boot.token || readTokenFromSearch(window.location.search) || '';
+  }
   window.addEventListener('message', function(event) {
     if (!event.data || typeof event.data !== 'object') return;
     if (event.data.type === 'theme-change') {
@@ -77,7 +93,10 @@ const PRELOAD_SHIM_JS = `(function() {
   function secureFetch(url, options) {
     var init = Object.assign({}, options || {});
     var headers = new Headers(init.headers || {});
-    if (token) headers.set('X-Sidecar-Token', token);
+    if (!headers.has('X-Sidecar-Token')) {
+      var activeToken = resolveToken();
+      if (activeToken) headers.set('X-Sidecar-Token', activeToken);
+    }
     if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
@@ -343,7 +362,14 @@ function renderStudioHtml(token) {
   const fallback = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>梦境换肤 Prism v5</title><script src="/preload.js"></script></head><body><div id="app">梦境换肤 Prism Studio v5 加载中…</div></body></html>`;
   const raw = existsSync(STUDIO_DIST_HTML) ? readFileSync(STUDIO_DIST_HTML, 'utf8') : fallback;
   const bootTag = `<script>window.__SIDECAR_BOOT__=${JSON.stringify({ token, version: VERSION })};</script>`;
-  let html = raw.includes('</head>') ? raw.replace('</head>', `${bootTag}\n</head>`) : `${bootTag}\n${raw}`;
+  let html;
+  if (/<head\b[^>]*>/i.test(raw)) {
+    html = raw.replace(/<head\b[^>]*>/i, (m) => `${m}\n${bootTag}`);
+  } else if (/<script\b[^>]*\bsrc=(["'])\/preload\.js\1/i.test(raw)) {
+    html = raw.replace(/<script\b[^>]*\bsrc=(["'])\/preload\.js\1/i, (m) => `${bootTag}\n${m}`);
+  } else {
+    html = `${bootTag}\n${raw}`;
+  }
   if (token) html = html.replace(/src=(["'])\/preload\.js\1/g, `src=$1/preload.js?token=${encodeURIComponent(token)}$1`);
   return html;
 }

@@ -1065,3 +1065,57 @@ test('Cold-start Fix 7: DSH isolates LOCALAPPDATA="" cache key, filters unsafe s
     await browser.close();
   }
 });
+
+test('Cold-start Fix 8: GET / places window.__SIDECAR_BOOT__ strictly before /preload.js so window.sidecar.fetch POST works without ?token= in URL', async () => {
+  const { pw, executablePath } = loadPlaywrightAndChromeForBatch5();
+  assert.ok(pw, 'Playwright required for Cold-start Fix 8');
+  const tmp = mkdtempSync(join(tmpdir(), 'ds-fix8-boot-'));
+  const mediaDir = join(tmp, 'v4');
+  const v5Dir = join(tmp, 'v5');
+  const legacyDir = join(tmp, 'legacy');
+  mkdirSync(mediaDir, { recursive: true });
+  mkdirSync(v5Dir, { recursive: true });
+  mkdirSync(legacyDir, { recursive: true });
+
+  const daemon = await startStudioDaemon({
+    port: 0,
+    dataDir: mediaDir,
+    v5DataDir: v5Dir,
+    legacyRoot: legacyDir,
+    skipV3Migration: true,
+    disableAutoScan: true,
+    disableAutoPoll: true,
+  });
+
+  const browser = await pw.chromium.launch({ executablePath });
+  try {
+    const rootUrl = `http://127.0.0.1:${daemon.port}/`;
+    const htmlRes = await fetch(rootUrl);
+    assert.equal(htmlRes.status, 200);
+    const html = await htmlRes.text();
+    const bootIdx = html.indexOf('window.__SIDECAR_BOOT__');
+    const preloadIdx = html.indexOf('/preload.js');
+    assert.ok(bootIdx !== -1, 'GET / HTML must include window.__SIDECAR_BOOT__');
+    assert.ok(preloadIdx !== -1, 'GET / HTML must include /preload.js');
+    assert.ok(bootIdx < preloadIdx, 'window.__SIDECAR_BOOT__ must appear strictly before /preload.js');
+
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    await page.goto(rootUrl, { waitUntil: 'domcontentloaded' });
+    const postRes = await page.evaluate(async () => {
+      const resp = await window.sidecar.fetch('/api/apps/refresh', { method: 'POST' });
+      const data = await resp.json();
+      return {
+        status: resp.status,
+        ok: Boolean(data && data.ok),
+        hasSearchToken: window.location.search.includes('token='),
+      };
+    });
+    assert.equal(postRes.hasSearchToken, false);
+    assert.equal(postRes.status, 200, `expected 200 from window.sidecar.fetch without ?token=, got ${postRes.status}`);
+    assert.equal(postRes.ok, true);
+  } finally {
+    await browser.close();
+    await daemon.close();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

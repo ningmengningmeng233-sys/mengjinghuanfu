@@ -1,7 +1,7 @@
 {
   "schema": "dreamskin-prism-manifest/v5",
   "version": "5.0.0",
-  "generatedAt": "2026-12-15T02:21:14.899Z",
+  "generatedAt": "2026-12-15T02:56:35.349Z",
   "fileCount": 212,
   "files": [
     {
@@ -976,8 +976,8 @@
     },
     {
       "path": "src/studio-daemon.mjs",
-      "size": 62601,
-      "sha256": "733d0961fd118eb4913913774a17322d42fb8a362898d2fd0525b80de79ea174"
+      "size": 63408,
+      "sha256": "76c2829c730805bf985afd6b7f7cfc16812c639d8fbf6f19c472c28bd8e3dee7"
     },
     {
       "path": "src/studio-ui/app.mjs",
