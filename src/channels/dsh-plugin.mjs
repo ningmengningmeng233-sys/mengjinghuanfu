@@ -23,6 +23,7 @@ export const PLUGIN_FILES = [
   'lib/client.js',
   'lib/optical-bundle.js',
   'lib/rhine-runtime.js',
+  'lib/art-scene-bundle.js',
   'README.md',
 ];
 const SWITCH_FILE = 'plugin-channel.json';

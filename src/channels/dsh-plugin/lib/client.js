@@ -24,17 +24,30 @@
         var OPTICAL_ENDPOINT = '/dsh-plugin-dreamskin/optical.js';
         var MICRO_ENDPOINT = '/dsh-plugin-dreamskin/micro.js';
         var RHINE_ENDPOINT = '/dsh-plugin-dreamskin/rhine.js';
+        var ART_ENDPOINT = '/dsh-plugin-dreamskin/art-scene.js';
         var OPTICAL_SCRIPT_ID = 'dsh-dreamskin-optical-script';
         var MICRO_SCRIPT_ID = 'dsh-dreamskin-micro-script';
         var RHINE_SCRIPT_ID = 'dsh-dreamskin-rhine-script';
+        var ART_SCRIPT_ID = 'dsh-dreamskin-art-script';
         var STYLE_IDS = {
           parts: 'dream-skin-2-dsh',
           vars: 'dream-skin-2-dsh-vars',
           extra: 'dream-skin-2-dsh-extra',
+          switchFreeze: 'dream-skin-2-dsh-switch-freeze',
         };
         var STAGE_ID = 'agy-prism-dsh-stage';
         var TIMELINE_HOST_ID = 'ds-dsh-timeline-host';
         var QUOTA_CAPSULE_ID = 'ds-dsh-quota-capsule';
+        var SWITCH_VEIL_ID = 'ds-dsh-switch-veil';
+        var THEME_SWITCH_ATTR = 'data-prism-theme-switching';
+        var DSH_SWITCH_FREEZE_CSS =
+          'html[data-prism-theme-switching="1"],\n' +
+          'html[data-prism-theme-switching="1"] *:not(#ds-dsh-switch-veil):not(#ds-dsh-switch-veil *):not(.ds-art-crossfade-ghost):not(.ds-rhine-calib-ghost),\n' +
+          'html[data-prism-theme-switching="1"] *:not(#ds-dsh-switch-veil):not(#ds-dsh-switch-veil *):not(.ds-art-crossfade-ghost):not(.ds-rhine-calib-ghost)::before,\n' +
+          'html[data-prism-theme-switching="1"] *:not(#ds-dsh-switch-veil):not(#ds-dsh-switch-veil *):not(.ds-art-crossfade-ghost):not(.ds-rhine-calib-ghost)::after {\n' +
+          '  transition-duration: 0ms !important;\n' +
+          '  transition-delay: 0ms !important;\n' +
+          '}\n';
         var LG_VARS = {
           tint: '--lg-glass',
           blur: '--lg-blur',
@@ -56,6 +69,9 @@
         var rhineLoading = false;
         var rhinePendingApply = null;
         var rhineDesired = false;
+        var artLoading = false;
+        var artPendingApply = null;
+        var artDesired = false;
         var mountGen = 0;
         var disposed = false;
         var activeFetchAbort = null;
@@ -65,10 +81,27 @@
         var bodyReadyCleanup = null;
         var lastLgValues = Object.create(null);
         var lastRefractionDisabled = null;
+        var hasMountedOnce = false;
+        var lastAppliedMode = '';
+        var lastAppliedTheme = '';
+        var lastAppliedScheme = '';
+        var switchFreezeRaf1 = 0;
+        var switchFreezeRaf2 = 0;
+        var switchFreezeTimer = 0;
+        var switchVeilEl = null;
+        var switchVeilTimer = 0;
+        var switchVeilEndFn = null;
 
         function resolveDshThemeMode(cfg) {
           var raw = String((cfg && cfg.themeMode) || 'auto').toLowerCase();
           if (raw === 'light' || raw === 'dark') return raw;
+          var scheme = String((cfg && cfg.colorScheme) || '').toLowerCase();
+          if (scheme === 'rhine-warm' || scheme === 'codex-pure-white' || scheme === 'codex-light' || scheme === 'daylight-crystal' || scheme === 'warm-alabaster') {
+            return 'light';
+          }
+          if (scheme === 'codex-dark' || scheme === 'rhine-dark') {
+            return 'dark';
+          }
           var root = document.documentElement;
           var body = document.body;
           var hostAttr = (root && typeof root.getAttribute === 'function' && (root.getAttribute('data-theme') || root.getAttribute('data-color-scheme'))) || '';
@@ -87,10 +120,6 @@
               if (window.matchMedia('(prefers-color-scheme: dark)').matches) return 'dark';
             }
           } catch (_) {}
-          var scheme = String((cfg && cfg.colorScheme) || '');
-          if (scheme === 'rhine-warm' || scheme === 'codex-pure-white' || scheme === 'daylight-crystal' || scheme === 'warm-alabaster') {
-            return 'light';
-          }
           return 'dark';
         }
 
@@ -184,19 +213,120 @@
           else ensureRhineRuntimeLoaded(applyNow, activeGen);
         }
 
+        function ensureArtRuntimeLoaded(onReady, gen) {
+          var loadGen = typeof gen === 'number' ? gen : mountGen;
+          if (disposed || loadGen !== mountGen || !artDesired) {
+            artPendingApply = null;
+            return;
+          }
+          if (window.__PRISM_ART_RUNTIME__ && typeof window.__PRISM_ART_RUNTIME__.applyHostArt === 'function') {
+            artPendingApply = null;
+            if (onReady) onReady();
+            return;
+          }
+          artPendingApply = onReady || null;
+          if (artLoading) return;
+          artLoading = true;
+          removeScriptTag(ART_SCRIPT_ID);
+          var sc = document.createElement('script');
+          sc.id = ART_SCRIPT_ID;
+          sc.src = ART_ENDPOINT;
+          sc.async = true;
+          sc.onload = function () {
+            artLoading = false;
+            var fn = artPendingApply;
+            artPendingApply = null;
+            if (disposed || loadGen !== mountGen || !lastState || !lastState.active || !artDesired) {
+              try {
+                if (window.__PRISM_ART_RUNTIME__ && typeof window.__PRISM_ART_RUNTIME__.destroyHostArt === 'function') {
+                  window.__PRISM_ART_RUNTIME__.destroyHostArt(document);
+                }
+              } catch (_) {}
+              removeScriptTag(ART_SCRIPT_ID);
+              return;
+            }
+            if (typeof fn === 'function') fn();
+          };
+          sc.onerror = function () {
+            artLoading = false;
+            artPendingApply = null;
+          };
+          (document.head || document.documentElement).appendChild(sc);
+        }
+
+        function syncArtRuntime(payload, themeMode, artOn, artCfg) {
+          var activeGen = mountGen;
+          artDesired = Boolean(artOn && !disposed);
+          if (!artDesired) {
+            artPendingApply = null;
+            artLoading = false;
+            removeScriptTag(ART_SCRIPT_ID);
+            try {
+              if (window.__PRISM_ART_RUNTIME__ && typeof window.__PRISM_ART_RUNTIME__.destroyHostArt === 'function') {
+                window.__PRISM_ART_RUNTIME__.destroyHostArt(document);
+              }
+            } catch (_) {}
+            return;
+          }
+          var comp = (payload && payload.composition) || {};
+          var cfg = (payload && payload.config) || {};
+          var isDark = themeMode !== 'light';
+          var normalized = Object.assign({}, artCfg || {}, {
+            enabled: true,
+            motionTier: cfg.motionTier || 'standard',
+            instantMotionEndpoint: Boolean(
+              (comp.physicalMutex && comp.physicalMutex.instantMotionEndpoint) ||
+              cfg.motionTier === 'off'
+            ),
+          });
+          var extraCss = payload && payload.v5 ? (isDark ? payload.v5.artSceneCssDark : payload.v5.artSceneCssLight) : '';
+          var extHookSrc = payload && payload.v5 ? payload.v5.artSceneHookSource : '';
+          var extMeta = payload && payload.v5 ? payload.v5.artSceneMeta : null;
+          var applyNow = function () {
+            if (disposed || activeGen !== mountGen || !lastState || !lastState.active || !artDesired) return;
+            try {
+              if (window.__PRISM_ART_RUNTIME__ && typeof window.__PRISM_ART_RUNTIME__.applyHostArt === 'function') {
+                if (extHookSrc && typeof window.__PRISM_ART_RUNTIME__.registerExternalHookSource === 'function') {
+                  window.__PRISM_ART_RUNTIME__.registerExternalHookSource(normalized.themeId || 'custom', extHookSrc, extMeta);
+                }
+                window.__PRISM_ART_RUNTIME__.applyHostArt(document, normalized, isDark, extraCss || '');
+              }
+            } catch (_) {}
+          };
+          if (window.__PRISM_ART_RUNTIME__) applyNow();
+          else ensureArtRuntimeLoaded(applyNow, activeGen);
+        }
+
         function setStyleText(id, css) {
           var head = document.head || document.documentElement;
           var el = document.getElementById(id);
           if (!css) {
             if (el && el.parentNode) el.parentNode.removeChild(el);
-            return;
+            return false;
           }
+          var created = false;
           if (!el) {
             el = document.createElement('style');
             el.id = id;
             head.appendChild(el);
+            created = true;
           }
           if (el.textContent !== css) el.textContent = css;
+          return created;
+        }
+
+        function applyStyleLayers(layers) {
+          var head = document.head || document.documentElement;
+          var varsCreated = setStyleText(STYLE_IDS.vars, (layers && layers.vars) || '');
+          var partsCreated = setStyleText(STYLE_IDS.parts, (layers && layers.parts) || '');
+          setStyleText(STYLE_IDS.extra, (layers && layers.extra) || '');
+          if (head && typeof head.appendChild === 'function' && (varsCreated || partsCreated)) {
+            var order = [STYLE_IDS.vars, STYLE_IDS.parts, STYLE_IDS.extra];
+            for (var i = 0; i < order.length; i += 1) {
+              var st = document.getElementById(order[i]);
+              if (st) head.appendChild(st);
+            }
+          }
         }
 
         function removeNode(id) {
@@ -225,6 +355,9 @@
             'data-ds-rhine-accent',
             'data-ds-rhine-base',
             'data-ds-rhine-details',
+            'data-prism-art-scene',
+            'data-ag-clean-chat',
+            THEME_SWITCH_ATTR,
           ];
           for (var i = 0; i < attrs.length; i += 1) root.removeAttribute(attrs[i]);
           if (root.style && typeof root.style.removeProperty === 'function') {
@@ -253,6 +386,200 @@
             return typeof window.matchMedia === 'function' && Boolean(window.matchMedia(query).matches);
           } catch (_) {
             return false;
+          }
+        }
+
+        function getRafFn() {
+          if (typeof requestAnimationFrame === 'function') return requestAnimationFrame;
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') return window.requestAnimationFrame.bind(window);
+          return null;
+        }
+
+        function getCafFn() {
+          if (typeof cancelAnimationFrame === 'function') return cancelAnimationFrame;
+          if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') return window.cancelAnimationFrame.bind(window);
+          return null;
+        }
+
+        function getStoFn() {
+          if (typeof setTimeout === 'function') return setTimeout;
+          if (typeof window !== 'undefined' && typeof window.setTimeout === 'function') return window.setTimeout.bind(window);
+          return null;
+        }
+
+        function getCtoFn() {
+          if (typeof clearTimeout === 'function') return clearTimeout;
+          if (typeof window !== 'undefined' && typeof window.clearTimeout === 'function') return window.clearTimeout.bind(window);
+          return null;
+        }
+
+        function cancelDshSwitchFreeze() {
+          var caf = getCafFn();
+          var cto = getCtoFn();
+          if (switchFreezeRaf1 && caf) { try { caf(switchFreezeRaf1); } catch (_) {} }
+          if (switchFreezeRaf2 && caf) { try { caf(switchFreezeRaf2); } catch (_) {} }
+          if (switchFreezeTimer && cto) { try { cto(switchFreezeTimer); } catch (_) {} }
+          switchFreezeRaf1 = 0;
+          switchFreezeRaf2 = 0;
+          switchFreezeTimer = 0;
+          if (typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.removeAttribute === 'function') {
+            document.documentElement.removeAttribute(THEME_SWITCH_ATTR);
+          }
+        }
+
+        function clearDshSwitchVeil() {
+          var cto = getCtoFn();
+          if (switchVeilTimer && cto) { try { cto(switchVeilTimer); } catch (_) {} }
+          switchVeilTimer = 0;
+          var el = switchVeilEl;
+          var endFn = switchVeilEndFn;
+          switchVeilEl = null;
+          switchVeilEndFn = null;
+          if (el) {
+            if (endFn && typeof el.removeEventListener === 'function') {
+              try { el.removeEventListener('transitionend', endFn); } catch (_) {}
+            }
+            if (el.parentNode && typeof el.parentNode.removeChild === 'function') {
+              try { el.parentNode.removeChild(el); } catch (_) {}
+            }
+          }
+          removeNode(SWITCH_VEIL_ID);
+        }
+
+        function isDshSwitchMotionDisabled(payload) {
+          if (typeof document !== 'undefined' && Boolean(document.hidden)) return true;
+          var comp = (payload && payload.composition) || {};
+          var cfg = (payload && payload.config) || {};
+          if (cfg.motionTier === 'off') return true;
+          if (comp.physicalMutex && comp.physicalMutex.instantMotionEndpoint) return true;
+          if (!cfg.ignoreReducedMotion && prefersReducedFlag('(prefers-reduced-motion: reduce)')) return true;
+          return false;
+        }
+
+        function armDshSwitchFreeze(gen) {
+          var activeGen = typeof gen === 'number' ? gen : mountGen;
+          if (disposed || activeGen !== mountGen || !lastState || !lastState.active) return;
+          var root = typeof document !== 'undefined' ? document.documentElement : null;
+          if (!root || typeof root.setAttribute !== 'function') return;
+
+          cancelDshSwitchFreeze();
+          root.setAttribute(THEME_SWITCH_ATTR, '1');
+
+          var raf = getRafFn();
+          var sto = getStoFn();
+          var cto = getCtoFn();
+          if (raf) {
+            switchFreezeRaf1 = raf(function () {
+              switchFreezeRaf1 = 0;
+              if (disposed || activeGen !== mountGen || !lastState || !lastState.active) {
+                cancelDshSwitchFreeze();
+                return;
+              }
+              switchFreezeRaf2 = raf(function () {
+                switchFreezeRaf2 = 0;
+                if (switchFreezeTimer && cto) {
+                  try { cto(switchFreezeTimer); } catch (_) {}
+                }
+                switchFreezeTimer = 0;
+                if (disposed || activeGen !== mountGen) {
+                  cancelDshSwitchFreeze();
+                  return;
+                }
+                if (typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.removeAttribute === 'function') {
+                  document.documentElement.removeAttribute(THEME_SWITCH_ATTR);
+                }
+              });
+            });
+            if (sto) {
+              switchFreezeTimer = sto(function () {
+                switchFreezeTimer = 0;
+                cancelDshSwitchFreeze();
+              }, 180);
+            }
+          } else if (sto) {
+            switchFreezeTimer = sto(function () {
+              switchFreezeTimer = 0;
+              if (typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.removeAttribute === 'function') {
+                document.documentElement.removeAttribute(THEME_SWITCH_ATTR);
+              }
+            }, 34);
+          }
+        }
+
+        function spawnDshSwitchVeil(mode, themeMode, payload, gen) {
+          var activeGen = typeof gen === 'number' ? gen : mountGen;
+          clearDshSwitchVeil();
+          if (disposed || activeGen !== mountGen || !lastState || !lastState.active) return;
+          if (!document.body || typeof document.createElement !== 'function') return;
+          if (isDshSwitchMotionDisabled(payload)) return;
+
+          var isLight = themeMode === 'light';
+          var bgCss = '';
+          var initTransform = '';
+          var endTransform = '';
+          if (mode === 'codex-minimal') {
+            bgCss = isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(24, 24, 24, 0.78)';
+          } else if (mode === 'optical' || mode === 'hybrid') {
+            bgCss = isLight
+              ? 'radial-gradient(110% 48% at 50% 96%, rgba(217, 119, 6, 0.13) 0%, rgba(37, 99, 235, 0.12) 44%, rgba(244, 247, 251, 0) 78%), rgba(255, 255, 255, 0.36)'
+              : 'radial-gradient(110% 50% at 50% 96%, rgba(242, 184, 75, 0.16) 0%, rgba(102, 157, 246, 0.16) 44%, rgba(9, 9, 11, 0) 78%), rgba(14, 14, 17, 0.40)';
+            initTransform = 'translate3d(0, 4px, 0)';
+            endTransform = 'translate3d(0, 0, 0)';
+          } else if (mode === 'rhine-lab') {
+            var rlAcc = isLight ? 'rgba(228, 111, 36, 0.28)' : 'rgba(240, 137, 62, 0.30)';
+            var rlPaper = isLight ? 'rgba(245, 244, 239, 0.68)' : 'rgba(23, 23, 21, 0.70)';
+            bgCss = 'linear-gradient(90deg, ' + rlAcc + ' 0%, transparent 64%) 0 0 / 100% 2px no-repeat, ' + rlPaper;
+            initTransform = 'scale(0.997)';
+            endTransform = 'scale(1)';
+          } else {
+            bgCss = isLight ? 'rgba(244, 247, 251, 0.54)' : 'rgba(14, 14, 17, 0.56)';
+          }
+
+          var veil = document.createElement('div');
+          veil.id = SWITCH_VEIL_ID;
+          if (typeof veil.setAttribute === 'function') {
+            veil.setAttribute('aria-hidden', 'true');
+            veil.setAttribute('data-veil-mode', String(mode || 'wallpaper'));
+          }
+          if (veil.style) {
+            veil.style.cssText =
+              'pointer-events:none;position:fixed;inset:0;z-index:2147483640;contain:strict;overflow:hidden;opacity:1;' +
+              (initTransform ? 'transform:' + initTransform + ';' : '');
+            veil.style.background = bgCss;
+          }
+          if (typeof document.body.appendChild === 'function') {
+            document.body.appendChild(veil);
+          }
+
+          var onEnd = function (ev) {
+            if (ev && ev.target && ev.target !== veil) return;
+            if (switchVeilEl === veil) clearDshSwitchVeil();
+          };
+          if (typeof veil.addEventListener === 'function') {
+            veil.addEventListener('transitionend', onEnd);
+          }
+          switchVeilEl = veil;
+          switchVeilEndFn = onEnd;
+
+          var sto = getStoFn();
+          if (sto) {
+            switchVeilTimer = sto(function () {
+              switchVeilTimer = 0;
+              if (switchVeilEl === veil || disposed || activeGen !== mountGen) {
+                clearDshSwitchVeil();
+              }
+            }, 240);
+          }
+
+          void veil.offsetHeight;
+          if (veil.style) {
+            var transCss = 'opacity 200ms cubic-bezier(0.2, 0, 0, 1)';
+            if (initTransform) {
+              transCss += ', transform 200ms cubic-bezier(0.2, 0, 0, 1)';
+            }
+            veil.style.transition = transCss;
+            veil.style.opacity = '0';
+            if (endTransform) veil.style.transform = endTransform;
           }
         }
 
@@ -572,8 +899,19 @@
 
         function syncOpticalSuite(payload) {
           var activeGen = mountGen;
-          var eff = payload && payload.composition && payload.composition.effectiveModules;
-          var needOptical = Boolean(eff && (eff.opticalPalette || eff.opticalFacet || eff.rippleField || eff.microMotion || eff.pixelCompanion));
+          var comp = (payload && payload.composition) || {};
+          var eff = comp.effectiveModules;
+          var cfg = (payload && payload.config) || {};
+          var skinMode = comp.skinMode || cfg.skinMode || 'wallpaper';
+          var isNonOpticalPresetMode = skinMode === 'codex-minimal' || skinMode === 'rhine-lab' || skinMode === 'art-canvas' || skinMode === 'wallpaper';
+          var hasHeavyOpticalModules = Boolean(eff && (eff.opticalFacet || eff.rippleField || eff.pixelCompanion));
+          var hasHybridMotion = !isNonOpticalPresetMode && Boolean(eff && eff.microMotion) && String(cfg.motionTier || 'standard') !== 'off';
+          var needOptical = Boolean(
+            skinMode === 'optical'
+            || hasHeavyOpticalModules
+            || hasHybridMotion
+            || cfg.effortSliderModule === 'on'
+          );
           opticalDesired = Boolean(needOptical && !disposed);
           if (!opticalDesired) {
             opticalPendingApply = null;
@@ -692,31 +1030,45 @@
         }
 
         function teardownAll() {
+          cancelDshSwitchFreeze();
+          clearDshSwitchVeil();
+          hasMountedOnce = false;
+          lastAppliedMode = '';
+          lastAppliedTheme = '';
+          lastAppliedScheme = '';
           stopDomObserver();
           clearBodyReadyWait();
           pendingBodyMount = false;
           rhinePendingApply = null;
           rhineDesired = false;
           rhineLoading = false;
+          artPendingApply = null;
+          artDesired = false;
+          artLoading = false;
           opticalPendingApply = null;
           opticalDesired = false;
           opticalLoading = false;
           setStyleText(STYLE_IDS.parts, '');
           setStyleText(STYLE_IDS.vars, '');
           setStyleText(STYLE_IDS.extra, '');
+          setStyleText(STYLE_IDS.switchFreeze, '');
           removeNode(STAGE_ID);
           removeNode(TIMELINE_HOST_ID);
           removeNode(QUOTA_CAPSULE_ID);
           clearBubbleStyles();
           removeScriptTag(RHINE_SCRIPT_ID);
+          removeScriptTag(ART_SCRIPT_ID);
           removeScriptTag(OPTICAL_SCRIPT_ID);
           teardownMicroScript();
           try { if (window.__PRISM_RHINE_RUNTIME__ && window.__PRISM_RHINE_RUNTIME__.destroy) window.__PRISM_RHINE_RUNTIME__.destroy(); } catch (_) {}
+          try { if (window.__PRISM_ART_RUNTIME__ && window.__PRISM_ART_RUNTIME__.destroyHostArt) window.__PRISM_ART_RUNTIME__.destroyHostArt(document); } catch (_) {}
           try { if (window.__dreamSkinOptical && window.__dreamSkinOptical.teardown) window.__dreamSkinOptical.teardown(); } catch (_) {}
           clearRootAttrs();
         }
 
         function applyRemoteState(data) {
+          if (disposed) return;
+          var activeGen = mountGen;
           lastState = data;
           if (!data || !data.active) {
             teardownAll();
@@ -737,12 +1089,39 @@
 
           var cfg = (payload && payload.config) || {};
           var themeMode = resolveDshThemeMode(cfg);
+          var scheme = String(cfg.colorScheme || 'prism-default');
           var root = document.documentElement;
+
+          setStyleText(STYLE_IDS.switchFreeze, DSH_SWITCH_FREEZE_CSS);
+          var shouldPlaySwitch = false;
+          if (!hasMountedOnce) {
+            if (document.body) {
+              hasMountedOnce = true;
+              lastAppliedMode = mode;
+              lastAppliedTheme = themeMode;
+              lastAppliedScheme = scheme;
+            }
+          } else if (
+            mode !== lastAppliedMode ||
+            themeMode !== lastAppliedTheme ||
+            scheme !== lastAppliedScheme
+          ) {
+            shouldPlaySwitch = true;
+            lastAppliedMode = mode;
+            lastAppliedTheme = themeMode;
+            lastAppliedScheme = scheme;
+          }
+          if (shouldPlaySwitch) {
+            armDshSwitchFreeze(activeGen);
+          } else if (isDshSwitchMotionDisabled(payload) && switchVeilEl) {
+            clearDshSwitchVeil();
+          }
+
           root.setAttribute('data-agy-prism-skin', PLUGIN_VERSION);
           root.setAttribute('data-agy-prism-glass', 'ready');
           root.setAttribute('data-prism-skin-mode', mode);
           root.setAttribute('data-prism-theme', themeMode);
-          root.setAttribute('data-prism-scheme', String(cfg.colorScheme || 'prism-default'));
+          root.setAttribute('data-prism-scheme', scheme);
           root.setAttribute('data-prism-layout', String(cfg.layoutMode || 'islands'));
           root.setAttribute('data-prism-optical-facet', eff.opticalFacet ? 'on' : 'off');
           root.setAttribute('data-prism-motion', eff.microMotion ? 'on' : 'off');
@@ -772,13 +1151,19 @@
             }
           }
 
-          setStyleText(STYLE_IDS.parts, layers.parts || '');
-          setStyleText(STYLE_IDS.vars, layers.vars || '');
-          setStyleText(STYLE_IDS.extra, layers.extra || '');
+          applyStyleLayers(layers);
+          if (shouldPlaySwitch) {
+            spawnDshSwitchVeil(mode, themeMode, payload, activeGen);
+          }
           syncGlisseOptics(payload);
           syncStage(payload);
           syncOpticalSuite(payload);
           syncRhineRuntime(payload, themeMode, rhineOn, rhineCfg);
+          var artCfg = (payload && payload.v5 && payload.v5.artScene) || (cfg && cfg.artScene) || null;
+          var artOn = artCfg && typeof artCfg.enabled === 'boolean'
+            ? artCfg.enabled
+            : (mode === 'art-canvas');
+          syncArtRuntime(payload, themeMode, artOn, artCfg);
           syncMicroScript(payload, data.payloadMtimeMs || data.mtimeMs || 0);
           syncTimelineAndBubbles(payload);
           syncQuotaCapsuleDeference(payload);
@@ -849,6 +1234,12 @@
           mountGen += 1;
           var myGen = mountGen;
           disposed = false;
+          cancelDshSwitchFreeze();
+          clearDshSwitchVeil();
+          hasMountedOnce = false;
+          lastAppliedMode = '';
+          lastAppliedTheme = '';
+          lastAppliedScheme = '';
           pollOnce(myGen);
           // 5s 低开销条件轮询（文件未变时服务端零读盘，切回窗口立即同步）
           var timer = setInterval(function () { pollOnce(myGen); }, 5000);
@@ -877,6 +1268,7 @@
                   hybrid: '自由混搭',
                   'codex-minimal': 'Codex 极简昼夜纯净',
                   'rhine-lab': '莱茵生命终端',
+                  'art-canvas': '实时艺术画境',
                 };
                 var modeLabel = !isActive || !mode ? '未启用' : (modeNames[mode] || mode);
                 return h('div', {

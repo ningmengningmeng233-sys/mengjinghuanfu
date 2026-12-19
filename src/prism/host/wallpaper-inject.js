@@ -24,6 +24,8 @@
   var CARET_STYLE_ID = 'agy-prism-caret-css';
   var FX_CANVAS_ID = 'agy-prism-fx-canvas';
   var COMPANION_ID = 'agy-prism-companion';
+  var SWITCH_VEIL_ID = 'ds-host-switch-veil';
+  var THEME_SWITCH_ATTR = 'data-prism-theme-switching';
   var ROOT_ATTR = 'data-agy-prism-skin';
   var GLASS_ATTR = 'data-agy-prism-glass';
   var WALLPAPER_ATTR = 'data-agy-prism-wallpaper';
@@ -116,20 +118,20 @@
       },
     },
     codex: {
-      dark: { pt: '243, 244, 246', shade: '14, 17, 23', base: '16, 18, 22', tint1: '22, 25, 32', tint2: '30, 34, 44', popover: '22, 25, 32', fg: '#F3F4F6', fg2: '#D1D5DB', muted: '#9CA3AF', faint: '#6B7280', accent: '#38BDF8', link: '#7DD3FC' },
-      light: { pt: '17, 24, 39', shade: '238, 240, 244', base: '247, 247, 248', tint1: '255, 255, 255', tint2: '243, 244, 246', popover: '255, 255, 255', fg: '#111827', fg2: '#374151', muted: '#6B7280', faint: '#9CA3AF', accent: '#10A37F', link: '#059669' },
+      dark: { pt: '255, 255, 255', shade: '24, 24, 24', base: '24, 24, 24', tint1: '35, 35, 35', tint2: '53, 53, 53', popover: '40, 40, 40', fg: '#FFFFFF', fg2: '#ECECEC', muted: '#959595', faint: '#787878', accent: '#2C67C5', link: '#60A5FA' },
+      light: { pt: '13, 13, 13', shade: '249, 249, 249', base: '255, 255, 255', tint1: '249, 249, 249', tint2: '239, 239, 239', popover: '255, 255, 255', fg: '#0D0D0D', fg2: '#171717', muted: '#676767', faint: '#8C8C8C', accent: '#2B7FFF', link: '#1D6FEF' },
     },
     'codex-pure-white': {
-      dark: { pt: '248, 250, 252', shade: '15, 23, 42', base: '15, 23, 42', tint1: '30, 41, 59', tint2: '51, 65, 85', popover: '30, 41, 59', fg: '#F8FAFC', fg2: '#CBD5E1', muted: '#94A3B8', faint: '#64748B', accent: '#38BDF8', link: '#7DD3FC' },
-      light: { pt: '15, 23, 42', shade: '244, 246, 250', base: '255, 255, 255', tint1: '250, 250, 250', tint2: '241, 245, 249', popover: '255, 255, 255', fg: '#0F172A', fg2: '#334155', muted: '#64748B', faint: '#94A3B8', accent: '#0F172A', link: '#2563EB' },
+      dark: { pt: '255, 255, 255', shade: '24, 24, 24', base: '24, 24, 24', tint1: '35, 35, 35', tint2: '53, 53, 53', popover: '40, 40, 40', fg: '#FFFFFF', fg2: '#ECECEC', muted: '#959595', faint: '#787878', accent: '#2C67C5', link: '#60A5FA' },
+      light: { pt: '13, 13, 13', shade: '249, 249, 249', base: '255, 255, 255', tint1: '249, 249, 249', tint2: '239, 239, 239', popover: '255, 255, 255', fg: '#0D0D0D', fg2: '#171717', muted: '#676767', faint: '#8C8C8C', accent: '#2B7FFF', link: '#1D6FEF' },
     },
     'codex-light': {
-      dark: { pt: '243, 244, 246', shade: '16, 18, 22', base: '16, 18, 22', tint1: '24, 27, 34', tint2: '32, 36, 46', popover: '24, 27, 34', fg: '#F3F4F6', fg2: '#D1D5DB', muted: '#9CA3AF', faint: '#6B7280', accent: '#38BDF8', link: '#7DD3FC' },
-      light: { pt: '20, 24, 32', shade: '235, 238, 244', base: '245, 246, 248', tint1: '255, 255, 255', tint2: '238, 242, 247', popover: '255, 255, 255', fg: '#141820', fg2: '#334155', muted: '#636D7D', faint: '#8C96A6', accent: '#2563EB', link: '#1D4ED8' },
+      dark: { pt: '255, 255, 255', shade: '24, 24, 24', base: '24, 24, 24', tint1: '35, 35, 35', tint2: '53, 53, 53', popover: '40, 40, 40', fg: '#FFFFFF', fg2: '#ECECEC', muted: '#959595', faint: '#787878', accent: '#2C67C5', link: '#60A5FA' },
+      light: { pt: '13, 13, 13', shade: '249, 249, 249', base: '255, 255, 255', tint1: '249, 249, 249', tint2: '239, 239, 239', popover: '255, 255, 255', fg: '#0D0D0D', fg2: '#171717', muted: '#676767', faint: '#8C8C8C', accent: '#2B7FFF', link: '#1D6FEF' },
     },
     'codex-dark': {
-      dark: { pt: '243, 244, 246', shade: '12, 14, 18', base: '16, 18, 22', tint1: '22, 25, 32', tint2: '28, 32, 40', popover: '22, 25, 32', fg: '#F3F4F6', fg2: '#D1D5DB', muted: '#9CA3AF', faint: '#6B7280', accent: '#38BDF8', link: '#7DD3FC' },
-      light: { pt: '17, 24, 39', shade: '238, 240, 244', base: '247, 247, 248', tint1: '255, 255, 255', tint2: '243, 244, 246', popover: '255, 255, 255', fg: '#111827', fg2: '#374151', muted: '#6B7280', faint: '#9CA3AF', accent: '#0284C7', link: '#0369A1' },
+      dark: { pt: '255, 255, 255', shade: '24, 24, 24', base: '24, 24, 24', tint1: '35, 35, 35', tint2: '53, 53, 53', popover: '40, 40, 40', fg: '#FFFFFF', fg2: '#ECECEC', muted: '#959595', faint: '#787878', accent: '#2C67C5', link: '#60A5FA' },
+      light: { pt: '13, 13, 13', shade: '249, 249, 249', base: '255, 255, 255', tint1: '249, 249, 249', tint2: '239, 239, 239', popover: '255, 255, 255', fg: '#0D0D0D', fg2: '#171717', muted: '#676767', faint: '#8C8C8C', accent: '#2B7FFF', link: '#1D6FEF' },
     },
     'daylight-crystal': {
       dark: { pt: '224, 242, 254', shade: '12, 20, 32', base: '15, 23, 42', tint1: '22, 33, 54', tint2: '30, 41, 59', popover: '20, 30, 48', fg: '#F0F9FF', fg2: '#BAE6FD', muted: '#7DD3FC', faint: '#38BDF8', accent: '#38BDF8', link: '#7DD3FC' },
@@ -598,6 +600,16 @@
     fxParticles: [],
     fxRaf: 0,
     lastTrailAt: 0,
+    hasMountedOnce: false,
+    lastAppliedMode: '',
+    lastAppliedTheme: '',
+    lastAppliedScheme: '',
+    themeSwitchRaf1: 0,
+    themeSwitchRaf2: 0,
+    themeSwitchTimer: 0,
+    switchVeilEl: null,
+    switchVeilTimer: 0,
+    switchVeilEndFn: null,
   };
 
   var domObs = null;
@@ -718,10 +730,25 @@
     return 'dark';
   }
 
+  var EXPLICIT_LIGHT_SCHEMES = {
+    'codex-pure-white': true,
+    'codex-light': true,
+    'daylight-crystal': true,
+    'warm-alabaster': true,
+    'rhine-warm': true,
+  };
+  var EXPLICIT_DARK_SCHEMES = {
+    'codex-dark': true,
+    'rhine-dark': true,
+  };
+
   function resolveEffectiveTheme(cfg) {
-    var mode = String(cfg.themeMode || 'auto').toLowerCase();
+    var mode = String((cfg && cfg.themeMode) || 'auto').toLowerCase();
     if (mode === 'light' || mode === 'dark') return mode;
-    if (cfg.themeFollow && state.item && state.item.schemeColor) {
+    var scheme = String((cfg && cfg.colorScheme) || '').toLowerCase();
+    if (EXPLICIT_LIGHT_SCHEMES[scheme]) return 'light';
+    if (EXPLICIT_DARK_SCHEMES[scheme]) return 'dark';
+    if (cfg && cfg.themeFollow && state.item && state.item.schemeColor) {
       var sc = parseCssColor(state.item.schemeColor);
       if (sc) return relLum(sc) > 0.42 ? 'light' : 'dark';
     }
@@ -962,8 +989,9 @@
       fxTrailMode: String(c.fxTrailMode || 'dust').toLowerCase(),
       parallaxEnabled: bool(c.parallaxEnabled, false),
       parallaxStrength: clamp(num(c.parallaxStrength, 12), 0, 40),
-      skinMode: (c.skinMode === 'optical' || c.skinMode === 'hybrid' || c.skinMode === 'codex-minimal' || c.skinMode === 'rhine-lab') ? c.skinMode : 'wallpaper',
+      skinMode: (c.skinMode === 'optical' || c.skinMode === 'hybrid' || c.skinMode === 'codex-minimal' || c.skinMode === 'rhine-lab' || c.skinMode === 'art-canvas') ? c.skinMode : 'wallpaper',
       rhine: c.rhine && typeof c.rhine === 'object' ? c.rhine : null,
+      artScene: c.artScene && typeof c.artScene === 'object' ? c.artScene : null,
       modules: c.modules && typeof c.modules === 'object' ? c.modules : null,
       liquidGlass: (c.appearance && c.appearance.liquidGlass && typeof c.appearance.liquidGlass === 'object')
         ? c.appearance.liquidGlass
@@ -979,6 +1007,7 @@
       prismaticCoat: bool(c.prismaticCoat, false),
       rimTone: ['follow', 'cobalt', 'iris', 'amber', 'mono'].indexOf(String(c.rimTone || '')) >= 0 ? String(c.rimTone) : 'follow',
       motionTier: ['off', 'subtle', 'standard', 'ultra'].indexOf(String(c.motionTier || '')) >= 0 ? String(c.motionTier) : 'ultra',
+      ignoreReducedMotion: bool(c.ignoreReducedMotion, false),
       ambientIntensity: clamp(num(c.ambientIntensity, 1), 0, 1),
       vividness: ['soft', 'balanced', 'vivid'].indexOf(String(c.vividness || '')) >= 0 ? String(c.vividness) : 'balanced',
       fontStyle: ['modern', 'editorial', 'mono'].indexOf(String(c.fontStyle || '')) >= 0 ? String(c.fontStyle) : 'modern',
@@ -1094,6 +1123,20 @@
       launchPanel: false,
       workbenchSuite: true,
     },
+    'art-canvas': {
+      wallpaperLayer: false,
+      glassLayer: false,
+      opticalPalette: true,
+      opticalFacet: false,
+      rippleField: false,
+      microMotion: true,
+      pixelCompanion: false,
+      telemetryCapsules: true,
+      effortAndPicker: true,
+      timelineAndBubbles: false,
+      launchPanel: false,
+      workbenchSuite: true,
+    },
   };
 
   function modBool(v, fallback) {
@@ -1126,7 +1169,7 @@
     if (
       !Object.prototype.hasOwnProperty.call(m, 'glassLayer') &&
       cfg && typeof cfg.glassSurfaces === 'boolean' &&
-      mode !== 'optical' && mode !== 'codex-minimal' && mode !== 'rhine-lab'
+      mode !== 'optical' && mode !== 'codex-minimal' && mode !== 'rhine-lab' && mode !== 'art-canvas'
     ) {
       eff.glassLayer = cfg.glassSurfaces;
     }
@@ -1342,7 +1385,7 @@
       '--prism-r-card': R.card + 'px',
       '--prism-r-ctl': R.ctl + 'px',
       '--prism-r-xs': R.xs + 'px',
-      '--prism-native-floor': isLight ? '#f7f7f8' : '#070708',
+      '--prism-native-floor': 'rgb(' + S.base + ')',
       '--prism-stage-bg': 'transparent',
       '--prism-wall-image':
         state.item && resolveEffectiveKind(state.item, cfg) === 'image' && (state.item.mediaUrl || state.item.thumbUrl)
@@ -1846,6 +1889,21 @@
       '  white-space: nowrap;\n' +
       '}\n' +
       '#' + COMPANION_ID + ' .agy-prism-pet-tip.show { opacity: 1; transform: translateY(0); }'
+    );
+
+    // 7. Suppress Staggered Color Smear During Active Theme / Mode / Palette Switch
+    var SWITCH_FREEZE_NOT =
+      ':not(#' + SWITCH_VEIL_ID + '):not(#' + SWITCH_VEIL_ID + ' *)' +
+      ':not(.agy-prism-media-wrap):not(.agy-prism-media-wrap *)' +
+      ':not(.ds-art-crossfade-ghost):not(.ds-rhine-calib-ghost)';
+    out.push(
+      'html[' + THEME_SWITCH_ATTR + '="1"],\n' +
+      'html[' + THEME_SWITCH_ATTR + '="1"] *' + SWITCH_FREEZE_NOT + ',\n' +
+      'html[' + THEME_SWITCH_ATTR + '="1"] *' + SWITCH_FREEZE_NOT + '::before,\n' +
+      'html[' + THEME_SWITCH_ATTR + '="1"] *' + SWITCH_FREEZE_NOT + '::after {\n' +
+      '  transition-duration: 0ms !important;\n' +
+      '  transition-delay: 0ms !important;\n' +
+      '}'
     );
 
     return out.join('\n\n');
@@ -3415,6 +3473,183 @@
     }
   }
 
+  function isHostSwitchMotionDisabled() {
+    if (doc.hidden) return true;
+    if (state.cfg && state.cfg.motionTier === 'off') return true;
+    if (state.composition && state.composition.physicalMutex && state.composition.physicalMutex.instantMotionEndpoint) {
+      return true;
+    }
+    if (!(state.cfg && state.cfg.ignoreReducedMotion)) {
+      try {
+        if (W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  function cancelHostThemeSwitchFreeze() {
+    if (state.themeSwitchRaf1 && typeof W.cancelAnimationFrame === 'function') {
+      try { W.cancelAnimationFrame(state.themeSwitchRaf1); } catch (_) {}
+    }
+    if (state.themeSwitchRaf2 && typeof W.cancelAnimationFrame === 'function') {
+      try { W.cancelAnimationFrame(state.themeSwitchRaf2); } catch (_) {}
+    }
+    if (state.themeSwitchTimer) {
+      clearTimeout(state.themeSwitchTimer);
+    }
+    state.themeSwitchRaf1 = 0;
+    state.themeSwitchRaf2 = 0;
+    state.themeSwitchTimer = 0;
+    if (doc.documentElement) {
+      doc.documentElement.removeAttribute(THEME_SWITCH_ATTR);
+    }
+  }
+
+  function armHostThemeSwitchFreeze() {
+    var root = doc.documentElement;
+    if (!root || destroyed || !state.skinEnabled) return;
+    if (state.themeSwitchRaf1 && typeof W.cancelAnimationFrame === 'function') {
+      try { W.cancelAnimationFrame(state.themeSwitchRaf1); } catch (_) {}
+    }
+    if (state.themeSwitchRaf2 && typeof W.cancelAnimationFrame === 'function') {
+      try { W.cancelAnimationFrame(state.themeSwitchRaf2); } catch (_) {}
+    }
+    if (state.themeSwitchTimer) {
+      clearTimeout(state.themeSwitchTimer);
+    }
+    state.themeSwitchRaf1 = 0;
+    state.themeSwitchRaf2 = 0;
+    state.themeSwitchTimer = 0;
+    root.setAttribute(THEME_SWITCH_ATTR, '1');
+
+    if (typeof W.requestAnimationFrame === 'function') {
+      state.themeSwitchRaf1 = W.requestAnimationFrame(function () {
+        state.themeSwitchRaf1 = 0;
+        if (destroyed || !state.skinEnabled) {
+          cancelHostThemeSwitchFreeze();
+          return;
+        }
+        state.themeSwitchRaf2 = W.requestAnimationFrame(function () {
+          state.themeSwitchRaf2 = 0;
+          if (state.themeSwitchTimer) {
+            clearTimeout(state.themeSwitchTimer);
+            state.themeSwitchTimer = 0;
+          }
+          if (doc.documentElement) {
+            doc.documentElement.removeAttribute(THEME_SWITCH_ATTR);
+          }
+        });
+      });
+      state.themeSwitchTimer = setTimeout(function () {
+        state.themeSwitchTimer = 0;
+        cancelHostThemeSwitchFreeze();
+      }, 180);
+    } else {
+      state.themeSwitchTimer = setTimeout(function () {
+        state.themeSwitchTimer = 0;
+        if (doc.documentElement) {
+          doc.documentElement.removeAttribute(THEME_SWITCH_ATTR);
+        }
+      }, 34);
+    }
+  }
+
+  function clearHostSwitchVeil() {
+    if (state.switchVeilTimer) {
+      clearTimeout(state.switchVeilTimer);
+      state.switchVeilTimer = 0;
+    }
+    var el = state.switchVeilEl;
+    var endFn = state.switchVeilEndFn;
+    state.switchVeilEl = null;
+    state.switchVeilEndFn = null;
+    if (el) {
+      if (endFn && el.removeEventListener) {
+        try { el.removeEventListener('transitionend', endFn); } catch (_) {}
+      }
+      if (el.parentNode) {
+        try { el.parentNode.removeChild(el); } catch (_) {}
+      }
+    }
+    var stray = doc.getElementById ? doc.getElementById(SWITCH_VEIL_ID) : null;
+    if (stray && stray.parentNode) {
+      try { stray.parentNode.removeChild(stray); } catch (_) {}
+    }
+  }
+
+  function spawnHostSwitchVeil(mode, tok) {
+    clearHostSwitchVeil();
+    if (destroyed || !state.skinEnabled || !doc.body || isHostSwitchMotionDisabled()) return;
+    var isLight = Boolean(tok && tok.isLight);
+    var durMs = 220;
+    var bgCss = '';
+    var initTransform = '';
+    var endTransform = '';
+
+    if (mode === 'optical' || mode === 'hybrid') {
+      durMs = 260;
+      bgCss = isLight
+        ? 'radial-gradient(110% 48% at 50% 96%, rgba(217, 119, 6, 0.14) 0%, rgba(37, 99, 235, 0.13) 44%, rgba(244, 247, 251, 0) 78%), linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(244, 247, 251, 0.14) 100%)'
+        : 'radial-gradient(110% 50% at 50% 96%, rgba(242, 184, 75, 0.18) 0%, rgba(102, 157, 246, 0.18) 44%, rgba(9, 9, 11, 0) 78%), linear-gradient(180deg, rgba(14, 14, 17, 0.46) 0%, rgba(14, 14, 17, 0.12) 100%)';
+      initTransform = 'translate3d(0, 6px, 0) scale(1.008)';
+      endTransform = 'translate3d(0, 0, 0) scale(1)';
+    } else if (mode === 'codex-minimal') {
+      durMs = 180;
+      bgCss = isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(24, 24, 24, 0.78)';
+    } else if (mode === 'rhine-lab') {
+      durMs = 240;
+      var rlAcc = isLight ? 'rgba(228, 111, 36, 0.30)' : 'rgba(240, 137, 62, 0.32)';
+      var rlTick = isLight ? 'rgba(24, 23, 21, 0.10)' : 'rgba(236, 234, 228, 0.11)';
+      var rlPaper = isLight ? 'rgba(245, 244, 239, 0.68)' : 'rgba(23, 23, 21, 0.70)';
+      bgCss =
+        'linear-gradient(90deg, ' + rlAcc + ' 0%, transparent 64%) 0 0 / 100% 2px no-repeat, ' +
+        'repeating-linear-gradient(180deg, ' + rlTick + ' 0 1px, transparent 1px 18px) calc(100% - 10px) 36px / 6px calc(100% - 72px) no-repeat, ' +
+        rlPaper;
+      initTransform = 'scale(0.996)';
+      endTransform = 'scale(1)';
+    } else {
+      durMs = 220;
+      var baseTriplet = (tok && tok.S && tok.S.base) ? tok.S.base : (isLight ? '244, 247, 251' : '14, 14, 17');
+      var accTriplet = (tok && tok.acc && tok.acc.rgbStr) ? tok.acc.rgbStr : '102, 157, 246';
+      bgCss =
+        'radial-gradient(90% 70% at 50% 45%, rgba(' + accTriplet + ', ' + (isLight ? '0.08' : '0.10') + ') 0%, transparent 72%), ' +
+        'rgba(' + baseTriplet + ', ' + (isLight ? '0.52' : '0.56') + ')';
+      initTransform = 'scale(1.004)';
+      endTransform = 'scale(1)';
+    }
+
+    var veil = doc.createElement('div');
+    veil.id = SWITCH_VEIL_ID;
+    veil.setAttribute('aria-hidden', 'true');
+    veil.setAttribute('data-veil-mode', mode);
+    veil.style.cssText =
+      'pointer-events:none;position:fixed;inset:0;z-index:2147483640;contain:strict;overflow:hidden;opacity:1;' +
+      (initTransform ? 'transform:' + initTransform + ';' : '');
+    veil.style.background = bgCss;
+    doc.body.appendChild(veil);
+
+    var onEnd = function (ev) {
+      if (ev && ev.target && ev.target !== veil) return;
+      if (state.switchVeilEl === veil) clearHostSwitchVeil();
+    };
+    if (veil.addEventListener) veil.addEventListener('transitionend', onEnd);
+    state.switchVeilEl = veil;
+    state.switchVeilEndFn = onEnd;
+    state.switchVeilTimer = setTimeout(function () {
+      if (state.switchVeilEl === veil) clearHostSwitchVeil();
+    }, 280);
+
+    // Force initial opacity:1 style computation before starting GPU compositor transition
+    void veil.offsetHeight;
+    var transCss = 'opacity ' + durMs + 'ms cubic-bezier(0.2, 0, 0, 1)';
+    if (initTransform) {
+      transCss += ', transform ' + durMs + 'ms cubic-bezier(0.2, 0, 0, 1)';
+    }
+    veil.style.transition = transCss;
+    veil.style.opacity = '0';
+    if (endTransform) veil.style.transform = endTransform;
+  }
+
   function refreshSkinStyles() {
     if (destroyed) return;
     var root = doc.documentElement;
@@ -3433,6 +3668,33 @@
     state.hostTheme = detectHostTheme();
     state.effectiveTheme = resolveEffectiveTheme(state.cfg);
 
+    var nextModeKey = String(state.cfg.skinMode || 'wallpaper');
+    var nextThemeKey = String(state.effectiveTheme || 'dark');
+    var nextSchemeKey = String(state.cfg.colorScheme || 'prism-default');
+    var shouldPlaySwitch = false;
+    if (!state.hasMountedOnce) {
+      if (doc.body) {
+        state.hasMountedOnce = true;
+        state.lastAppliedMode = nextModeKey;
+        state.lastAppliedTheme = nextThemeKey;
+        state.lastAppliedScheme = nextSchemeKey;
+      }
+    } else if (
+      nextModeKey !== state.lastAppliedMode ||
+      nextThemeKey !== state.lastAppliedTheme ||
+      nextSchemeKey !== state.lastAppliedScheme
+    ) {
+      shouldPlaySwitch = true;
+      state.lastAppliedMode = nextModeKey;
+      state.lastAppliedTheme = nextThemeKey;
+      state.lastAppliedScheme = nextSchemeKey;
+    }
+    if (shouldPlaySwitch) {
+      armHostThemeSwitchFreeze();
+    } else if (isHostSwitchMotionDisabled() && state.switchVeilEl) {
+      clearHostSwitchVeil();
+    }
+
     var effMods = resolveEffectiveModules(state.cfg, state.composition);
     var effKind = effMods.wallpaperLayer ? resolveEffectiveKind(state.item, state.cfg) : 'none';
     var rootAttrs = [
@@ -3443,6 +3705,7 @@
       [MOTION_ATTR, effMods.microMotion ? 'on' : 'off'],
       [COMPANION_ATTR, effMods.pixelCompanion ? 'on' : 'off'],
       ['data-prism-theme', state.effectiveTheme],
+      ['data-ag-theme-mode', state.effectiveTheme],
       ['data-prism-scheme', state.cfg.colorScheme],
       ['data-prism-accent-mode', state.cfg.accentMode],
       ['data-prism-layout', state.cfg.layoutMode],
@@ -3479,6 +3742,9 @@
       styleEl.textContent = buildStructuralPrismCss(state.cfg, tok);
       state.lastStructuralSig = tok.structuralSig;
     }
+    if (shouldPlaySwitch) {
+      spawnHostSwitchVeil(nextModeKey, tok);
+    }
 
     var adapterCss = state.adapterProfile && state.adapterProfile.adapterCss ? String(state.adapterProfile.adapterCss) : '';
     var adapterEl = doc.getElementById(ADAPTER_STYLE_ID);
@@ -3512,6 +3778,26 @@
           instantMotionEndpoint: reducedEndpoint,
           appName: (state.adapterProfile && state.adapterProfile.appId) ? String(state.adapterProfile.appId).toUpperCase() : 'ANTIGRAVITY',
         });
+      } catch (_) {}
+    }
+    if (W.__PRISM_ART_RUNTIME__ && typeof W.__PRISM_ART_RUNTIME__.applyHostArt === 'function') {
+      try {
+        var aCfg = (lastPayload && lastPayload.v5 && lastPayload.v5.artScene) || state.cfg.artScene || null;
+        var effectiveArt = aCfg ? Object.assign({}, aCfg) : { enabled: state.cfg.skinMode === 'art-canvas' };
+        if (typeof effectiveArt.enabled !== 'boolean') {
+          effectiveArt.enabled = state.cfg.skinMode === 'art-canvas';
+        }
+        effectiveArt.motionTier = state.cfg.motionTier || 'standard';
+        effectiveArt.instantMotionEndpoint = Boolean(
+          (state.composition && state.composition.physicalMutex && state.composition.physicalMutex.instantMotionEndpoint) ||
+          state.cfg.motionTier === 'off'
+        );
+        if (effectiveArt.enabled && lastPayload && lastPayload.v5 && lastPayload.v5.artSceneHookSource && typeof W.__PRISM_ART_RUNTIME__.registerExternalHookSource === 'function') {
+          W.__PRISM_ART_RUNTIME__.registerExternalHookSource(effectiveArt.themeId || 'custom', lastPayload.v5.artSceneHookSource, lastPayload.v5.artSceneMeta || null);
+        }
+        var artDark = state.effectiveTheme !== 'light';
+        var artExtraCss = lastPayload && lastPayload.v5 ? (artDark ? lastPayload.v5.artSceneCssDark : lastPayload.v5.artSceneCssLight) : '';
+        W.__PRISM_ART_RUNTIME__.applyHostArt(doc, effectiveArt, artDark, artExtraCss || '');
       } catch (_) {}
     }
     syncBrowserHoleCutout();
@@ -3552,7 +3838,187 @@
     return keys;
   }
 
+  var efficiencyState = {
+    activityView: null,
+    zoomGuard: null,
+    codexQuotaUi: null,
+    codexTelemetryUi: null,
+    capsuleMotionThemes: null,
+    capsuleEffortBar: null,
+    capsuleModelPicker: null,
+    launchPanel: null,
+    conversationTimeline: null,
+    capsuleEngine: null,
+  };
+
+  var OPTIONAL_IIFE_MODULES = [
+    { stateKey: 'codexQuotaUi', globalKey: '__dsCodexQuotaUi' },
+    { stateKey: 'codexTelemetryUi', globalKey: '__dsCodexTelemetryUi' },
+    { stateKey: 'capsuleMotionThemes', globalKey: '__dsCapsuleMotionThemes' },
+    { stateKey: 'capsuleEffortBar', globalKey: '__dsCapsuleEffortBar' },
+    { stateKey: 'capsuleModelPicker', globalKey: '__dsCapsuleModelPicker' },
+    { stateKey: 'launchPanel', globalKey: '__dsLaunchPanel' },
+    { stateKey: 'conversationTimeline', globalKey: '__dsConversationTimeline' },
+    { stateKey: 'capsuleEngine', globalKey: '__dsCapsuleEngine' },
+  ];
+
+  function destroyOptionalIifeModule(stateKey, globalKey) {
+    var inst = efficiencyState[stateKey];
+    if (inst && typeof inst.destroy === 'function') {
+      try { inst.destroy(); } catch (_) {}
+    }
+    efficiencyState[stateKey] = null;
+    var mod = W[globalKey];
+    if (mod && typeof mod.destroy === 'function') {
+      try { mod.destroy(); } catch (_) {}
+    }
+  }
+
+  function syncOptionalIifeModule(stateKey, globalKey, enabled, cfg) {
+    var prevInst = efficiencyState[stateKey];
+    if (prevInst && typeof prevInst.destroy === 'function') {
+      try { prevInst.destroy(); } catch (_) {}
+    }
+    efficiencyState[stateKey] = null;
+    var mod = W[globalKey];
+    if (!enabled || !mod || typeof mod.mount !== 'function') {
+      destroyOptionalIifeModule(stateKey, globalKey);
+      return;
+    }
+    try {
+      var res = mod.mount(cfg);
+      if (res === false) {
+        destroyOptionalIifeModule(stateKey, globalKey);
+      } else {
+        efficiencyState[stateKey] = (res && typeof res === 'object') ? res : mod;
+      }
+    } catch (_) {
+      destroyOptionalIifeModule(stateKey, globalKey);
+    }
+  }
+
+  function destroyEfficiencyModules() {
+    for (var mi = OPTIONAL_IIFE_MODULES.length - 1; mi >= 0; mi -= 1) {
+      destroyOptionalIifeModule(OPTIONAL_IIFE_MODULES[mi].stateKey, OPTIONAL_IIFE_MODULES[mi].globalKey);
+    }
+    if (efficiencyState.activityView && typeof efficiencyState.activityView.destroy === 'function') {
+      try { efficiencyState.activityView.destroy(); } catch (_) {}
+    }
+    efficiencyState.activityView = null;
+    if (efficiencyState.zoomGuard && typeof efficiencyState.zoomGuard.destroy === 'function') {
+      try { efficiencyState.zoomGuard.destroy(); } catch (_) {}
+    }
+    efficiencyState.zoomGuard = null;
+  }
+
+  function syncEfficiencyModules(nextPc, rawPayload) {
+    var wb = (nextPc && nextPc.workbench && typeof nextPc.workbench === 'object') ? nextPc.workbench : {};
+    var mods = (nextPc && nextPc.modules && typeof nextPc.modules === 'object') ? nextPc.modules : {};
+    var srcCfg = (rawPayload && (rawPayload.config || rawPayload.prefs)) || state.cfg || {};
+    var telCfg = (srcCfg && srcCfg.telemetry && typeof srcCfg.telemetry === 'object')
+      ? srcCfg.telemetry
+      : ((nextPc && nextPc.telemetry && typeof nextPc.telemetry === 'object') ? nextPc.telemetry : {});
+    var isDsh = String((nextPc && nextPc.appId) || (state.adapterProfile && state.adapterProfile.appId) || '').toLowerCase() === 'dsh';
+    var reducedMotion = Boolean(
+      (state.composition && state.composition.physicalMutex && state.composition.physicalMutex.instantMotionEndpoint) ||
+      state.cfg.motionTier === 'off'
+    );
+
+    var actCfg = (rawPayload && rawPayload.v5 && rawPayload.v5.activityView) || (nextPc && nextPc.activityView) || null;
+    var wantActivity = Boolean((actCfg && actCfg.enabled === true) || wb.activityView === true);
+    if (wantActivity && W.__dsActivityView && typeof W.__dsActivityView.createActivityView === 'function') {
+      if (!efficiencyState.activityView) {
+        try {
+          efficiencyState.activityView = W.__dsActivityView.createActivityView({ document: doc });
+        } catch (_) {
+          efficiencyState.activityView = null;
+        }
+      }
+    } else if (efficiencyState.activityView) {
+      if (typeof efficiencyState.activityView.destroy === 'function') {
+        try { efficiencyState.activityView.destroy(); } catch (_) {}
+      }
+      efficiencyState.activityView = null;
+    }
+
+    var wantZoomGuard = Boolean(wb.zoomDeadlockGuard === true);
+    if (wantZoomGuard && W.__dsDeadlockZoomGuards && typeof W.__dsDeadlockZoomGuards.installDeadlockZoomGuards === 'function') {
+      if (!efficiencyState.zoomGuard) {
+        try {
+          efficiencyState.zoomGuard = W.__dsDeadlockZoomGuards.installDeadlockZoomGuards({ document: doc, window: W });
+        } catch (_) {
+          efficiencyState.zoomGuard = null;
+        }
+      }
+    } else if (efficiencyState.zoomGuard) {
+      try { efficiencyState.zoomGuard.destroy(); } catch (_) {}
+      efficiencyState.zoomGuard = null;
+    }
+
+    var allowHostOverlays = Boolean(state.skinEnabled && !isDsh);
+    var wantTelemetryCapsules = Boolean(allowHostOverlays && mods.telemetryCapsules !== false);
+    var wantEffortAndPicker = Boolean(allowHostOverlays && mods.effortAndPicker !== false);
+    var wantLaunchPanel = Boolean(allowHostOverlays && mods.launchPanel === true);
+    var wantTimeline = Boolean(allowHostOverlays && mods.timelineAndBubbles === true);
+
+    var codexBaseCfg = Object.assign({}, nextPc, {
+      enabled: true,
+      telemetry: telCfg,
+      workbench: wb,
+      userConfig: srcCfg,
+    });
+    syncOptionalIifeModule(
+      'codexQuotaUi',
+      '__dsCodexQuotaUi',
+      Boolean(wantTelemetryCapsules && telCfg.quotaEnabled !== false && telCfg.codexQuota !== false),
+      codexBaseCfg
+    );
+    syncOptionalIifeModule(
+      'codexTelemetryUi',
+      '__dsCodexTelemetryUi',
+      Boolean(wantTelemetryCapsules && telCfg.enabled !== false && telCfg.codexTelemetry !== false),
+      codexBaseCfg
+    );
+    syncOptionalIifeModule(
+      'capsuleMotionThemes',
+      '__dsCapsuleMotionThemes',
+      Boolean(wantTelemetryCapsules || wantEffortAndPicker),
+      { document: doc, window: W, reducedMotion: reducedMotion, motionTier: state.cfg.motionTier || 'standard' }
+    );
+    syncOptionalIifeModule(
+      'capsuleEffortBar',
+      '__dsCapsuleEffortBar',
+      wantEffortAndPicker,
+      { document: doc, window: W, prefs: srcCfg }
+    );
+    syncOptionalIifeModule(
+      'capsuleModelPicker',
+      '__dsCapsuleModelPicker',
+      wantEffortAndPicker,
+      { document: doc, window: W, language: nextPc.language || 'zh', prefs: srcCfg }
+    );
+    syncOptionalIifeModule(
+      'launchPanel',
+      '__dsLaunchPanel',
+      wantLaunchPanel,
+      { document: doc, window: W, prefs: srcCfg }
+    );
+    syncOptionalIifeModule(
+      'conversationTimeline',
+      '__dsConversationTimeline',
+      wantTimeline,
+      { document: doc, window: W, enabled: true, bubbleColors: true }
+    );
+    syncOptionalIifeModule(
+      'capsuleEngine',
+      '__dsCapsuleEngine',
+      wantTelemetryCapsules,
+      { document: doc, window: W, prefs: srcCfg }
+    );
+  }
+
   function destroyHostChannels() {
+    destroyEfficiencyModules();
     var keys = collectM3ChannelKeys();
     for (var ci = 0; ci < keys.length; ci += 1) {
       var cKey = keys[ci];
@@ -3608,6 +4074,9 @@
       nextPc.global = Object.assign({}, nextPc.global, { workbench: mergedWb });
     }
     W.__PRISM_CONFIG__ = nextPc;
+    if (state.mediaOrigin && /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(String(state.mediaOrigin))) {
+      W.__PRISM_DAEMON_API__ = String(state.mediaOrigin);
+    }
 
     var keys = collectM3ChannelKeys();
     for (var ci = 0; ci < keys.length; ci += 1) {
@@ -3622,9 +4091,16 @@
         }
       } catch (_) {}
     }
+    syncEfficiencyModules(nextPc, p);
   }
 
   function teardownSkinDomOnly() {
+    cancelHostThemeSwitchFreeze();
+    clearHostSwitchVeil();
+    state.hasMountedOnce = false;
+    state.lastAppliedMode = '';
+    state.lastAppliedTheme = '';
+    state.lastAppliedScheme = '';
     clearRootWatchdogTimers();
     state._watchdogReported = false;
     disconnectHoleActiveObservers();
@@ -3678,6 +4154,9 @@
     if (W.__PRISM_RHINE_RUNTIME__ && typeof W.__PRISM_RHINE_RUNTIME__.destroy === 'function') {
       try { W.__PRISM_RHINE_RUNTIME__.destroy(); } catch (_) {}
     }
+    if (W.__PRISM_ART_RUNTIME__ && typeof W.__PRISM_ART_RUNTIME__.destroyHostArt === 'function') {
+      try { W.__PRISM_ART_RUNTIME__.destroyHostArt(doc); } catch (_) {}
+    }
     removePixelCompanion();
     if (W.__PRISM_CONFIG__ && typeof W.__PRISM_CONFIG__ === 'object') {
       W.__PRISM_CONFIG__.skinEnabled = false;
@@ -3695,6 +4174,7 @@
         MOTION_ATTR,
         COMPANION_ATTR,
         'data-prism-theme',
+        'data-ag-theme-mode',
         'data-prism-scheme',
         'data-prism-refraction',
         'data-prism-blue-noise',
@@ -3707,6 +4187,7 @@
         'data-prism-glass',
         'data-prism-code-mode',
         'data-prism-kind',
+        THEME_SWITCH_ATTR,
       ];
       for (var i = 0; i < attrs.length; i += 1) root.removeAttribute(attrs[i]);
     }
@@ -4003,6 +4484,8 @@
     if (destroyed) return { installed: false };
     destroyed = true;
     state.skinEnabled = false;
+    cancelHostThemeSwitchFreeze();
+    clearHostSwitchVeil();
     clearRootWatchdogTimers();
     disconnectHoleActiveObservers();
     clearTimeout(state.hiddenTimer);

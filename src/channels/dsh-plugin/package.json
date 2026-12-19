@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-dreamskin",
   "version": "5.0.0",
-  "description": "DreamSkin Prism v5.0 原生双半体换肤插件（5 起手模式 / 模块化微交互 / Liquid Glass 光学变量）——仅只读本机 %LOCALAPPDATA%/DreamSkin/dsh/，零外网、零会话与凭证读取、免改 app.asar。",
+  "description": "DreamSkin Prism v5.0 原生双半体换肤插件（6 起手模式含 WebGL2 实时画境 / 模块化微交互 / Liquid Glass 光学变量）——仅只读本机 %LOCALAPPDATA%/DreamSkin/dsh/，零外网、零会话与凭证读取、免改 app.asar。",
   "type": "module",
   "main": "./lib/main.js",
   "exports": {

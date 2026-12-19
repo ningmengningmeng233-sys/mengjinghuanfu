@@ -23,6 +23,28 @@ import {
 import { createMultiAppCanary } from '../prism/cdp/canary.mjs';
 import { resolveAppEffectiveConfig, resolveSkinComposition } from '../prism/shared/schema.mjs';
 
+const EXPLICIT_LIGHT_SCHEMES = new Set([
+  'codex-pure-white',
+  'codex-light',
+  'daylight-crystal',
+  'warm-alabaster',
+  'rhine-warm',
+]);
+const EXPLICIT_DARK_SCHEMES = new Set([
+  'codex-dark',
+  'rhine-dark',
+]);
+
+function resolveCompiledIsDark(cfg) {
+  const mode = String(cfg?.themeMode || 'auto').toLowerCase();
+  if (mode === 'light') return false;
+  if (mode === 'dark') return true;
+  const scheme = String(cfg?.colorScheme || '').toLowerCase();
+  if (EXPLICIT_LIGHT_SCHEMES.has(scheme)) return false;
+  if (EXPLICIT_DARK_SCHEMES.has(scheme)) return true;
+  return true;
+}
+
 export function createMultiAppGuardian({
   dataDir,
   v5Dir = '',
@@ -279,6 +301,7 @@ export function createMultiAppGuardian({
         hasPluginConflict: pluginConflicts.length > 0,
         forceTakeover: allowConflictBypass,
       });
+      const agUserThemesDir = effectiveV5Dir ? join(effectiveV5Dir, 'themes') : '';
       const agCompiled = compileAdapterPrismCss({
         appId: 'antigravity',
         partsMap: profile.partsMap,
@@ -288,15 +311,18 @@ export function createMultiAppGuardian({
         codexNativeGeometry: Boolean(effCfgPre.codexNativeGeometry),
         colorScheme: effCfgPre.colorScheme,
         rhine: effCfgPre.rhine,
-        isDark: effCfgPre.themeMode !== 'light',
+        artScene: effCfgPre.artScene,
+        userThemesDir: agUserThemesDir,
+        isDark: resolveCompiledIsDark(effCfgPre),
       });
       const agPayload = buildClientSkinPayload(effCfgPre, activeItemPre, mediaOriginPre, {
         skinEnabled: true,
         composition: agComp,
+        userThemesDir: agUserThemesDir,
         adapterProfile: {
           appId: 'antigravity',
           mode: agCompiled.mode,
-          adapterCss: profile.extraCss,
+          adapterCss: agCompiled.adapterCss,
           browserHoleSupport: Boolean(profile.prism?.browserHoleSupport),
         },
       });
@@ -347,6 +373,7 @@ export function createMultiAppGuardian({
             adapterMode: 'full',
             hasWallpaper: hasValidWallpaperItem(activeItemPre),
           });
+          const dshUserThemesDir = effectiveV5Dir ? join(effectiveV5Dir, 'themes') : '';
           const compiledForPlugin = compileAdapterPrismCss({
             appId: 'dsh',
             partsMap: profile.partsMap,
@@ -356,11 +383,14 @@ export function createMultiAppGuardian({
             codexNativeGeometry: Boolean(effCfgPre.codexNativeGeometry),
             colorScheme: effCfgPre.colorScheme,
             rhine: effCfgPre.rhine,
-            isDark: effCfgPre.themeMode !== 'light',
+            artScene: effCfgPre.artScene,
+            userThemesDir: dshUserThemesDir,
+            isDark: resolveCompiledIsDark(effCfgPre),
           });
           const pluginPayload = buildClientSkinPayload(effCfgPre, activeItemPre, mediaOriginPre, {
             skinEnabled: true,
             composition: dshPluginComposition,
+            userThemesDir: dshUserThemesDir,
             adapterProfile: {
               appId: 'dsh',
               mode: compiledForPlugin.mode,
@@ -461,6 +491,7 @@ export function createMultiAppGuardian({
       hasPluginConflict: pluginConflicts.length > 0,
       forceTakeover: allowConflictBypass,
     });
+    const appUserThemesDir = effectiveV5Dir ? join(effectiveV5Dir, 'themes') : '';
     const compiled = compileAdapterPrismCss({
       appId,
       partsMap: profile.partsMap,
@@ -470,15 +501,18 @@ export function createMultiAppGuardian({
       codexNativeGeometry: Boolean(effCfg.codexNativeGeometry),
       colorScheme: effCfg.colorScheme,
       rhine: effCfg.rhine,
-      isDark: effCfg.themeMode !== 'light',
+      artScene: effCfg.artScene,
+      userThemesDir: appUserThemesDir,
+      isDark: resolveCompiledIsDark(effCfg),
     });
     const payload = buildClientSkinPayload(effCfg, activeItem, mediaOrigin, {
       skinEnabled: true,
       composition,
+      userThemesDir: appUserThemesDir,
       adapterProfile: {
         appId,
         mode: compiled.mode,
-        adapterCss: profile.id === 'antigravity' ? profile.extraCss : compiled.adapterCss,
+        adapterCss: compiled.adapterCss,
         browserHoleSupport: Boolean(profile.prism?.browserHoleSupport),
       },
     });

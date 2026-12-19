@@ -34,7 +34,7 @@ test('version single source of truth is 5.0.0 across version.mjs, schema.mjs, pa
 });
 
 test('skin mode constants, 12 module keys, and color schemes are well defined for v5.0.0', () => {
-  assert.deepEqual(SKIN_MODES, ['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab']);
+  assert.deepEqual(SKIN_MODES, ['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab', 'art-canvas']);
   assert.deepEqual(MODULE_KEYS, [
     'wallpaperLayer',
     'glassLayer',

@@ -1,7 +1,7 @@
 // Four-Mode Unshackled Skin Composition & Physical Mutual-Exclusion Resolver (DreamSkin Prism v5.0).
 // Single source of truth shared across schema, host microkernel, DSH native plugin, daemon, and Studio UI.
 
-export const SKIN_MODES = Object.freeze(['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab']);
+export const SKIN_MODES = Object.freeze(['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab', 'art-canvas']);
 
 export const SKIN_MODE_DEFS = Object.freeze({
   optical: Object.freeze({
@@ -43,6 +43,14 @@ export const SKIN_MODE_DEFS = Object.freeze({
     badge: '⬡',
     summaryZh: '莱茵生命工业美学：暖白纸感/暖炭黑底色、4 种档案坐标图纸背景、双模式开屏动画与 4 种切回动效，仍可自由叠加壁纸与任意模块。',
     summaryEn: 'Rhine Lab industrial minimal aesthetic with warm paper/charcoal palette, archival blueprint canvases, dual boot splash & resume FX.',
+  }),
+  'art-canvas': Object.freeze({
+    id: 'art-canvas',
+    nameZh: '实时艺术画境',
+    nameEn: 'Live WebGL2 Art Canvas',
+    badge: '◐',
+    summaryZh: '内置宣墨、星空、印象厚涂三套浅/深色实时 WebGL2 画境，支持外置热插拔自定义主题、聊天底图显隐档位与静置 0% GPU 节能。',
+    summaryEn: 'Built-in Washi, Eclipse & Monolith light/dark live WebGL2 art scenes plus external custom themes with 0% idle GPU mode.',
   }),
 });
 
@@ -157,6 +165,20 @@ export const MODE_PRESET_MODULES = Object.freeze({
     launchPanel: false,
     workbenchSuite: true,
   }),
+  'art-canvas': Object.freeze({
+    wallpaperLayer: false,
+    glassLayer: false,
+    opticalPalette: true,
+    opticalFacet: false,
+    rippleField: false,
+    microMotion: true,
+    pixelCompanion: false,
+    telemetryCapsules: true,
+    effortAndPicker: true,
+    timelineAndBubbles: false,
+    launchPanel: false,
+    workbenchSuite: true,
+  }),
 });
 
 /** Single-host tightly-coupled features metadata (kept for backward compatibility & DSH yield notice). */
@@ -234,6 +256,12 @@ export function applySkinModePreset(currentConfig = {}, skinMode = 'hybrid') {
       enabled: true,
       uiDetails: true,
     };
+  } else if (mode === 'art-canvas') {
+    next.glassSurfaces = false;
+    next.artScene = {
+      ...(base.artScene && typeof base.artScene === 'object' ? base.artScene : {}),
+      enabled: true,
+    };
   } else if (mode === 'wallpaper' || mode === 'hybrid') {
     next.glassSurfaces = presetMods.glassLayer;
   }
@@ -260,7 +288,7 @@ export function resolveSkinComposition(config = {}, context = {}) {
       rawModules[key] = cfg[key];
     }
   }
-  if (!('glassLayer' in rawModules) && typeof cfg.glassSurfaces === 'boolean' && skinMode !== 'optical' && skinMode !== 'codex-minimal' && skinMode !== 'rhine-lab') {
+  if (!('glassLayer' in rawModules) && typeof cfg.glassSurfaces === 'boolean' && skinMode !== 'optical' && skinMode !== 'codex-minimal' && skinMode !== 'rhine-lab' && skinMode !== 'art-canvas') {
     rawModules.glassLayer = cfg.glassSurfaces;
   }
 

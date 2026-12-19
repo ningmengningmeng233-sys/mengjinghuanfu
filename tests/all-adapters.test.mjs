@@ -54,10 +54,10 @@ test('all 13 cross-platform adapters load with zero validation errors and zero a
   assert.equal(ids.includes('minimax-design'), false, 'minimax-design must stay excluded');
 });
 
-test('all 13 runtime profiles compile cleanly across all 5 modes (65 combinations) with unique ports & bespoke SVG icons', () => {
+test('all 13 runtime profiles compile cleanly across all 6 modes (78 combinations) with unique ports & bespoke SVG icons', () => {
   const profiles = listRuntimeProfiles();
   assert.equal(profiles.length, EXPECTED_ADAPTERS.length);
-  assert.deepEqual([...SKIN_MODES], ['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab']);
+  assert.deepEqual([...SKIN_MODES], ['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab', 'art-canvas']);
 
   const seenPorts = new Map();
   let compiledCount = 0;
@@ -82,6 +82,7 @@ test('all 13 runtime profiles compile cleanly across all 5 modes (65 combination
         composition: comp,
         colorScheme: cfg.colorScheme,
         rhine: cfg.rhine,
+        artScene: cfg.artScene,
       });
       compiledCount += 1;
       assert.equal(res.skinMode, mode);
@@ -98,9 +99,14 @@ test('all 13 runtime profiles compile cleanly across all 5 modes (65 combination
         assert.match(res.adapterCss, /--ds-rl-accent-rhine-light/, `${p.id} rhine-lab must emit Rhine accent palette vars`);
         assert.match(res.adapterCss, /--prism-native-floor:\s*#f5f4ef/, `${p.id} rhine-lab must emit rhine-warm floor variable`);
       }
+      if (mode === 'art-canvas') {
+        assert.match(res.adapterCss, /#ds-art-scene-layer/, `${p.id} art-canvas must emit Art Scene layer styles`);
+        assert.match(res.adapterCss, /--ds-art-bg:/, `${p.id} art-canvas must emit --ds-art-bg token`);
+        assert.match(res.adapterCss, /background-color:\s*transparent\s*!important/, `${p.id} art-canvas must keep app.root transparent for Layer-0 WebGL2 canvas`);
+      }
     }
   }
-  assert.equal(compiledCount, 65, 'expected 13 adapters x 5 modes = 65 compiled combinations');
+  assert.equal(compiledCount, 78, 'expected 13 adapters x 6 modes = 78 compiled combinations');
 });
 
 test('real-machine discovery locates installed local Electron clients without hardcoded absolute paths', () => {

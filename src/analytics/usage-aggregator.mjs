@@ -284,6 +284,14 @@ function finalizeParsedAntigravityDb({ cascadeId, sigInfo, cutoffMs, parsedGens,
       ? Number((g.outTok / g.stream).toFixed(1))
       : (g.totDur >= 0.25 && g.outTok > 0 ? Number((g.outTok / g.totDur).toFixed(1)) : 0);
 
+    const ttftSec = Number(Math.max(0, g.ttft).toFixed(2));
+    const genSec = Number(Math.max(0, g.stream > 0 ? g.stream : Math.max(0, g.totDur - g.ttft)).toFixed(2));
+    const totalSec = Number(Math.max(g.totDur, ttftSec + genSec).toFixed(2));
+    const reqInTotal = g.inTok + g.cacheRead + g.cacheWrite;
+    const reqCacheHitPct = reqInTotal > 0 ? Number(((g.cacheRead / reqInTotal) * 100).toFixed(1)) : 0;
+    const ctxWindow = fam === 'gemini' ? 1000000 : 200000;
+    const contextPct = reqInTotal > 0 ? Number(Math.min(100, (reqInTotal / ctxWindow) * 100).toFixed(1)) : 0;
+
     requests.push({
       cid: cascadeId.slice(0, 8),
       timestampMs: tsMs,
@@ -295,9 +303,15 @@ function finalizeParsedAntigravityDb({ cascadeId, sigInfo, cutoffMs, parsedGens,
       cacheWrite: g.cacheWrite,
       outTok: g.outTok,
       thinkTok: g.thinkTok,
-      totDur: Number(g.totDur.toFixed(2)),
-      ttft: Number(g.ttft.toFixed(2)),
-      stream: Number(g.stream.toFixed(2)),
+      totDur: totalSec,
+      ttft: ttftSec,
+      stream: genSec,
+      ttftSec,
+      genSec,
+      totalSec,
+      cacheHitPct: reqCacheHitPct,
+      contextPct,
+      highContext: contextPct >= 75,
       speedTps,
       errCode: g.errCode,
       errMsg: sanitizeErrorMsg(g.errMsg),
@@ -1553,6 +1567,33 @@ export function aggregateUsage({
   const waitingMessage = normStats.waitingMessage || (waitingForData ? '等待可用数据' : '');
   const dataStatus = normStats.dataStatus || (waitingForData ? 'waiting' : (staleAsOf ? 'stale' : 'available'));
 
+  const normalizedRecent = Array.isArray(recentRequests)
+    ? recentRequests.map((r) => {
+        const ttftSec = Number(Math.max(0, Number(r.ttftSec ?? r.ttft ?? 0)).toFixed(2));
+        const rawTot = Number(Math.max(0, Number(r.totalSec ?? r.totDur ?? 0)).toFixed(2));
+        const genSec = Number(Math.max(0, Number(r.genSec ?? r.stream ?? Math.max(0, rawTot - ttftSec))).toFixed(2));
+        const totalSec = Number(Math.max(rawTot, ttftSec + genSec).toFixed(2));
+        const inTotal = Math.max(0, Number(r.inTok || 0)) + Math.max(0, Number(r.cacheRead || 0)) + Math.max(0, Number(r.cacheWrite || 0));
+        const cacheHitPct = typeof r.cacheHitPct === 'number'
+          ? r.cacheHitPct
+          : (inTotal > 0 ? Number(((Math.max(0, Number(r.cacheRead || 0)) / inTotal) * 100).toFixed(1)) : 0);
+        const ctxWindow = r.family === 'gemini' ? 1000000 : 200000;
+        const contextPct = typeof r.contextPct === 'number'
+          ? r.contextPct
+          : (inTotal > 0 ? Number(Math.min(100, (inTotal / ctxWindow) * 100).toFixed(1)) : 0);
+        return {
+          ...r,
+          ttftSec,
+          genSec,
+          totalSec,
+          cacheHitPct,
+          contextPct,
+          highContext: contextPct >= 75,
+        };
+      })
+    : [];
+  const latencyWaterfall = computeLatencyWaterfall(normalizedRecent);
+
   return {
     historyDays: 182,
     range: stackedRange,
@@ -1575,13 +1616,106 @@ export function aggregateUsage({
     subagentOutputTokens: merged.totals.subagentOutputTokens,
     dedupedTurns: merged.totals.userTurns,
     bookMetaphor: computeBookMetaphor(totalTokens),
-    recentRequests: Array.isArray(recentRequests) ? recentRequests : [],
+    recentRequests: normalizedRecent,
+    latencyWaterfall,
     sourceStats: normStats,
     dataStatus,
     staleAsOf,
     waitingForData,
     waitingMessage,
     quota: quotaSummary || { paceRatio: 0.5, weeklyExhausted: false, reset5hSec: 0 },
+  };
+}
+
+export function computeLatencyWaterfall(recentRequests = []) {
+  const list = Array.isArray(recentRequests) ? recentRequests.slice(0, 18) : [];
+  if (list.length === 0) {
+    return {
+      count: 0,
+      avgTtftSec: 0,
+      avgGenSec: 0,
+      p95TotalSec: 0,
+      maxTotalSec: 0,
+      sessionCacheHitPct: 0,
+      avgStepCacheHitPct: 0,
+      highContextSteps: 0,
+      steps: [],
+    };
+  }
+  let sumTtft = 0;
+  let sumGen = 0;
+  let sumStepCache = 0;
+  let sumInTotal = 0;
+  let sumCacheRead = 0;
+  let highContextSteps = 0;
+  let maxTotalSec = 0;
+  const totals = [];
+
+  for (const r of list) {
+    const ttftSec = Math.max(0, Number(r.ttftSec ?? r.ttft ?? 0));
+    const genSec = Math.max(0, Number(r.genSec ?? r.stream ?? Math.max(0, Number(r.totDur || 0) - ttftSec)));
+    const totalSec = Math.max(Number(r.totalSec ?? r.totDur ?? 0), ttftSec + genSec);
+    sumTtft += ttftSec;
+    sumGen += genSec;
+    totals.push(totalSec);
+    if (totalSec > maxTotalSec) maxTotalSec = totalSec;
+
+    const inTotal = Math.max(0, Number(r.inTok || 0)) + Math.max(0, Number(r.cacheRead || 0)) + Math.max(0, Number(r.cacheWrite || 0));
+    const cacheRead = Math.max(0, Number(r.cacheRead || 0));
+    sumInTotal += inTotal;
+    sumCacheRead += cacheRead;
+    const stepCache = typeof r.cacheHitPct === 'number'
+      ? r.cacheHitPct
+      : (inTotal > 0 ? (cacheRead / inTotal) * 100 : 0);
+    sumStepCache += stepCache;
+    if (r.highContext || Number(r.contextPct || 0) >= 75) highContextSteps += 1;
+  }
+
+  totals.sort((a, b) => a - b);
+  const p95Idx = Math.min(totals.length - 1, Math.max(0, Math.ceil(totals.length * 0.95) - 1));
+  const scaleMax = Math.max(maxTotalSec, 0.5);
+
+  const steps = list.map((r, idx) => {
+    const ttftSec = Number(Math.max(0, Number(r.ttftSec ?? r.ttft ?? 0)).toFixed(2));
+    const genSec = Number(Math.max(0, Number(r.genSec ?? r.stream ?? Math.max(0, Number(r.totDur || 0) - ttftSec))).toFixed(2));
+    const totalSec = Number(Math.max(Number(r.totalSec ?? r.totDur ?? 0), ttftSec + genSec).toFixed(2));
+    const ttftBarPct = Number(Math.min(100, (ttftSec / scaleMax) * 100).toFixed(1));
+    const genBarPct = Number(Math.min(100 - ttftBarPct, (genSec / scaleMax) * 100).toFixed(1));
+    const inTotal = Math.max(0, Number(r.inTok || 0)) + Math.max(0, Number(r.cacheRead || 0)) + Math.max(0, Number(r.cacheWrite || 0));
+    const cacheHitPct = typeof r.cacheHitPct === 'number'
+      ? r.cacheHitPct
+      : (inTotal > 0 ? Number(((Math.max(0, Number(r.cacheRead || 0)) / inTotal) * 100).toFixed(1)) : 0);
+    const contextPct = Number(Math.max(0, Math.min(100, Number(r.contextPct || 0))).toFixed(1));
+    return {
+      index: idx + 1,
+      cid: String(r.cid || ''),
+      model: String(r.model || 'Unknown'),
+      family: String(r.family || 'other'),
+      ttftSec,
+      genSec,
+      totalSec,
+      ttftBarPct,
+      genBarPct,
+      cacheHitPct,
+      contextPct,
+      highContext: contextPct >= 75,
+      speedTps: Number(r.speedTps || 0),
+      outTok: Number(r.outTok || 0),
+      isSlow: Boolean(r.isSlow),
+      hasErr: Boolean(r.errCode || r.errMsg),
+    };
+  });
+
+  return {
+    count: list.length,
+    avgTtftSec: Number((sumTtft / list.length).toFixed(2)),
+    avgGenSec: Number((sumGen / list.length).toFixed(2)),
+    p95TotalSec: Number(totals[p95Idx].toFixed(2)),
+    maxTotalSec: Number(maxTotalSec.toFixed(2)),
+    sessionCacheHitPct: sumInTotal > 0 ? Number(((sumCacheRead / sumInTotal) * 100).toFixed(1)) : 0,
+    avgStepCacheHitPct: Number((sumStepCache / list.length).toFixed(1)),
+    highContextSteps,
+    steps,
   };
 }
 

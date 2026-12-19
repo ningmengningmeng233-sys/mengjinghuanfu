@@ -17,8 +17,10 @@ export const API_STATE_PATH = '/dsh-plugin-dreamskin/state';
 export const API_OPTICAL_PATH = '/dsh-plugin-dreamskin/optical.js';
 export const API_MICRO_PATH = '/dsh-plugin-dreamskin/micro.js';
 export const API_RHINE_PATH = '/dsh-plugin-dreamskin/rhine.js';
+export const API_ART_SCENE_PATH = '/dsh-plugin-dreamskin/art-scene.js';
 const OPTICAL_BUNDLE_FILE = join(dirname(fileURLToPath(import.meta.url)), 'optical-bundle.js');
 const RHINE_RUNTIME_FILE = join(dirname(fileURLToPath(import.meta.url)), 'rhine-runtime.js');
+const ART_SCENE_BUNDLE_FILE = join(dirname(fileURLToPath(import.meta.url)), 'art-scene-bundle.js');
 const EMPTY_MICRO_COMMENT = '/* dsh-plugin-dreamskin: micro-interactions idle */\n';
 
 function resolveLocalAppData(env = process.env) {
@@ -72,6 +74,7 @@ export function loadMicroScript(env = process.env) {
 const _stateCache = new Map();
 let _opticalBundleCache = { mtimeMs: -1, src: '' };
 let _rhineRuntimeCache = { mtimeMs: -1, src: '' };
+let _artSceneBundleCache = { mtimeMs: -1, src: '' };
 
 export function readPayloadMtimeMs(env = process.env) {
   const pFile = payloadFilePath(env);
@@ -151,6 +154,20 @@ function readRhineRuntimeCached() {
   }
 }
 
+function readArtSceneBundleCached() {
+  try {
+    const st = statSync(ART_SCENE_BUNDLE_FILE);
+    if (_artSceneBundleCache.mtimeMs === st.mtimeMs && _artSceneBundleCache.src) {
+      return _artSceneBundleCache.src;
+    }
+    const src = readFileSync(ART_SCENE_BUNDLE_FILE, 'utf8');
+    _artSceneBundleCache = { mtimeMs: st.mtimeMs, src };
+    return src;
+  } catch {
+    return '';
+  }
+}
+
 export function createSkinSync(opts = {}) {
   const env = opts.env || process.env;
   const getDoc = opts.document ? () => opts.document : () => (typeof document !== 'undefined' ? document : null);
@@ -168,7 +185,7 @@ export function skinStyleRows(env = process.env) {
   const layers = loadLayers(env);
   if (!layers) return [];
   const rows = [];
-  for (const css of [layers.parts, layers.vars, layers.extra]) {
+  for (const css of [layers.vars, layers.parts, layers.extra]) {
     if (css) rows.push({ kind: 'style', text: css });
   }
   return rows;
@@ -273,6 +290,17 @@ export function apply(ctx, config = {}) {
           sendJs(response, src ? 200 : 404, src || '/* rhine runtime unavailable */', 'no-cache');
         });
         if (typeof offRhine === 'function') disposers.push(offRhine);
+
+        const offArt = routeFn(API_ART_SCENE_PATH, (request, response) => {
+          if (request && request.method && request.method !== 'GET') {
+            response.writeHead(405, { allow: 'GET' });
+            response.end();
+            return;
+          }
+          const src = readArtSceneBundleCached();
+          sendJs(response, src ? 200 : 404, src || '/* art scene bundle unavailable */', 'no-cache');
+        });
+        if (typeof offArt === 'function') disposers.push(offArt);
       });
     }
   } catch {}

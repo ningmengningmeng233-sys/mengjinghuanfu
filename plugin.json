@@ -1,7 +1,7 @@
 {
   "name": "dreamskin-prism",
   "displayName": "梦境换肤 Prism",
-  "description": "全平台五模式全模块自由拼装换肤工作台（纯黑曜光学 / 纯梦境壁纸 / 自由混搭 / Codex 极简 / 莱茵生命终端 + Liquid Glass + 89 款微交互 + 冲突自动避让）——支持 Google Antigravity、DSH NEXT 原生双半体插件、Cherry、Codex、ZCode、MiniMax Code、Qoder、OpenCode、WorkBuddy、T3 Code、VS Code 等 13 家应用。",
+  "description": "全平台六模式全模块自由拼装换肤工作台（纯黑曜光学 / 纯梦境壁纸 / 自由混搭 / Codex 极简 / 莱茵生命终端 / 实时艺术画境 WebGL2 + Liquid Glass + 89 款微交互 + 延迟瀑布流 + 冲突自动避让）——支持 Google Antigravity、DSH NEXT 原生双半体插件、Cherry、Codex、ZCode、MiniMax Code、Qoder、OpenCode、WorkBuddy、T3 Code、VS Code 等 13 家应用。",
   "version": "5.0.0",
   "logo": "assets/logo.svg",
   "author": "lemon",

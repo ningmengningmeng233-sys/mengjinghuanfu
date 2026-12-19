@@ -7,6 +7,7 @@
     'hybrid': 'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h3m4 0h9M12 6a2 2 0 1 0-4 0 2 2 0 1 0 4 0M18 12a2 2 0 1 0-4 0 2 2 0 1 0 4 0M11 18a2 2 0 1 0-4 0 2 2 0 1 0 4 0',
     'codex-minimal': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18m0-9 6-6m-6 11 8-8',
     'rhine-lab': 'M12 2.5 20.2 7.2v9.6L12 21.5 3.8 16.8V7.2L12 2.5m-2.5 7h5v5h-5z',
+    'art-canvas': 'M3 17.5c2.6-4.8 5.2-7.2 8-4.5s4.8-3.5 10-7.5M4 20h16M7.5 8.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
     'crystal': 'M3 9l4-5h10l4 5-9 11Zm0 0h18M9 9l3 11 3-11-3-5Z',
     'islands': 'm12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5',
     'focus': 'M4 9V5h5m6 0h5v4M4 15v4h5m6 0h5v-4M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
@@ -33,8 +34,8 @@
   var SCHEMES = [
     { id: 'prism-default', name: '深空黑曜', dot: '#68A4FF', accent2: '#A78BFA', panelBg: '16, 20, 34' },
     { id: 'warm-carbon', name: '暖炭玄岩', dot: '#E07B59', accent2: '#F2B84B', panelBg: '28, 22, 20' },
-    { id: 'codex', name: 'Codex 昼夜', dot: '#10A37F', accent2: '#34D399', panelBg: '24, 24, 26' },
-    { id: 'codex-pure-white', name: 'Codex 纯白', dot: '#0F172A', accent2: '#10A37F', panelBg: '248, 250, 252' },
+    { id: 'codex', name: 'Codex 昼夜', dot: '#2C67C5', accent2: '#2B7FFF', panelBg: '24, 24, 24' },
+    { id: 'codex-pure-white', name: 'Codex 纯白', dot: '#2B7FFF', accent2: '#0D0D0D', panelBg: '255, 255, 255' },
     { id: 'rhine-warm', name: '莱茵暖白', dot: '#E46F24', accent2: '#3FBFD0', panelBg: '245, 244, 239' },
     { id: 'rhine-dark', name: '莱茵暗夜', dot: '#F0893E', accent2: '#3FBFD0', panelBg: '23, 23, 21' },
     { id: 'daylight-crystal', name: '日光水晶', dot: '#2563EB', accent2: '#60A5FA', panelBg: '244, 248, 253' },
@@ -77,6 +78,7 @@
     { id: 'hybrid', name: '自由混搭', desc: '自行选择功能模块' },
     { id: 'codex-minimal', name: 'Codex 极简昼夜纯净', desc: '浅色或炭灰，保留原生布局' },
     { id: 'rhine-lab', name: '莱茵生命终端', desc: '暖白暖炭纸感、档案图纸与开屏动效' },
+    { id: 'art-canvas', name: '实时艺术画境', desc: '宣墨、星空、印象厚涂 WebGL2 画境' },
   ];
 
   var MODE_PRESET_MODULES = {
@@ -85,6 +87,7 @@
     hybrid: { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: true, rippleField: false, microMotion: true, pixelCompanion: true, telemetryCapsules: true, effortAndPicker: true, timelineAndBubbles: true, launchPanel: true, workbenchSuite: true },
     'codex-minimal': { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false, telemetryCapsules: true, effortAndPicker: true, timelineAndBubbles: false, launchPanel: false, workbenchSuite: true },
     'rhine-lab': { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: true, pixelCompanion: false, telemetryCapsules: true, effortAndPicker: true, timelineAndBubbles: false, launchPanel: false, workbenchSuite: true },
+    'art-canvas': { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: true, pixelCompanion: false, telemetryCapsules: true, effortAndPicker: true, timelineAndBubbles: false, launchPanel: false, workbenchSuite: true },
   };
 
   var DEFAULT_RHINE_UI = {
@@ -130,6 +133,493 @@
     { id: 'random', name: '每次随机' },
     { id: 'off', name: '关闭' },
   ];
+
+  var DEFAULT_ART_SCENE_UI = {
+    enabled: false,
+    themeId: 'washi',
+    chatBackdrop: 'edge',
+    dynamic: true,
+    interactive: true,
+    quality: 'high',
+    resolution: 'high',
+    cleanChat: true,
+    veilOpacity: 0.78,
+  };
+
+  var BUILTIN_ART_THEMES_UI = [
+    {
+      id: 'washi',
+      name: '宣墨',
+      subtitle: '松烟墨块 · 御窑宣纸',
+      sceneSubtitle: { light: '穿云水墨 · 御窑宣纸', dark: '古卷泼墨 · 松烟流金' },
+      cleanChatLabel: '对话区隐藏诗词',
+      stageFallback: {
+        light: 'linear-gradient(145deg, #F5EFE3 0%, #FAF7F0 52%, #EAE2D1 100%)',
+        dark: 'linear-gradient(145deg, #101013 0%, #17161B 52%, #0D0C0F 100%)',
+      },
+      accentDot: '#B03016',
+      accentDotDark: '#D96B43',
+      builtin: true,
+      hasLiveShader: true,
+    },
+    {
+      id: 'eclipse',
+      name: '星空',
+      subtitle: '墨曜深空 · 霞光暮韵',
+      sceneSubtitle: { light: '镜湖破晓 · 乌尤尼观星', dark: '暗蚀深空 · 卡西尼日冕' },
+      stageFallback: {
+        light: 'linear-gradient(180deg, #7E8DC6 0%, #D8CCE4 48%, #F8E2CE 74%, #9598C4 100%)',
+        dark: 'linear-gradient(145deg, #06070A 0%, #0E1018 58%, #07080C 100%)',
+      },
+      accentDot: '#236479',
+      accentDotDark: '#F2BF4E',
+      builtin: true,
+      hasLiveShader: true,
+    },
+    {
+      id: 'monolith',
+      name: '印象厚涂',
+      subtitle: '日光花园 · 橄榄墨画布',
+      sceneSubtitle: { light: '日光花园 · 天窗水洗画布', dark: '七彩夜画 · 托斯卡纳橄榄墨' },
+      stageFallback: {
+        light: 'linear-gradient(145deg, #D6F1EA 0%, #FAFDFE 50%, #FBEED9 100%)',
+        dark: 'linear-gradient(145deg, #13221C 0%, #121713 52%, #241928 100%)',
+      },
+      accentDot: '#B62B5C',
+      accentDotDark: '#68C294',
+      builtin: true,
+      hasLiveShader: true,
+    },
+  ];
+
+  var ART_BACKDROP_OPTIONS = [
+    { id: 'off', name: '关闭' },
+    { id: 'blur', name: '全区模糊' },
+    { id: 'edge', name: '边缘渐透' },
+    { id: 'immersed', name: '通透沉浸' },
+  ];
+
+  var ART_QUALITY_OPTIONS = [
+    { id: 'low', name: '画质：节能' },
+    { id: 'medium', name: '画质：均衡' },
+    { id: 'high', name: '画质：高清' },
+    { id: 'ultra', name: '画质：极致' },
+  ];
+
+  var ART_RES_OPTIONS = [
+    { id: 'low', name: '清晰度：轻快' },
+    { id: 'medium', name: '清晰度：标准' },
+    { id: 'high', name: '清晰度：锐利' },
+    { id: 'native', name: '清晰度：原生' },
+  ];
+
+  var ART_BUNDLE_LOAD_PROMISE = null;
+  var ART_EXTERNAL_HOOK_LOADED = {};
+  var OPTICAL_STAGE_CTL = null;
+
+  var OBSIDIAN_PRESET_THEMES = [
+    { id: 'obsidian-dark', name: '深空黑曜', sub: '冷调暗夜 · 极光蓝底光', scheme: 'prism-default', themeMode: 'dark', lightPreset: 'crystal', side: '#09090B', bg: '#0E0E11', glow: '#4285F4' },
+    { id: 'warm-charcoal', name: '暖炭玄岩', sub: '护眼暖炭 · 琥珀霞底光', scheme: 'warm-carbon', themeMode: 'dark', lightPreset: 'crystal', side: '#10100F', bg: '#141413', glow: '#D97757' },
+    { id: 'daylight-crystal', name: '日光水晶', sub: '青灰瓷白 · 蔚蓝天光', scheme: 'daylight-crystal', themeMode: 'light', lightPreset: 'crystal', side: '#E8EEF6', bg: '#F4F7FB', glow: '#3B82F6' },
+    { id: 'warm-alabaster', name: '暖雪石膏', sub: '宣纸暖白 · 赤陶微光', scheme: 'warm-alabaster', themeMode: 'light', lightPreset: 'alabaster', side: '#EBE6DC', bg: '#F6F4EE', glow: '#C25934' },
+  ];
+
+  var VIVIDNESS_OPTIONS = [
+    { id: 'soft', name: '柔和' },
+    { id: 'balanced', name: '均衡' },
+    { id: 'vivid', name: '鲜明' },
+  ];
+
+  function renderPixelMascotSpritesHtml(cfg) {
+    var spec = String((cfg && ((cfg.companions && cfg.companions.mascotSpec) || cfg.mascotSpec)) || 'crab').toLowerCase();
+    if (spec === 'off' || spec === 'none') return '';
+    var rainbow = Boolean(cfg && cfg.prismaticCoat);
+    var catBody = rainbow ? 'url(#ds-neko-rainbow)' : '#9B7BF7';
+    var catEar = rainbow ? '#38BDF8' : '#7C5CE8';
+    var catBelly = rainbow ? '#FDE047' : '#C4B5FD';
+    var crabSvg = '<svg class="ds-px-sprite ds-px-crab" viewBox="0 0 16 12" width="24" height="18" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="3" y="2" width="10" height="6" fill="#E97B56"/>' +
+      '<rect x="1" y="4" width="2" height="3" fill="#D96743"/>' +
+      '<rect x="13" y="4" width="2" height="3" fill="#D96743"/>' +
+      '<rect x="5" y="4" width="2" height="2" fill="#141418"/>' +
+      '<rect x="9" y="4" width="2" height="2" fill="#141418"/>' +
+      '<rect x="4" y="8" width="2" height="3" fill="#D96743"/>' +
+      '<rect x="7" y="8" width="2" height="3" fill="#D96743"/>' +
+      '<rect x="10" y="8" width="2" height="3" fill="#D96743"/>' +
+    '</svg>';
+    var nekoSvg = '<svg class="ds-px-sprite ds-px-neko" viewBox="0 0 16 14" width="24" height="21" shape-rendering="crispEdges" aria-hidden="true">' +
+      (rainbow ? '<defs><linearGradient id="ds-neko-rainbow" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38BDF8"/><stop offset="35%" stop-color="#A855F7"/><stop offset="70%" stop-color="#FB7185"/><stop offset="100%" stop-color="#FACC15"/></linearGradient></defs>' : '') +
+      '<rect x="3" y="1" width="2" height="3" fill="' + catEar + '"/>' +
+      '<rect x="11" y="1" width="2" height="3" fill="' + catEar + '"/>' +
+      '<rect x="3" y="3" width="10" height="7" fill="' + catBody + '"/>' +
+      '<rect x="5" y="7" width="6" height="3" fill="' + catBelly + '" opacity="0.55"/>' +
+      '<rect x="5" y="5" width="2" height="2" fill="#141418"/>' +
+      '<rect x="9" y="5" width="2" height="2" fill="#141418"/>' +
+      '<rect x="13" y="5" width="2" height="2" fill="' + catEar + '"/>' +
+      '<rect x="4" y="10" width="2" height="3" fill="' + catEar + '"/>' +
+      '<rect x="10" y="10" width="2" height="3" fill="' + catEar + '"/>' +
+    '</svg>';
+    var foxSvg = '<svg class="ds-px-sprite ds-px-fox" viewBox="0 0 16 14" width="24" height="21" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="3" y="1" width="2" height="3" fill="#EA580C"/>' +
+      '<rect x="11" y="1" width="2" height="3" fill="#EA580C"/>' +
+      '<rect x="3" y="3" width="10" height="7" fill="#F97316"/>' +
+      '<rect x="5" y="7" width="6" height="3" fill="#FFF7ED"/>' +
+      '<rect x="5" y="5" width="2" height="2" fill="#141418"/>' +
+      '<rect x="9" y="5" width="2" height="2" fill="#141418"/>' +
+      '<rect x="4" y="10" width="2" height="3" fill="#C2410C"/>' +
+      '<rect x="10" y="10" width="2" height="3" fill="#C2410C"/>' +
+    '</svg>';
+    var pandaSvg = '<svg class="ds-px-sprite ds-px-panda" viewBox="0 0 16 14" width="24" height="21" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="3" y="1" width="3" height="2" fill="#18181B"/>' +
+      '<rect x="10" y="1" width="3" height="2" fill="#18181B"/>' +
+      '<rect x="3" y="3" width="10" height="7" fill="#F4F4F5"/>' +
+      '<rect x="4" y="5" width="3" height="2" fill="#18181B"/>' +
+      '<rect x="9" y="5" width="3" height="2" fill="#18181B"/>' +
+      '<rect x="4" y="10" width="2" height="3" fill="#18181B"/>' +
+      '<rect x="10" y="10" width="2" height="3" fill="#18181B"/>' +
+    '</svg>';
+    var whaleSvg = '<svg class="ds-px-sprite ds-px-whale" viewBox="0 0 18 12" width="27" height="18" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<rect x="3" y="3" width="10" height="6" fill="#3B82F6"/>' +
+      '<rect x="13" y="5" width="3" height="2" fill="#60A5FA"/>' +
+      '<rect x="15" y="3" width="2" height="2" fill="#60A5FA"/>' +
+      '<rect x="5" y="7" width="6" height="2" fill="#DBEAFE"/>' +
+      '<rect x="5" y="5" width="2" height="1" fill="#0F172A"/>' +
+      '<rect x="7" y="1" width="1" height="2" fill="#93C5FD"/>' +
+    '</svg>';
+    if (spec === 'neko') return nekoSvg;
+    if (spec === 'fox') return foxSvg + nekoSvg;
+    if (spec === 'panda') return pandaSvg + nekoSvg;
+    if (spec === 'deepy' || spec === 'whale') return whaleSvg + nekoSvg;
+    if (spec === 'quad') return crabSvg + foxSvg + pandaSvg + nekoSvg;
+    return crabSvg + nekoSvg;
+  }
+
+  function resolveOpticalRimGradient(cfg) {
+    var tone = (cfg && cfg.rimTone) || 'follow';
+    var scheme = (cfg && cfg.colorScheme) || 'prism-default';
+    if (tone === 'cobalt') return 'linear-gradient(90deg, transparent 4%, #3B82F6 24%, #60A5FA 50%, #38BDF8 76%, transparent 96%)';
+    if (tone === 'iris') return 'linear-gradient(90deg, transparent 4%, #8B5CF6 24%, #C084FC 50%, #A78BFA 76%, transparent 96%)';
+    if (tone === 'amber') return 'linear-gradient(90deg, transparent 4%, #D97706 22%, #FBBF24 50%, #F59E0B 78%, transparent 96%)';
+    if (tone === 'mono') return 'linear-gradient(90deg, transparent 6%, rgba(226,232,240,0.45) 30%, rgba(248,250,252,0.72) 50%, rgba(203,213,225,0.45) 70%, transparent 94%)';
+    if (scheme === 'warm-carbon' || scheme === 'warm-alabaster') {
+      return 'linear-gradient(90deg, transparent 4%, #D97757 22%, #F0A37E 45%, #F6BD60 68%, #FFF3EA 84%, transparent 96%)';
+    }
+    return 'linear-gradient(90deg, transparent 2%, rgba(255,255,255,0.88) 16%, #4285F4 34%, #9B72CB 54%, #EA4335 74%, #FBBC04 88%, transparent 98%)';
+  }
+
+  function disposeStudioOpticalStage() {
+    if (!OPTICAL_STAGE_CTL) return;
+    try { OPTICAL_STAGE_CTL.destroy(); } catch (_) {}
+    OPTICAL_STAGE_CTL = null;
+  }
+
+  function syncStudioOpticalStage() {
+    var stageEl = document.getElementById('ds-stage-wrap');
+    if (!stageEl || state.activeTab !== 'home') {
+      disposeStudioOpticalStage();
+      return;
+    }
+    var cfg = currentConfig();
+    var comp = resolveUiComposition(cfg);
+    var rh = getEffectiveRhine(cfg);
+    var art = getEffectiveArtScene(cfg);
+    var isOptical = cfg.skinMode === 'optical' && !comp.effective.wallpaperLayer && !rh.enabled && !art.enabled;
+    var showRipple = isOptical && comp.effective.rippleField !== false;
+    if (!showRipple) {
+      disposeStudioOpticalStage();
+      return;
+    }
+    var isLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
+    var scheme = String(cfg.colorScheme || 'prism-default');
+    var tone = String(cfg.rimTone || 'follow');
+    var vivid = String(cfg.vividness || 'balanced');
+    var still = cfg.motionTier === 'off' || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches && !cfg.ignoreReducedMotion);
+
+    if (OPTICAL_STAGE_CTL && OPTICAL_STAGE_CTL.stageEl === stageEl && OPTICAL_STAGE_CTL.canvas && OPTICAL_STAGE_CTL.canvas.isConnected) {
+      OPTICAL_STAGE_CTL.update({ isLight: isLight, scheme: scheme, tone: tone, vivid: vivid, still: still });
+      return;
+    }
+    disposeStudioOpticalStage();
+
+    var cv = document.createElement('canvas');
+    cv.className = 'ds-optical-canvas';
+    cv.id = 'ds-optical-canvas';
+    cv.setAttribute('aria-hidden', 'true');
+    stageEl.insertBefore(cv, stageEl.firstChild);
+
+    var ctx2d = null;
+    try { ctx2d = cv.getContext('2d'); } catch (_) {}
+    if (!ctx2d) {
+      if (cv.parentNode) cv.parentNode.removeChild(cv);
+      return;
+    }
+
+    var opts = { isLight: isLight, scheme: scheme, tone: tone, vivid: vivid, still: still };
+    var glyphs = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz·:+';
+    var rafId = 0;
+    var alive = true;
+    var ptr = { x: 0.56, y: 0.88, active: false, ts: 0 };
+    var ripples = [];
+    var lastDraw = 0;
+
+    function paletteFor() {
+      var warm = opts.scheme === 'warm-carbon' || opts.scheme === 'warm-alabaster' || opts.scheme === 'gruvbox';
+      var t = opts.tone;
+      var mul = opts.vivid === 'soft' ? 0.65 : opts.vivid === 'vivid' ? 1.25 : 1.0;
+      if (opts.isLight) {
+        if (warm) return { bg: '#F6F4EE', c1: 'rgba(194,89,52,' + (0.26 * mul).toFixed(2) + ')', c2: 'rgba(217,119,6,' + (0.20 * mul).toFixed(2) + ')', c3: 'rgba(234,88,12,' + (0.14 * mul).toFixed(2) + ')', ink: 'rgba(102,92,78,', wave: 'rgba(194,89,52,' };
+        if (t === 'iris') return { bg: '#F4F7FB', c1: 'rgba(124,58,237,' + (0.24 * mul).toFixed(2) + ')', c2: 'rgba(139,92,246,' + (0.18 * mul).toFixed(2) + ')', c3: 'rgba(56,189,248,' + (0.15 * mul).toFixed(2) + ')', ink: 'rgba(85,102,130,', wave: 'rgba(124,58,237,' };
+        if (t === 'amber') return { bg: '#F4F7FB', c1: 'rgba(217,119,6,' + (0.24 * mul).toFixed(2) + ')', c2: 'rgba(245,158,11,' + (0.18 * mul).toFixed(2) + ')', c3: 'rgba(37,99,235,' + (0.12 * mul).toFixed(2) + ')', ink: 'rgba(85,102,130,', wave: 'rgba(217,119,6,' };
+        if (t === 'mono') return { bg: '#F4F7FB', c1: 'rgba(100,116,139,' + (0.18 * mul).toFixed(2) + ')', c2: 'rgba(148,163,184,' + (0.14 * mul).toFixed(2) + ')', c3: 'rgba(71,85,105,' + (0.10 * mul).toFixed(2) + ')', ink: 'rgba(100,116,139,', wave: 'rgba(51,65,85,' };
+        return { bg: '#F4F7FB', c1: 'rgba(59,130,246,' + (0.26 * mul).toFixed(2) + ')', c2: 'rgba(139,92,246,' + (0.20 * mul).toFixed(2) + ')', c3: 'rgba(56,189,248,' + (0.22 * mul).toFixed(2) + ')', ink: 'rgba(85,102,130,', wave: 'rgba(37,99,235,' };
+      }
+      if (warm) return { bg: '#141413', c1: 'rgba(217,119,87,' + (0.42 * mul).toFixed(2) + ')', c2: 'rgba(242,184,75,' + (0.28 * mul).toFixed(2) + ')', c3: 'rgba(194,89,52,' + (0.22 * mul).toFixed(2) + ')', ink: 'rgba(180,174,162,', wave: 'rgba(240,163,126,' };
+      if (t === 'iris') return { bg: '#0B0B0E', c1: 'rgba(139,92,246,' + (0.46 * mul).toFixed(2) + ')', c2: 'rgba(192,132,252,' + (0.28 * mul).toFixed(2) + ')', c3: 'rgba(66,133,244,' + (0.22 * mul).toFixed(2) + ')', ink: 'rgba(146,148,156,', wave: 'rgba(196,181,253,' };
+      if (t === 'amber') return { bg: '#0B0B0E', c1: 'rgba(245,158,11,' + (0.42 * mul).toFixed(2) + ')', c2: 'rgba(251,191,36,' + (0.28 * mul).toFixed(2) + ')', c3: 'rgba(234,88,12,' + (0.22 * mul).toFixed(2) + ')', ink: 'rgba(146,148,156,', wave: 'rgba(252,211,77,' };
+      if (t === 'mono') return { bg: '#0B0B0E', c1: 'rgba(203,213,225,' + (0.22 * mul).toFixed(2) + ')', c2: 'rgba(148,163,184,' + (0.16 * mul).toFixed(2) + ')', c3: 'rgba(241,245,249,' + (0.10 * mul).toFixed(2) + ')', ink: 'rgba(146,148,156,', wave: 'rgba(226,232,240,' };
+      if (t === 'cobalt') return { bg: '#0B0B0E', c1: 'rgba(49,134,255,' + (0.48 * mul).toFixed(2) + ')', c2: 'rgba(92,198,252,' + (0.36 * mul).toFixed(2) + ')', c3: 'rgba(37,99,235,' + (0.24 * mul).toFixed(2) + ')', ink: 'rgba(146,148,156,', wave: 'rgba(124,226,255,' };
+      return { bg: '#0B0B0E', c1: 'rgba(49,134,255,' + (0.48 * mul).toFixed(2) + ')', c2: 'rgba(92,198,252,' + (0.36 * mul).toFixed(2) + ')', c3: 'rgba(155,114,203,' + (0.26 * mul).toFixed(2) + ')', ink: 'rgba(146,148,156,', wave: 'rgba(138,180,248,' };
+    }
+
+    function drawFrame(now) {
+      if (!alive || !stageEl.isConnected) return;
+      var rect = stageEl.getBoundingClientRect();
+      var w = Math.max(180, Math.round(rect.width || 420));
+      var h = Math.max(120, Math.round(rect.height || 260));
+      var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      var pw = Math.round(w * dpr);
+      var ph = Math.round(h * dpr);
+      if (cv.width !== pw || cv.height !== ph) {
+        cv.width = pw;
+        cv.height = ph;
+      }
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var pal = paletteFor();
+      ctx2d.fillStyle = pal.bg;
+      ctx2d.fillRect(0, 0, w, h);
+
+      var t = opts.still ? 2.4 : (now * 0.00055);
+      // 1. Authentic Bottom Horizon Aurora Glow (rising softly from behind the composer!)
+      var shift1 = Math.sin(t) * w * 0.12;
+      var shift2 = Math.cos(t * 0.78) * w * 0.14;
+      var g1 = ctx2d.createRadialGradient(w * 0.56 + shift1, h * 1.04, 4, w * 0.56 + shift1, h * 0.98, w * 0.62);
+      g1.addColorStop(0, pal.c2);
+      g1.addColorStop(0.45, pal.c1);
+      g1.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx2d.fillStyle = g1;
+      ctx2d.fillRect(0, 0, w, h);
+
+      var g2 = ctx2d.createRadialGradient(w * 0.28 + shift2, h * 1.02, 2, w * 0.28 + shift2, h * 0.96, w * 0.46);
+      g2.addColorStop(0, pal.c3);
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx2d.fillStyle = g2;
+      ctx2d.fillRect(0, 0, w, h);
+
+      // 2. Authentic Obsidian ASCII Character Matrix Ripple Field
+      var cw = 11;
+      var ch = 13;
+      var cols = Math.ceil(w / cw);
+      var rows = Math.ceil(h / ch);
+      ctx2d.font = '500 9px ui-monospace, Consolas, monospace';
+      ctx2d.textBaseline = 'top';
+      var activeRipples = ripples.filter(function (rp) { return (now - rp.ts) < 1600; });
+      ripples = activeRipples;
+
+      for (var r = 0; r < rows; r++) {
+        var ny = (r * ch) / h;
+        var horizonBoost = Math.pow(Math.max(0, ny - 0.34) / 0.66, 2.0);
+        for (var c = 0; c < cols; c++) {
+          var nx = (c * cw) / w;
+          var seed = ((r * 37 + c * 17) ^ (r * 13)) & 63;
+          var wave = 0.5 + 0.5 * Math.sin(nx * 5.2 + t * 1.8 - ny * 3.1 + (seed % 5) * 0.2);
+          var lift = horizonBoost * (0.28 + 0.24 * wave);
+          for (var k = 0; k < activeRipples.length; k++) {
+            var rp = activeRipples[k];
+            var age = (now - rp.ts) * 0.001;
+            var dist = Math.hypot((nx - rp.x) * w, (ny - rp.y) * h);
+            var ring = Math.exp(-Math.pow((dist - age * 140) / 26, 2)) * (1 - age / 1.6);
+            lift += ring * 0.65;
+          }
+          if (ptr.active && (now - ptr.ts) < 1500) {
+            var pd = Math.hypot((nx - ptr.x) * w, (ny - ptr.y) * h);
+            if (pd < 95) lift += (1 - pd / 95) * 0.32;
+          }
+          var alpha = Math.min(0.72, 0.055 + lift * 0.48);
+          if (alpha < 0.06) continue;
+          var chIdx = (seed + Math.floor(t * 2 + (lift > 0.32 ? 7 : 0))) % glyphs.length;
+          ctx2d.fillStyle = (lift > 0.26 ? pal.wave : pal.ink) + alpha.toFixed(2) + ')';
+          ctx2d.fillText(glyphs.charAt(chIdx), c * cw + 1, r * ch + 1);
+        }
+      }
+      lastDraw = now;
+    }
+
+    function loop(now) {
+      rafId = 0;
+      if (!alive || !stageEl.isConnected || document.hidden || opts.still) return;
+      if (now - lastDraw >= 66) drawFrame(now);
+      rafId = window.requestAnimationFrame(loop);
+    }
+
+    function kick() {
+      if (!alive) return;
+      drawFrame(performance.now());
+      if (!opts.still && !document.hidden && !rafId) {
+        rafId = window.requestAnimationFrame(loop);
+      }
+    }
+
+    function onMove(ev) {
+      if (!alive || opts.still) return;
+      var rect = stageEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      ptr.x = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+      ptr.y = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+      ptr.active = true;
+      ptr.ts = performance.now();
+    }
+    function onDown(ev) {
+      if (!alive || opts.still) return;
+      var rect = stageEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      ripples.push({
+        x: Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width)),
+        y: Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height)),
+        ts: performance.now(),
+      });
+      if (ripples.length > 4) ripples.shift();
+    }
+    function onVis() {
+      if (document.hidden && rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!document.hidden && !opts.still && !rafId) {
+        rafId = window.requestAnimationFrame(loop);
+      }
+    }
+
+    stageEl.addEventListener('pointermove', onMove, { passive: true });
+    stageEl.addEventListener('pointerdown', onDown, { passive: true });
+    document.addEventListener('visibilitychange', onVis);
+
+    OPTICAL_STAGE_CTL = {
+      stageEl: stageEl,
+      canvas: cv,
+      update: function (next) {
+        opts = next;
+        if (opts.still && rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        kick();
+      },
+      destroy: function () {
+        alive = false;
+        if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+        try { stageEl.removeEventListener('pointermove', onMove); } catch (_) {}
+        try { stageEl.removeEventListener('pointerdown', onDown); } catch (_) {}
+        try { document.removeEventListener('visibilitychange', onVis); } catch (_) {}
+        if (cv && cv.parentNode) cv.parentNode.removeChild(cv);
+      },
+    };
+    kick();
+  }
+
+  function renderOpticalPanel(app, cfg) {
+    if ((cfg.skinMode || '') !== 'optical') return '';
+    var comp = resolveUiComposition(cfg);
+    var curScheme = String(cfg.colorScheme || 'prism-default');
+    var isLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
+    var curRim = String(cfg.rimTone || 'follow');
+    var curMascot = String((cfg.companions && cfg.companions.mascotSpec) || cfg.mascotSpec || 'crab');
+    var curVivid = String(cfg.vividness || 'balanced');
+
+    var presetCards = OBSIDIAN_PRESET_THEMES.map(function (t) {
+      var act = (curScheme === t.scheme && (t.themeMode === 'light') === isLight) ? ' active' : '';
+      return '<button type="button" class="ds-art-theme-card ds-opt-theme-card' + act + '" data-optical-preset="' + t.id + '" aria-pressed="' + (act ? 'true' : 'false') + '">' +
+        '<span class="ds-opt-swatch" style="background:linear-gradient(90deg,' + t.side + ' 0%,' + t.side + ' 32%,' + t.bg + ' 32%,' + t.bg + ' 100%);box-shadow:inset 0 -3px 6px ' + t.glow + '66"></span>' +
+        '<span class="ds-art-theme-meta">' +
+          '<span class="ds-art-theme-name">' + esc(t.name) + '</span>' +
+          '<span class="ds-art-theme-sub">' + esc(t.sub) + '</span>' +
+        '</span>' +
+      '</button>';
+    }).join('');
+
+    var rimHtml = RIM_TONE_OPTIONS.map(function (r) {
+      var act = curRim === r.id ? ' active' : '';
+      return '<button type="button" class="ds-chip' + act + '" data-rim-tone="' + r.id + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(r.name) + '</button>';
+    }).join('');
+
+    var mascotOpts = COMPANION_OPTIONS.concat([{ id: 'off', name: '隐藏' }]);
+    var mascotHtml = mascotOpts.map(function (o) {
+      var act = curMascot === o.id ? ' active' : '';
+      return '<button type="button" class="ds-chip' + act + '" data-mascot-spec="' + o.id + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(o.name) + '</button>';
+    }).join('');
+
+    var vividHtml = VIVIDNESS_OPTIONS.map(function (v) {
+      var act = curVivid === v.id ? ' active' : '';
+      return '<button type="button" class="ds-chip' + act + '" data-optical-vivid="' + v.id + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(v.name) + '</button>';
+    }).join('');
+
+    return '<div class="ds-section ds-optical-panel" id="ds-optical-panel">' +
+      '<div class="ds-sec-title" style="margin-bottom:4px">' +
+        '<span style="display:inline-flex;align-items:center;gap:8px">' + studioIcon('optical') + '<span>黑曜光学 · Obsidian Prism 原厂配置</span></span>' +
+        '<div class="ds-toolbar" style="gap:6px">' +
+          '<label class="ds-switch"><input type="checkbox" data-module-toggle="rippleField"' + (comp.effective.rippleField ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>地平线字符光场</span></label>' +
+          '<label class="ds-switch"><input type="checkbox" data-module-toggle="opticalFacet"' + (comp.effective.opticalFacet ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>300Hz 棱镜光带</span></label>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ds-opt-theme-grid">' + presetCards + '</div>' +
+      '<div class="ds-rhine-rows">' +
+        '<div class="ds-rhine-row"><span class="ds-muted">棱镜光谱</span><div class="ds-chips">' + rimHtml + '</div></div>' +
+        '<div class="ds-rhine-row"><span class="ds-muted">像素伙伴</span><div class="ds-chips">' + mascotHtml + '</div></div>' +
+        '<div class="ds-rhine-row"><span class="ds-muted">光场鲜明度</span><div class="ds-chips">' + vividHtml +
+          '<label class="ds-switch" style="margin-left:8px"><input type="checkbox" data-optical-check="prismaticCoat"' + (cfg.prismaticCoat ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>小紫猫彩虹披风</span></label>' +
+        '</div></div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderCodexPanel(app, cfg) {
+    if ((cfg.skinMode || '') !== 'codex-minimal') return '';
+    var tel = cfg.telemetry || {};
+    var fonts = (state.systemFonts && state.systemFonts.fonts) || [];
+    var uiFontVal = cfg.uiFontCustom || cfg.uiFont || 'default';
+    var chatFontVal = cfg.chatFontCustom || cfg.chatFont || 'default';
+    var codeFontVal = cfg.codeFontCustom || cfg.codeFont || 'default';
+    var pol = cfg.themeMode === 'light'
+      ? 'light'
+      : (cfg.themeMode === 'dark' ? 'dark' : (cfg.colorScheme === 'codex-pure-white' ? 'light' : 'auto'));
+
+    var polOpts = [
+      { id: 'auto', name: '跟随系统' },
+      { id: 'light', name: '纯白昼间' },
+      { id: 'dark', name: '中性炭灰' },
+    ];
+    var polHtml = polOpts.map(function (o) {
+      var act = pol === o.id ? ' active' : '';
+      return '<button type="button" class="ds-chip' + act + '" data-codex-polarity="' + o.id + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(o.name) + '</button>';
+    }).join('');
+
+    return '<div class="ds-section ds-codex-panel" id="ds-codex-panel">' +
+      '<div class="ds-sec-title" style="margin-bottom:4px">' +
+        '<span style="display:inline-flex;align-items:center;gap:8px">' + studioIcon('codex-minimal') + '<span>Codex 极简昼夜纯净 · 原生几何配置</span></span>' +
+        '<span class="ds-muted" style="font-size:11.5px">零模糊 · 零色偏 · 保留原生布局</span>' +
+      '</div>' +
+      '<div class="ds-rhine-rows">' +
+        '<div class="ds-rhine-row"><span class="ds-muted">昼夜极净</span><div class="ds-chips">' + polHtml + '</div></div>' +
+        '<div class="ds-rhine-row"><span class="ds-muted">额度样式</span><div class="ds-codex-select-pair">' +
+          '<select class="ds-select" data-v5-nested="telemetry.quotaStyle" aria-label="主池额度条样式">' + QUOTA_STYLES.map(function (q) { return '<option value="' + q.id + '"' + ((tel.quotaStyle || 'segments') === q.id ? ' selected' : '') + '>主池: ' + esc(q.name) + '</option>'; }).join('') + '</select>' +
+          '<select class="ds-select" data-v5-nested="telemetry.quotaOtherStyle" aria-label="其余池额度条样式">' + QUOTA_OTHER_STYLES.map(function (q) { return '<option value="' + q.id + '"' + ((tel.quotaOtherStyle || 'lines') === q.id ? ' selected' : '') + '>其余池: ' + esc(q.name) + '</option>'; }).join('') + '</select>' +
+        '</div></div>' +
+        '<div class="ds-codex-font-grid">' +
+          '<div class="ds-v5-field"><label><span>UI 字体</span></label><select class="ds-select" data-font-zone="ui">' + renderFontSelectOptions(fonts, uiFontVal, false) + '</select></div>' +
+          '<div class="ds-v5-field"><label><span>对话字体</span></label><select class="ds-select" data-font-zone="chat">' + renderFontSelectOptions(fonts, chatFontVal, false) + '</select></div>' +
+          '<div class="ds-v5-field"><label><span>代码字体</span></label><select class="ds-select" data-font-zone="code">' + renderFontSelectOptions(fonts, codeFontVal, true) + '</select></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
 
   var MODULE_LABELS = [
     { key: 'wallpaperLayer', name: '动态/静态壁纸' },
@@ -270,6 +760,11 @@
     v4Store: { version: 4, global: {}, apps: {} },
     items: [],
     dynamicThemes: BUILTIN_DYN,
+    artThemes: BUILTIN_ART_THEMES_UI.slice(),
+    artThemesDir: '',
+    artThemeErrors: [],
+    waterfallCompact: false,
+    waterfallCacheMode: 'session',
     excludedHostFeatures: [],
     dshPluginStatus: null,
     galleryItems: [],
@@ -692,20 +1187,248 @@
 
   var LAST_AMBIENT_SIG = '';
   var LAST_RHINE_SLOT_SIG = '';
+  var HAS_RENDERED_ONCE = false;
+  var LAST_APPLIED_PRISM_THEME = '';
+  var THEME_SWITCH_RAF_1 = 0;
+  var THEME_SWITCH_RAF_2 = 0;
+  var THEME_SWITCH_TIMER = 0;
+  var PENDING_STAGE_TRANSITION = null;
+  var STAGE_GHOST_RAF = 0;
+  var STAGE_GHOST_TIMER = 0;
+  var STAGE_ENTER_TIMER = 0;
+  var BODY_ENTER_TIMER = 0;
+  var PANEL_ENTER_TIMER = 0;
+  var MODE_CHECK_TIMER = 0;
+  var APPLIED_PULSE_TIMER = 0;
+  var PENDING_APPLIED_PULSE_UNTIL = 0;
+  var TAB_IND_RAF = 0;
+
+  function shouldAnimateStudioMotion(cfg) {
+    var c = cfg || currentConfig();
+    if (c && c.motionTier === 'off') return false;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    return true;
+  }
+
+  function clearThemeSwitchFreeze(root) {
+    if (THEME_SWITCH_RAF_1) {
+      try { window.cancelAnimationFrame(THEME_SWITCH_RAF_1); } catch (_) {}
+      THEME_SWITCH_RAF_1 = 0;
+    }
+    if (THEME_SWITCH_RAF_2) {
+      try { window.cancelAnimationFrame(THEME_SWITCH_RAF_2); } catch (_) {}
+      THEME_SWITCH_RAF_2 = 0;
+    }
+    if (THEME_SWITCH_TIMER) {
+      clearTimeout(THEME_SWITCH_TIMER);
+      THEME_SWITCH_TIMER = 0;
+    }
+    var docRoot = root || document.documentElement;
+    if (docRoot && docRoot.hasAttribute('data-ds-theme-switching')) {
+      docRoot.removeAttribute('data-ds-theme-switching');
+    }
+  }
+
+  function cleanupStageGhostAndArrival() {
+    if (STAGE_GHOST_RAF) {
+      try { window.cancelAnimationFrame(STAGE_GHOST_RAF); } catch (_) {}
+      STAGE_GHOST_RAF = 0;
+    }
+    if (STAGE_GHOST_TIMER) {
+      clearTimeout(STAGE_GHOST_TIMER);
+      STAGE_GHOST_TIMER = 0;
+    }
+    if (STAGE_ENTER_TIMER) {
+      clearTimeout(STAGE_ENTER_TIMER);
+      STAGE_ENTER_TIMER = 0;
+    }
+    var oldGhosts = document.querySelectorAll('.ds-stage-outgoing-ghost');
+    for (var i = 0; i < oldGhosts.length; i += 1) {
+      if (oldGhosts[i].parentNode) oldGhosts[i].parentNode.removeChild(oldGhosts[i]);
+    }
+    var curStage = document.getElementById('ds-stage-wrap');
+    if (curStage && curStage.hasAttribute('data-stage-enter')) {
+      curStage.removeAttribute('data-stage-enter');
+    }
+  }
+
+  function lockClonedMockStyles(origRoot, cloneRoot) {
+    var selectors = [
+      '.ds-mock-window',
+      '.ds-mock-bar',
+      '.ds-mock-side',
+      '.ds-mock-pane',
+      '.ds-mock-nav-item.active',
+      '.ds-mock-chat-q',
+      '.ds-mock-code-card',
+      '.ds-mock-input-bar',
+    ];
+    for (var i = 0; i < selectors.length; i += 1) {
+      var origEl = origRoot.querySelector(selectors[i]);
+      var cloneEl = cloneRoot.querySelector(selectors[i]);
+      if (!origEl || !cloneEl) continue;
+      var cs = window.getComputedStyle(origEl);
+      if (cs.backgroundColor) cloneEl.style.setProperty('background-color', cs.backgroundColor, 'important');
+      if (cs.color) cloneEl.style.setProperty('color', cs.color, 'important');
+      if (cs.borderTopColor) cloneEl.style.setProperty('border-color', cs.borderTopColor, 'important');
+      if (cs.borderRadius) cloneEl.style.setProperty('border-radius', cs.borderRadius, 'important');
+      cloneEl.style.setProperty('backdrop-filter', 'none', 'important');
+      cloneEl.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+    }
+  }
+
+  function captureOutgoingStageGhost(oldStage) {
+    if (!oldStage || !oldStage.isConnected) return null;
+    var ghost = document.createElement('div');
+    ghost.className = 'ds-stage-outgoing-ghost';
+    ghost.setAttribute('aria-hidden', 'true');
+    var stageCs = window.getComputedStyle(oldStage);
+    if (stageCs.backgroundColor) ghost.style.backgroundColor = stageCs.backgroundColor;
+    if (stageCs.backgroundImage && stageCs.backgroundImage !== 'none') {
+      ghost.style.backgroundImage = stageCs.backgroundImage;
+      ghost.style.backgroundSize = stageCs.backgroundSize || 'cover';
+      ghost.style.backgroundPosition = stageCs.backgroundPosition || 'center';
+    }
+
+    var canvases = oldStage.querySelectorAll('canvas');
+    var capturedCanvasUrl = '';
+    for (var ci = 0; ci < canvases.length; ci += 1) {
+      var cv = canvases[ci];
+      if (!cv || !(cv.width > 0 && cv.height > 0)) continue;
+      var cvCs = window.getComputedStyle(cv);
+      if (cvCs.display === 'none' || cvCs.visibility === 'hidden' || Number(cvCs.opacity) === 0) continue;
+      try {
+        var url = cv.toDataURL();
+        if (url && url.indexOf('data:image/') === 0 && url.length > 64) {
+          capturedCanvasUrl = url;
+          break;
+        }
+      } catch (_) {}
+    }
+
+    if (capturedCanvasUrl) {
+      ghost.style.backgroundImage = 'url("' + capturedCanvasUrl + '")';
+      ghost.style.backgroundSize = '100% 100%';
+      ghost.style.backgroundRepeat = 'no-repeat';
+      var mockOrig = oldStage.querySelector('.ds-mock-window');
+      if (mockOrig) {
+        var mockClone = mockOrig.cloneNode(true);
+        var wrapTmp = document.createElement('div');
+        wrapTmp.appendChild(mockClone);
+        lockClonedMockStyles(oldStage, wrapTmp);
+        ghost.appendChild(mockClone);
+      }
+    } else {
+      var children = oldStage.children;
+      for (var i = 0; i < children.length; i += 1) {
+        var ch = children[i];
+        var tag = (ch.tagName || '').toUpperCase();
+        if (
+          tag === 'CANVAS' ||
+          tag === 'VIDEO' ||
+          tag === 'IFRAME' ||
+          ch.id === 'ds-rhine-splash' ||
+          ch.classList.contains('ds-stage-outgoing-ghost') ||
+          ch.classList.contains('ds-stage-arrival-fx') ||
+          ch.classList.contains('ds-prism-sweep')
+        ) {
+          continue;
+        }
+        var chCs = window.getComputedStyle(ch);
+        if (chCs.display === 'none' || Number(chCs.opacity) === 0) continue;
+        var clonedChild = ch.cloneNode(true);
+        if (ch.classList.contains('ds-stage-bg') && chCs.opacity) {
+          clonedChild.style.setProperty('opacity', chCs.opacity, 'important');
+        }
+        ghost.appendChild(clonedChild);
+      }
+      lockClonedMockStyles(oldStage, ghost);
+    }
+
+    var nestedSplash = ghost.querySelectorAll('#ds-rhine-splash, canvas, video, iframe');
+    for (var si = 0; si < nestedSplash.length; si += 1) {
+      if (nestedSplash[si].parentNode) nestedSplash[si].parentNode.removeChild(nestedSplash[si]);
+    }
+    var withIds = ghost.querySelectorAll('[id]');
+    for (var k = 0; k < withIds.length; k += 1) {
+      withIds[k].removeAttribute('id');
+    }
+    var backdrops = ghost.querySelectorAll('[data-prism-backdrop]');
+    for (var bi = 0; bi < backdrops.length; bi += 1) {
+      backdrops[bi].removeAttribute('data-prism-backdrop');
+    }
+    return ghost;
+  }
+
+  function queueStageTransition(opts) {
+    opts = opts || {};
+    var cfg = currentConfig();
+    if (!HAS_RENDERED_ONCE || state.activeTab !== 'home' || !shouldAnimateStudioMotion(cfg)) {
+      PENDING_STAGE_TRANSITION = null;
+      cleanupStageGhostAndArrival();
+      return;
+    }
+    cleanupStageGhostAndArrival();
+    var oldStage = document.getElementById('ds-stage-wrap');
+    var ghostEl = captureOutgoingStageGhost(oldStage);
+    PENDING_STAGE_TRANSITION = {
+      ghostEl: ghostEl,
+      enterMode: opts.enterMode || '',
+      enterPanel: Boolean(opts.enterPanel),
+      checkMode: opts.checkMode || '',
+    };
+  }
+
+  function triggerStageAppliedPulse() {
+    if (!HAS_RENDERED_ONCE || !shouldAnimateStudioMotion()) return;
+    PENDING_APPLIED_PULSE_UNTIL = performance.now() + 520;
+    applyStagePulseNow();
+  }
+
+  function applyStagePulseNow() {
+    var stageEl = document.getElementById('ds-stage-wrap');
+    if (!stageEl || !shouldAnimateStudioMotion()) return;
+    PENDING_APPLIED_PULSE_UNTIL = 0;
+    if (APPLIED_PULSE_TIMER) {
+      clearTimeout(APPLIED_PULSE_TIMER);
+      APPLIED_PULSE_TIMER = 0;
+    }
+    stageEl.classList.remove('ds-applied-pulse');
+    void stageEl.offsetWidth;
+    stageEl.classList.add('ds-applied-pulse');
+    APPLIED_PULSE_TIMER = setTimeout(function () {
+      APPLIED_PULSE_TIMER = 0;
+      if (stageEl.isConnected) stageEl.classList.remove('ds-applied-pulse');
+    }, 270);
+  }
+
+  function isLightColorSchemeId(schemeId) {
+    return (
+      schemeId === 'codex-pure-white' ||
+      schemeId === 'daylight-crystal' ||
+      schemeId === 'warm-alabaster' ||
+      schemeId === 'rhine-warm'
+    );
+  }
+
+  function resolveStudioIsLight(cfg) {
+    if (!cfg) return false;
+    if (cfg.themeMode === 'dark') return false;
+    if (cfg.themeMode === 'light') return true;
+    return isLightColorSchemeId(cfg.colorScheme);
+  }
 
   function applyAmbientAccent(cfg) {
     var s = schemeInfoOf(cfg && cfg.colorScheme);
     var root = document.documentElement;
-    var isLightScheme = cfg && (
-      cfg.themeMode === 'light' ||
-      cfg.colorScheme === 'codex-pure-white' ||
-      cfg.colorScheme === 'daylight-crystal' ||
-      cfg.colorScheme === 'warm-alabaster' ||
-      cfg.colorScheme === 'rhine-warm'
-    );
-    if (cfg && cfg.colorScheme === 'rhine-dark' && cfg.themeMode !== 'light') {
-      isLightScheme = false;
+    var isMotionOff = Boolean(cfg && cfg.motionTier === 'off');
+    if (isMotionOff) {
+      if (root.getAttribute('data-ds-motion-off') !== '1') root.setAttribute('data-ds-motion-off', '1');
+    } else if (root.hasAttribute('data-ds-motion-off')) {
+      root.removeAttribute('data-ds-motion-off');
     }
+    var isLightScheme = resolveStudioIsLight(cfg);
+    var nextThemeStr = isLightScheme ? 'light' : 'dark';
     var lg = (cfg && cfg.appearance && cfg.appearance.liquidGlass) || {};
     var nextLg = Object.assign({
       glassMaterial: 'liquid-glass',
@@ -724,9 +1447,17 @@
     if (ambientSig === LAST_AMBIENT_SIG) return;
     LAST_AMBIENT_SIG = ambientSig;
 
+    var isPolaritySwitch = Boolean(HAS_RENDERED_ONCE && LAST_APPLIED_PRISM_THEME && LAST_APPLIED_PRISM_THEME !== nextThemeStr);
+    LAST_APPLIED_PRISM_THEME = nextThemeStr;
+    if (isPolaritySwitch) {
+      clearThemeSwitchFreeze(root);
+      root.setAttribute('data-ds-theme-switching', '1');
+    }
+
     root.style.setProperty('--skin-accent', s.dot);
     root.style.setProperty('--skin-accent-2', s.accent2);
-    root.setAttribute('data-prism-theme', isLightScheme ? 'light' : 'dark');
+    root.setAttribute('data-prism-theme', nextThemeStr);
+    root.setAttribute('data-theme', nextThemeStr);
     LIVE_LG_STATE = nextLg;
     LAST_COMMITTED_LG_JSON = nextLgJson;
     root.style.setProperty('--lg-foreground', isLightScheme ? '#141820' : '#f2f5fa');
@@ -741,10 +1472,26 @@
     root.style.setProperty('--lg-press-stretch', LIVE_LG_STATE.pressStretch === 'none' ? '1' : '1.018');
     if (LIVE_LG_STATE.refraction === 'off' || LIVE_LG_STATE.glassMaterial === 'classic-frost') {
       root.setAttribute('data-prism-refraction', 'off');
+      root.setAttribute('data-glisse-refraction', 'off');
     } else {
       root.setAttribute('data-prism-refraction', 'on');
+      root.setAttribute('data-glisse-refraction', 'on');
     }
     updateLiveLiquidGlassSvg(LIVE_LG_STATE, { commitField: true });
+
+    if (isPolaritySwitch) {
+      void root.offsetHeight;
+      THEME_SWITCH_RAF_1 = window.requestAnimationFrame(function () {
+        THEME_SWITCH_RAF_1 = 0;
+        THEME_SWITCH_RAF_2 = window.requestAnimationFrame(function () {
+          THEME_SWITCH_RAF_2 = 0;
+          clearThemeSwitchFreeze(root);
+        });
+      });
+      THEME_SWITCH_TIMER = setTimeout(function () {
+        clearThemeSwitchFreeze(root);
+      }, 180);
+    }
   }
 
   function hasPluginConflict(app) {
@@ -824,6 +1571,13 @@
       if (Array.isArray(data.dynamicThemes) && data.dynamicThemes.length && !BUILTIN_DYN.length) {
         state.dynamicThemes = data.dynamicThemes;
       }
+      if (Array.isArray(data.artThemes) && data.artThemes.length) {
+        state.artThemes = data.artThemes;
+      }
+      if (typeof data.artThemesDir === 'string') {
+        state.artThemesDir = data.artThemesDir;
+      }
+      state.artThemeErrors = Array.isArray(data.artThemeErrors) ? data.artThemeErrors : [];
       if (state.apps.length && !state.apps.some(function (a) { return a.id === state.selectedAppId; })) {
         state.selectedAppId = state.apps[0].id;
       }
@@ -1054,7 +1808,7 @@
           '<summary>功能模块<span class="ds-muted">已启用 ' +
             MODULE_LABELS.filter(function (m) { return comp.effective[m.key]; }).length + ' / ' + MODULE_LABELS.length +
           '</span>' + studioIcon('chevron') + '</summary>' +
-          '<div class="ds-modules-grid">' + modsHtml + '</div>' + petBarHtml +
+          '<div class="ds-drawer-clip"><div class="ds-drawer-inner"><div class="ds-modules-grid">' + modsHtml + '</div>' + petBarHtml + '</div></div>' +
         '</details>' +
         notesHtml +
       '</div>';
@@ -1126,7 +1880,7 @@
               '<button class="ds-chip' + (refract === 'off' ? ' active' : '') + '" data-lg-prop="refraction" data-lg-val="off">关闭折光</button>' +
               '<button class="ds-chip' + (corner === 'squircle' ? ' active' : '') + '" data-lg-prop="cornerShape" data-lg-val="' + (corner === 'squircle' ? 'round' : 'squircle') + '">' + (corner === 'squircle' ? '超椭圆圆角' : '标准圆角') + '</button>' +
               '<button class="ds-chip' + (stretch === 'normal' ? ' active' : '') + '" data-lg-prop="pressStretch" data-lg-val="' + (stretch === 'normal' ? 'none' : 'normal') + '">按压弹性: ' + (stretch === 'normal' ? '开' : '关') + '</button>' +
-              '<button class="ds-chip' + (cfg.themeMode === 'light' ? ' active' : '') + '" data-action="toggle-light-dark">' + (cfg.themeMode === 'light' ? '浅色模式' : '深色模式') + '</button>' +
+              '<button class="ds-chip' + (resolveStudioIsLight(cfg) ? ' active' : '') + '" data-action="toggle-light-dark">' + (resolveStudioIsLight(cfg) ? '浅色模式' : '深色模式') + '</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -1329,15 +2083,17 @@
       return '<button class="ds-chip' + act + '" data-rhine-prop="chatBackground" data-rhine-val="' + o.id + '">' + esc(o.name) + '</button>';
     }).join('');
 
-    var isWarmLight = cfg.colorScheme === 'rhine-warm' || (cfg.colorScheme !== 'rhine-dark' && document.documentElement.getAttribute('data-prism-theme') === 'light');
+    var isWarmLight = resolveStudioIsLight(cfg);
 
     return '<div class="ds-section ds-rhine-panel" id="ds-rhine-panel">' +
       '<div class="ds-sec-title" style="margin-bottom:6px">' +
         '<span style="display:inline-flex;align-items:center;gap:8px">' + studioIcon('rhine-lab') + '<span>莱茵生命 · Rhine Lab 主题与动效</span></span>' +
-        '<div class="ds-toolbar" style="gap:6px">' +
+        '<div class="ds-toolbar" style="gap:8px">' +
           '<label class="ds-switch" title="开启或关闭莱茵视觉与档案图纸"><input type="checkbox" data-rhine-check="enabled"' + (rh.enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span id="ds-rhine-enabled-label">' + (rh.enabled ? '已启用' : '已关闭') + '</span></label>' +
-          '<button class="ds-chip' + (isWarmLight ? ' active' : '') + '" data-scheme="rhine-warm">暖白纸感</button>' +
-          '<button class="ds-chip' + (!isWarmLight ? ' active' : '') + '" data-scheme="rhine-dark">暖炭暗夜</button>' +
+          '<div class="ds-seg-pill sm" role="group" aria-label="莱茵明暗纸感">' +
+            '<button class="ds-seg-btn' + (isWarmLight ? ' active' : '') + '" data-scheme="rhine-warm">暖白纸感</button>' +
+            '<button class="ds-seg-btn' + (!isWarmLight ? ' active' : '') + '" data-scheme="rhine-dark">暖炭暗夜</button>' +
+          '</div>' +
         '</div>' +
       '</div>' +
       '<div class="ds-rhine-rows">' +
@@ -1398,12 +2154,217 @@
     '</div>';
   }
 
+  function getEffectiveArtScene(cfg) {
+    var raw = (cfg && cfg.artScene && typeof cfg.artScene === 'object') ? cfg.artScene : {};
+    var enabled = typeof raw.enabled === 'boolean' ? raw.enabled : (cfg && cfg.skinMode === 'art-canvas');
+    return Object.assign({}, DEFAULT_ART_SCENE_UI, raw, { enabled: Boolean(enabled) });
+  }
+
+  function findArtThemeMeta(themeId) {
+    var id = String(themeId || 'washi').trim().toLowerCase();
+    var list = Array.isArray(state.artThemes) && state.artThemes.length ? state.artThemes : BUILTIN_ART_THEMES_UI;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return list[0] || BUILTIN_ART_THEMES_UI[0];
+  }
+
+  function artBackdropLabel(mode) {
+    for (var i = 0; i < ART_BACKDROP_OPTIONS.length; i++) {
+      if (ART_BACKDROP_OPTIONS[i].id === mode) return ART_BACKDROP_OPTIONS[i].name;
+    }
+    return '边缘渐透';
+  }
+
+  function rimToneLabel(tone) {
+    for (var i = 0; i < RIM_TONE_OPTIONS.length; i++) {
+      if (RIM_TONE_OPTIONS[i].id === tone) return RIM_TONE_OPTIONS[i].name;
+    }
+    return '棱镜光带';
+  }
+
+  function resolveOpticalRimHex(cfg, sch) {
+    var tone = (cfg && cfg.rimTone) || 'follow';
+    if (tone === 'cobalt') return '#60A5FA';
+    if (tone === 'iris') return '#A78BFA';
+    if (tone === 'amber') return '#F59E0B';
+    if (tone === 'mono') return '#CBD5E1';
+    return (sch && sch.dot) || '#68A4FF';
+  }
+
+  function ensureStudioArtRuntime() {
+    if (window.__PRISM_ART_RUNTIME__ && typeof window.__PRISM_ART_RUNTIME__.mountStage === 'function') {
+      return Promise.resolve(window.__PRISM_ART_RUNTIME__);
+    }
+    if (ART_BUNDLE_LOAD_PROMISE) return ART_BUNDLE_LOAD_PROMISE;
+    ART_BUNDLE_LOAD_PROMISE = apiFetch('/api/art-scene/bundle.js', { cache: 'no-cache' })
+      .then(function (r) {
+        if (!r || !r.ok) return '';
+        return r.text();
+      })
+      .then(function (src) {
+        if (src && !window.__PRISM_ART_RUNTIME__) {
+          try {
+            (new Function(src))();
+          } catch (_) {}
+        }
+        if (!window.__PRISM_ART_RUNTIME__) ART_BUNDLE_LOAD_PROMISE = null;
+        return window.__PRISM_ART_RUNTIME__ || null;
+      })
+      .catch(function () {
+        ART_BUNDLE_LOAD_PROMISE = null;
+        return null;
+      });
+    return ART_BUNDLE_LOAD_PROMISE;
+  }
+
+  function ensureExternalArtHook(themeMeta) {
+    if (!themeMeta || themeMeta.builtin || !themeMeta.hasLiveShader) return Promise.resolve();
+    if (ART_EXTERNAL_HOOK_LOADED[themeMeta.id]) return Promise.resolve();
+    return apiJson('/api/art-scene/hook/' + encodeURIComponent(themeMeta.id)).then(function (res) {
+      if (res && res.ok && res.hookSource && window.__PRISM_ART_RUNTIME__ && typeof window.__PRISM_ART_RUNTIME__.registerExternalHookSource === 'function') {
+        window.__PRISM_ART_RUNTIME__.registerExternalHookSource(themeMeta.id, res.hookSource, {
+          id: themeMeta.id,
+          name: themeMeta.name,
+          stageFallback: themeMeta.stageFallback,
+        });
+        ART_EXTERNAL_HOOK_LOADED[themeMeta.id] = true;
+      }
+    }).catch(function () {});
+  }
+
+  function syncStudioArtStage() {
+    var stageEl = document.getElementById('ds-stage-wrap');
+    if (!stageEl) return;
+    if (state.activeTab !== 'home') {
+      if (window.__PRISM_ART_RUNTIME__ && typeof window.__PRISM_ART_RUNTIME__.unmountStage === 'function') {
+        try { window.__PRISM_ART_RUNTIME__.unmountStage(stageEl); } catch (_) {}
+      }
+      return;
+    }
+    var cfg = currentConfig();
+    var artCfg = getEffectiveArtScene(cfg);
+    var isLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
+    if (!artCfg.enabled) {
+      if (window.__PRISM_ART_RUNTIME__ && typeof window.__PRISM_ART_RUNTIME__.unmountStage === 'function') {
+        try { window.__PRISM_ART_RUNTIME__.unmountStage(stageEl); } catch (_) {}
+      }
+      return;
+    }
+    var themeMeta = findArtThemeMeta(artCfg.themeId);
+    var payloadArt = Object.assign({}, artCfg, {
+      motionTier: cfg.motionTier || 'standard',
+      instantMotionEndpoint: cfg.motionTier === 'off',
+    });
+    ensureStudioArtRuntime().then(function (rt) {
+      if (!rt) return;
+      var curStage = document.getElementById('ds-stage-wrap');
+      if (!curStage || !curStage.isConnected || state.activeTab !== 'home') return;
+      var latestCfg = currentConfig();
+      var latestArt = getEffectiveArtScene(latestCfg);
+      if (!latestArt.enabled) {
+        rt.unmountStage(curStage);
+        return;
+      }
+      var latestLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
+      var latestMeta = findArtThemeMeta(latestArt.themeId);
+      ensureExternalArtHook(latestMeta).then(function () {
+        var st = document.getElementById('ds-stage-wrap');
+        if (!st || !st.isConnected || state.activeTab !== 'home') return;
+        var lc = currentConfig();
+        var la = getEffectiveArtScene(lc);
+        if (!la.enabled) { rt.unmountStage(st); return; }
+        rt.mountStage(st, Object.assign({}, la, {
+          motionTier: lc.motionTier || 'standard',
+          instantMotionEndpoint: lc.motionTier === 'off',
+        }), document.documentElement.getAttribute('data-prism-theme') !== 'light');
+      });
+    });
+  }
+
+  function renderArtScenePanel(app, cfg) {
+    var artCfg = getEffectiveArtScene(cfg);
+    var showPanel = cfg.skinMode === 'art-canvas' || artCfg.enabled;
+    if (!showPanel) return '';
+
+    var isLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
+    var themes = Array.isArray(state.artThemes) && state.artThemes.length ? state.artThemes : BUILTIN_ART_THEMES_UI;
+    var activeTheme = findArtThemeMeta(artCfg.themeId);
+
+    var themeCardsHtml = themes.map(function (t) {
+      var act = activeTheme.id === t.id ? ' active' : '';
+      var grad = (t.stageFallback && (isLight ? t.stageFallback.light : t.stageFallback.dark)) || 'linear-gradient(135deg,#222,#111)';
+      var sub = (t.sceneSubtitle && (isLight ? t.sceneSubtitle.light : t.sceneSubtitle.dark)) || t.subtitle || '';
+      var extTag = t.builtin ? '' : '<span class="ds-art-ext-tag">自定义</span>';
+      return '<button type="button" class="ds-art-theme-card' + act + '" data-art-theme="' + esc(t.id) + '" aria-pressed="' + (act ? 'true' : 'false') + '">' +
+        '<span class="ds-art-swatch" style="background:' + esc(grad) + '"></span>' +
+        '<span class="ds-art-theme-meta">' +
+          '<span class="ds-art-theme-name">' + esc(t.name) + extTag + '</span>' +
+          '<span class="ds-art-theme-sub">' + esc(sub) + '</span>' +
+        '</span>' +
+      '</button>';
+    }).join('');
+
+    var backdropHtml = ART_BACKDROP_OPTIONS.map(function (o) {
+      var act = artCfg.chatBackdrop === o.id ? ' active' : '';
+      return '<button type="button" class="ds-chip' + act + '" data-art-prop="chatBackdrop" data-art-val="' + o.id + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(o.name) + '</button>';
+    }).join('');
+
+    var errHtml = (Array.isArray(state.artThemeErrors) && state.artThemeErrors.length)
+      ? '<div class="ds-conflict-note" id="ds-art-errors">外置自定义主题拦截：' + state.artThemeErrors.map(function (e) {
+          return esc((e.id || '') + '（' + (e.error || '格式错误') + '）');
+        }).join('；') + '</div>'
+      : '';
+
+    var cleanChatToggle = activeTheme.cleanChatLabel
+      ? '<label class="ds-switch"><input type="checkbox" data-art-check="cleanChat"' + (artCfg.cleanChat !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>' + esc(activeTheme.cleanChatLabel) + '</span></label>'
+      : '';
+
+    return '<div class="ds-section ds-art-panel" id="ds-art-panel">' +
+      '<div class="ds-sec-title" style="margin-bottom:4px">' +
+        '<span style="display:inline-flex;align-items:center;gap:8px">' + studioIcon('art-canvas') + '<span>实时艺术画境 · WebGL2</span></span>' +
+        '<div class="ds-toolbar" style="gap:6px">' +
+          '<label class="ds-switch" title="开启或暂停实时艺术画境"><input type="checkbox" data-art-check="enabled"' + (artCfg.enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span id="ds-art-enabled-label">' + (artCfg.enabled ? '已启用' : '已关闭') + '</span></label>' +
+          '<div class="ds-seg-pill sm" role="group" aria-label="画境浅深色调">' +
+            '<button type="button" class="ds-seg-btn' + (isLight ? ' active' : '') + '" data-art-polarity="light">浅色画境</button>' +
+            '<button type="button" class="ds-seg-btn' + (!isLight ? ' active' : '') + '" data-art-polarity="dark">深色画境</button>' +
+          '</div>' +
+          '<button type="button" class="ds-btn sm" data-action="refresh-art-themes">' + studioIcon('refresh') + ' 刷新主题</button>' +
+          '<button type="button" class="ds-btn sm" data-action="open-art-themes-dir">主题目录</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ds-art-theme-grid">' + themeCardsHtml + '</div>' +
+      '<div class="ds-rhine-rows">' +
+        '<div class="ds-rhine-row"><span class="ds-muted">对话区透出</span><div class="ds-chips">' + backdropHtml + '</div></div>' +
+      '</div>' +
+      '<div class="ds-art-controls-bar">' +
+        '<label class="ds-switch" title="关闭后保留静止画面，GPU 占用归零"><input type="checkbox" data-art-check="dynamic"' + (artCfg.dynamic !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>动态播放（关则 0% GPU）</span></label>' +
+        '<label class="ds-switch"><input type="checkbox" data-art-check="interactive"' + (artCfg.interactive !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>鼠标微动视差</span></label>' +
+        cleanChatToggle +
+        '<select class="ds-select" data-art-select="quality" aria-label="渲染画质">' +
+          ART_QUALITY_OPTIONS.map(function (q) {
+            return '<option value="' + q.id + '"' + (artCfg.quality === q.id ? ' selected' : '') + '>' + esc(q.name) + '</option>';
+          }).join('') +
+        '</select>' +
+        '<select class="ds-select" data-art-select="resolution" aria-label="画布清晰度">' +
+          ART_RES_OPTIONS.map(function (r) {
+            return '<option value="' + r.id + '"' + (artCfg.resolution === r.id ? ' selected' : '') + '>' + esc(r.name) + '</option>';
+          }).join('') +
+        '</select>' +
+      '</div>' +
+      errHtml +
+      '<div class="ds-muted" style="font-size:11.5px">提示：可让 AI 按内置主题指南在目录中生成自定义主题包，保存后点「刷新主题」即可热加载。</div>' +
+    '</div>';
+  }
+
   function renderLiquidGlassAndV5Panel(cfg) {
     return '<details class="prism-adv-drawer"' + (state.v5DrawerOpen ? ' open' : '') + '>' +
       '<summary><span>高级设置（全局默认）</span><span class="ds-muted">影响所有跟随全局的软件 · 玻璃、字体、工具与桌宠</span>' + studioIcon('chevron') + '</summary>' +
-      '<div class="ds-adv-body"' + (state.v5DrawerOpen ? ' data-adv-hydrated="1"' : ' data-adv-hydrated="0"') + '>' +
-        (state.v5DrawerOpen ? renderLiquidGlassDrawerBody(cfg) : '') +
-      '</div>' +
+      '<div class="ds-drawer-clip"><div class="ds-drawer-inner">' +
+        '<div class="ds-adv-body"' + (state.v5DrawerOpen ? ' data-adv-hydrated="1"' : ' data-adv-hydrated="0"') + '>' +
+          (state.v5DrawerOpen ? renderLiquidGlassDrawerBody(cfg) : '') +
+        '</div>' +
+      '</div></div>' +
     '</details>';
   }
 
@@ -1926,7 +2887,7 @@
           '<span class="ds-muted">分类开关：</span>' +
           (MICRO_META.categories || []).map(function (c) {
             var on = cats[c] !== false;
-            return '<button class="ds-chip' + (on ? ' active' : '') + '" data-toggle-micro-cat="' + esc(c) + '">' + esc(MICRO_CAT_LABELS[c] || c) + ': ' + (on ? '开' : '关') + '</button>';
+            return '<button class="ds-chip ds-chip-quiet' + (on ? ' active' : '') + '" data-toggle-micro-cat="' + esc(c) + '">' + esc(MICRO_CAT_LABELS[c] || c) + ': ' + (on ? '开' : '关') + '</button>';
           }).join('') +
           '<span class="ds-muted" style="margin-left:6px">挂件尺寸：</span>' +
           [{ id: 'sm', lbl: '小' }, { id: 'md', lbl: '中' }, { id: 'lg', lbl: '大' }].map(function (sz) {
@@ -2120,6 +3081,8 @@
       ? '<div class="ds-compact-bar error" id="ds-analytics-error-banner" style="margin-bottom:12px"><div class="ds-compact-bar-left"><span>用量统计加载失败：' + esc(state.analyticsError) + '</span></div><button type="button" class="ds-btn sm primary" data-action="retry-analytics">重试</button></div>'
       : '';
 
+    var wfPanelHtml = renderLatencyWaterfallPanel(u, isWaitingData);
+
     return '<div class="ds-section">' +
       analyticsErrorBar +
       '<div class="ds-sec-title">' +
@@ -2129,7 +3092,7 @@
             return '<button class="ds-chip' + (state.analyticsRange === r.id ? ' active' : '') + '" data-analytics-range="' + r.id + '">' + r.lbl + '</button>';
           }).join('') +
           '<button class="ds-btn sm" data-action="refresh-analytics">' + studioIcon('refresh') + ' 刷新</button>' +
-          '<button class="ds-btn sm primary" data-action="export-quota-json">导出 JSON</button>' +
+          '<button class="ds-btn sm" data-action="export-quota-json">导出 JSON</button>' +
         '</div>' +
       '</div>' +
 
@@ -2166,6 +3129,8 @@
         heatHtml +
       '</div>' +
 
+      wfPanelHtml +
+
       '<div class="ds-analytics-panel">' +
         '<div class="ds-analytics-subhead">' +
           '<span id="ds-req-count">最近逐次请求明细（' + filteredReqs.length + ' 条）</span>' +
@@ -2183,6 +3148,52 @@
         '<label class="ds-switch"><input type="checkbox" data-v5-check="sqliteAnalytics.sshRemote"' + (sq.sshRemote ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>SSH 远端主机只读统计（需先配置主机白名单）</span></label>' +
         '<span class="ds-muted">只读缓存于 AppData\\Local\\DreamSkin\\v5</span>' +
       '</div>' +
+    '</div>';
+  }
+
+  function renderLatencyWaterfallPanel(u, isWaitingData) {
+    var wf = (u && u.latencyWaterfall) || { count: 0, avgTtftSec: 0, avgGenSec: 0, p95TotalSec: 0, sessionCacheHitPct: 0, avgStepCacheHitPct: 0, highContextSteps: 0, steps: [] };
+    var steps = Array.isArray(wf.steps) ? wf.steps : [];
+    var cachePct = state.waterfallCacheMode === 'step' ? (wf.avgStepCacheHitPct || 0) : (wf.sessionCacheHitPct || 0);
+    var cacheLabel = state.waterfallCacheMode === 'step' ? '单步均值' : '会话加权';
+    var compactCls = state.waterfallCompact ? ' compact' : '';
+
+    var bodyHtml = (isWaitingData || !steps.length)
+      ? '<div class="ds-muted" style="padding:10px 0">' + (isWaitingData ? '等待可用数据后生成延迟瀑布流' : '暂无近期请求瀑布流样本') + '</div>'
+      : '<div class="ds-wf-list' + compactCls + '">' + steps.slice(0, state.waterfallCompact ? 8 : 14).map(function (s) {
+          var famCls = s.family === 'claude' ? 'claude' : s.family === 'gpt' ? 'gpt' : s.family === 'gemini' ? 'gemini' : 'other';
+          var ctxCls = s.highContext ? ' high' : '';
+          return '<div class="ds-wf-row">' +
+            '<span class="ds-wf-idx">#' + s.index + '</span>' +
+            '<span class="ds-wf-model" title="' + esc(s.model) + '">' + esc(String(s.model || 'Unknown').replace(/^models\//, '')) + '</span>' +
+            '<div class="ds-wf-track" title="首字等待 ' + s.ttftSec + 's + 生成 ' + s.genSec + 's = ' + s.totalSec + 's">' +
+              '<span class="ds-wf-bar ttft" style="width:' + s.ttftBarPct + '%"></span>' +
+              '<span class="ds-wf-bar gen ' + famCls + '" style="width:' + s.genBarPct + '%"></span>' +
+            '</div>' +
+            '<span class="ds-wf-num">' + s.totalSec + 's</span>' +
+            '<span class="ds-wf-meta">缓存 ' + s.cacheHitPct + '%</span>' +
+            '<span class="ds-wf-ctx' + ctxCls + '" title="上下文占比（≥75% 建议开启新对话）">Ctx ' + s.contextPct + '%</span>' +
+          '</div>';
+        }).join('') + '</div>';
+
+    return '<div class="ds-analytics-panel" id="ds-latency-waterfall">' +
+      '<div class="ds-analytics-subhead">' +
+        '<span>延迟瀑布流（首字等待 vs 生成耗时）</span>' +
+        '<div class="ds-toolbar" style="gap:6px">' +
+          '<button type="button" class="ds-chip' + (state.waterfallCacheMode === 'session' ? ' active' : '') + '" data-wf-cache="session">会话缓存</button>' +
+          '<button type="button" class="ds-chip' + (state.waterfallCacheMode === 'step' ? ' active' : '') + '" data-wf-cache="step">单步缓存</button>' +
+          '<button type="button" class="ds-chip' + (!state.waterfallCompact ? ' active' : '') + '" data-wf-layout="expanded">展开</button>' +
+          '<button type="button" class="ds-chip' + (state.waterfallCompact ? ' active' : '') + '" data-wf-layout="compact">紧凑</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ds-wf-summary">' +
+        '<span>平均首字 <b>' + (isWaitingData ? '—' : (wf.avgTtftSec + 's')) + '</b></span>' +
+        '<span>平均生成 <b>' + (isWaitingData ? '—' : (wf.avgGenSec + 's')) + '</b></span>' +
+        '<span>P95 总耗时 <b>' + (isWaitingData ? '—' : (wf.p95TotalSec + 's')) + '</b></span>' +
+        '<span>缓存命中（' + cacheLabel + '）<b>' + (isWaitingData ? '—' : (cachePct + '%')) + '</b></span>' +
+        (wf.highContextSteps > 0 ? '<span class="ds-wf-alert">≥75% 高上下文步：<b>' + wf.highContextSteps + '</b></span>' : '') +
+      '</div>' +
+      bodyHtml +
     '</div>';
   }
 
@@ -2244,7 +3255,7 @@
 
     if (peaceful) {
       return '<div class="ds-compact-bar peaceful">' +
-        '<div class="ds-compact-bar-left"><span class="ds-dot yielded"></span><span><b>和平共存（coexist-yield）</b> · ' + esc(app.name) + ' 由 ' + esc(conflict.name) + ' 负责外观，用量大屏与其他 12 款软件照常可用</span></div>' +
+        '<div class="ds-compact-bar-left"><span class="ds-dot yielded"></span><span><b>和平共存</b> · ' + esc(app.name) + ' 当前由 ' + esc(conflict.name) + ' 接管（点击“应用”只保存偏好，停用 ' + esc(conflict.name) + ' 后即生效；其余 12 款软件与用量大屏照常可用）</span></div>' +
         '<div class="ds-toolbar" style="gap:6px">' +
           '<button class="ds-btn sm" data-action="toggle-takeover-steps">接管引导</button>' +
           '<button class="ds-btn sm ghost" data-action="recheck-conflict" title="重新检测插件状态">' + studioIcon('refresh') + '</button>' +
@@ -2342,20 +3353,27 @@
       '</button>';
     }).join('');
 
-    var schemesHtml = SCHEMES.map(function (s) {
-      var act = (cfg.colorScheme || 'prism-default') === s.id ? ' active' : '';
-      return '<button class="ds-scheme-dot-btn' + act + '" data-scheme="' + s.id + '"><span class="ds-swatch" style="background:' + s.dot + '"></span>' + esc(s.name) + '</button>';
-    }).join('');
-
-    var filtersHtml = FILTERS.map(function (f) {
-      var act = (cfg.filterPreset || 'none') === f.id ? ' active' : '';
-      return '<button class="ds-chip' + act + '" data-filter-preset="' + f.id + '">' + esc(f.name) + '</button>';
-    }).join('');
-
     var compPreview = resolveUiComposition(cfg);
+    var hasWallpaperLayer = Boolean(compPreview.effective.wallpaperLayer);
     var rhineCfg = getEffectiveRhine(cfg);
     var isRhineActive = Boolean(rhineCfg.enabled);
+    var artCfg = getEffectiveArtScene(cfg);
+    var isArtActive = Boolean(artCfg.enabled) && !isRhineActive;
+    var activeArtTheme = isArtActive ? findArtThemeMeta(artCfg.themeId) : null;
+    var isOpticalStage = (cfg.skinMode === 'optical') && !hasWallpaperLayer && !isRhineActive && !isArtActive;
+    var isCodexStage = (cfg.skinMode === 'codex-minimal') && !hasWallpaperLayer && !isRhineActive && !isArtActive;
+    var isHybridStage = (cfg.skinMode === 'hybrid') && !isRhineActive && !isArtActive;
+    var enabledModCount = Object.keys(compPreview.effective || {}).filter(function (k) { return compPreview.effective[k]; }).length;
+
     var rhineStageCls = isRhineActive ? (' rhine-active ' + (isLight ? 'rhine-light' : 'rhine-dark')) : '';
+    var artStageCls = isArtActive ? (' art-active art-backdrop-' + esc(artCfg.chatBackdrop || 'edge') + (isLight ? ' art-light' : ' art-dark')) : '';
+    var opticalStageCls = isOpticalStage
+      ? (' optical-stage' + (isLight ? ' optical-light' : ' optical-dark'))
+      : isCodexStage
+        ? (' codex-stage' + (isLight ? ' codex-light optical-light' : ' codex-dark optical-dark'))
+        : isHybridStage
+          ? ' hybrid-stage'
+          : '';
     var rhineOverlayHtml = (isRhineActive && window.__PRISM_RHINE_RUNTIME__ && typeof window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay === 'function')
       ? window.__PRISM_RHINE_RUNTIME__.renderPreviewStageOverlay(rhineCfg, app.name, isLight)
       : '';
@@ -2366,23 +3384,162 @@
         : rhineCfg.accent === 'custom' && rhineCfg.accentColor ? rhineCfg.accentColor
         : (isLight ? '#e46f24' : '#f0893e'))
       : '';
-    var rhineStageStyle = rhineAccentHex ? (' style="--ds-rl-accent:' + esc(rhineAccentHex) + '"') : '';
-    var opticalOnlyCls = !compPreview.effective.wallpaperLayer ? ' optical-only' : '';
-    var petPreviewHtml = compPreview.effective.pixelCompanion ? '<div class="ds-preview-pet" title="像素伙伴预览">' + studioIcon('pet') + '</div>' : '';
+    var opticalRimHex = resolveOpticalRimHex(cfg, sch);
+    var opticalRimGrad = resolveOpticalRimGradient(cfg);
+    var stageInlineParts = [];
+    if (rhineAccentHex) stageInlineParts.push('--ds-rl-accent:' + esc(rhineAccentHex));
+    if (isOpticalStage || isHybridStage) {
+      stageInlineParts.push('--ds-optical-rim:' + esc(opticalRimHex));
+      stageInlineParts.push('--ds-optical-rim-grad:' + opticalRimGrad);
+    }
+    if (isArtActive && activeArtTheme && activeArtTheme.stageFallback) {
+      stageInlineParts.push('--ds-art-fallback:' + esc(isLight ? activeArtTheme.stageFallback.light : activeArtTheme.stageFallback.dark));
+    }
+    var rhineStageStyle = stageInlineParts.length ? (' style="' + stageInlineParts.join(';') + '"') : '';
+    var opticalOnlyCls = !hasWallpaperLayer ? ' optical-only' : '';
+    var optWarmCls = (isOpticalStage && (cfg.colorScheme === 'warm-carbon' || cfg.colorScheme === 'warm-alabaster' || cfg.colorScheme === 'gruvbox')) ? ' optical-warm' : '';
+    var optFacetCls = ((isOpticalStage || isHybridStage) && compPreview.effective.opticalFacet !== false) ? ' optical-facet-on' : '';
+    var showMascotPerch = (isOpticalStage || isHybridStage) && compPreview.effective.pixelCompanion;
+    var petPreviewHtml = (compPreview.effective.pixelCompanion && !isOpticalStage && !isCodexStage && !isHybridStage) ? '<div class="ds-preview-pet" title="像素伙伴预览">' + studioIcon('pet') + '</div>' : '';
+    var composerMascotHtml = showMascotPerch
+      ? '<div class="ds-mock-mascot-perch" id="ds-mock-mascot-perch" title="像素伙伴 · 蹲守在输入框右上沿">' + renderPixelMascotSpritesHtml(cfg) + '</div>'
+      : '';
+    var composerCls = isOpticalStage
+      ? ' obsidian-composer'
+      : isHybridStage
+        ? ' hybrid-composer'
+        : isCodexStage
+          ? ' codex-composer'
+          : isRhineActive
+            ? ' rhine-composer'
+            : '';
+    var composerInnerHtml = isOpticalStage
+      ? (composerMascotHtml +
+          '<div class="ds-mock-composer-top"><span>描述你想构建的东西，@引用文件，/调用工作流…</span></div>' +
+          '<div class="ds-mock-composer-foot">' +
+            '<span class="ds-mock-model-pill"><i class="ds-mock-spark"></i>Gemini 4 · HIGH</span>' +
+            '<span class="ds-mock-vial-strip"><span class="ds-mock-vial-tube"><i style="height:52%"></i></span><span>47%</span><span class="ds-mock-send-btn">↑</span></span>' +
+          '</div>')
+      : isHybridStage
+        ? (composerMascotHtml +
+            '<div class="ds-mock-composer-top"><span>壁纸透光 + 棱镜光带 + 桌宠自由混搭…</span></div>' +
+            '<div class="ds-mock-composer-foot">' +
+              '<span class="ds-mock-model-pill"><i class="ds-mock-spark"></i>自由混搭 · ' + enabledModCount + ' 模块</span>' +
+              '<span class="ds-mock-vial-strip"><span class="ds-mock-vial-tube"><i style="height:64%"></i></span><span class="ds-mock-send-btn">↑</span></span>' +
+            '</div>')
+        : isCodexStage
+          ? ('<div class="ds-mock-codex-prompt">输入指令或代码问题，按 Enter 发送…</div>' +
+              '<div class="ds-mock-codex-bar">' +
+                '<span class="ds-mock-codex-meta">Codex · 原生高密度</span>' +
+                '<span class="ds-mock-codex-send">↑</span>' +
+              '</div>')
+          : isRhineActive
+            ? ('<span>RL-TERM // 输入终端指令…</span><span class="ds-mock-rl-enter">EXEC ↵</span>')
+            : isArtActive
+              ? ('<span>在实时画境中开始对话…</span><span>↵</span>')
+              : '<span>输入消息…</span><span>↵</span>';
 
-    return '<div class="ds-hero-grid">' +
+    var codexQuotaHtml = isCodexStage
+      ? ('<div class="ds-codex-quota-mini" aria-label="5h/7d 额度条示意">' +
+          '<div class="ds-codex-q-row"><span>5h</span><span class="ds-codex-q-track"><i style="width:78%"></i></span><b>78%</b></div>' +
+          '<div class="ds-codex-q-row"><span>7d</span><span class="ds-codex-q-track"><i style="width:62%"></i></span><b>62%</b></div>' +
+        '</div>')
+      : '';
+    var codexQuotaInlineHtml = isCodexStage
+      ? ('<div class="ds-codex-quota-inline" id="ds-codex-quota-inline" aria-label="5h/7d 额度条示意">' +
+          '<span class="ds-codex-qi-item"><span>5h</span><span class="ds-codex-q-track"><i style="width:78%"></i></span><b>78%</b></span>' +
+          '<span class="ds-codex-qi-sep" aria-hidden="true">·</span>' +
+          '<span class="ds-codex-qi-item"><span>7d</span><span class="ds-codex-q-track"><i style="width:62%"></i></span><b>62%</b></span>' +
+        '</div>')
+      : '';
+
+    var chatQText = isOpticalStage
+      ? '切换到黑曜光学效果如何？'
+      : isCodexStage
+        ? '帮我重构 PR 里的类型守卫并补单测'
+        : isRhineActive
+          ? '校验档案网格与终端链路状态'
+          : isArtActive
+            ? '当前实时画境如何兼顾阅读对比度？'
+            : isHybridStage
+              ? '自由混搭下壁纸与棱镜光带能共存吗？'
+              : '如何让文字在壁纸上更清晰？';
+    var chatAText = isOpticalStage
+      ? '底部地平线字符光场、300Hz 虹彩光带与双宠已就绪。'
+      : isCodexStage
+        ? (isLight ? '已切换极净纯白底板（#FFFFFF / #F9F9F9），零模糊高密度排版。' : '已切换零色偏炭灰底板（#181818 / #232323），1px 极简边框。')
+        : isRhineActive
+          ? '档案标尺、B-02 网格与莱茵终端字体已对齐。'
+          : isArtActive
+            ? '通过「边缘渐透 / 全区模糊」护眼幕自动稳住正文对比度。'
+            : isHybridStage
+              ? '已按模块清单叠加壁纸透光、光带与自定义效率组件。'
+              : '降低玻璃通透度，或适当提高背景压暗与模糊。';
+    var codeCardHtml = isOpticalStage
+      ? '<span class="ds-mock-code-kw">const</span> obsidian = { rim: <span class="ds-mock-code-kw">"300Hz"</span>, aura: <span class="ds-mock-code-kw">"horizon"</span> };'
+      : isCodexStage
+        ? '<span class="ds-mock-code-kw">export const</span> codex = { bg: <span class="ds-mock-code-kw">"' + (isLight ? '#FFFFFF' : '#181818') + '"</span>, blur: <span id="ds-mock-blur" class="ds-mock-code-kw">0px</span> };'
+        : isRhineActive
+          ? '<span class="ds-mock-code-kw">RHINE</span> :: grid=<span class="ds-mock-code-kw">"' + esc(rhineCfg.chatBackground || 'grid') + '"</span> code=<span class="ds-mock-code-kw">"' + esc(rhineCfg.rhineCode || 'RL-DS/5.0') + '"</span>'
+          : isArtActive
+            ? '<span class="ds-mock-code-kw">shader</span> = { scene: <span class="ds-mock-code-kw">"' + esc(artCfg.themeId || 'washi') + '"</span>, veil: <span class="ds-mock-code-kw">"' + esc(artCfg.chatBackdrop || 'edge') + '"</span> };'
+            : '<span class="ds-mock-code-kw">const</span> prism = { v: <span class="ds-mock-code-kw">"5.0.0"</span>, blur: <span id="ds-mock-blur" class="ds-mock-code-kw">' + blurPx + 'px</span> };';
+
+    var stageTitleText = isArtActive
+      ? (app.name + ' · ' + (activeArtTheme ? activeArtTheme.name : '艺术画境'))
+      : isRhineActive
+        ? (app.name + ' · RHINE LAB')
+        : isOpticalStage
+          ? (app.name + ' · 黑曜光学')
+          : isCodexStage
+            ? (app.name + ' · Codex 极简纯净')
+            : isHybridStage
+              ? (app.name + ' · 自由混搭')
+              : (app.name + ' · 梦境壁纸');
+    var stageBadgeText = isArtActive
+      ? ('画境 · ' + artBackdropLabel(artCfg.chatBackdrop))
+      : isRhineActive
+        ? ('莱茵 · ' + (rhineCfg.chatBackground || 'grid'))
+        : isOpticalStage
+          ? ('黑曜光学 · ' + rimToneLabel(cfg.rimTone))
+          : isCodexStage
+            ? (isLight ? '纯白昼间 · 0px 零模糊' : '中性炭灰 · 0px 零模糊')
+            : isHybridStage
+              ? ('混搭 · 已开 ' + enabledModCount + ' 项')
+              : (blurPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + blurPx + 'px'));
+    if (isArtActive && activeArtTheme) {
+      wallKind = '实时画境';
+      wallTitle = activeArtTheme.name + ' · ' + ((activeArtTheme.sceneSubtitle && (isLight ? activeArtTheme.sceneSubtitle.light : activeArtTheme.sceneSubtitle.dark)) || activeArtTheme.subtitle || '');
+    } else if (isOpticalStage) {
+      wallKind = '黑曜光学';
+      wallTitle = sch.name + ' · ' + rimToneLabel(cfg.rimTone);
+    } else if (isCodexStage) {
+      wallKind = 'Codex 极简';
+      wallTitle = isLight ? '极净纯白 #FFFFFF · 10px 胶囊' : '中性炭灰 #181818 · 零色偏';
+    } else if (isRhineActive) {
+      wallKind = '莱茵终端';
+      wallTitle = (rhineCfg.identity || 'RHINE LAB') + ' · ' + (rhineCfg.chatBackground || 'grid');
+    } else if (isHybridStage) {
+      wallKind = '自由混搭';
+      wallTitle = wallTitle + ' · 已启 ' + enabledModCount + ' 项模块';
+    }
+
+    return '<div class="ds-hero-grid' + (hasWallpaperLayer ? '' : ' no-wall-controls') + '" id="ds-hero-grid">' +
       '<div class="ds-stage-column">' +
-        '<div class="ds-stage-wrap' + opticalOnlyCls + rhineStageCls + '" id="ds-stage-wrap" data-prism-backdrop="1"' + rhineStageStyle + '>' +
+        '<div class="ds-stage-wrap' + opticalOnlyCls + opticalStageCls + optWarmCls + optFacetCls + rhineStageCls + artStageCls + '" id="ds-stage-wrap" data-prism-backdrop="1"' + rhineStageStyle + '>' +
           bgMediaHtml +
+          '<div class="ds-art-stage-veil" id="ds-art-stage-veil" aria-hidden="true"></div>' +
+          '<div class="ds-optical-horizon" aria-hidden="true"></div>' +
           '<div class="ds-stage-scrim" id="ds-preview-scrim" style="background:' + scrimBg + '"></div>' +
           '<div id="ds-rhine-stage-slot">' + rhineOverlayHtml + '</div>' +
+          '<div class="ds-stage-arrival-fx" aria-hidden="true"></div>' +
           '<div class="ds-prism-sweep" id="ds-prism-sweep"></div>' +
           petPreviewHtml +
           '<div class="ds-mock-window' + (isFlush ? ' flush' : '') + (isLight ? ' light-preview' : '') + '" id="ds-mock-window">' +
             '<div class="ds-mock-bar lg-glass-regular" id="ds-preview-bar" style="' + barStyle + '">' +
               '<div class="ds-mock-dots"><i></i><i></i><i></i></div>' +
-              '<span id="ds-preview-title">' + esc(app.name) + (isRhineActive ? ' · RHINE LAB' : ' · v5 效果预览') + '</span>' +
-              '<span id="ds-preview-mode-badge" style="opacity:0.78">' + (isRhineActive ? ('莱茵 · ' + esc(rhineCfg.chatBackground || 'grid')) : (blurPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + blurPx + 'px'))) + '</span>' +
+              '<span id="ds-preview-title">' + esc(stageTitleText) + '</span>' +
+              '<span id="ds-preview-mode-badge" style="opacity:0.78">' + esc(stageBadgeText) + '</span>' +
             '</div>' +
             '<div class="ds-mock-body">' +
               '<div class="ds-mock-side lg-glass-regular" id="ds-preview-side" style="' + sideStyle + '">' +
@@ -2390,14 +3547,14 @@
                 '<div class="ds-mock-nav-item">项目文件</div>' +
                 '<div class="ds-mock-nav-item">微交互工坊</div>' +
                 '<div class="ds-mock-nav-item">用量大屏</div>' +
+                codexQuotaHtml +
               '</div>' +
               '<div class="ds-mock-pane lg-glass-regular" id="ds-preview-pane" style="' + paneStyle + '">' +
-                '<div class="ds-mock-chat-q">如何让文字更清晰？</div>' +
-                '<div class="ds-mock-chat-a">降低玻璃通透度，或加深背景。</div>' +
-                '<div class="ds-mock-code-card" id="ds-preview-code" style="background:' + codeBg + '">' +
-                  '<span class="ds-mock-code-kw">const</span> prism = { v: <span class="ds-mock-code-kw">"5.0.0"</span>, blur: <span id="ds-mock-blur" class="ds-mock-code-kw">' + blurPx + 'px</span> };' +
-                '</div>' +
-                '<div class="ds-mock-input-bar"><span>输入消息…</span><span>↵</span></div>' +
+                '<div class="ds-mock-chat-q">' + esc(chatQText) + '</div>' +
+                '<div class="ds-mock-chat-a">' + esc(chatAText) + '</div>' +
+                '<div class="ds-mock-code-card" id="ds-preview-code" style="background:' + codeBg + '">' + codeCardHtml + '</div>' +
+                codexQuotaInlineHtml +
+                '<div class="ds-mock-input-bar' + composerCls + '" id="ds-mock-input-bar">' + composerInnerHtml + '</div>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -2405,17 +3562,28 @@
         '<div class="ds-stage-foot ds-stage-foot-below">' +
           '<div class="ds-stage-wall-info">' +
             '<span class="ds-stage-live-tag">' + esc(wallKind) + '</span>' +
-            '<span class="ds-stage-wall-name" title="' + esc(wallTitle) + '">' + esc(wallTitle) + '</span>' +
+            '<span class="ds-stage-wall-name" id="ds-stage-wall-name" title="' + esc(wallTitle) + '">' + esc(wallTitle) + '</span>' +
           '</div>' +
-          '<div class="ds-toolbar" style="gap:6px">' +
-            '<button class="ds-btn sm" id="ds-peek-raw-btn" title="按住鼠标、空格或回车查看原图">' + studioIcon('eye') + ' 按住看原图</button>' +
-            '<button class="ds-btn sm" data-action="random-wall">' + studioIcon('shuffle') + ' 随机</button>' +
-            '<button class="ds-btn sm" data-action="step-next">换一张</button>' +
-          '</div>' +
+          (hasWallpaperLayer
+            ? ('<div class="ds-toolbar" id="ds-stage-foot-actions" style="gap:6px">' +
+                '<button class="ds-btn sm" id="ds-peek-raw-btn" title="按住鼠标、空格或回车查看原图">' + studioIcon('eye') + ' 按住看原图</button>' +
+                '<button class="ds-btn sm" data-action="random-wall">' + studioIcon('shuffle') + ' 随机</button>' +
+                '<button class="ds-btn sm" data-action="step-next">换一张</button>' +
+              '</div>')
+            : isCodexStage
+              ? ('<div class="ds-toolbar" id="ds-stage-foot-actions" style="gap:6px">' +
+                  '<button type="button" class="ds-btn sm" id="ds-codex-quick-toggle" data-action="codex-quick-toggle">' + (isLight ? '切到中性炭灰' : '切到纯白昼间') + '</button>' +
+                '</div>')
+              : ('<span class="ds-stage-foot-hint" id="ds-stage-foot-hint">' +
+                  (isOpticalStage ? '纯光学直出 · 无壁纸层'
+                    : isRhineActive ? '档案图纸 · 零模糊'
+                    : isArtActive ? 'WebGL2 实时画境'
+                    : '壁纸层已关闭') +
+                '</span>')) +
         '</div>' +
       '</div>' +
 
-      '<div class="ds-section ds-preview-controls">' +
+      '<div class="ds-section ds-preview-controls" id="ds-preview-controls"' + (hasWallpaperLayer ? '' : ' hidden') + '>' +
         '<div class="ds-scene-grid">' + scenesHtml + '</div>' +
         '<div class="ds-sliders-stack">' +
           '<div class="ds-slider-box"><div class="ds-slider-head"><span>玻璃通透度</span><span class="ds-slider-val" id="val-glass">' + clarityPct + '%</span></div><input class="ds-range" type="range" min="4" max="80" value="' + clarityPct + '" style="--pct:' + Math.round(((clarityPct - 4) / 76) * 100) + '%" data-slider="glassClarity" /></div>' +
@@ -2423,10 +3591,21 @@
           '<div class="ds-slider-box"><div class="ds-slider-head"><span>背景压暗</span><span class="ds-slider-val" id="val-scrim">' + scrimPct + '%</span></div><input class="ds-range" type="range" min="0" max="80" value="' + scrimPct + '" style="--pct:' + Math.round((scrimPct / 80) * 100) + '%" data-slider="scrimOpacity" /></div>' +
         '</div>' +
       '</div>' +
-      '<div class="ds-color-tools">' +
-        '<div class="ds-scheme-dots"><span class="ds-muted">配色</span>' + schemesHtml + '</div>' +
-        '<div class="ds-filter-bar"><span class="ds-muted">滤镜</span>' + filtersHtml + '</div>' +
-      '</div>' +
+    '</div>';
+  }
+
+  function renderColorAndFilterTools(cfg) {
+    var schemesHtml = SCHEMES.map(function (s) {
+      var act = (cfg.colorScheme || 'prism-default') === s.id ? ' active' : '';
+      return '<button class="ds-scheme-dot-btn' + act + '" data-scheme="' + s.id + '"><span class="ds-swatch" style="background:' + s.dot + '"></span>' + esc(s.name) + '</button>';
+    }).join('');
+    var filtersHtml = FILTERS.map(function (f) {
+      var act = (cfg.filterPreset || 'none') === f.id ? ' active' : '';
+      return '<button class="ds-chip' + act + '" data-filter-preset="' + f.id + '">' + esc(f.name) + '</button>';
+    }).join('');
+    return '<div class="ds-color-tools" id="ds-color-tools">' +
+      '<div class="ds-scheme-dots"><span class="ds-muted ds-color-row-label">配色</span><div class="ds-scheme-grid">' + schemesHtml + '</div></div>' +
+      '<div class="ds-filter-bar"><span class="ds-muted ds-color-row-label">滤镜</span><div class="ds-filter-list">' + filtersHtml + '</div></div>' +
     '</div>';
   }
 
@@ -2503,7 +3682,11 @@
     return topStrips +
       renderFiveModePanel(app, cfg) +
       renderPreviewAndControls(app, cfg) +
+      renderOpticalPanel(app, cfg) +
+      renderCodexPanel(app, cfg) +
+      renderArtScenePanel(app, cfg) +
       renderRhineLabPanel(app, cfg) +
+      renderColorAndFilterTools(cfg) +
       renderLiquidGlassAndV5Panel(cfg) +
       renderUnifiedLibraryPanel(cfg);
   }
@@ -2571,7 +3754,8 @@
           '<span>' + (cfg.skinEnabled !== false ? '开启' : '暂停') + '</span>' +
         '</label>' +
         '<button class="ds-btn primary sm" data-action="apply-cur">应用到当前软件</button>' +
-        '<div class="ds-tabs">' +
+        '<div class="ds-tabs" id="ds-tabs">' +
+          '<div class="ds-tab-indicator" id="ds-tab-indicator" aria-hidden="true"></div>' +
           '<button class="ds-tab' + (state.activeTab === 'home' ? ' active' : '') + '" data-tab="home">外观</button>' +
           '<button class="ds-tab' + (state.activeTab === 'micro' ? ' active' : '') + '" data-tab="micro">89 微交互</button>' +
           '<button class="ds-tab' + (state.activeTab === 'analytics' ? ' active' : '') + '" data-tab="analytics">用量大屏</button>' +
@@ -2587,15 +3771,211 @@
     var ind = document.getElementById('ds-nav-indicator');
     if (!nav || !ind) return;
     var activeBtn = nav.querySelector('.ds-app-row.active');
-    if (!activeBtn) { ind.style.opacity = '0'; return; }
-    if (nav.scrollWidth > nav.clientWidth && getComputedStyle(nav).flexDirection === 'row') {
-      nav.scrollLeft = activeBtn.offsetLeft - (nav.clientWidth - activeBtn.offsetWidth) / 2;
+    if (!activeBtn) {
+      ind.style.opacity = '0';
+      nav.classList.remove('has-indicator');
+      return;
     }
-    if (!animate) ind.classList.add('instant');
-    ind.style.height = activeBtn.offsetHeight + 'px';
-    ind.style.transform = 'translate3d(0, ' + activeBtn.offsetTop + 'px, 0)';
+    var w = activeBtn.offsetWidth;
+    var h = activeBtn.offsetHeight;
+    var x = activeBtn.offsetLeft;
+    var y = activeBtn.offsetTop;
+    if (!(w > 0 && h > 0)) {
+      ind.style.opacity = '0';
+      nav.classList.remove('has-indicator');
+      return;
+    }
+    nav.classList.add('has-indicator');
+    var shouldAnim = Boolean(animate && shouldAnimateStudioMotion());
+    if (nav.scrollWidth > nav.clientWidth && window.getComputedStyle(nav).flexDirection === 'row') {
+      var targetLeft = Math.max(0, Math.min(nav.scrollWidth - nav.clientWidth, x - (nav.clientWidth - w) / 2));
+      if (shouldAnim && typeof nav.scrollTo === 'function') {
+        try { nav.scrollTo({ left: targetLeft, behavior: 'smooth' }); } catch (_) { nav.scrollLeft = targetLeft; }
+      } else {
+        nav.scrollLeft = targetLeft;
+      }
+    }
+    if (!shouldAnim) ind.classList.add('instant');
+    ind.style.width = w + 'px';
+    ind.style.height = h + 'px';
+    ind.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0)';
     ind.style.opacity = '1';
-    if (!animate) { void ind.offsetWidth; ind.classList.remove('instant'); }
+    if (!shouldAnim) {
+      void ind.offsetWidth;
+      ind.classList.remove('instant');
+    }
+  }
+
+  function captureCurrentTabIndicatorRect() {
+    var tabsEl = document.getElementById('ds-tabs');
+    if (!tabsEl) return null;
+    var indEl = document.getElementById('ds-tab-indicator');
+    if (indEl && indEl.style.opacity === '1') {
+      var tabsRect = tabsEl.getBoundingClientRect();
+      var indRect = indEl.getBoundingClientRect();
+      if (indRect.width > 0 && indRect.height > 0 && tabsRect.width > 0) {
+        return {
+          x: indRect.left - tabsRect.left - (tabsEl.clientLeft || 0),
+          y: indRect.top - tabsRect.top - (tabsEl.clientTop || 0),
+          w: indRect.width,
+          h: indRect.height,
+        };
+      }
+    }
+    var activeBtn = tabsEl.querySelector('.ds-tab.active');
+    if (!activeBtn || !(activeBtn.offsetWidth > 0 && activeBtn.offsetHeight > 0)) return null;
+    return {
+      x: activeBtn.offsetLeft,
+      y: activeBtn.offsetTop,
+      w: activeBtn.offsetWidth,
+      h: activeBtn.offsetHeight,
+    };
+  }
+
+  function positionTabIndicator(animate, prevRect) {
+    if (TAB_IND_RAF) {
+      try { window.cancelAnimationFrame(TAB_IND_RAF); } catch (_) {}
+      TAB_IND_RAF = 0;
+    }
+    var tabsEl = document.getElementById('ds-tabs');
+    var ind = document.getElementById('ds-tab-indicator');
+    if (!tabsEl || !ind) return;
+    var activeBtn = tabsEl.querySelector('.ds-tab.active');
+    if (!activeBtn) {
+      ind.style.opacity = '0';
+      tabsEl.classList.remove('has-indicator');
+      return;
+    }
+    var targetW = activeBtn.offsetWidth;
+    var targetH = activeBtn.offsetHeight;
+    var targetX = activeBtn.offsetLeft;
+    var targetY = activeBtn.offsetTop;
+    if (!(targetW > 0 && targetH > 0)) {
+      ind.style.opacity = '0';
+      tabsEl.classList.remove('has-indicator');
+      return;
+    }
+    tabsEl.classList.add('has-indicator');
+    var moved = Boolean(
+      prevRect &&
+      prevRect.w > 0 &&
+      prevRect.h > 0 &&
+      (Math.abs(prevRect.x - targetX) > 1 ||
+        Math.abs(prevRect.y - targetY) > 1 ||
+        Math.abs(prevRect.w - targetW) > 1 ||
+        Math.abs(prevRect.h - targetH) > 1)
+    );
+    var canGlide = Boolean((animate || moved) && prevRect && prevRect.w > 0 && prevRect.h > 0 && shouldAnimateStudioMotion());
+    if (!canGlide) {
+      ind.classList.add('instant');
+      ind.style.width = targetW + 'px';
+      ind.style.height = targetH + 'px';
+      ind.style.transform = 'translate3d(' + targetX + 'px, ' + targetY + 'px, 0)';
+      ind.style.opacity = '1';
+      void ind.offsetWidth;
+      ind.classList.remove('instant');
+      return;
+    }
+    ind.classList.add('instant');
+    ind.style.width = prevRect.w + 'px';
+    ind.style.height = prevRect.h + 'px';
+    ind.style.transform = 'translate3d(' + prevRect.x + 'px, ' + prevRect.y + 'px, 0)';
+    ind.style.opacity = '1';
+    void window.getComputedStyle(ind).transform;
+    ind.classList.remove('instant');
+    void window.getComputedStyle(ind).transform;
+    ind.style.width = targetW + 'px';
+    ind.style.height = targetH + 'px';
+    ind.style.transform = 'translate3d(' + targetX + 'px, ' + targetY + 'px, 0)';
+  }
+
+  function commitPostRenderMotion(scopeRoot, cfg, opts) {
+    opts = opts || {};
+    var tx = PENDING_STAGE_TRANSITION;
+    PENDING_STAGE_TRANSITION = null;
+    var motionOk = shouldAnimateStudioMotion(cfg);
+
+    if (tx && motionOk && state.activeTab === 'home') {
+      var newStage = document.getElementById('ds-stage-wrap');
+      if (newStage) {
+        if (tx.ghostEl) {
+          var ghostEl = tx.ghostEl;
+          if (tx.enterMode === 'codex-minimal') ghostEl.classList.add('is-codex-dissolve');
+          newStage.appendChild(ghostEl);
+          var removed = false;
+          var removeGhost = function () {
+            if (removed) return;
+            removed = true;
+            if (STAGE_GHOST_TIMER) {
+              clearTimeout(STAGE_GHOST_TIMER);
+              STAGE_GHOST_TIMER = 0;
+            }
+            if (ghostEl.parentNode) ghostEl.parentNode.removeChild(ghostEl);
+          };
+          ghostEl.addEventListener('transitionend', removeGhost, { once: true });
+          STAGE_GHOST_RAF = window.requestAnimationFrame(function () {
+            STAGE_GHOST_RAF = 0;
+            if (!ghostEl.isConnected) return;
+            ghostEl.classList.add('is-fading');
+          });
+          STAGE_GHOST_TIMER = setTimeout(removeGhost, 270);
+        }
+        if (tx.enterMode) {
+          newStage.setAttribute('data-stage-enter', tx.enterMode);
+          STAGE_ENTER_TIMER = setTimeout(function () {
+            STAGE_ENTER_TIMER = 0;
+            if (newStage.isConnected) newStage.removeAttribute('data-stage-enter');
+          }, 320);
+        }
+      }
+      if (tx.checkMode) {
+        if (MODE_CHECK_TIMER) { clearTimeout(MODE_CHECK_TIMER); MODE_CHECK_TIMER = 0; }
+        var activeModeCard = scopeRoot.querySelector('.ds-mode-card.active');
+        if (activeModeCard) {
+          activeModeCard.classList.add('ds-check-enter');
+          MODE_CHECK_TIMER = setTimeout(function () {
+            MODE_CHECK_TIMER = 0;
+            if (activeModeCard.isConnected) activeModeCard.classList.remove('ds-check-enter');
+          }, 240);
+        }
+      }
+      if (tx.enterPanel) {
+        if (PANEL_ENTER_TIMER) { clearTimeout(PANEL_ENTER_TIMER); PANEL_ENTER_TIMER = 0; }
+        var modePanels = scopeRoot.querySelectorAll('#ds-optical-panel, #ds-codex-panel, #ds-rhine-panel, #ds-art-panel');
+        for (var pi = 0; pi < modePanels.length; pi += 1) {
+          modePanels[pi].classList.add('ds-panel-enter');
+        }
+        if (modePanels.length) {
+          PANEL_ENTER_TIMER = setTimeout(function () {
+            PANEL_ENTER_TIMER = 0;
+            for (var pj = 0; pj < modePanels.length; pj += 1) {
+              if (modePanels[pj].isConnected) modePanels[pj].classList.remove('ds-panel-enter');
+            }
+          }, 200);
+        }
+      }
+    }
+
+    if (opts.enterBody && HAS_RENDERED_ONCE && motionOk) {
+      if (BODY_ENTER_TIMER) { clearTimeout(BODY_ENTER_TIMER); BODY_ENTER_TIMER = 0; }
+      var bodyEl = scopeRoot.querySelector('.ds-body');
+      var subPanels = scopeRoot.querySelectorAll('#ds-optical-panel, #ds-codex-panel, #ds-rhine-panel, #ds-art-panel');
+      if (bodyEl) bodyEl.classList.add('ds-view-enter');
+      for (var si = 0; si < subPanels.length; si += 1) {
+        subPanels[si].classList.add('ds-panel-enter');
+      }
+      BODY_ENTER_TIMER = setTimeout(function () {
+        BODY_ENTER_TIMER = 0;
+        if (bodyEl && bodyEl.isConnected) bodyEl.classList.remove('ds-view-enter');
+        for (var sj = 0; sj < subPanels.length; sj += 1) {
+          if (subPanels[sj].isConnected) subPanels[sj].classList.remove('ds-panel-enter');
+        }
+      }, 200);
+    }
+
+    if (PENDING_APPLIED_PULSE_UNTIL > performance.now()) {
+      applyStagePulseNow();
+    }
   }
 
   function renderMainOnly(opts) {
@@ -2607,6 +3987,7 @@
       var pb = mainEl.querySelector('.ds-body');
       if (pb) prevBodyScroll = pb.scrollTop;
     }
+    var prevTabRect = HAS_RENDERED_ONCE ? captureCurrentTabIndicatorRect() : null;
     var app = currentApp();
     var cfg = currentConfig();
     LAST_RHINE_SLOT_SIG = '';
@@ -2616,11 +3997,16 @@
     bindEvents(mainEl, true);
     mountLiveMicroWorkshopStages(mainEl, cfg);
     hydrateHomeMedia(mainEl);
+    syncStudioArtStage();
+    syncStudioOpticalStage();
     renderToastOnly();
+    positionTabIndicator(Boolean(opts.animateTab), prevTabRect);
+    commitPostRenderMotion(mainEl, cfg, opts);
     if (opts.preserveScroll) {
       var nb = mainEl.querySelector('.ds-body');
       if (nb && prevBodyScroll) nb.scrollTop = prevBodyScroll;
     }
+    HAS_RENDERED_ONCE = true;
   }
 
   function render(opts) {
@@ -2677,8 +4063,13 @@
     bindEvents(root, false);
     mountLiveMicroWorkshopStages(root, cfg);
     hydrateHomeMedia(root);
+    syncStudioArtStage();
+    syncStudioOpticalStage();
     renderToastOnly();
     positionSidebarIndicator(false);
+    positionTabIndicator(false);
+    commitPostRenderMotion(root, cfg, opts);
+    HAS_RENDERED_ONCE = true;
   }
 
   var APP_PATCH_QUEUE = {};
@@ -2864,7 +4255,29 @@
     // 1. Update active button chips & aria-pressed in-place without redundant DOM mutations
     var modeBtns = document.querySelectorAll('[data-skin-mode]');
     for (var mi = 0; mi < modeBtns.length; mi++) {
-      setBtnActiveState(modeBtns[mi], (cfg.skinMode || 'hybrid') === modeBtns[mi].getAttribute('data-skin-mode'));
+      var modeBtn = modeBtns[mi];
+      var isModeAct = (cfg.skinMode || 'hybrid') === modeBtn.getAttribute('data-skin-mode');
+      var wasModeAct = modeBtn.classList.contains('active');
+      setBtnActiveState(modeBtn, isModeAct);
+      if (isModeAct !== wasModeAct) {
+        var headEl = modeBtn.querySelector('.ds-mode-card-head');
+        var existingTag = headEl ? headEl.querySelector('.ds-mode-active-tag') : null;
+        if (isModeAct && headEl && !existingTag) {
+          var tagSpan = document.createElement('span');
+          tagSpan.className = 'ds-mode-active-tag';
+          tagSpan.innerHTML = studioIcon('check');
+          headEl.appendChild(tagSpan);
+          if (shouldAnimateStudioMotion(cfg)) {
+            modeBtn.classList.add('ds-check-enter');
+            (function (el) {
+              setTimeout(function () { if (el.isConnected) el.classList.remove('ds-check-enter'); }, 240);
+            })(modeBtn);
+          }
+        } else if (!isModeAct && existingTag && existingTag.parentNode) {
+          existingTag.parentNode.removeChild(existingTag);
+          modeBtn.classList.remove('ds-check-enter');
+        }
+      }
     }
     var sceneBtns = document.querySelectorAll('[data-scene-preset]');
     for (var sci = 0; sci < sceneBtns.length; sci++) {
@@ -2923,16 +4336,153 @@
       if (mockWin && mockWin.classList.contains('light-preview') !== isLight) mockWin.classList.toggle('light-preview', isLight);
 
       var titleEl = document.getElementById('ds-preview-title');
-      var nextTitle = app.name + (isRhineActive ? ' · RHINE LAB' : ' · v5 效果预览');
+      var artCfgNow = getEffectiveArtScene(cfg);
+      var isArtNow = Boolean(artCfgNow.enabled) && !isRhineActive;
+      var artMetaNow = isArtNow ? findArtThemeMeta(artCfgNow.themeId) : null;
+      var compNow = resolveUiComposition(cfg);
+      var hasWallNow = Boolean(compNow.effective.wallpaperLayer);
+      var isOpticalNow = (cfg.skinMode === 'optical') && !hasWallNow && !isRhineActive && !isArtNow;
+      var isCodexNow = (cfg.skinMode === 'codex-minimal') && !hasWallNow && !isRhineActive && !isArtNow;
+      var isHybridNow = (cfg.skinMode === 'hybrid') && !isRhineActive && !isArtNow;
+      var previewControlsEl = document.getElementById('ds-preview-controls');
+      if (previewControlsEl) previewControlsEl.hidden = !hasWallNow;
+      var heroGridEl = document.getElementById('ds-hero-grid');
+      if (heroGridEl) heroGridEl.classList.toggle('no-wall-controls', !hasWallNow);
+
+      if (stageEl.classList.contains('optical-only') !== !hasWallNow) stageEl.classList.toggle('optical-only', !hasWallNow);
+      if (stageEl.classList.contains('art-active') !== isArtNow) stageEl.classList.toggle('art-active', isArtNow);
+      if (stageEl.classList.contains('art-light') !== (isArtNow && isLight)) stageEl.classList.toggle('art-light', isArtNow && isLight);
+      if (stageEl.classList.contains('art-dark') !== (isArtNow && !isLight)) stageEl.classList.toggle('art-dark', isArtNow && !isLight);
+      if (stageEl.classList.contains('optical-stage') !== isOpticalNow) stageEl.classList.toggle('optical-stage', isOpticalNow);
+      var wantOptLight = (isOpticalNow || isCodexNow) && isLight;
+      var wantOptDark = (isOpticalNow || isCodexNow) && !isLight;
+      if (stageEl.classList.contains('optical-light') !== wantOptLight) stageEl.classList.toggle('optical-light', wantOptLight);
+      if (stageEl.classList.contains('optical-dark') !== wantOptDark) stageEl.classList.toggle('optical-dark', wantOptDark);
+      if (stageEl.classList.contains('codex-stage') !== isCodexNow) stageEl.classList.toggle('codex-stage', isCodexNow);
+      if (stageEl.classList.contains('codex-light') !== (isCodexNow && isLight)) stageEl.classList.toggle('codex-light', isCodexNow && isLight);
+      if (stageEl.classList.contains('codex-dark') !== (isCodexNow && !isLight)) stageEl.classList.toggle('codex-dark', isCodexNow && !isLight);
+      if (stageEl.classList.contains('hybrid-stage') !== isHybridNow) stageEl.classList.toggle('hybrid-stage', isHybridNow);
+      var codexPolNow = cfg.themeMode === 'light'
+        ? 'light'
+        : (cfg.themeMode === 'dark' ? 'dark' : (cfg.colorScheme === 'codex-pure-white' ? 'light' : 'auto'));
+      var codexPolBtns = document.querySelectorAll('[data-codex-polarity]');
+      for (var cpi = 0; cpi < codexPolBtns.length; cpi++) {
+        setBtnActiveState(codexPolBtns[cpi], codexPolBtns[cpi].getAttribute('data-codex-polarity') === codexPolNow);
+      }
+      var codexQuickBtn = document.getElementById('ds-codex-quick-toggle');
+      if (codexQuickBtn) {
+        var nextQuickTxt = isLight ? '切到中性炭灰' : '切到纯白昼间';
+        if (codexQuickBtn.textContent !== nextQuickTxt) codexQuickBtn.textContent = nextQuickTxt;
+      }
+      var artPolBtns = document.querySelectorAll('[data-art-polarity]');
+      for (var apli = 0; apli < artPolBtns.length; apli++) {
+        var apv = artPolBtns[apli].getAttribute('data-art-polarity');
+        setBtnActiveState(artPolBtns[apli], (apv === 'light' && isLight) || (apv === 'dark' && !isLight));
+      }
+      var optPresetBtns = document.querySelectorAll('[data-optical-preset]');
+      for (var opi = 0; opi < optPresetBtns.length; opi++) {
+        var opId = optPresetBtns[opi].getAttribute('data-optical-preset');
+        var matchedOpt = false;
+        for (var optk = 0; optk < OBSIDIAN_PRESET_THEMES.length; optk++) {
+          var ot = OBSIDIAN_PRESET_THEMES[optk];
+          if (ot.id === opId) {
+            matchedOpt = (cfg.colorScheme || 'prism-default') === ot.scheme && (ot.themeMode === 'light') === isLight;
+            break;
+          }
+        }
+        setBtnActiveState(optPresetBtns[opi], matchedOpt);
+      }
+      stageEl.classList.remove('art-backdrop-off', 'art-backdrop-blur', 'art-backdrop-edge', 'art-backdrop-immersed');
+      if (isArtNow) {
+        stageEl.classList.add('art-backdrop-' + (artCfgNow.chatBackdrop || 'edge'));
+        if (artMetaNow && artMetaNow.stageFallback) {
+          stageEl.style.setProperty('--ds-art-fallback', isLight ? artMetaNow.stageFallback.light : artMetaNow.stageFallback.dark);
+        }
+      } else {
+        stageEl.style.removeProperty('--ds-art-fallback');
+      }
+      var wantOpticalRim = isOpticalNow || isHybridNow;
+      var wantFacetOn = wantOpticalRim && compNow.effective.opticalFacet !== false;
+      if (wantOpticalRim) {
+        stageEl.style.setProperty('--ds-optical-rim', resolveOpticalRimHex(cfg, sch));
+        stageEl.style.setProperty('--ds-optical-rim-grad', resolveOpticalRimGradient(cfg));
+        var wantWarm = isOpticalNow && (cfg.colorScheme === 'warm-carbon' || cfg.colorScheme === 'warm-alabaster' || cfg.colorScheme === 'gruvbox');
+        stageEl.classList.toggle('optical-warm', wantWarm);
+        stageEl.classList.toggle('optical-facet-on', wantFacetOn);
+        var perchEl = document.getElementById('ds-mock-mascot-perch');
+        if (perchEl) perchEl.innerHTML = compNow.effective.pixelCompanion ? renderPixelMascotSpritesHtml(cfg) : '';
+      } else {
+        stageEl.style.removeProperty('--ds-optical-rim');
+        stageEl.style.removeProperty('--ds-optical-rim-grad');
+        stageEl.classList.remove('optical-warm', 'optical-facet-on');
+      }
+
+      var artThemeBtns = document.querySelectorAll('[data-art-theme]');
+      for (var ati = 0; ati < artThemeBtns.length; ati++) {
+        setBtnActiveState(artThemeBtns[ati], artCfgNow.themeId === artThemeBtns[ati].getAttribute('data-art-theme'));
+      }
+      var artPropBtns = document.querySelectorAll('[data-art-prop]');
+      for (var api = 0; api < artPropBtns.length; api++) {
+        var ap = artPropBtns[api].getAttribute('data-art-prop');
+        var av = artPropBtns[api].getAttribute('data-art-val');
+        setBtnActiveState(artPropBtns[api], String(artCfgNow[ap] || '') === String(av || ''));
+      }
+      var artLbl = document.getElementById('ds-art-enabled-label');
+      var nextArtLbl = artCfgNow.enabled ? '已启用' : '已关闭';
+      if (artLbl && artLbl.textContent !== nextArtLbl) artLbl.textContent = nextArtLbl;
+      syncStudioArtStage();
+      syncStudioOpticalStage();
+
+      var nextTitle = isArtNow
+        ? (app.name + ' · ' + (artMetaNow ? artMetaNow.name : '艺术画境'))
+        : isRhineActive
+          ? (app.name + ' · RHINE LAB')
+          : isOpticalNow
+            ? (app.name + ' · 黑曜光学')
+            : isCodexNow
+              ? (app.name + ' · Codex 极简纯净')
+              : isHybridNow
+                ? (app.name + ' · 自由混搭')
+                : (app.name + ' · 梦境壁纸');
       if (titleEl && titleEl.textContent !== nextTitle) titleEl.textContent = nextTitle;
 
       var badgeEl = document.getElementById('ds-preview-mode-badge');
       if (badgeEl) {
         var blurPx = cfg.glassSurfaces === false ? 0 : Math.max(0, Math.min(24, Math.round(Number(cfg.glassBlur != null ? cfg.glassBlur : 8))));
-        var nextBadge = isRhineActive ? ('莱茵 · ' + (rh.chatBackground || 'grid')) : (blurPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + blurPx + 'px'));
+        var enabledCnt = Object.keys(compNow.effective || {}).filter(function (k) { return compNow.effective[k]; }).length;
+        var nextBadge = isArtNow
+          ? ('画境 · ' + artBackdropLabel(artCfgNow.chatBackdrop))
+          : isRhineActive
+            ? ('莱茵 · ' + (rh.chatBackground || 'grid'))
+            : isOpticalNow
+              ? ('黑曜光学 · ' + rimToneLabel(cfg.rimTone))
+              : isCodexNow
+                ? (isLight ? '纯白昼间 · 0px 零模糊' : '中性炭灰 · 0px 零模糊')
+                : isHybridNow
+                  ? ('混搭 · 已开 ' + enabledCnt + ' 项')
+                  : (blurPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + blurPx + 'px'));
         if (badgeEl.textContent !== nextBadge) badgeEl.textContent = nextBadge;
       }
 
+      var wallNameEl = document.getElementById('ds-stage-wall-name');
+      if (wallNameEl) {
+        var nextWallName = isArtNow && artMetaNow
+          ? (artMetaNow.name + ' · ' + ((artMetaNow.sceneSubtitle && (isLight ? artMetaNow.sceneSubtitle.light : artMetaNow.sceneSubtitle.dark)) || artMetaNow.subtitle || ''))
+          : isOpticalNow
+            ? (sch.name + ' · ' + rimToneLabel(cfg.rimTone))
+            : isCodexNow
+              ? (isLight ? '极净纯白 #FFFFFF · 10px 胶囊' : '中性炭灰 #181818 · 零色偏')
+              : isRhineActive
+                ? ((rh.identity || 'RHINE LAB') + ' · ' + (rh.chatBackground || 'grid'))
+                : null;
+        if (nextWallName !== null && wallNameEl.textContent !== nextWallName) {
+          wallNameEl.textContent = nextWallName;
+          wallNameEl.setAttribute('title', nextWallName);
+        }
+      }
+
+      var blurPxNow = cfg.glassSurfaces === false ? 0 : Math.max(0, Math.min(24, Math.round(Number(cfg.glassBlur != null ? cfg.glassBlur : 8))));
+      var bfNow = blurPxNow > 0 ? ('blur(' + blurPxNow + 'px) saturate(1.32)') : 'none';
       var baseRgb = isLight ? '248, 250, 255' : sch.panelBg;
       var rawGlassOpacity = Number(cfg.glassOpacity != null ? cfg.glassOpacity : 0.56);
       var clarityPct = Math.max(4, Math.min(80, Math.round((1 - rawGlassOpacity) * 100)));
@@ -2944,9 +4494,18 @@
       var pBar = document.getElementById('ds-preview-bar');
       var pSide = document.getElementById('ds-preview-side');
       var pPane = document.getElementById('ds-preview-pane');
-      if (pBar && pBar.style.background !== barBg) pBar.style.background = barBg;
-      if (pSide && pSide.style.background !== sideBg) pSide.style.background = sideBg;
-      if (pPane && pPane.style.background !== paneBg) pPane.style.background = paneBg;
+      if (pBar) {
+        if (pBar.style.background !== barBg) pBar.style.background = barBg;
+        if (pBar.style.backdropFilter !== bfNow) { pBar.style.backdropFilter = bfNow; pBar.style.webkitBackdropFilter = bfNow; }
+      }
+      if (pSide) {
+        if (pSide.style.background !== sideBg) pSide.style.background = sideBg;
+        if (pSide.style.backdropFilter !== bfNow) { pSide.style.backdropFilter = bfNow; pSide.style.webkitBackdropFilter = bfNow; }
+      }
+      if (pPane) {
+        if (pPane.style.background !== paneBg) pPane.style.background = paneBg;
+        if (pPane.style.backdropFilter !== bfNow) { pPane.style.backdropFilter = bfNow; pPane.style.webkitBackdropFilter = bfNow; }
+      }
     }
   }
 
@@ -3014,6 +4573,9 @@
               applyResult: r,
             });
             setSaveStatusPill(isApplyFail || fb.kind === 'apply-failed' ? '已保存（应用失败）' : (fb.kind === 'applied' ? '已生效' : '已保存'), targetAppId);
+            if (!isApplyFail && fb && fb.kind === 'applied' && state.selectedAppId === targetAppId) {
+              triggerStageAppliedPulse();
+            }
           } else if (isApplyFail) {
             setSaveStatusPill('已保存（应用失败）', targetAppId);
           }
@@ -3213,6 +4775,9 @@
         if (state.selectedAppId === targetId) {
           var isApplyFail = Boolean((r && r.applyFailed) || fb.kind === 'apply-failed');
           setSaveStatusPill(isApplyFail ? '已保存（应用失败）' : (fb.kind === 'applied' ? '已生效' : '已保存'), targetId);
+          if (!isApplyFail && fb && fb.kind === 'applied') {
+            triggerStageAppliedPulse();
+          }
         } else {
           setSaveStatusPill((r && r.applyFailed) || fb.kind === 'apply-failed' ? '已保存（应用失败）' : (fb.kind === 'applied' ? '已生效' : '已保存'), targetId);
         }
@@ -3343,7 +4908,7 @@
             r.setAttribute('aria-pressed', String(r === btn));
           });
           positionSidebarIndicator(true);
-          renderMainOnly({});
+          renderMainOnly({ enterBody: true });
           loadShortcutStatus();
           loadDshPluginStatus();
         });
@@ -3354,8 +4919,9 @@
       btn.addEventListener('click', function () {
         var nextTab = btn.getAttribute('data-tab');
         if (nextTab === state.activeTab) return;
+        cleanupStageGhostAndArrival();
         state.activeTab = nextTab;
-        renderMainOnly({});
+        renderMainOnly({ animateTab: true, enterBody: true });
         var currentTab = document.querySelector('.ds-tab.active');
         if (currentTab) currentTab.focus({ preventScroll: true });
         if (nextTab === 'analytics' && !state.analyticsData) loadAnalytics();
@@ -3375,23 +4941,198 @@
       btn.addEventListener('click', function () {
         var mode = btn.getAttribute('data-skin-mode');
         var cur = currentConfig();
+        var prevMode = cur.skinMode || 'hybrid';
+        var prevRh = Boolean(getEffectiveRhine(cur).enabled);
+        var prevArt = Boolean(getEffectiveArtScene(cur).enabled);
+        var isModeChanged = (prevMode !== mode) || (prevRh !== (mode === 'rhine-lab')) || (prevArt !== (mode === 'art-canvas'));
+        if (isModeChanged) {
+          queueStageTransition({ enterMode: mode, enterPanel: true, checkMode: mode });
+        }
+        var isCurLight = resolveStudioIsLight(cur);
         var presetMods = MODE_PRESET_MODULES[mode] || MODE_PRESET_MODULES.hybrid;
         var patch = { skinMode: mode, modules: Object.assign({}, presetMods) };
-        if (mode === 'codex-minimal') {
-          patch.colorScheme = 'codex';
-          patch.codexNativeGeometry = true;
+        var isModeLockedScheme = (
+          cur.colorScheme === 'rhine-warm' ||
+          cur.colorScheme === 'rhine-dark' ||
+          cur.colorScheme === 'codex' ||
+          cur.colorScheme === 'codex-pure-white'
+        );
+        if (mode === 'optical') {
+          patch.colorScheme = 'prism-default';
+          patch.themeMode = 'dark';
+          patch.codexNativeGeometry = false;
+          patch.glassSurfaces = false;
           patch.rhine = { enabled: false };
+          patch.artScene = { enabled: false };
+        } else if (mode === 'codex-minimal') {
+          patch.colorScheme = isCurLight ? 'codex-pure-white' : 'codex';
+          patch.themeMode = isCurLight ? 'light' : 'dark';
+          patch.codexNativeGeometry = true;
+          patch.glassSurfaces = false;
+          patch.rhine = { enabled: false };
+          patch.artScene = { enabled: false };
+        } else if (mode === 'wallpaper') {
+          patch.glassSurfaces = true;
+          if (!(Number(cur.glassBlur) > 0)) patch.glassBlur = 8;
+          patch.codexNativeGeometry = false;
+          patch.rhine = { enabled: false };
+          patch.artScene = { enabled: false };
+          if (isModeLockedScheme) {
+            patch.colorScheme = isCurLight ? 'daylight-crystal' : 'prism-default';
+            if (isCurLight && cur.themeMode === 'auto') patch.themeMode = 'light';
+            else if (!isCurLight && cur.themeMode === 'light') patch.themeMode = 'dark';
+          }
+        } else if (mode === 'hybrid') {
+          patch.glassSurfaces = true;
+          if (!(Number(cur.glassBlur) > 0)) patch.glassBlur = 8;
+          patch.codexNativeGeometry = false;
+          patch.rhine = { enabled: false };
+          patch.artScene = { enabled: false };
+          if (isModeLockedScheme) {
+            patch.colorScheme = 'prism-default';
+            if (cur.themeMode === 'light') patch.themeMode = 'dark';
+          }
         } else if (mode === 'rhine-lab') {
           patch.glassSurfaces = false;
+          patch.codexNativeGeometry = false;
           if (cur.colorScheme !== 'rhine-warm' && cur.colorScheme !== 'rhine-dark') {
             patch.colorScheme = 'rhine-warm';
           }
           patch.themeMode = 'auto';
           patch.rhine = { enabled: true, uiDetails: true };
-        } else if (cur.skinMode === 'rhine-lab') {
+          patch.artScene = { enabled: false };
+        } else if (mode === 'art-canvas') {
+          patch.glassSurfaces = false;
+          patch.codexNativeGeometry = false;
           patch.rhine = { enabled: false };
+          patch.artScene = { enabled: true };
+          if (isModeLockedScheme || isLightColorSchemeId(cur.colorScheme)) {
+            patch.colorScheme = 'prism-default';
+          }
+        } else {
+          patch.codexNativeGeometry = false;
+          patch.rhine = { enabled: false };
+          patch.artScene = { enabled: false };
         }
         patchCurrentAppConfig(patch, true);
+      });
+    });
+
+    function commitArtField(fieldPatch, andApply, opts) {
+      var o = Object.assign({ skipRender: true }, opts || {});
+      patchCurrentAppConfig({ artScene: fieldPatch }, andApply !== false, o);
+      if (o.skipRender) schedulePartialAppearanceUpdate();
+    }
+
+    root.querySelectorAll('[data-art-theme]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var tid = btn.getAttribute('data-art-theme');
+        if (!tid) return;
+        var prevClean = Boolean(document.querySelector('[data-art-check="cleanChat"]'));
+        var nextMeta = findArtThemeMeta(tid);
+        var needStructural = prevClean !== Boolean(nextMeta && nextMeta.cleanChatLabel);
+        if (needStructural) queueStageTransition({ enterMode: '' });
+        commitArtField({ enabled: true, themeId: tid }, true, { skipRender: !needStructural, coalesceMs: 55 });
+      });
+    });
+
+    root.querySelectorAll('[data-art-prop]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var prop = btn.getAttribute('data-art-prop');
+        var val = btn.getAttribute('data-art-val');
+        var p = {};
+        p[prop] = val;
+        commitArtField(p, true, { skipRender: true, coalesceMs: 55 });
+      });
+    });
+
+    root.querySelectorAll('[data-art-check]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        var key = cb.getAttribute('data-art-check');
+        var p = {};
+        p[key] = cb.checked;
+        var needStructural = key === 'enabled' && !document.getElementById('ds-art-panel');
+        commitArtField(p, true, { skipRender: !needStructural });
+      });
+    });
+
+    root.querySelectorAll('[data-art-select]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var p = {};
+        p[sel.getAttribute('data-art-select')] = sel.value;
+        commitArtField(p, true, { skipRender: true });
+      });
+    });
+
+    root.querySelectorAll('[data-art-polarity]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var pol = btn.getAttribute('data-art-polarity');
+        if (pol !== 'light' && pol !== 'dark') return;
+        queueStageTransition({ enterMode: 'art-canvas' });
+        patchCurrentAppConfig({ themeMode: pol }, true);
+      });
+    });
+
+    root.querySelectorAll('[data-wf-layout]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.waterfallCompact = btn.getAttribute('data-wf-layout') === 'compact';
+        renderMainOnly({ preserveScroll: true });
+      });
+    });
+
+    root.querySelectorAll('[data-wf-cache]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.waterfallCacheMode = btn.getAttribute('data-wf-cache') === 'step' ? 'step' : 'session';
+        renderMainOnly({ preserveScroll: true });
+      });
+    });
+
+    root.querySelectorAll('[data-optical-preset]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var pid = btn.getAttribute('data-optical-preset');
+        var found = null;
+        for (var i = 0; i < OBSIDIAN_PRESET_THEMES.length; i++) {
+          if (OBSIDIAN_PRESET_THEMES[i].id === pid) { found = OBSIDIAN_PRESET_THEMES[i]; break; }
+        }
+        if (!found) return;
+        queueStageTransition({ enterMode: '' });
+        patchCurrentAppConfig({
+          skinMode: 'optical',
+          colorScheme: found.scheme,
+          themeMode: found.themeMode,
+          lightPreset: found.lightPreset,
+        }, true);
+      });
+    });
+
+    root.querySelectorAll('[data-optical-vivid]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var v = btn.getAttribute('data-optical-vivid');
+        if (!v) return;
+        patchCurrentAppConfig({ vividness: v }, true);
+      });
+    });
+
+    root.querySelectorAll('[data-optical-check]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        var k = cb.getAttribute('data-optical-check');
+        var p = {};
+        p[k] = cb.checked;
+        patchCurrentAppConfig(p, true);
+      });
+    });
+
+    root.querySelectorAll('[data-codex-polarity]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var pol = btn.getAttribute('data-codex-polarity');
+        queueStageTransition({ enterMode: 'codex-minimal' });
+        if (pol === 'light') {
+          patchCurrentAppConfig({ themeMode: 'light', colorScheme: 'codex-pure-white' }, true);
+        } else if (pol === 'dark') {
+          patchCurrentAppConfig({ themeMode: 'dark', colorScheme: 'codex' }, true);
+        } else {
+          patchCurrentAppConfig({ themeMode: 'auto', colorScheme: 'codex' }, true);
+        }
       });
     });
 
@@ -3595,24 +5336,153 @@
       inp.addEventListener('change', function () { finishLgDrag(true); });
     });
 
+    function hydrateAdvDrawerIfNeeded(drawerEl) {
+      if (!drawerEl) return;
+      var advBody = drawerEl.querySelector('.ds-adv-body');
+      if (advBody && advBody.getAttribute('data-adv-hydrated') !== '1') {
+        advBody.innerHTML = renderLiquidGlassDrawerBody(currentConfig());
+        advBody.setAttribute('data-adv-hydrated', '1');
+        bindEvents(advBody, true);
+      }
+    }
+
+    function bindAnimatedDetailsDrawer(detailsEl, drawerOpts) {
+      if (!detailsEl || detailsEl.__dsDrawerBound) return;
+      var summaryEl = detailsEl.querySelector(':scope > summary');
+      var clipEl = detailsEl.querySelector(':scope > .ds-drawer-clip');
+      var innerEl = clipEl ? clipEl.querySelector(':scope > .ds-drawer-inner') : null;
+      if (!summaryEl || !clipEl || !innerEl) return;
+      detailsEl.__dsDrawerBound = true;
+      var ctl = { phase: 'idle', timerId: 0, onEnd: null };
+
+      function cancelFlight() {
+        if (ctl.timerId) {
+          clearTimeout(ctl.timerId);
+          ctl.timerId = 0;
+        }
+        if (ctl.onEnd) {
+          clipEl.removeEventListener('transitionend', ctl.onEnd);
+          ctl.onEnd = null;
+        }
+      }
+
+      function clearInlineClip() {
+        clipEl.style.transition = '';
+        clipEl.style.height = '';
+        clipEl.style.overflow = '';
+      }
+
+      summaryEl.addEventListener('click', function (e) {
+        e.preventDefault();
+        var isEffectivelyOpen = detailsEl.open && ctl.phase !== 'closing';
+        var animateOk = shouldAnimateStudioMotion();
+
+        if (!animateOk) {
+          cancelFlight();
+          ctl.phase = 'idle';
+          detailsEl.removeAttribute('data-drawer-closing');
+          clearInlineClip();
+          if (!isEffectivelyOpen) {
+            detailsEl.open = true;
+            if (drawerOpts && typeof drawerOpts.onBeforeExpand === 'function') drawerOpts.onBeforeExpand();
+            if (drawerOpts && typeof drawerOpts.onSyncState === 'function') drawerOpts.onSyncState(true);
+          } else {
+            detailsEl.open = false;
+            if (drawerOpts && typeof drawerOpts.onSyncState === 'function') drawerOpts.onSyncState(false);
+          }
+          return;
+        }
+
+        if (!isEffectivelyOpen) {
+          var startH = ctl.phase === 'closing' ? clipEl.getBoundingClientRect().height : 0;
+          cancelFlight();
+          detailsEl.removeAttribute('data-drawer-closing');
+          // Iron rule: synchronously open & hydrate on the exact click frame so all inner DOM controls are immediately accessible!
+          detailsEl.open = true;
+          if (drawerOpts && typeof drawerOpts.onBeforeExpand === 'function') drawerOpts.onBeforeExpand();
+          if (drawerOpts && typeof drawerOpts.onSyncState === 'function') drawerOpts.onSyncState(true);
+          clearInlineClip();
+          var targetH = innerEl.offsetHeight;
+          if (!(targetH > 0)) {
+            ctl.phase = 'idle';
+            return;
+          }
+          ctl.phase = 'opening';
+          clipEl.style.transition = 'none';
+          clipEl.style.overflow = 'hidden';
+          clipEl.style.height = startH + 'px';
+          void clipEl.offsetHeight;
+          clipEl.style.transition = 'height 240ms cubic-bezier(0.2, 0, 0, 1)';
+          clipEl.style.height = targetH + 'px';
+
+          var finishOpen = function (ev) {
+            if (ev && (ev.target !== clipEl || ev.propertyName !== 'height')) return;
+            if (ctl.phase !== 'opening') return;
+            cancelFlight();
+            ctl.phase = 'idle';
+            clearInlineClip();
+          };
+          ctl.onEnd = finishOpen;
+          clipEl.addEventListener('transitionend', finishOpen);
+          ctl.timerId = setTimeout(function () { finishOpen(null); }, 260);
+        } else {
+          var curH = clipEl.getBoundingClientRect().height || innerEl.offsetHeight;
+          cancelFlight();
+          if (drawerOpts && typeof drawerOpts.onSyncState === 'function') drawerOpts.onSyncState(false);
+          if (!(curH > 0)) {
+            ctl.phase = 'idle';
+            detailsEl.removeAttribute('data-drawer-closing');
+            detailsEl.open = false;
+            clearInlineClip();
+            return;
+          }
+          ctl.phase = 'closing';
+          detailsEl.setAttribute('data-drawer-closing', '1');
+          clipEl.style.transition = 'none';
+          clipEl.style.overflow = 'hidden';
+          clipEl.style.height = curH + 'px';
+          void clipEl.offsetHeight;
+          clipEl.style.transition = 'height 160ms cubic-bezier(0.2, 0, 0, 1)';
+          clipEl.style.height = '0px';
+
+          var finishClose = function (ev) {
+            if (ev && (ev.target !== clipEl || ev.propertyName !== 'height')) return;
+            if (ctl.phase !== 'closing') return;
+            cancelFlight();
+            ctl.phase = 'idle';
+            detailsEl.removeAttribute('data-drawer-closing');
+            detailsEl.open = false;
+            clearInlineClip();
+          };
+          ctl.onEnd = finishClose;
+          clipEl.addEventListener('transitionend', finishClose);
+          ctl.timerId = setTimeout(function () { finishClose(null); }, 180);
+        }
+      });
+
+      detailsEl.addEventListener('toggle', function () {
+        if (!detailsEl.isConnected) return;
+        if (detailsEl.open && drawerOpts && typeof drawerOpts.onBeforeExpand === 'function') {
+          drawerOpts.onBeforeExpand();
+        }
+        if (ctl.phase === 'idle' && drawerOpts && typeof drawerOpts.onSyncState === 'function') {
+          drawerOpts.onSyncState(detailsEl.open);
+        }
+      });
+    }
+
     var modules = root.querySelector('.ds-modules-details');
-    if (modules) modules.addEventListener('toggle', function () {
-      if (modules.isConnected) state.modulesOpen = modules.open;
-    });
+    if (modules) {
+      bindAnimatedDetailsDrawer(modules, {
+        onSyncState: function (isOpen) { state.modulesOpen = Boolean(isOpen); },
+      });
+    }
 
     var advDrawer = root.querySelector('.prism-adv-drawer');
     if (advDrawer) {
-      advDrawer.addEventListener('toggle', function () {
-        if (!advDrawer.isConnected) return;
-        state.v5DrawerOpen = advDrawer.open;
-        if (advDrawer.open) {
-          var advBody = advDrawer.querySelector('.ds-adv-body');
-          if (advBody && advBody.getAttribute('data-adv-hydrated') !== '1') {
-            advBody.innerHTML = renderLiquidGlassDrawerBody(currentConfig());
-            advBody.setAttribute('data-adv-hydrated', '1');
-            bindEvents(advBody, true);
-          }
-        }
+      bindAnimatedDetailsDrawer(advDrawer, {
+        onBeforeExpand: function () { hydrateAdvDrawerIfNeeded(advDrawer); },
+        onSyncState: function (isOpen) { state.v5DrawerOpen = Boolean(isOpen); },
       });
     }
 
@@ -3839,7 +5709,10 @@
     root.querySelectorAll('[data-scene-preset]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var card = SCENE_CARDS.find(function (c) { return c.id === btn.getAttribute('data-scene-preset'); });
-        if (card) patchCurrentAppConfig(card.patch, true);
+        if (card) {
+          queueStageTransition({ enterMode: '' });
+          patchCurrentAppConfig(card.patch, true);
+        }
       });
     });
 
@@ -3971,6 +5844,9 @@
     root.querySelectorAll('[data-pick-wall]').forEach(function (c) {
       c.addEventListener('click', function () {
         var wid = c.getAttribute('data-pick-wall');
+        if (wid !== currentConfig().activeWallpaperId || state.previewDynamicId) {
+          queueStageTransition({ enterMode: 'wallpaper' });
+        }
         patchCurrentAppConfig({ activeWallpaperId: wid, wallpaperId: wid, skinEnabled: true }, true);
       });
     });
@@ -4194,9 +6070,40 @@
             },
           });
           showToast('已恢复液态玻璃默认光学参数');
+        } else if (act === 'refresh-art-themes') {
+          apiJson('/api/art-scene/themes').then(function (r) {
+            if (r && r.ok) {
+              if (Array.isArray(r.themes) && r.themes.length) state.artThemes = r.themes;
+              if (typeof r.themesDir === 'string') state.artThemesDir = r.themesDir;
+              state.artThemeErrors = Array.isArray(r.errors) ? r.errors : [];
+              ART_EXTERNAL_HOOK_LOADED = {};
+              renderMainOnly({ preserveScroll: true });
+              showToast('已刷新画境主题列表（共 ' + state.artThemes.length + ' 套）');
+            }
+          }).catch(function () {
+            showToast('刷新主题目录失败');
+          });
+        } else if (act === 'open-art-themes-dir') {
+          apiJson('/api/art-scene/open-themes-dir', { method: 'POST', body: {} }).then(function (r) {
+            if (r && r.ok) {
+              state.artThemesDir = r.themesDir || state.artThemesDir;
+              showToast('已打开自定义主题目录：' + (r.themesDir || ''));
+            }
+          }).catch(function () {
+            showToast('打开主题目录失败');
+          });
         } else if (act === 'toggle-light-dark') {
-          var nextTheme = currentConfig().themeMode === 'light' ? 'dark' : 'light';
+          var nextTheme = resolveStudioIsLight(currentConfig()) ? 'dark' : 'light';
+          queueStageTransition({ enterMode: '' });
           patchCurrentAppConfig({ themeMode: nextTheme }, true);
+        } else if (act === 'codex-quick-toggle') {
+          var curCodexLight = resolveStudioIsLight(currentConfig());
+          queueStageTransition({ enterMode: 'codex-minimal' });
+          if (curCodexLight) {
+            patchCurrentAppConfig({ themeMode: 'dark', colorScheme: 'codex' }, true);
+          } else {
+            patchCurrentAppConfig({ themeMode: 'light', colorScheme: 'codex-pure-white' }, true);
+          }
         } else if (act === 'toggle-micro-lg') {
           state.microPreviewGlass = !state.microPreviewGlass;
           renderMainOnly({ preserveScroll: true });
@@ -4228,17 +6135,20 @@
           var candidates = pool.length > 1 ? pool.filter(function (x) { return x.id !== curId; }) : pool;
           var picked = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
           state.previewDynamicId = null;
+          queueStageTransition({ enterMode: 'wallpaper' });
           patchCurrentAppConfig({ activeWallpaperId: picked.id, wallpaperId: picked.id, skinEnabled: true }, true);
         } else if (act === 'step-next') {
           state.previewDynamicId = null;
           apiJson('/api/playlists/step', { method: 'POST', body: { dir: 1 } }).then(function (r) {
             if (r && r.wallpaperId) {
+              queueStageTransition({ enterMode: 'wallpaper' });
               patchCurrentAppConfig({ activeWallpaperId: r.wallpaperId, wallpaperId: r.wallpaperId, skinEnabled: true }, true);
             } else {
               var pool = state.items || [];
               if (pool.length) {
                 var curIdx = pool.findIndex(function (x) { return x.id === currentConfig().activeWallpaperId; });
                 var nextIt = pool[(curIdx + 1) % pool.length];
+                queueStageTransition({ enterMode: 'wallpaper' });
                 patchCurrentAppConfig({ activeWallpaperId: nextIt.id, wallpaperId: nextIt.id, skinEnabled: true }, true);
               }
             }
@@ -4247,6 +6157,7 @@
             if (pool.length) {
               var curIdx = pool.findIndex(function (x) { return x.id === currentConfig().activeWallpaperId; });
               var nextIt = pool[(curIdx + 1) % pool.length];
+              queueStageTransition({ enterMode: 'wallpaper' });
               patchCurrentAppConfig({ activeWallpaperId: nextIt.id, wallpaperId: nextIt.id, skinEnabled: true }, true);
             }
           });
@@ -4354,6 +6265,9 @@
     });
   }
 
-  window.addEventListener('resize', function () { positionSidebarIndicator(false); });
+  window.addEventListener('resize', function () {
+    positionSidebarIndicator(false);
+    positionTabIndicator(false);
+  });
   loadState();
 })();

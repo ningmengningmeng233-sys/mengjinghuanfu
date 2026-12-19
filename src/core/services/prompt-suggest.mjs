@@ -1,15 +1,18 @@
 /**
  * @file src/core/services/prompt-suggest.mjs
- * @description Milestone 3 — 下一句预测（Prompt Suggester）零依赖后端
+ * @description Milestone 3 — 下一句预测（Prompt Suggester）零依赖后端（融合 antigravity-codex-theme core/daemon/prompt-suggest.mjs 核心能力）
  *
  * 硬性规范：
  *  - 默认严格关闭（workbench.promptSuggester === false），未开启时绝不触发 CLI 进程
  *  - GET /api/agy/models 支持读取 `agy models`，缺失 `agy` 二进制时优雅降级返回 `{ available: false, reason: 'agy-not-found', models: DEFAULT_MODEL_FAMILIES }`
  *  - Windows 退出/超时/轮换清理整棵进程树时必须通过 `taskkill /PID <pid> /T /F`，绝不泄露孤儿进程
- *  - 12 轮 worker 轮换 + 12 分钟空闲休眠 + `<independent_dialogue_snapshot>` 跨会话防串味标签
+ *  - 12 轮 worker 轮换 + 12 分钟空闲休眠 + `<independent_dialogue_snapshot>` 跨会话防串味标签与标签转义 + LRU 指纹缓存
  */
 
-import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
 
 export const DEFAULT_MODEL_FAMILIES = Object.freeze([
   'gemini-2.5-flash',
@@ -18,18 +21,124 @@ export const DEFAULT_MODEL_FAMILIES = Object.freeze([
   'gpt-4.1-mini',
 ]);
 
+export const DEFAULT_PROMPT_SUGGESTION_MODEL = 'gemini-4-hydrogen-low';
+
+export const PROMPT_SUGGEST_AGY_SETTINGS = Object.freeze({
+  agentMode: '',
+  toolPermission: 'strict',
+  allowNonWorkspaceAccess: false,
+  permissions: Object.freeze({
+    deny: Object.freeze([
+      'command(*)',
+      'read_file(*)',
+      'write_file(*)',
+      'read_url(*)',
+      'execute_url(*)',
+      'mcp(*)',
+    ]),
+  }),
+});
+
+export const DEFAULT_MODEL_FAMILY_GROUPS = Object.freeze([
+  {
+    key: 'gemini-4-hydrogen',
+    name: 'Gemini 4 Hydrogen',
+    recommended: true,
+    defaultEffort: 'Low',
+    efforts: [
+      { label: 'Low', id: 'gemini-4-hydrogen-low' },
+      { label: 'Medium', id: 'gemini-4-hydrogen-medium' },
+      { label: 'High', id: 'gemini-4-hydrogen-high' },
+      { label: 'Extra High', id: 'gemini-4-hydrogen-xhigh' },
+    ],
+  },
+  {
+    key: 'gemini-4-carbon',
+    name: 'Gemini 4 Carbon',
+    recommended: false,
+    defaultEffort: 'Medium',
+    efforts: [
+      { label: 'Low', id: 'gemini-4-carbon-low' },
+      { label: 'Medium', id: 'gemini-4-carbon-medium' },
+      { label: 'High', id: 'gemini-4-carbon-high' },
+    ],
+  },
+  {
+    key: 'claude-sonnet-5-5',
+    name: 'Claude Sonnet 5.5',
+    recommended: false,
+    defaultEffort: 'Medium',
+    efforts: [
+      { label: 'Low', id: 'claude-sonnet-5-5-low' },
+      { label: 'Medium', id: 'claude-sonnet-5-5-medium' },
+      { label: 'High', id: 'claude-sonnet-5-5-high' },
+    ],
+  },
+]);
+
 export const MAX_CONSECUTIVE_TURNS = 12;
 export const IDLE_SLEEP_MS = 12 * 60 * 1000;
+const CACHE_LIMIT = 100;
+const CLEAN_CONVERSATION_TIMEOUT_MS = 10000;
+const CJK_CHAR_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
+const SAFE_CONVERSATION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const EFFORT_RANK = Object.freeze({
+  minimal: 1,
+  low: 2,
+  medium: 3,
+  high: 4,
+  xhigh: 5,
+  max: 6,
+});
+
+const EFFORT_DISPLAY = Object.freeze({
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Extra High',
+  max: 'Max',
+});
+
+export const PROMPT_SUGGEST_SYSTEM_INSTRUCTION = [
+  '你是一个无状态的聊天输入框「下一句提示词预测器」（类似 Claude Code 的 Prompt Suggestions）。',
+  '每条请求都只包含一个独立的 <independent_dialogue_snapshot> 对话快照。',
+  '请站在当前快照中「用户」的视角，预测用户下一步最可能、最自然想发出的那一句简短指令或追问。',
+  '严格遵守以下规则：',
+  '1. 【严格跨会话隔离】每条请求都是彼此完全隔离的独立快照，严禁跨会话复用任何历史信息。',
+  '2. 只输出预测的那一句话本身，不要任何前缀、引号、解释、编号、Markdown 标记或换行。',
+  '3. 保持与当前快照用户语言一致（中文控制在 4~28 字以内，英文控制在 3~14 词以内），具体且可直接执行。',
+  '4. 如果当前快照中的对话已经结束或无高把握的下一步动作，直接输出 NONE。',
+  '5. 绝对不要调用任何工具，直接输出文本。',
+].join('\n');
+
+export function deriveEffortFromModelId(modelId) {
+  const m = String(modelId || '').trim().toLowerCase().match(/-(low|medium|high|xhigh|max)$/);
+  return m ? m[1] : 'low';
+}
+
+function normalizeEffortKey(raw) {
+  const low = String(raw || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (low === 'minimal') return 'minimal';
+  if (low === 'low') return 'low';
+  if (low === 'medium') return 'medium';
+  if (low === 'high') return 'high';
+  if (low === 'xhigh' || low === 'extrahigh' || low === 'extra') return 'xhigh';
+  if (low === 'max') return 'max';
+  return '';
+}
 
 /**
- * 解析 `agy models` 纯文本输出为模型列表（去重、过滤空行与标题行）
+ * 解析 `agy models` 纯文本输出为模型 ID 列表（去重、去 ANSI、过滤空行与标题行）
  */
 export function parseAgyModelsOutput(stdoutText = '') {
   const seen = new Set();
   const models = [];
-  for (const rawLine of String(stdoutText || '').split(/\r?\n/)) {
+  const stripped = String(stdoutText || '').replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '');
+  for (const rawLine of stripped.split(/\r?\n/)) {
     const line = rawLine.trim();
-    if (!line || /^[-=]+$/.test(line) || /^(id|model|available)/i.test(line)) continue;
+    if (!line || /^[-=]+$/.test(line) || /^(id|model|available)\b/i.test(line)) continue;
     const token = line.replace(/^[•*-]\s*/, '').split(/\s+/)[0]?.trim();
     if (token && /^[a-z0-9._:/-]+$/i.test(token) && !seen.has(token)) {
       seen.add(token);
@@ -40,35 +149,227 @@ export function parseAgyModelsOutput(stdoutText = '') {
 }
 
 /**
- * 构建带跨会话隔离标签 `<independent_dialogue_snapshot>` 的安全提示词
+ * 解析 `agy models` 输出为按模型族与思考力度分组的结构化列表
  */
-export function buildSuggestPrompt({ contextTurns = [], draft = '', workspaceHint = '' } = {}) {
+export function parseAgyModelFamilies(rawOutput = '', { includeOrchestrator = false } = {}) {
+  const cleaned = String(rawOutput || '')
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
+    .split('\n')
+    .map((line) => {
+      const parts = line.split('\r');
+      return parts[parts.length - 1].trim();
+    })
+    .filter(Boolean);
+
+  const familyMap = new Map();
+  const seenIds = new Set();
+
+  for (const line of cleaned) {
+    const m = line.match(/^([a-zA-Z0-9][a-zA-Z0-9._:/-]{2,80})(?:[ \t]*\t+|\s{2,})(.+)$/);
+    if (!m) continue;
+    const id = m[1].trim();
+    const displayName = m[2].trim();
+    if (!id || !displayName || seenIds.has(id)) continue;
+    if (!includeOrchestrator && (/orchestrator/i.test(id) || /^Orchestrator\b/i.test(displayName))) continue;
+    seenIds.add(id);
+
+    const effMatch = displayName.match(/^(.*?)\s*\((Minimal|Low|Medium|High|XHigh|Extra\s*High|Max)\)\s*$/i);
+    const baseName = effMatch ? effMatch[1].trim() : displayName;
+    const effKey = effMatch ? normalizeEffortKey(effMatch[2]) : '';
+    const familyKey = baseName.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-|-$/g, '') || id;
+
+    let fam = familyMap.get(familyKey);
+    if (!fam) {
+      fam = { key: familyKey, name: baseName, rawSingleName: displayName, recommended: false, entries: [] };
+      familyMap.set(familyKey, fam);
+    }
+    fam.entries.push({ id, displayName, effKey, label: effKey ? EFFORT_DISPLAY[effKey] : '' });
+  }
+
+  const familyValues = Array.from(familyMap.values());
+  const recFam =
+    familyValues.find((f) => /gemini\s*4\s*hydrogen/i.test(f.name)) ||
+    familyValues.find((f) => /gemini\s*3\.8\s*flash/i.test(f.name));
+  if (recFam) recFam.recommended = true;
+
+  const families = [];
+  for (const fam of familyValues) {
+    const hasDistinctEfforts = fam.entries.length > 1 && fam.entries.every((e) => Boolean(e.effKey));
+    if (hasDistinctEfforts) {
+      fam.entries.sort((a, b) => (EFFORT_RANK[a.effKey] || 99) - (EFFORT_RANK[b.effKey] || 99));
+      const defaultEntry =
+        (fam.recommended && fam.entries.find((e) => e.effKey === 'low')) ||
+        fam.entries.find((e) => e.effKey === 'medium') ||
+        fam.entries[0];
+      families.push({
+        key: fam.key,
+        name: fam.name,
+        recommended: fam.recommended,
+        defaultEffort: defaultEntry ? defaultEntry.label : '',
+        efforts: fam.entries.map((e) => ({ label: e.label, id: e.id })),
+      });
+    } else {
+      const first = fam.entries[0];
+      families.push({
+        key: fam.key,
+        name: first.displayName,
+        recommended: fam.recommended,
+        singleId: first.id,
+        efforts: [],
+      });
+    }
+  }
+  families.sort((a, b) => (a.recommended !== b.recommended ? (a.recommended ? -1 : 1) : 0));
+  return families;
+}
+
+function escapeSnapshotTagContent(text) {
+  return String(text || '')
+    .replace(/<independent_dialogue_snapshot(?=\s|>|\/|$)/gi, '<independent_dialogue_snapshot_escaped')
+    .replace(/<\/independent_dialogue_snapshot(?=\s*>)/gi, '</independent_dialogue_snapshot_escaped')
+    .trim();
+}
+
+/**
+ * 构建带跨会话隔离标签 `<independent_dialogue_snapshot>` 的安全提示词（含注入标签转义）
+ */
+export function buildSuggestPrompt({
+  contextTurns = [],
+  draft = '',
+  workspaceHint = '',
+  conversationId = '',
+  turnSeq = 0,
+  lastUser = '',
+  lastAssistant = '',
+} = {}) {
+  const safeCid = String(conversationId || '').replace(/[^a-zA-Z0-9._:/-]/g, '').slice(0, 64);
+  const attrs = [];
+  if (turnSeq > 0) attrs.push(`request="${turnSeq}"`);
+  if (safeCid) attrs.push(`session="${safeCid}"`);
+  const openTag =
+    attrs.length > 0 ? `<independent_dialogue_snapshot ${attrs.join(' ')}>` : '<independent_dialogue_snapshot>';
+
   const safeTurns = Array.isArray(contextTurns) ? contextTurns.slice(-4) : [];
   const transcript = safeTurns
-    .map((t) => `[${t?.role === 'assistant' ? 'assistant' : 'user'}]: ${String(t?.text || '').slice(0, 500)}`)
+    .map((t) => `[${t?.role === 'assistant' ? 'assistant' : 'user'}]: ${escapeSnapshotTagContent(String(t?.text || '').slice(0, 500))}`)
     .join('\n');
+  const safeUser = escapeSnapshotTagContent(String(lastUser || '').slice(0, 600));
+  const safeAssistant = escapeSnapshotTagContent(String(lastAssistant || '').slice(0, 1400));
+  const safeDraft = escapeSnapshotTagContent(String(draft || '').slice(0, 300));
 
   return [
-    'Predict one concise, actionable next user follow-up prompt (max 1 sentence, match user language). Output ONLY the suggested prompt text without quotes or explanations.',
-    '<independent_dialogue_snapshot>',
-    workspaceHint ? `workspace=${String(workspaceHint).slice(0, 120)}` : '',
-    transcript || '(empty history)',
-    draft ? `current_draft=${String(draft).slice(0, 300)}` : '',
+    PROMPT_SUGGEST_SYSTEM_INSTRUCTION,
+    openTag,
+    workspaceHint ? `workspace=${escapeSnapshotTagContent(String(workspaceHint).slice(0, 120))}` : '',
+    transcript || (!safeUser && !safeAssistant ? '(empty history)' : ''),
+    safeUser ? `用户：${safeUser}` : '',
+    safeAssistant ? `助手：${safeAssistant}` : '',
+    safeDraft ? `current_draft=${safeDraft}` : '',
     '</independent_dialogue_snapshot>',
   ]
     .filter(Boolean)
     .join('\n');
 }
 
+export function cleanPromptSuggestionText(raw) {
+  if (!raw) return '';
+  let text = String(raw)
+    .replace(/```[\s\S]*?```/g, '')
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .find(Boolean);
+  if (!text) return '';
+  text = text
+    .replace(/^["'“”‘’`⟫>:\-\s]+/, '')
+    .replace(/["'“”‘’`]+$/, '')
+    .trim();
+  if (!text || /^none$/i.test(text) || /^无$/i.test(text) || text.length < 2) {
+    return '';
+  }
+  const nonSpaceLen = text.replace(/\s+/g, '').length;
+  const asciiNonSpace = (text.match(/[\x21-\x7e]/g) || []).length;
+  const maxLen = !CJK_CHAR_RE.test(text) && nonSpaceLen > 0 && asciiNonSpace / nonSpaceLen >= 0.85 ? 150 : 100;
+  if (text.length > maxLen) return '';
+  return text;
+}
+
+export function isTransientStartupNetworkError(raw) {
+  const txt = String(raw || '');
+  if (!txt) return false;
+  return /\bunexpected\s+eof\b|:\s*eof(?:\s|$|["'])|\beconnreset\b|connection reset by peer|tls handshake timeout|broken pipe|\bepipe\b|\betimedout\b|i\/o timeout|http2:\s*(?:client connection lost|server sent goaway)/i.test(
+    txt
+  );
+}
+
+export function resolveAgyCliBinary({ platform = process.platform, env = process.env, homedir = os.homedir() } = {}) {
+  const isWin = platform === 'win32';
+  const candidates = [
+    env.AGY_BIN,
+    ...(isWin
+      ? [
+          ...(env.LOCALAPPDATA
+            ? [
+                path.join(env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe'),
+                path.join(env.LOCALAPPDATA, 'agy', 'bin', 'agy.cmd'),
+                path.join(env.LOCALAPPDATA, 'Programs', 'Antigravity', 'bin', 'agy.exe'),
+              ]
+            : []),
+          path.join(homedir, '.local', 'bin', 'agy.exe'),
+          path.join(homedir, '.local', 'bin', 'agy.cmd'),
+        ]
+      : [
+          path.join(homedir, '.local', 'bin', 'agy'),
+          '/opt/homebrew/bin/agy',
+          '/usr/local/bin/agy',
+        ]),
+  ].filter(Boolean);
+
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(c)) return c;
+    } catch {}
+  }
+
+  try {
+    const probe = spawnSync(isWin ? 'where' : 'which', ['agy'], {
+      encoding: 'utf8',
+      timeout: 1500,
+      windowsHide: true,
+    });
+    if (probe.status === 0) {
+      const found = String(probe.stdout || '')
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .find(Boolean);
+      if (found) return found;
+    }
+  } catch {}
+
+  return '';
+}
+
 /**
  * 彻底清理子进程树：Windows 下必须走 taskkill /PID <pid> /T /F；POSIX 下发 SIGKILL/SIGTERM
  */
-export function killChildProcessTree(child, { platform = process.platform, spawnFn = spawn } = {}) {
+export function killChildProcessTree(child, { platform = process.platform, spawnFn = spawn, sync = false } = {}) {
   if (!child || !child.pid) return false;
   const pid = Number(child.pid);
   if (!Number.isInteger(pid) || pid <= 0) return false;
 
   if (platform === 'win32') {
+    if (sync && spawnFn === spawn) {
+      try {
+        const res = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+          stdio: 'ignore',
+          windowsHide: true,
+          timeout: 4000,
+        });
+        return !res?.error && res?.status === 0;
+      } catch {
+        try { child.kill('SIGKILL'); } catch {}
+        return false;
+      }
+    }
     try {
       const killer = spawnFn('taskkill', ['/PID', String(pid), '/T', '/F'], {
         stdio: 'ignore',
@@ -77,9 +378,7 @@ export function killChildProcessTree(child, { platform = process.platform, spawn
       if (killer && typeof killer.unref === 'function') killer.unref();
       return true;
     } catch {
-      try {
-        child.kill('SIGKILL');
-      } catch {}
+      try { child.kill('SIGKILL'); } catch {}
       return false;
     }
   }
@@ -97,6 +396,49 @@ export function killChildProcessTree(child, { platform = process.platform, spawn
   }
 }
 
+export function cleanAgyConversation(
+  bin,
+  conversationId,
+  { platform = process.platform, spawnImpl = spawn, timeoutMs = CLEAN_CONVERSATION_TIMEOUT_MS } = {}
+) {
+  const cid = String(conversationId || '').trim();
+  if (!bin || !SAFE_CONVERSATION_ID_RE.test(cid)) return false;
+  const isWin = platform === 'win32';
+  const isWinCmdShim = isWin && /\.(cmd|bat)$/i.test(String(bin));
+  const cmd = isWinCmdShim ? (process.env.ComSpec || 'cmd.exe') : bin;
+  const args = isWinCmdShim
+    ? ['/d', '/c', bin, 'conversations', 'clean', '--yes', cid]
+    : ['conversations', 'clean', '--yes', cid];
+  let cleaner;
+  try {
+    cleaner = spawnImpl(cmd, args, {
+      cwd: os.tmpdir(),
+      stdio: 'ignore',
+      windowsHide: true,
+      detached: !isWin,
+    });
+  } catch {
+    return false;
+  }
+  if (!cleaner) return false;
+  if (typeof cleaner.on === 'function') cleaner.on('error', () => {});
+  if (typeof cleaner.unref === 'function') cleaner.unref();
+  if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    const killTimer = setTimeout(() => {
+      if (cleaner.exitCode === null || cleaner.exitCode === undefined) {
+        killChildProcessTree(cleaner, { platform, spawnFn: spawnImpl });
+      }
+    }, timeoutMs);
+    if (typeof killTimer.unref === 'function') killTimer.unref();
+    if (typeof cleaner.once === 'function') {
+      const clearTimer = () => clearTimeout(killTimer);
+      cleaner.once('exit', clearTimer);
+      cleaner.once('close', clearTimer);
+    }
+  }
+  return true;
+}
+
 export function createPromptSuggestService({
   agyBin = 'agy',
   platform = process.platform,
@@ -108,16 +450,41 @@ export function createPromptSuggestService({
 } = {}) {
   let turnsSinceRotation = 0;
   let lastUsedAt = 0;
+  let requestSeq = 0;
+  let idleTimer = null;
   const activeChildren = new Set();
+  const suggestionCache = new Map();
 
-  function terminateChild(child) {
+  function clearIdleTimer() {
+    if (idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+  }
+
+  function resetIdleTimer() {
+    clearIdleTimer();
+    if (!(Number.isFinite(idleSleepMs) && idleSleepMs > 0)) return;
+    idleTimer = setTimeout(() => {
+      idleTimer = null;
+      if (activeChildren.size === 0) {
+        turnsSinceRotation = 0;
+      }
+    }, idleSleepMs);
+    if (typeof idleTimer.unref === 'function') idleTimer.unref();
+  }
+
+  function terminateChild(child, { sync = false } = {}) {
     if (!child) return;
     activeChildren.delete(child);
+    try { child.stdin?.destroy?.(); } catch {}
+    try { child.stdout?.destroy?.(); } catch {}
+    try { child.stderr?.destroy?.(); } catch {}
     if (typeof winTreeKillImpl === 'function' && platform === 'win32') {
-      winTreeKillImpl(child.pid);
+      winTreeKillImpl(child.pid, { sync });
       return;
     }
-    killChildProcessTree(child, { platform, spawnFn: spawnImpl });
+    killChildProcessTree(child, { platform, spawnFn: spawnImpl, sync });
   }
 
   function runCli(args, stdinText = '') {
@@ -210,25 +577,70 @@ export function createPromptSuggestService({
         available: false,
         reason,
         models: [...DEFAULT_MODEL_FAMILIES],
+        families: DEFAULT_MODEL_FAMILY_GROUPS,
         error: res.stderr || reason,
       };
     }
     const parsed = parseAgyModelsOutput(res.stdout);
+    const families = parseAgyModelFamilies(res.stdout);
     return {
       ok: true,
       available: true,
       reason: 'ok',
       models: parsed.length > 0 ? parsed : [...DEFAULT_MODEL_FAMILIES],
+      families: families.length > 0 ? families : DEFAULT_MODEL_FAMILY_GROUPS,
     };
   }
 
-  async function suggest({ enabled = false, model = '', contextTurns = [], draft = '', workspaceHint = '', isFirstSuggestion = false } = {}) {
+  async function suggest({
+    enabled = false,
+    model = '',
+    contextTurns = [],
+    draft = '',
+    workspaceHint = '',
+    fingerprint = '',
+    conversationId = '',
+    lastUser = '',
+    lastAssistant = '',
+    warmupOnly = false,
+    isFirstSuggestion = false,
+  } = {}) {
     if (!enabled) {
       return {
         ok: true,
         enabled: false,
+        completed: false,
         suggestion: '',
         reason: 'disabled-by-default',
+      };
+    }
+
+    const chosenModel = typeof model === 'string' && model.trim() ? model.trim() : DEFAULT_MODEL_FAMILIES[0];
+    if (warmupOnly) {
+      resetIdleTimer();
+      return {
+        ok: true,
+        enabled: true,
+        completed: true,
+        warmed: true,
+        suggestion: '',
+        model: chosenModel,
+      };
+    }
+
+    const cacheKey = fingerprint ? `${chosenModel}::${fingerprint}` : '';
+    if (cacheKey && suggestionCache.has(cacheKey)) {
+      const hit = suggestionCache.get(cacheKey);
+      suggestionCache.delete(cacheKey);
+      suggestionCache.set(cacheKey, hit);
+      return {
+        ok: true,
+        enabled: true,
+        available: true,
+        completed: true,
+        fromCache: true,
+        suggestion: hit,
+        model: chosenModel,
       };
     }
 
@@ -239,8 +651,16 @@ export function createPromptSuggestService({
       rotated = true;
     }
 
-    const prompt = buildSuggestPrompt({ contextTurns, draft, workspaceHint });
-    const chosenModel = typeof model === 'string' && model.trim() ? model.trim() : DEFAULT_MODEL_FAMILIES[0];
+    requestSeq += 1;
+    const prompt = buildSuggestPrompt({
+      contextTurns,
+      draft,
+      workspaceHint,
+      conversationId,
+      turnSeq: requestSeq,
+      lastUser,
+      lastAssistant,
+    });
     const args = ['ask', '--model', chosenModel, '--no-history'];
     const res = await runCli(args, prompt);
 
@@ -249,6 +669,7 @@ export function createPromptSuggestService({
         ok: false,
         enabled: true,
         available: !res.notFound,
+        completed: false,
         reason: res.notFound ? 'agy-not-found' : res.timedOut ? 'agy-timeout' : 'agy-error',
         suggestion: '',
         rotated,
@@ -257,16 +678,22 @@ export function createPromptSuggestService({
 
     turnsSinceRotation += 1;
     lastUsedAt = Date.now();
-    const cleaned = String(res.stdout || '')
-      .trim()
-      .replace(/^["'`]|["'`]$/g, '')
-      .split(/\r?\n/)[0]
-      .slice(0, 260);
+    resetIdleTimer();
+    const cleaned = cleanPromptSuggestionText(res.stdout);
+
+    if (cacheKey) {
+      if (suggestionCache.size >= CACHE_LIMIT) {
+        const oldest = suggestionCache.keys().next().value;
+        suggestionCache.delete(oldest);
+      }
+      suggestionCache.set(cacheKey, cleaned);
+    }
 
     return {
       ok: true,
       enabled: true,
       available: true,
+      completed: true,
       suggestion: cleaned,
       model: chosenModel,
       isFirstSuggestion: Boolean(isFirstSuggestion),
@@ -275,17 +702,33 @@ export function createPromptSuggestService({
     };
   }
 
-  function shutdown() {
+  function shutdown({ sync = false } = {}) {
+    clearIdleTimer();
     for (const child of Array.from(activeChildren)) {
-      terminateChild(child);
+      terminateChild(child, { sync });
     }
+  }
+
+  const onProcessExit = () => shutdown({ sync: true });
+  if (typeof process !== 'undefined' && typeof process.once === 'function') {
+    process.once('exit', onProcessExit);
   }
 
   return {
     listModels,
     suggest,
-    shutdown,
-    getStats: () => ({ turnsSinceRotation, lastUsedAt, activeCount: activeChildren.size }),
+    shutdown: () => {
+      if (typeof process !== 'undefined' && typeof process.removeListener === 'function') {
+        process.removeListener('exit', onProcessExit);
+      }
+      shutdown({ sync: false });
+    },
+    getStats: () => ({
+      turnsSinceRotation,
+      lastUsedAt,
+      activeCount: activeChildren.size,
+      cacheSize: suggestionCache.size,
+    }),
   };
 }
 
@@ -305,6 +748,7 @@ export function registerRoutes(ctx) {
       return sendJson(200, {
         ok: true,
         enabled: false,
+        completed: false,
         suggestion: '',
         reason: 'disabled-by-default',
       });
@@ -317,6 +761,11 @@ export function registerRoutes(ctx) {
       contextTurns: body?.contextTurns || [],
       draft: body?.draft || '',
       workspaceHint: body?.workspaceHint || '',
+      fingerprint: body?.fingerprint || '',
+      conversationId: body?.conversationId || '',
+      lastUser: body?.lastUser || '',
+      lastAssistant: body?.lastAssistant || '',
+      warmupOnly: Boolean(body?.warmupOnly),
       isFirstSuggestion: Boolean(body?.isFirstSuggestion),
     });
     return sendJson(200, result);

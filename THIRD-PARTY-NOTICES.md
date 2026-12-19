@@ -48,6 +48,15 @@ https://github.com/soulunamoonyue/antigravity-rhine-theme
 - 致谢与吸收：`antigravity-rhine-theme`（MIT, soulunamoonyue）及其上游 `dsh-startup-screen`（MIT, 沈宏宏 / 6shenhonghong9）与 `dsh-rhine-splash`（MIT, ArtemisFowl / Respawn-ID）的莱茵生命（Rhine Lab）工业极简美学设计理念——暖白纸感/暖炭黑双色调、4 种强调色、4 种档案坐标/对角板条/地平线测绘背景画布、双模式全屏启动动画（莱茵终端 4.2s / 交互式授权六幕）及 4 种切回窗口动效（链路扫描 / 六边形光圈 / 故障闪切 / 莱茵开屏）。
 - **零 `app.asar` 侵入与零第三方媒体素材再分发声明**：本项目通过零修改应用安装包的跨宿主运行时内核 `src/prism/rhine/rhine-theme-engine.mjs` 原生重实现上述全部视觉与动效，**严格遵守上游 `LICENSE` 排他条款——未拷贝、未打包、未再分发任何第三方 `.mp3` 音频或 `.jpg` 背景图片素材**；所有图形徽标与画布均为纯程序化 CSS/SVG 实时绘制，音效由浏览器原生 `Web Audio API` 实时合成，仅供个人非商业化定制使用。
 
+## 13. Spanless/AgyTheme（MIT License, Copyright (c) 2026 Spanless）
+https://github.com/Spanless/AgyTheme
+- 致谢与全量模块化吸收：
+  - **实时 WebGL2 画境引擎与三套浅/深色艺术画境**：吸收 `core/runtime/23-live-scene-gl.js` 及 `washi`（宣墨）、`eclipse`（星空）、`monolith`（印象厚涂）三套浅/深色实时 WebGL2 着色器脚本（落地于 `src/prism/art-scenes/vendor/`，经由单实例、零泄漏跨宿主内核 `src/prism/art-scenes/art-runtime-core.js` 适配全 13 桌面端、DSH NEXT 原生插件与 Studio 舞台，静置/关闭动态/减弱动效时严格 0% GPU 占用）。
+  - **外置热加载自定义主题契约与创作技能**：参考其 `theme.json` + `palette.json` + `base.css` + `hook.js` 扩展目录规范（落地于 `src/prism/art-scenes/catalog.mjs` 与 `skills/dreamskin-prism/theme-authoring.md`），附带严格安全校验（拦截符号链接、超 2 MB、外链、`@import`、`:has()` 与浏览器存储读取）。
+  - **Antigravity 2.39.0 中文界面汉化词典**：无损合并 `core/i18n.json` 3,847 条最新中文词条至 `src/prism/efficiency/i18n-engine.js`。
+  - **实时延迟瀑布流（TTFT vs 生成耗时 / 缓存命中率 / 75% 上下文预警）**：在 `src/analytics/usage-aggregator.mjs` 与 Studio 用量大屏原生实现零依赖延迟瀑布流分析面板。
+- **嵌入字体子集声明**：`washi`（宣墨）内置行书诗列字体子集来源于开源字体 **Zhi Mang Xing（芝麻星体）**，遵循 **SIL Open Font License 1.1**，随着色器离线内联，零外部网络加载。
+
 ---
 
 ## 其他延续保留的上游致谢与数据声明

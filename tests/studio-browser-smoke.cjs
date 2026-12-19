@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { existsSync, mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-const EXPECTED_SKIN_MODES = ['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab'];
+const EXPECTED_SKIN_MODES = ['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab', 'art-canvas'];
 
 function loadPlaywright() {
   try {
@@ -143,8 +143,21 @@ async function main() {
       stackedSeries: [{ label: '12/14', total: 1000, families: { gemini: 999, claude: 1 } }],
       sourceStats: {},
       recentRequests: [
-        { date: '2026-12-14', model: 'gemini-2.5-pro', inTok: 600, cacheRead: 200, outTok: 200, speedTps: 68, totDur: 3.1 },
+        { date: '2026-12-14', model: 'gemini-2.5-pro', family: 'gemini', inTok: 600, cacheRead: 200, outTok: 200, speedTps: 68, totDur: 3.1, ttftSec: 0.7, genSec: 2.4, totalSec: 3.1, cacheHitPct: 25.0, contextPct: 12.0 },
       ],
+      latencyWaterfall: {
+        count: 1,
+        avgTtftSec: 0.7,
+        avgGenSec: 2.4,
+        p95TotalSec: 3.1,
+        maxTotalSec: 3.1,
+        sessionCacheHitPct: 25.0,
+        avgStepCacheHitPct: 25.0,
+        highContextSteps: 0,
+        steps: [
+          { index: 1, cid: 'demo0001', model: 'gemini-2.5-pro', family: 'gemini', ttftSec: 0.7, genSec: 2.4, totalSec: 3.1, ttftBarPct: 22.6, genBarPct: 77.4, cacheHitPct: 25.0, contextPct: 12.0, highContext: false, speedTps: 68, outTok: 200, isSlow: false, hasErr: false },
+        ],
+      },
     };
 
     const routeControls = {
@@ -184,6 +197,12 @@ async function main() {
         if (pathname.includes('/icon')) return route.fulfill({ status: 404 });
         if (pathname === '/api/state') return route.fulfill({ json: state });
         if (pathname === '/api/analytics/usage') return route.fulfill({ json: { usage } });
+        if (pathname === '/api/art-scene/bundle.js') {
+          const artBundlePath = join(__dirname, '../src/prism/art-scenes/dist/art-scene-bundle.js');
+          const artJs = existsSync(artBundlePath) ? readFileSync(artBundlePath, 'utf8') : '/* mock art bundle */';
+          return route.fulfill({ contentType: 'application/javascript', body: artJs });
+        }
+        if (pathname === '/api/art-scene/themes') return route.fulfill({ json: { ok: true, themesDir: 'C:\\mock\\themes', themes: [], errors: [] } });
         if (pathname === '/api/fonts') return route.fulfill({ json: { ok: true, fonts: [{ family: 'Inter', category: 'sans' }, { family: 'JetBrains Mono', category: 'mono' }] } });
         return route.fulfill({ json: { ok: true } });
       }
@@ -287,6 +306,21 @@ async function main() {
           .filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2)
           .map((el) => `${el.className}(${el.scrollWidth}>${el.clientWidth})`));
       assert.deepEqual(overflow, [], `Horizontal overflow detected (${label}): ${overflow.join(', ')}`);
+      const badPills = await page.evaluate(() => {
+        const body = document.querySelector('.ds-body');
+        const bodyRect = body ? body.getBoundingClientRect() : null;
+        const out = [];
+        for (const el of document.querySelectorAll('.ds-scheme-dot-btn, .ds-chip')) {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          const clipped = bodyRect && r.right > bodyRect.right + 2;
+          if (r.height > 44 || clipped || el.scrollWidth > el.clientWidth + 2) {
+            out.push(`${(el.textContent || '').trim()}(${Math.round(r.width)}x${Math.round(r.height)})`);
+          }
+        }
+        return out;
+      });
+      assert.deepEqual(badPills, [], `Crushed or clipped pill detected (${label}): ${badPills.join(', ')}`);
     }
 
     async function verifyAdvancedDrawerAndSliders(label) {

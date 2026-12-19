@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-export const VALID_SKIN_MODES = Object.freeze(['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab']);
+export const VALID_SKIN_MODES = Object.freeze(['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab', 'art-canvas']);
 
 export function resolveVerifyAgyDirs({
   env = process.env,

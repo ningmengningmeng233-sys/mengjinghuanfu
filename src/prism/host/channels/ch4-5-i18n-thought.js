@@ -34,6 +34,13 @@
   };
 
   var observer = null;
+  var i18nEngineInst = null;
+  var scanTimer = 0;
+  var inScan = false;
+  var CHAT_PROTECT_SKIP_SEL =
+    '[data-testid="planner-response-text"], [data-testid="agent-response"], ' +
+    '[data-testid="user-message-bubble"], .agy-user-bubble, [data-testid="artifact-view"], ' +
+    '[data-dreamskin-control-panel], #ds-activity-view, .markdown-body';
 
   function translateTextNodesOnly(el, dict) {
     if (!el || !el.childNodes) return false;
@@ -62,19 +69,28 @@
   }
 
   function scanOnce(cfg) {
-    var wb = (cfg && cfg.global && cfg.global.workbench) || (cfg && cfg.workbench) || {};
-    var isDsh = Boolean(cfg && cfg.appId === 'dsh');
-    var rawThought = wb.thoughtTranslate || 'off';
-    var thoughtMode = isDsh && rawThought === 'full' ? 'verbs-only' : rawThought;
-    if (wb.hostLocalization !== false && wb.hostLocalization !== 'off') {
-      var uiNodes = document.querySelectorAll('.monaco-workbench button, .monaco-menu .action-label');
-      for (var i = 0; i < uiNodes.length; i += 1) translateTextNodesOnly(uiNodes[i], UI_DICT);
-    }
-    if (thoughtMode && thoughtMode !== 'off') {
-      var thoughtNodes = document.querySelectorAll('[data-testid*="thought"], .agy-thought-header, .thought-process-summary');
-      for (var j = 0; j < thoughtNodes.length; j += 1) {
-        translateTextNodesOnly(thoughtNodes[j], VERB_DICT);
+    if (inScan) return;
+    inScan = true;
+    try {
+      var wb = (cfg && cfg.global && cfg.global.workbench) || (cfg && cfg.workbench) || {};
+      var isDsh = Boolean(cfg && cfg.appId === 'dsh');
+      var rawThought = wb.thoughtTranslate || 'off';
+      var thoughtMode = isDsh && rawThought === 'full' ? 'verbs-only' : rawThought;
+      if (wb.hostLocalization !== false && wb.hostLocalization !== 'off') {
+        if (i18nEngineInst && document.body && typeof i18nEngineInst.translateTree === 'function') {
+          i18nEngineInst.translateTree(document.body);
+        }
+        var uiNodes = document.querySelectorAll('.monaco-workbench button, .monaco-menu .action-label');
+        for (var i = 0; i < uiNodes.length; i += 1) translateTextNodesOnly(uiNodes[i], UI_DICT);
       }
+      if (thoughtMode && thoughtMode !== 'off') {
+        var thoughtNodes = document.querySelectorAll('[data-testid*="thought"], .agy-thought-header, .thought-process-summary');
+        for (var j = 0; j < thoughtNodes.length; j += 1) {
+          translateTextNodesOnly(thoughtNodes[j], VERB_DICT);
+        }
+      }
+    } finally {
+      inScan = false;
     }
   }
 
@@ -84,16 +100,25 @@
     var uiOn = wb.hostLocalization !== false && wb.hostLocalization !== 'off';
     var thoughtOn = Boolean(wb.thoughtTranslate && wb.thoughtTranslate !== 'off');
     if (!uiOn && !thoughtOn) return false;
+    if (uiOn && root.__dsI18nEngine && typeof root.__dsI18nEngine.createI18nEngine === 'function') {
+      try {
+        i18nEngineInst = root.__dsI18nEngine.createI18nEngine({
+          document: document,
+          enabled: true,
+          skipSelectors: CHAT_PROTECT_SKIP_SEL,
+        });
+      } catch (_) {
+        i18nEngineInst = null;
+      }
+    }
     scanOnce(cfg);
     if (typeof MutationObserver !== 'undefined') {
-      var pending = false;
       observer = new MutationObserver(function () {
-        if (pending) return;
-        pending = true;
-        Promise.resolve().then(function () {
-          pending = false;
+        if (inScan || scanTimer) return;
+        scanTimer = setTimeout(function () {
+          scanTimer = 0;
           scanOnce(cfg);
-        });
+        }, 220);
       });
       observer.observe(document.documentElement, { childList: true, subtree: true });
     }
@@ -101,7 +126,12 @@
   }
 
   function destroy() {
+    if (scanTimer) { clearTimeout(scanTimer); scanTimer = 0; }
     if (observer) { observer.disconnect(); observer = null; }
+    if (i18nEngineInst && typeof i18nEngineInst.restoreAll === 'function') {
+      try { i18nEngineInst.restoreAll(); } catch (_) {}
+    }
+    i18nEngineInst = null;
   }
 
   root[NS] = {
@@ -109,6 +139,9 @@
     mount: mount,
     destroy: destroy,
     translateTextNodesOnly: translateTextNodesOnly,
+    getDictSize: function () {
+      return (i18nEngineInst && typeof i18nEngineInst.dictSize === 'function') ? i18nEngineInst.dictSize() : Object.keys(UI_DICT).length;
+    },
     VERB_DICT: VERB_DICT,
     UI_DICT: UI_DICT,
   };

@@ -80,7 +80,7 @@ test('R5 (P0): tracked scripts/verify-release.mjs replaces .lemon static import 
   assert.equal(typeof mod.verifyDshSkinMode, 'function');
   assert.equal(typeof mod.resolveVerifyAgyDirs, 'function');
   assert.equal(typeof mod.verifyDualAgyPluginConsistency, 'function');
-  assert.deepEqual([...mod.VALID_SKIN_MODES], ['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab']);
+  assert.deepEqual([...mod.VALID_SKIN_MODES], ['optical', 'wallpaper', 'hybrid', 'codex-minimal', 'rhine-lab', 'art-canvas']);
 });
 
 test('R1 (P0): failed store write (500) must not pollute in-memory v5Store or leak into subsequent unrelated saves', async () => {

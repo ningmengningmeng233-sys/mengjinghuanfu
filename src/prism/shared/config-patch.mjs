@@ -11,6 +11,7 @@ export const APP_ENTRY_META_KEYS = Object.freeze([
 export const NESTED_CONFIG_GROUPS = Object.freeze([
   'modules',
   'rhine',
+  'artScene',
   'workbench',
   'telemetry',
   'effortAndPicker',
@@ -40,6 +41,18 @@ export const RHINE_APPEARANCE_SYNC_KEYS = Object.freeze([
   'base',
   'chatBackground',
   'uiDetails',
+]);
+
+export const ART_SCENE_APPEARANCE_SYNC_KEYS = Object.freeze([
+  'enabled',
+  'themeId',
+  'chatBackdrop',
+  'dynamic',
+  'interactive',
+  'quality',
+  'resolution',
+  'cleanChat',
+  'veilOpacity',
 ]);
 
 export const APPEARANCE_SYNC_FIELDS = Object.freeze([
@@ -240,6 +253,20 @@ export function resolveExplicitRhineEnabled(cfg = {}, rawExplicitRhine = null) {
 }
 
 /**
+ * Unified explicit Art Scene (WebGL2 live canvas) enabled resolver across Studio UI, host microkernel, and DSH plugin.
+ * Explicit `artScene.enabled === false` is ALWAYS honored even when `skinMode === 'art-canvas'`.
+ */
+export function resolveExplicitArtSceneEnabled(cfg = {}, rawExplicitArt = null) {
+  const explicitObj = isPlainObject(rawExplicitArt)
+    ? rawExplicitArt
+    : (isPlainObject(cfg?.artScene) ? cfg.artScene : null);
+  if (explicitObj && typeof explicitObj.enabled === 'boolean') {
+    return explicitObj.enabled;
+  }
+  return Boolean(cfg && cfg.skinMode === 'art-canvas');
+}
+
+/**
  * Build cross-app appearance sync patch from source effective config.
  * Syncs Rhine appearance fields while preserving target identity, boot/resume behavior, sound, and pause state
  * unless explicitly requested via opts.
@@ -265,6 +292,13 @@ export function buildAppearanceSyncPatch(sourceEff = {}, opts = {}) {
       }
     }
     snap.rhine = rhSnap;
+  }
+  if (isPlainObject(sourceEff.artScene)) {
+    const artSnap = {};
+    for (const ak of ART_SCENE_APPEARANCE_SYNC_KEYS) {
+      if (sourceEff.artScene[ak] !== undefined) artSnap[ak] = cloneJsonSafe(sourceEff.artScene[ak]);
+    }
+    snap.artScene = artSnap;
   }
   return snap;
 }

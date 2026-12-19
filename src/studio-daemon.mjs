@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Unified Authoritative Single-Daemon Backend for DreamSkin Prism v5.0.0.
 // Shared by Windows/macOS standalone shell and Antigravity Sidecar (zero split-brain).
+import { spawn } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -23,6 +24,12 @@ import {
   listBuiltinDynamicThemes,
   materializeDynamicTheme,
 } from './prism/dynamic-themes/index.mjs';
+import {
+  ART_BUNDLE_DIST_PATH,
+  ART_THEME_ID_RE,
+  listAllArtThemes,
+  resolveArtTheme,
+} from './prism/art-scenes/catalog.mjs';
 import { appRuntimeById, listRuntimeProfiles } from './core/app-runtime.mjs';
 import {
   COLOR_SCHEMES,
@@ -128,13 +135,39 @@ function isPlainObject(v) {
 }
 
 function withRhineSkinModeLinkage(patch) {
-  if (!isPlainObject(patch) || patch.skinMode !== 'rhine-lab') return patch;
+  if (!isPlainObject(patch) || typeof patch.skinMode !== 'string') return patch;
+  const next = { ...patch };
   const rawRhine = isPlainObject(patch.rhine) ? patch.rhine : null;
-  if (rawRhine && typeof rawRhine.enabled === 'boolean') return patch;
-  return {
-    ...patch,
-    rhine: { ...(rawRhine || {}), enabled: true },
-  };
+  const rawArt = isPlainObject(patch.artScene) ? patch.artScene : null;
+  if (patch.skinMode === 'rhine-lab') {
+    if (!rawRhine || typeof rawRhine.enabled !== 'boolean') {
+      next.rhine = { ...(rawRhine || {}), enabled: true };
+    }
+    if (!rawArt || typeof rawArt.enabled !== 'boolean') {
+      next.artScene = { ...(rawArt || {}), enabled: false };
+    }
+    return next;
+  }
+  if (patch.skinMode === 'art-canvas') {
+    if (!rawArt || typeof rawArt.enabled !== 'boolean') {
+      next.artScene = { ...(rawArt || {}), enabled: true };
+    }
+    if (!rawRhine || typeof rawRhine.enabled !== 'boolean') {
+      next.rhine = { ...(rawRhine || {}), enabled: false };
+    }
+    return next;
+  }
+  // Switching to optical / wallpaper / hybrid / codex-minimal turns off full-canvas rhine & artScene unless explicitly specified
+  let changed = false;
+  if (!rawRhine || typeof rawRhine.enabled !== 'boolean') {
+    next.rhine = { ...(rawRhine || {}), enabled: false };
+    changed = true;
+  }
+  if (!rawArt || typeof rawArt.enabled !== 'boolean') {
+    next.artScene = { ...(rawArt || {}), enabled: false };
+    changed = true;
+  }
+  return changed ? next : patch;
 }
 
 function isTrustedOrigin(rawOrigin) {
@@ -646,10 +679,34 @@ export async function startStudioDaemon(opts = {}) {
     skipInitialScan: Boolean(opts.skipInitialAppsScan),
   });
 
+  function listArtThemesPublic() {
+    const userThemesDir = join(v5Dir, 'themes');
+    const { themes, errors } = listAllArtThemes(userThemesDir);
+    return {
+      themesDir: userThemesDir,
+      themes: themes.map((t) => ({
+        id: t.id,
+        name: t.name,
+        subtitle: t.subtitle,
+        sceneSubtitle: t.sceneSubtitle,
+        description: t.description,
+        cleanChatLabel: t.cleanChatLabel || '',
+        stageFallback: t.stageFallback,
+        accentDot: t.accentDot,
+        accentDotDark: t.accentDotDark,
+        palette: t.palette,
+        builtin: Boolean(t.builtin),
+        hasLiveShader: Boolean(t.hasLiveShader),
+      })),
+      errors,
+    };
+  }
+
   async function buildFullState() {
     const lib = await engine.listLibrary();
     cachedLibItems = Array.isArray(lib?.items) ? lib.items : [];
     const coexistMode = resolveCoexistMode();
+    const artCatalog = listArtThemesPublic();
     return {
       ok: true,
       version: VERSION,
@@ -663,6 +720,9 @@ export async function startStudioDaemon(opts = {}) {
       apps: guardian.listAppsFast(),
       items: cachedLibItems,
       dynamicThemes: listBuiltinDynamicThemes(),
+      artThemes: artCatalog.themes,
+      artThemesDir: artCatalog.themesDir,
+      artThemeErrors: artCatalog.errors,
       stats: engine.getStats(),
       presets: await engine.listPresets(),
       scenePresets: SCENE_PRESETS,
@@ -1073,6 +1133,71 @@ export async function startStudioDaemon(opts = {}) {
         } catch (err) {
           replyJson(400, { ok: false, error: err?.message || '在线链接导入失败' });
         }
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/art-scene/bundle.js') {
+        if (!existsSync(ART_BUNDLE_DIST_PATH)) {
+          res.writeHead(404, { 'Content-Type': 'application/javascript; charset=utf-8', ...corsHeaders });
+          res.end('/* art-scene bundle not built */');
+          return;
+        }
+        const js = readFileSync(ART_BUNDLE_DIST_PATH, 'utf8');
+        res.writeHead(200, {
+          'Content-Type': 'application/javascript; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          ...corsHeaders,
+        });
+        res.end(js);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/art-scene/themes') {
+        const catalog = listArtThemesPublic();
+        replyJson(200, { ok: true, ...catalog });
+        return;
+      }
+
+      const artHookMatch = /^\/api\/art-scene\/hook\/([a-z0-9][a-z0-9_-]{0,47})$/.exec(pathname);
+      if (method === 'GET' && artHookMatch) {
+        const themeId = artHookMatch[1];
+        if (!ART_THEME_ID_RE.test(themeId)) {
+          replyJson(400, { ok: false, error: '非法主题 ID' });
+          return;
+        }
+        const t = resolveArtTheme(themeId, join(v5Dir, 'themes'));
+        if (!t || t.id !== themeId || !t.hookSource) {
+          replyJson(404, { ok: false, error: '未找到对应的自定义画境脚本' });
+          return;
+        }
+        replyJson(200, {
+          ok: true,
+          id: t.id,
+          name: t.name,
+          stageFallback: t.stageFallback,
+          hookSource: t.hookSource,
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/art-scene/open-themes-dir') {
+        const userThemesDir = join(v5Dir, 'themes');
+        mkdirSync(userThemesDir, { recursive: true });
+        const readmePath = join(userThemesDir, 'README.md');
+        if (!existsSync(readmePath)) {
+          writeFileSync(
+            readmePath,
+            '# DreamSkin Prism 自定义艺术画境目录\n\n每个子文件夹代表一套独立热加载主题包（如 `my-ocean/`），包含：\n- `theme.json`（必填：id / name / subtitle / stageFallback）\n- `palette.json`（可选：light / dark 配色）\n- `base.css`（可选：自定义局部样式，禁止外链 / @import / :has）\n- `hook.js`（可选：实时 WebGL2 着色器画境脚本）\n\n保存后在工作台点击「刷新主题」即可实时生效，无需重启。\n',
+            'utf8',
+          );
+        }
+        if (process.platform === 'win32' && !opts.noOpenExplorer && !process.env.DREAMSKIN_NO_OPEN) {
+          try {
+            const child = spawn('explorer.exe', [userThemesDir], { detached: true, stdio: 'ignore' });
+            child.unref();
+          } catch {}
+        }
+        replyJson(200, { ok: true, themesDir: userThemesDir });
         return;
       }
 

@@ -495,14 +495,15 @@ test('Batch 5 Test 5: outdated 4-mode copy removed and tracked verify-release.mj
   const e2ePath = join(process.cwd(), '.lemon', 'e2e-verify.mjs');
 
   assert.doesNotMatch(rootPkg, /四模式/);
-  assert.match(rootPkg, /五模式/);
+  assert.match(rootPkg, /六模式/);
 
   assert.doesNotMatch(rootPlugin, /四模式/);
-  assert.match(rootPlugin, /五模式/);
+  assert.match(rootPlugin, /六模式/);
   assert.match(rootPlugin, /莱茵生命终端/);
+  assert.match(rootPlugin, /实时艺术画境/);
 
   assert.doesNotMatch(dshPkg, /4\s*起手模式/);
-  assert.match(dshPkg, /5\s*起手模式/);
+  assert.match(dshPkg, /6\s*起手模式/);
 
   assert.match(verifyReleaseSrc, /DREAMSKIN_EXPECT_DSH_MODE/);
   if (existsSync(e2ePath)) {
@@ -514,8 +515,8 @@ test('Batch 5 Test 5: outdated 4-mode copy removed and tracked verify-release.mj
     );
   }
 
-  // Behavioral check in isolated temp fixtures: non-hybrid modes (rhine-lab, codex-minimal) + dual AGY dir consistency
-  for (const mode of ['rhine-lab', 'codex-minimal', 'optical']) {
+  // Behavioral check in isolated temp fixtures: non-hybrid modes (rhine-lab, codex-minimal, art-canvas) + dual AGY dir consistency
+  for (const mode of ['rhine-lab', 'codex-minimal', 'optical', 'art-canvas']) {
     const resolved = verifyDshSkinMode({
       liveState: { payload: { composition: { skinMode: mode } } },
       activePayload: { composition: { skinMode: mode } },

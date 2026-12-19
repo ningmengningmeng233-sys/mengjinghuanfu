@@ -4,7 +4,7 @@
 // 部件层 dream-skin-2-dsh、变量层加 -vars、额外层加 -extra，两条路线不会互相认错。
 
 export const STYLE_IDS = { parts: 'dream-skin-2-dsh', vars: 'dream-skin-2-dsh-vars', extra: 'dream-skin-2-dsh-extra' };
-const ORDER = [STYLE_IDS.parts, STYLE_IDS.vars, STYLE_IDS.extra];
+const ORDER = [STYLE_IDS.vars, STYLE_IDS.parts, STYLE_IDS.extra];
 
 export const LG_CSS_PROP_MAP = Object.freeze({
   tint: '--lg-glass',
@@ -95,7 +95,7 @@ export function removeGlisseAttributes(doc) {
   return true;
 }
 
-// 把三层写进页面：每层一个 <style>，顺序固定部件 -> 变量 -> 额外；某层为空串 = 撤掉那层。
+// 把三层写进页面：每层一个 <style>，顺序固定变量 -> 部件 -> 额外；某层为空串 = 撤掉那层。
 export function applyLayers(doc, layers) {
   const head = doc.head || doc.documentElement;
   const byId = { [STYLE_IDS.parts]: layers.parts || '', [STYLE_IDS.vars]: layers.vars || '', [STYLE_IDS.extra]: layers.extra || '' };

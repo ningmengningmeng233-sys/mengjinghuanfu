@@ -10,11 +10,18 @@ import {
   DEFAULT_V5_GLOBAL_EXT,
   PRISM_DOM,
   resolveEffectiveConfig,
+  resolveExplicitArtSceneEnabled,
   resolveExplicitRhineEnabled,
   resolveSchemeTokens,
   resolveSkinComposition,
+  sanitizeArtSceneConfig,
   sanitizeConfig,
 } from '../shared/schema.mjs';
+import {
+  ART_BUNDLE_DIST_PATH,
+  buildArtSceneThemeCss,
+  resolveArtTheme,
+} from '../art-scenes/catalog.mjs';
 import {
   buildAutoRefractionRuntimeScript,
   buildLiquidGlassCss,
@@ -44,6 +51,14 @@ const OPTIONAL_FEATURE_SCRIPTS = [
   { id: 'm4-ag-settings-ui', path: join(__dirname, '..', 'efficiency', 'ag-settings-ui.js'), browserIife: true },
   { id: 'm4-deadlock-zoom-guards', path: join(__dirname, '..', 'efficiency', 'deadlock-zoom-guards.js'), browserIife: true },
   { id: 'm4-i18n-engine', path: join(__dirname, '..', 'efficiency', 'i18n-engine.js'), browserIife: true },
+  { id: 'm4-codex-quota-ui', path: join(__dirname, '..', 'efficiency', 'codex-quota-ui.js'), browserIife: true },
+  { id: 'm4-codex-telemetry-ui', path: join(__dirname, '..', 'efficiency', 'codex-telemetry-ui.js'), browserIife: true },
+  { id: 'm4-capsule-motion-themes', path: join(__dirname, '..', 'telemetry', 'capsule-motion-themes.js'), browserIife: true },
+  { id: 'm4-capsule-effort-bar', path: join(__dirname, '..', 'telemetry', 'capsule-effort-bar.js'), browserIife: true },
+  { id: 'm4-capsule-model-picker', path: join(__dirname, '..', 'telemetry', 'capsule-model-picker.js'), browserIife: true },
+  { id: 'm4-launch-panel-iife', path: join(__dirname, '..', 'launch', 'launch-panel.js'), browserIife: true },
+  { id: 'm4-timeline-iife', path: join(__dirname, '..', 'timeline', 'conversation-timeline.js'), browserIife: true },
+  { id: 'm4-capsule-engine-iife', path: join(__dirname, '..', 'telemetry', 'capsule-engine.js'), browserIife: true },
   { id: 'm6-micro-engine', path: join(__dirname, '..', 'micro', 'engine.mjs'), browserIife: false },
   { id: 'm6-host-overlay', path: join(__dirname, '..', 'micro', 'host-overlay.mjs'), browserIife: false },
   { id: 'm6-prism-dock', path: join(__dirname, 'prism-dock.js'), browserIife: true },
@@ -63,6 +78,19 @@ export function extractLiquidGlassConfig(cfg = {}) {
 let cachedSkinScript = null;
 let cachedPanelScript = null;
 let cachedOpticalScript = null;
+let cachedArtSceneScript = null;
+
+/** Return the raw ES2020 IIFE source of the WebGL2 Art Scenes runtime & built-in hooks. */
+export function getHostArtSceneScript({ reload = false } = {}) {
+  if (!cachedArtSceneScript || reload) {
+    try {
+      cachedArtSceneScript = readFileSync(ART_BUNDLE_DIST_PATH, 'utf8');
+    } catch {
+      cachedArtSceneScript = '';
+    }
+  }
+  return cachedArtSceneScript;
+}
 
 /** Return the raw ES2020 IIFE source of the cross-platform Obsidian Prism optical & pixel-mascot bundle. */
 export function getHostOpticalScript({ reload = false } = {}) {
@@ -105,6 +133,7 @@ export function getHostChannelsScript(config = DEFAULT_CONFIG, { reload = false 
 export function getHostSkinScript({
   reload = false,
   includeOptical = true,
+  includeArtScene = true,
   includeChannels = true,
   includeAutoRefraction = true,
   includeObservability = true,
@@ -120,6 +149,10 @@ export function getHostSkinScript({
   if (includeOptical) {
     const opt = getHostOpticalScript({ reload });
     if (opt) chunks.push(opt);
+  }
+  if (includeArtScene) {
+    const artJs = getHostArtSceneScript({ reload });
+    if (artJs) chunks.push(artJs);
   }
   if (includeAutoRefraction) {
     chunks.push(buildAutoRefractionRuntimeScript());
@@ -265,6 +298,7 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
         uiFontSize: effective.uiFontSize || 0,
       },
       workbench: effective.workbench || baseClean.workbench || { ...DEFAULT_V5_GLOBAL_EXT.workbench },
+      activityView: effective.activityView || baseClean.activityView || { ...DEFAULT_V5_GLOBAL_EXT.activityView },
       rhine: sanitizeRhineConfig({
         ...(effective.rhine || {}),
         enabled: resolveExplicitRhineEnabled(
@@ -272,6 +306,25 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
           config && config.rhine && typeof config.rhine.enabled === 'boolean' ? config.rhine : effective.rhine,
         ),
       }),
+      ...(() => {
+        const artCfg = sanitizeArtSceneConfig({
+          ...(effective.artScene || {}),
+          enabled: resolveExplicitArtSceneEnabled(
+            effective,
+            config && config.artScene && typeof config.artScene.enabled === 'boolean' ? config.artScene : effective.artScene,
+          ),
+        });
+        const resolvedArtTheme = artCfg.enabled
+          ? resolveArtTheme(artCfg.themeId, String(extra?.userThemesDir || ''))
+          : null;
+        return {
+          artScene: artCfg,
+          artSceneCssLight: resolvedArtTheme ? buildArtSceneThemeCss(resolvedArtTheme, false, artCfg) : '',
+          artSceneCssDark: resolvedArtTheme ? buildArtSceneThemeCss(resolvedArtTheme, true, artCfg) : '',
+          artSceneHookSource: resolvedArtTheme && !resolvedArtTheme.builtin && resolvedArtTheme.hookSource ? resolvedArtTheme.hookSource : '',
+          artSceneMeta: resolvedArtTheme ? { id: resolvedArtTheme.id, name: resolvedArtTheme.name, stageFallback: resolvedArtTheme.stageFallback } : null,
+        };
+      })(),
     },
     ...(slides ? { slides } : {}),
     ...(adapterProfile ? { adapterProfile } : {}),
@@ -304,12 +357,38 @@ export function buildV5SupplementalCss(config = DEFAULT_CONFIG, isDark = true) {
   if (resolveExplicitRhineEnabled(cfg, config && config.rhine)) {
     parts.push(buildRhineThemeCss());
   }
+  if (resolveExplicitArtSceneEnabled(cfg, config && config.artScene)) {
+    const artCfg = sanitizeArtSceneConfig(config?.artScene || cfg.artScene || {});
+    parts.push(buildArtSceneThemeCss(resolveArtTheme(artCfg.themeId), isDark, artCfg));
+  }
   return parts.join('\n\n');
 }
 
 export function getLiquidGlassSvgMarkup(config = DEFAULT_CONFIG) {
   const cfg = sanitizeConfig(config || {});
   return buildLiquidGlassSvgFilter(extractLiquidGlassConfig(cfg));
+}
+
+const STATIC_EXPLICIT_LIGHT_SCHEMES = new Set([
+  'codex-pure-white',
+  'codex-light',
+  'daylight-crystal',
+  'warm-alabaster',
+  'rhine-warm',
+]);
+const STATIC_EXPLICIT_DARK_SCHEMES = new Set([
+  'codex-dark',
+  'rhine-dark',
+]);
+
+function resolveStaticIsDark(cfg = {}) {
+  const mode = String(cfg?.themeMode || 'auto').toLowerCase();
+  if (mode === 'light') return false;
+  if (mode === 'dark') return true;
+  const scheme = String(cfg?.colorScheme || '').toLowerCase();
+  if (STATIC_EXPLICIT_LIGHT_SCHEMES.has(scheme)) return false;
+  if (STATIC_EXPLICIT_DARK_SCHEMES.has(scheme)) return true;
+  return true;
 }
 
 function escapeCssUrl(rawUrl) {
@@ -343,7 +422,7 @@ function buildPolarityTokenVarsCss(cfg, tok, isLight) {
   const hairBorderA = ((isLight ? 0.1 : 0.08) * Math.max(0.35, bScale)).toFixed(3);
 
   return [
-    `  --prism-native-floor: ${isLight ? '#f8fafc' : '#070708'};`,
+    `  --prism-native-floor: rgb(${tok.baseRgb});`,
     `  --prism-fg: ${tok.fg};`,
     `  --prism-fg-2: ${tok.fg2};`,
     `  --prism-fg-muted: ${tok.fgMuted};`,
@@ -390,43 +469,89 @@ export function buildStaticCssSheet(payload = {}) {
       ? payload.composition
       : resolveSkinComposition(cfg, { hasWallpaper: Boolean(activeItem) });
   const effMods = comp.effectiveModules || {};
+  const skinMode = comp.skinMode || cfg.skinMode || 'optical';
   const useWallpaper = Boolean(effMods.wallpaperLayer);
   const useGlass = Boolean(effMods.glassLayer) && useWallpaper;
+  const staticIsDark = resolveStaticIsDark(cfg);
+  const rhineEnabled = resolveExplicitRhineEnabled(cfg, payload?.v5?.rhine || rawCfg?.rhine);
+  const artEnabled = resolveExplicitArtSceneEnabled(cfg, payload?.v5?.artScene || rawCfg?.artScene);
+  const isSpecializedNoWallMode =
+    skinMode === 'rhine-lab' || skinMode === 'art-canvas' || skinMode === 'codex-minimal';
   const effectiveCfgForTokens = useGlass
     ? cfg
-    : { ...cfg, glassSurfaces: false, glassOpacity: 0.96, glassBlur: 0 };
+    : skinMode === 'art-canvas' || artEnabled
+      ? { ...cfg, glassSurfaces: true, glassOpacity: 0.76, glassBlur: 0 }
+      : { ...cfg, glassSurfaces: false, glassOpacity: 0.96, glassBlur: 0 };
 
   const darkTok = payload?.tokensPreview?.dark || resolveSchemeTokens(effectiveCfgForTokens, 'dark');
   const lightTok = payload?.tokensPreview?.light || resolveSchemeTokens(effectiveCfgForTokens, 'light');
+  const darkVarsBlock = buildPolarityTokenVarsCss(effectiveCfgForTokens, darkTok, false);
+  const lightVarsBlock = buildPolarityTokenVarsCss(effectiveCfgForTokens, lightTok, true);
+  const defaultVarsBlock = staticIsDark ? darkVarsBlock : lightVarsBlock;
 
   if (!useWallpaper) {
     const radiusCard = cfg.cornerStyle === 'sharp' ? 6 : cfg.cornerStyle === 'soft' ? 14 : 10;
-    return `/* dreamskin-prism v4.1.0 static-css (mode=${comp.skinMode}) */
-:root, body.dark, html.dark body {
-${buildPolarityTokenVarsCss(effectiveCfgForTokens, darkTok, false)}
-}
-body.light, html.light body {
-${buildPolarityTokenVarsCss(effectiveCfgForTokens, lightTok, true)}
-}
-html, body {
+    const opticalGuard = 'html:not([data-prism-skin-mode="rhine-lab"]):not([data-prism-skin-mode="art-canvas"]):not([data-prism-skin-mode="codex-minimal"])';
+    const opticalSurfaceRules = isSpecializedNoWallMode
+      ? ''
+      : `${opticalGuard},
+${opticalGuard} body {
   background-color: var(--prism-native-floor, #0e0e11) !important;
   color: var(--prism-fg) !important;
 }
-:is([data-testid="sidebar-split"] > div:first-child, .agy-sidebar, [data-slot="sidebar"], .part.sidebar) {
+${opticalGuard} :is([data-testid="sidebar-split"] > div:first-child, .agy-sidebar, [data-slot="sidebar"], .part.sidebar) {
   background-color: var(--prism-surface-sidebar) !important;
   border-color: var(--prism-border-island) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), var(--prism-shadow-island) !important;
 }
-:is([data-testid="agent-input-box"], .surface-composer-card, .agy-composer, [data-composer-card]) {
+${opticalGuard} :is([data-testid="agent-input-box"], .surface-composer-card, .agy-composer, [data-composer-card]) {
   background-color: var(--prism-surface-composer) !important;
   border: 1px solid rgba(var(--prism-accent-rgb, 102, 157, 246), 0.24) !important;
   border-radius: ${radiusCard}px !important;
 }
-pre, .code-block, .md-code-block {
+${opticalGuard} :is(pre, .code-block, .md-code-block) {
   background-color: var(--prism-surface-code-block) !important;
   border: 1px solid var(--prism-border-card) !important;
+}`;
+    const artCssBlock = artEnabled
+      ? (() => {
+          const artCfg = payload?.v5?.artScene || cfg?.artScene || {};
+          const artTheme = resolveArtTheme(artCfg.themeId || 'washi');
+          const baseArt = buildArtSceneThemeCss(artTheme, staticIsDark, artCfg);
+          const escapedId = String(artTheme.id || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const re = new RegExp(`html\\[data-agy-prism-skin\\]\\[data-prism-art-scene="${escapedId}"\\]\\s*\\{([\\s\\S]*?)\\}`);
+          const lightMatch = buildArtSceneThemeCss(artTheme, false, artCfg).match(re);
+          const darkMatch = buildArtSceneThemeCss(artTheme, true, artCfg).match(re);
+          return [
+            baseArt,
+            darkMatch ? `html[data-agy-prism-skin][data-prism-theme="dark"][data-prism-art-scene="${artTheme.id}"] {${darkMatch[1]}}` : '',
+            lightMatch ? `html[data-agy-prism-skin][data-prism-theme="light"][data-prism-art-scene="${artTheme.id}"] {${lightMatch[1]}}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n');
+        })()
+      : '';
+    return `/* dreamskin-prism v4.1.0 static-css (mode=${skinMode}) */
+:root {
+${defaultVarsBlock}
 }
-${resolveExplicitRhineEnabled(cfg, payload?.v5?.rhine || rawCfg?.rhine) ? buildRhineThemeCss() : ''}
+html.dark,
+html:not([data-prism-theme]) body.dark {
+${darkVarsBlock}
+}
+html.light,
+html:not([data-prism-theme]) body.light {
+${lightVarsBlock}
+}
+html[data-prism-theme="dark"] {
+${darkVarsBlock}
+}
+html[data-prism-theme="light"] {
+${lightVarsBlock}
+}
+${opticalSurfaceRules}
+${rhineEnabled ? buildRhineThemeCss() : ''}
+${artCssBlock}
 `;
   }
 
@@ -457,14 +582,27 @@ ${resolveExplicitRhineEnabled(cfg, payload?.v5?.rhine || rawCfg?.rhine) ? buildR
     ':not(.settings-modal-backdrop *):not(.settings-modal-container *):not(.agy-dialog *):not([role="dialog"] *):not([role="alertdialog"] *):not([role="menu"] *):not([role="listbox"] *):not([data-radix-popper-content-wrapper] *):not(.agy-popover *):not(.quick-input-widget *)';
   const notHole = ':not([data-has-browser-hole="true"]):not([data-browser-hole])';
 
+  const wallDarkVars = `${buildPolarityTokenVarsCss(cfg, darkTok, false)}\n  --prism-static-wall: ${wallBgDark};`;
+  const wallLightVars = `${buildPolarityTokenVarsCss(cfg, lightTok, true)}\n  --prism-static-wall: ${wallBgLight};`;
+  const wallDefaultVars = staticIsDark ? wallDarkVars : wallLightVars;
+
   return `/* agy-wallpaper-prism v2.0.0 zero-JS static-css sheet */
-:root, body.dark, html.dark body {
-${buildPolarityTokenVarsCss(cfg, darkTok, false)}
-  --prism-static-wall: ${wallBgDark};
+:root {
+${wallDefaultVars}
 }
-body.light, html.light body {
-${buildPolarityTokenVarsCss(cfg, lightTok, true)}
-  --prism-static-wall: ${wallBgLight};
+html.dark,
+html:not([data-prism-theme]) body.dark {
+${wallDarkVars}
+}
+html.light,
+html:not([data-prism-theme]) body.light {
+${wallLightVars}
+}
+html[data-prism-theme="dark"] {
+${wallDarkVars}
+}
+html[data-prism-theme="light"] {
+${wallLightVars}
 }
 
 html:not([data-has-browser-hole="true"]):not(:has(> body[data-has-browser-hole="true"])) {
@@ -603,7 +741,7 @@ ${
   --content: var(--prism-surface-popover) !important;
 }
 
-${buildV5SupplementalCss(cfg, cfg.themeMode !== 'light')}
+${buildV5SupplementalCss(cfg, staticIsDark)}
 `;
 }
 

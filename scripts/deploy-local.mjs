@@ -24,6 +24,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildStudioUi } from './build-studio-ui.mjs';
 import { buildOpticalBundle } from './build-optical-bundle.mjs';
+import { buildArtScenesBundle } from './build-art-scenes-bundle.mjs';
 import { buildManifest } from './build-manifest.mjs';
 import { VERSION } from '../src/core/version.mjs';
 import { appRuntimeById } from '../src/core/app-runtime.mjs';
@@ -755,7 +756,8 @@ export async function runLocalDeploy({
     return plan;
   }
 
-  // 1. Rebuild Optical Suite bundle and Studio UI dist once
+  // 1. Rebuild WebGL2 Art Scenes bundle, Optical Suite bundle, and Studio UI dist once
+  const artBuild = buildArtScenesBundle();
   const opticalBuild = buildOpticalBundle({ syncUpstream: false });
   const uiBuild = buildStudioUi();
 
@@ -831,6 +833,7 @@ export async function runLocalDeploy({
       adapterMode: 'full',
       hasWallpaper: hasValidConfiguredWallpaper(v4DataDir, effCfg),
     });
+    const dshUserThemesDir = join(v5DataDir, 'themes');
     const compiled = compileAdapterPrismCss({
       appId: 'dsh',
       partsMap: dshProfile.partsMap,
@@ -840,11 +843,14 @@ export async function runLocalDeploy({
       codexNativeGeometry: Boolean(effCfg.codexNativeGeometry),
       colorScheme: effCfg.colorScheme,
       rhine: effCfg.rhine,
+      artScene: effCfg.artScene,
+      userThemesDir: dshUserThemesDir,
       isDark: effCfg.themeMode !== 'light',
     });
     const payload = buildClientSkinPayload(effCfg, null, '', {
       skinEnabled: true,
       composition: comp,
+      userThemesDir: dshUserThemesDir,
       adapterProfile: {
         appId: 'dsh',
         mode: compiled.mode,

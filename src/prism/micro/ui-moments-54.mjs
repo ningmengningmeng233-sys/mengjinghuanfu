@@ -126,6 +126,26 @@ function clamp(n, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+// Adapted from ui-moments/gallery/originals/interaction.mjs (MIT)
+function rubberBand(value, min, max, limit = 28) {
+  const edge = clamp(value, min, max);
+  const excess = (value - edge) * 0.35;
+  return edge + excess / (1 + Math.abs(excess) / limit);
+}
+
+function computeDragVelocity(samples, releaseTime, released) {
+  if (!samples || samples.length < 2) return { vx: 0, vy: 0 };
+  const last = samples[samples.length - 1];
+  const first = samples[0];
+  const age = released ? (releaseTime - last.time) : Infinity;
+  const seconds = Math.max(0.008, (last.time - first.time) / 1000);
+  const weight = Math.max(0, 1 - age / 100);
+  return {
+    vx: clamp(((last.x - first.x) * weight) / seconds, -1100, 1100),
+    vy: clamp(((last.y - first.y) * weight) / seconds, -1100, 1100),
+  };
+}
+
 export function buildLiquidGlassControlStyles() {
   return `
 /* === Glisse-Inspired Liquid Glass Native Control Skins (Zero-Dep, --lg-* Tokens) === */
@@ -369,119 +389,142 @@ export function buildUiMomentsCss() {
 .um-paper-fold .leaf {
   grid-area: 1 / 1; width: 55%; height: 65%; border: 1px solid currentColor; border-radius: 8% 18% 16% 9%;
   background: color-mix(in srgb, currentColor var(--ink, 35%), transparent);
-  transform-origin: 8% 88%; transform: translate(18%, var(--shift, 0%)) rotateZ(-38deg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
+  transform-origin: 8% 88%; transform: translate(18%, var(--shift, 0%)) rotateZ(-38deg) rotateY(0deg);
   animation: um-open-leaf var(--period) cubic-bezier(.58,.03,.24,.99) var(--delay, 0s) infinite;
 }
 .um-paper-fold .leaf-back { --shift: 14%; --delay: -0.03s; --ink: 20%; }
 .um-paper-fold .leaf-middle { --shift: 0%; --delay: calc(var(--period) * -.065); --ink: 37%; }
 .um-paper-fold .leaf-front { --shift: -14%; --delay: calc(var(--period) * -.13); --ink: 67%; }
+.um-paper-fold .leaf-front::after { content: ''; position: absolute; inset: 16% 20% 66%; border-block: 1px solid currentColor; opacity: .55; }
 @keyframes um-open-leaf {
   0%, 15%, 90%, 100% { transform: translate(18%, var(--shift)) rotateZ(-38deg) rotateY(0deg); }
   49% { transform: translate(22%, calc(var(--shift) * 1.55 - 12%)) rotateZ(-52deg) rotateY(-68deg); }
   72% { transform: translate(18%, var(--shift)) rotateZ(-34deg) rotateY(8deg); }
 }
 
-.um-signal-return .route { position: absolute; inset: 0; background: currentColor; opacity: .28; }
-.um-signal-return .route-out { clip-path: polygon(10% 61%, 30.5% 61%, 57.5% 28%, 90% 28%, 90% 30%, 58.5% 30%, 31.5% 63%, 10% 63%); }
-.um-signal-return .route-back { clip-path: polygon(10% 72%, 39.5% 72%, 66.5% 39%, 90% 39%, 90% 41%, 67.5% 41%, 40.5% 74%, 10% 74%); }
-.um-signal-return .terminal { position: absolute; width: 13%; aspect-ratio: 1; border-radius: 50%; border: 1px solid currentColor; transform: translate(-50%,-50%); animation: um-return-ping var(--period) ease-out infinite; }
-.um-signal-return .terminal-start { top: 67.5%; left: 10%; }
-.um-signal-return .terminal-end { top: 34.5%; left: 90%; animation-delay: calc(var(--period) * -.5); }
-.um-signal-return .signal { position: absolute; width: 12%; height: 12%; border-radius: 50%; background: currentColor; top: 56%; left: 10%; animation: um-sig-slide var(--period) ease-in-out infinite; }
-@keyframes um-sig-slide { 0%,100% { transform: translate(0, 0); } 50% { transform: translate(650%, -260%); } }
-@keyframes um-return-ping { 0%,88% { transform: translate(-50%,-50%) scale(.8); opacity: .8; } 30% { transform: translate(-50%,-50%) scale(1.5); opacity: .2; } }
+.um-signal-return .route { position: absolute; inset: 0; background: currentColor; clip-path: var(--rail); opacity: .28; }
+.um-signal-return .route-out { --rail: polygon(10% 61%, 30.5% 61%, 57.5% 28%, 90% 28%, 90% 30%, 58.5% 30%, 31.5% 63%, 10% 63%); }
+.um-signal-return .route-back { --rail: polygon(10% 72%, 39.5% 72%, 66.5% 39%, 90% 39%, 90% 41%, 67.5% 41%, 40.5% 74%, 10% 74%); }
+.um-signal-return .terminal { position: absolute; top: var(--top); left: var(--left); width: 13%; aspect-ratio: 1; border-radius: 50%; border: 1px solid currentColor; transform: translate(-50%,-50%); animation: um-return-ping var(--period) ease-out var(--delay) infinite; }
+.um-signal-return .terminal-start { --top: 67.5%; --left: 10%; --delay: 0s; }
+.um-signal-return .terminal-end { --top: 34.5%; --left: 90%; --delay: calc(var(--period) * -.5); }
+.um-signal-return .signal { position: absolute; inset: 0 auto auto 0; width: 12%; height: 5%; border-radius: 50%; background: currentColor; offset-path: polygon(10% 62%, 31% 62%, 58% 29%, 90% 29%, 90% 40%, 67% 40%, 40% 73%, 10% 73%); animation: um-return-trip var(--period) linear infinite; }
+@keyframes um-return-trip { 0%, 8% { offset-distance: 0%; } 48%, 58% { offset-distance: 50%; } 96%, 100% { offset-distance: 100%; } }
+@keyframes um-return-ping { 0%, 88% { transform: translate(-50%,-50%) scale(.8); opacity: .8; } 18%, 76% { transform: translate(-50%,-50%) scale(1.6); opacity: .18; } }
 
-.um-tide-ring .track, .um-tide-ring .arc { position: absolute; inset: 12%; border-radius: 50%; border: calc(var(--size,40px) * .08) solid currentColor; }
-.um-tide-ring .track { opacity: .18; }
-.um-tide-ring .arc { border-color: currentColor transparent transparent currentColor; animation: um-spin var(--period) linear infinite; }
-@keyframes um-spin { to { transform: rotate(360deg); } }
+@property --um-sweep { syntax: '<percentage>'; inherits: false; initial-value: 10%; }
+.um-tide-ring .track, .um-tide-ring .arc { position: absolute; inset: 12%; border-radius: 50%; border: calc(var(--size, 40px) * .08) solid currentColor; }
+.um-tide-ring .track { opacity: .16; }
+.um-tide-ring .arc { -webkit-mask: conic-gradient(#000 var(--um-sweep), transparent 0); mask: conic-gradient(#000 var(--um-sweep), transparent 0); animation: um-tide-sweep var(--period) cubic-bezier(.55,.1,.35,.95) infinite, um-tide-turn calc(var(--period) * 1.5) linear infinite; }
+@keyframes um-tide-sweep { 0%, 100% { --um-sweep: 8%; } 50% { --um-sweep: 72%; } }
+@keyframes um-tide-turn { to { transform: rotate(1turn); } }
 
-.um-stack-blocks .block { position: absolute; left: 32%; width: 36%; height: 18%; border-radius: 12%; background: currentColor; animation: um-stack var(--period) ease-in-out infinite; }
-.um-stack-blocks .block-1 { bottom: 18%; }
-.um-stack-blocks .block-2 { bottom: 40%; opacity: .72; animation-delay: calc(var(--period) * .12); }
-.um-stack-blocks .block-3 { bottom: 62%; opacity: .48; animation-delay: calc(var(--period) * .24); }
-@keyframes um-stack { 0%,100% { transform: translateY(-60%); opacity: .15; } 35%,70% { transform: translateY(0); opacity: 1; } }
+.um-stack-blocks .block { position: absolute; left: 32%; width: 36%; height: 18%; border-radius: 12%; background: currentColor; bottom: var(--rest); animation: um-stack-drop var(--period) cubic-bezier(.5,0,.3,1) infinite; animation-delay: var(--delay); opacity: 0; }
+.um-stack-blocks .block-1 { --rest: 18%; --delay: 0s; }
+.um-stack-blocks .block-2 { --rest: 40%; --delay: calc(var(--period) * .12); filter: opacity(.72); }
+.um-stack-blocks .block-3 { --rest: 62%; --delay: calc(var(--period) * .24); filter: opacity(.48); }
+@keyframes um-stack-drop { 0% { transform: translateY(-120%); opacity: 0; } 10% { opacity: 1; } 22% { transform: translateY(0) scale(1.08, .86); opacity: 1; } 30%, 66% { transform: translateY(0); opacity: 1; } 86%, 100% { transform: translateX(160%); opacity: 0; } }
 
-.um-metronome-dot .wall { position: absolute; top: 30%; width: 5%; height: 40%; border-radius: 99px; background: currentColor; opacity: .35; }
-.um-metronome-dot .wall-left { left: 14%; }
-.um-metronome-dot .wall-right { right: 14%; }
-.um-metronome-dot .dot { position: absolute; top: 41%; left: 21%; width: 18%; aspect-ratio: 1; border-radius: 50%; background: currentColor; animation: um-meter var(--period) ease-in-out infinite alternate; }
-@keyframes um-meter { from { transform: translateX(0) scale(.85, 1.12); } to { transform: translateX(250%) scale(.85, 1.12); } }
+.um-metronome-dot .wall { position: absolute; top: 30%; width: 5%; height: 40%; border-radius: 100px; background: currentColor; opacity: .35; }
+.um-metronome-dot .wall-left { left: 14%; animation: um-meter-hit var(--period) ease-out infinite; }
+.um-metronome-dot .wall-right { right: 14%; animation: um-meter-hit var(--period) ease-out calc(var(--period) * -.5) infinite; }
+.um-metronome-dot .dot { position: absolute; top: 41%; left: 21%; width: 18%; aspect-ratio: 1; border-radius: 50%; background: currentColor; animation: um-meter-swing var(--period) cubic-bezier(.45,0,.55,1) infinite; }
+@keyframes um-meter-swing { 0% { transform: translateX(0) scale(.78, 1.16); transform-origin: left; } 8% { transform: translateX(0) scale(1); } 42% { transform: translateX(255%) scale(1); } 50% { transform: translateX(255%) scale(.78, 1.16); } 58% { transform: translateX(255%) scale(1); } 92% { transform: translateX(0) scale(1); } 100% { transform: translateX(0) scale(.78, 1.16); } }
+@keyframes um-meter-hit { 0%, 12% { opacity: .9; transform: scaleY(1.15); } 30%, 100% { opacity: .35; transform: none; } }
 
-.um-rising-words { display: inline-flex; align-items: center; justify-content: center; gap: 1px; font-weight: 700; font-size: calc(var(--size, 40px) * .24); }
-.um-rising-words .ch { animation: um-rise var(--period) ease-in-out infinite; }
-${'Loading'.split('').map((ch, i) => `.um-rising-words .ch-${i}{animation-delay:${(i * 0.08).toFixed(2)}s;}.um-rising-words .ch-${i}::before{content:'${ch}';}`).join('\n')}
-@keyframes um-rise { 0%,60%,100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-22%); opacity: 1; } }
+.um-rising-words { display: inline-flex; align-items: center; justify-content: center; width: calc(var(--size, 40px) * 1.5); font: 600 calc(var(--size, 40px) * .22) / 1 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: .01em; }
+.um-rising-words .ch { animation: um-words-rise var(--period) cubic-bezier(.3,.7,.3,1) infinite; }
+${'Loading'.split('').map((ch, i) => `.um-rising-words .ch-${i}{animation-delay:calc(var(--period) * ${(i * 0.07).toFixed(2)});}.um-rising-words .ch-${i}::before{content:'${ch}';}`).join('\n')}
+@keyframes um-words-rise { 0%, 50%, 100% { transform: translateY(0); opacity: .4; } 20% { transform: translateY(-22%); opacity: 1; } 32% { transform: translateY(4%); opacity: .85; } }
 
 .um-dot-field { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9%; padding: 20%; }
-.um-dot-field .cell { border-radius: 50%; background: currentColor; aspect-ratio: 1; animation: um-dot-wave var(--period) ease-in-out infinite; }
+.um-dot-field .cell { border-radius: 50%; background: currentColor; aspect-ratio: 1; animation: um-field-wave var(--period) ease-in-out infinite; }
 .um-dot-field .cell-1 { animation-delay: calc(var(--period) * .1); }
 .um-dot-field .cell-2 { animation-delay: calc(var(--period) * .2); }
 .um-dot-field .cell-3 { animation-delay: calc(var(--period) * .3); }
 .um-dot-field .cell-4 { animation-delay: calc(var(--period) * .4); }
-@keyframes um-dot-wave { 0%,60%,100% { transform: scale(.45); opacity: .35; } 25% { transform: scale(1); opacity: 1; } }
+@keyframes um-field-wave { 0%, 60%, 100% { transform: scale(.45); opacity: .35; } 25% { transform: scale(1); opacity: 1; } }
 
-.um-sand-turn { animation: um-sand-flip var(--period) ease-in-out infinite; }
-.um-sand-turn .cap { position: absolute; left: 24%; right: 24%; height: 7%; border-radius: 99px; background: currentColor; }
+.um-sand-turn { animation: um-sand-flip var(--period) cubic-bezier(.6,0,.3,1) infinite; }
+.um-sand-turn .cap { position: absolute; left: 24%; right: 24%; height: 7%; border-radius: 100px; background: currentColor; }
 .um-sand-turn .cap-top { top: 14%; }
 .um-sand-turn .cap-bottom { bottom: 14%; }
-.um-sand-turn .bulb { position: absolute; left: 30%; right: 30%; height: 28%; background: currentColor; opacity: .25; }
+.um-sand-turn .bulb { position: absolute; left: 29%; right: 29%; height: 29%; background: currentColor; opacity: .2; }
 .um-sand-turn .bulb-top { top: 21%; clip-path: polygon(0 0, 100% 0, 58% 100%, 42% 100%); }
 .um-sand-turn .bulb-bottom { bottom: 21%; clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%); }
-.um-sand-turn .stream { position: absolute; left: 49%; width: 2%; top: 48%; height: 28%; background: currentColor; }
-@keyframes um-sand-flip { 0%,72% { transform: rotate(0); } 100% { transform: rotate(180deg); } }
+.um-sand-turn .sand { position: absolute; left: 33%; right: 33%; background: currentColor; }
+.um-sand-turn .sand-top { top: 23%; height: 25%; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: bottom; animation: um-sand-drain var(--period) linear infinite; }
+.um-sand-turn .sand-bottom { bottom: 21%; height: 25%; clip-path: polygon(50% 0, 100% 100%, 0 100%); transform-origin: bottom; animation: um-sand-fill var(--period) linear infinite; }
+.um-sand-turn .stream { position: absolute; left: 49%; width: 2%; top: 49%; height: 28%; background: currentColor; animation: um-sand-stream var(--period) linear infinite; }
+@keyframes um-sand-drain { 0% { transform: scale(1); } 70%, 100% { transform: scale(0); } }
+@keyframes um-sand-fill { 0% { transform: scale(0); } 70%, 100% { transform: scale(1); } }
+@keyframes um-sand-stream { 0%, 68% { opacity: .8; } 70%, 100% { opacity: 0; } }
+@keyframes um-sand-flip { 0%, 72% { transform: rotate(0); } 100% { transform: rotate(.5turn); } }
 
-.um-draft-card { width: calc(var(--size, 40px) * 1.45); }
-.um-draft-card > * { position: absolute; background: currentColor; opacity: .22; border-radius: 99px; animation: um-pulse var(--period) ease-in-out infinite; }
+.um-draft-card { width: calc(var(--size, 40px) * 1.6); }
+.um-draft-card > * { position: absolute; background: linear-gradient(90deg, color-mix(in srgb, currentColor 18%, transparent) 30%, color-mix(in srgb, currentColor 42%, transparent) 50%, color-mix(in srgb, currentColor 18%, transparent) 70%) 0 0 / 300% 100%; animation: um-draft-shine var(--period) ease-in-out infinite; }
 .um-draft-card .avatar { left: 10%; top: 24%; width: 18%; aspect-ratio: 1; border-radius: 50%; }
-.um-draft-card .line-1 { left: 36%; top: 26%; width: 46%; height: 10%; }
-.um-draft-card .line-2 { left: 10%; top: 48%; width: 72%; height: 10%; animation-delay: .12s; }
-.um-draft-card .line-3 { left: 10%; top: 68%; width: 50%; height: 10%; animation-delay: .24s; }
-@keyframes um-pulse { 0%,100% { opacity: .18; } 50% { opacity: .62; } }
+.um-draft-card .line { left: 36%; height: 9%; border-radius: 100px; }
+.um-draft-card .line-1 { top: 26%; width: 40%; }
+.um-draft-card .line-2 { top: 46%; width: 54%; left: 10%; animation-delay: calc(var(--period) * .08); }
+.um-draft-card .line-3 { top: 63%; width: 38%; left: 10%; animation-delay: calc(var(--period) * .16); }
+@keyframes um-draft-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
-.um-clock-hands .face { position: absolute; inset: 14%; border-radius: 50%; border: 2px solid currentColor; opacity: .3; }
-.um-clock-hands .hand { position: absolute; left: 48%; bottom: 50%; width: 4%; border-radius: 99px; background: currentColor; transform-origin: 50% 100%; }
-.um-clock-hands .hand-minute { height: 30%; animation: um-spin var(--period) linear infinite; }
-.um-clock-hands .hand-hour { height: 20%; opacity: .7; animation: um-spin calc(var(--period) * 4) steps(4) infinite; }
+.um-clock-hands .face { position: absolute; inset: 14%; border-radius: 50%; border: calc(var(--size, 40px) * .045) solid currentColor; opacity: .3; }
+.um-clock-hands .tick { position: absolute; left: 48.5%; top: 20%; width: 3%; height: 8%; border-radius: 100px; background: currentColor; transform-origin: 50% 375%; transform: rotate(var(--r)); animation: um-clock-tick calc(var(--period) * 4) steps(1) var(--d) infinite; opacity: .3; }
+.um-clock-hands .tick-1 { --r: 0deg; --d: 0s; }
+.um-clock-hands .tick-2 { --r: 90deg; --d: calc(var(--period) * -3); }
+.um-clock-hands .tick-3 { --r: 180deg; --d: calc(var(--period) * -2); }
+.um-clock-hands .tick-4 { --r: 270deg; --d: calc(var(--period) * -1); }
+.um-clock-hands .hand { position: absolute; left: 48%; bottom: 50%; width: 4%; border-radius: 100px; background: currentColor; transform-origin: 50% 100%; }
+.um-clock-hands .hand-minute { height: 30%; animation: um-clock-spin var(--period) linear infinite; }
+.um-clock-hands .hand-hour { height: 20%; opacity: .7; animation: um-clock-spin calc(var(--period) * 4) steps(4) infinite; }
 .um-clock-hands .pin { position: absolute; inset: 46%; border-radius: 50%; background: currentColor; }
+@keyframes um-clock-spin { to { transform: rotate(1turn); } }
+@keyframes um-clock-tick { 0% { opacity: 1; } 25%, 100% { opacity: .3; } }
 
-.um-orbit-pair .path { position: absolute; inset: 18%; border-radius: 50%; border: 1.5px solid currentColor; opacity: .22; }
-.um-orbit-pair .star { position: absolute; inset: 0; animation: um-spin var(--period) linear infinite; }
-.um-orbit-pair .star::before { content: ""; position: absolute; top: 12%; left: 50%; width: 16%; aspect-ratio: 1; margin-left: -8%; border-radius: 50%; background: currentColor; }
+.um-orbit-pair .path { position: absolute; inset: 18%; border-radius: 50%; border: calc(var(--size, 40px) * .03) solid currentColor; opacity: .2; }
+.um-orbit-pair .star { position: absolute; inset: 0; animation: um-pair-turn var(--period) cubic-bezier(.45,.05,.55,.95) infinite; }
+.um-orbit-pair .star::before { position: absolute; top: 12%; left: 50%; width: 16%; aspect-ratio: 1; margin-left: -8%; content: ''; border-radius: 50%; background: currentColor; animation: um-pair-size calc(var(--period) / 2) ease-in-out infinite; }
 .um-orbit-pair .star-b { animation-direction: reverse; }
+@keyframes um-pair-turn { to { transform: rotate(1turn); } }
+@keyframes um-pair-size { 0%, 100% { transform: scale(1); } 50% { transform: scale(.55); } }
 
 .um-level-bars { display: flex; align-items: center; justify-content: center; gap: 7%; }
-.um-level-bars .bar { width: 9%; height: 60%; border-radius: 99px; background: currentColor; animation: um-lvl var(--period) ease-in-out infinite; }
-.um-level-bars .bar-0 { animation-delay: -.5s; }
-.um-level-bars .bar-1 { animation-delay: -.2s; }
-.um-level-bars .bar-2 { animation-delay: -.7s; }
-.um-level-bars .bar-3 { animation-delay: -.35s; }
-.um-level-bars .bar-4 { animation-delay: -.85s; }
-@keyframes um-lvl { 0%,100% { transform: scaleY(.28); } 40% { transform: scaleY(1); } }
+.um-level-bars .bar { width: 9%; height: 60%; border-radius: 100px; background: currentColor; transform-origin: center; animation: um-level var(--period) ease-in-out infinite; }
+.um-level-bars .bar-0 { animation-delay: calc(var(--period) * -.5); }
+.um-level-bars .bar-1 { animation-delay: calc(var(--period) * -.2); }
+.um-level-bars .bar-2 { animation-delay: calc(var(--period) * -.7); }
+.um-level-bars .bar-3 { animation-delay: calc(var(--period) * -.35); }
+.um-level-bars .bar-4 { animation-delay: calc(var(--period) * -.9); }
+@keyframes um-level { 0%, 100% { transform: scaleY(.25); } 30% { transform: scaleY(1); } 60% { transform: scaleY(.5); } }
 
-.um-square-lap .frame { position: absolute; inset: 22%; border: 1.5px solid currentColor; border-radius: 12%; opacity: .26; }
-.um-square-lap .runner { position: absolute; top: 15%; left: 15%; width: 16%; aspect-ratio: 1; border-radius: 24%; background: currentColor; animation: um-lap var(--period) ease-in-out infinite; }
-@keyframes um-lap { 0%,100%{transform:translate(0,0)} 25%{transform:translate(380%,0)} 50%{transform:translate(380%,380%)} 75%{transform:translate(0,380%)} }
+.um-square-lap .frame { position: absolute; inset: 22%; border: calc(var(--size, 40px) * .035) solid currentColor; border-radius: 12%; opacity: .25; }
+.um-square-lap .runner { position: absolute; top: 15%; left: 15%; width: 14%; aspect-ratio: 1; border-radius: 22%; background: currentColor; animation: um-lap var(--period) cubic-bezier(.6,0,.4,1) infinite; }
+@keyframes um-lap { 0%, 6% { transform: translate(0, 0); } 25%, 31% { transform: translate(400%, 0) rotate(90deg); } 50%, 56% { transform: translate(400%, 400%) rotate(180deg); } 75%, 81% { transform: translate(0, 400%) rotate(270deg); } 100% { transform: translate(0, 0) rotate(360deg); } }
 
-.um-pendulum .pivot { position: absolute; top: 14%; left: 30%; right: 30%; height: 5%; border-radius: 99px; background: currentColor; opacity: .35; }
-.um-pendulum .arm { position: absolute; top: 16%; left: 49%; width: 3%; height: 48%; background: currentColor; transform-origin: 50% 0; animation: um-swing var(--period) ease-in-out infinite alternate; }
-.um-pendulum .arm::after { content: ""; position: absolute; bottom: -10%; left: 50%; width: 320%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: currentColor; }
-@keyframes um-swing { from { transform: rotate(36deg); } to { transform: rotate(-36deg); } }
+.um-pendulum .pivot { position: absolute; top: 14%; left: 30%; right: 30%; height: 4%; border-radius: 100px; background: currentColor; opacity: .35; }
+.um-pendulum .arm { position: absolute; top: 16%; left: 49%; width: 2%; height: 48%; background: currentColor; transform-origin: 50% 0; animation: um-swing var(--period) ease-in-out infinite alternate; }
+.um-pendulum .arm::after { position: absolute; bottom: -9%; left: 50%; width: calc(var(--size, 40px) * .17); aspect-ratio: 1; margin-left: calc(var(--size, 40px) * -.085); content: ''; border-radius: 50%; background: currentColor; }
+@keyframes um-swing { from { transform: rotate(38deg); } to { transform: rotate(-38deg); } }
 
-.um-nested-squares .box { position: absolute; inset: 0; margin: auto; width: 70%; aspect-ratio: 1; border: 1.5px solid currentColor; border-radius: 14%; animation: um-nest var(--period) ease-out infinite; }
+.um-nested-squares .box { position: absolute; inset: 0; margin: auto; width: 70%; aspect-ratio: 1; border: calc(var(--size, 40px) * .035) solid currentColor; border-radius: 14%; animation: um-nest var(--period) cubic-bezier(.3,.6,.4,1) infinite; }
 .um-nested-squares .box-2 { animation-delay: calc(var(--period) * -.33); }
 .um-nested-squares .box-3 { animation-delay: calc(var(--period) * -.66); }
-@keyframes um-nest { 0% { transform: scale(.15) rotate(0); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(1) rotate(90deg); opacity: 0; } }
+@keyframes um-nest { 0% { transform: scale(.15) rotate(0deg); opacity: 0; } 20% { opacity: 1; } 100% { transform: scale(1) rotate(90deg); opacity: 0; } }
 
-.um-gap-ring .ring { position: absolute; inset: 14%; border-radius: 50%; border: 2.5px dashed currentColor; animation: um-spin var(--period) linear infinite; }
+.um-gap-ring .ring { position: absolute; inset: 14%; border-radius: 50%; border: calc(var(--size, 40px) * .07) dashed currentColor; animation: um-gap-spin var(--period) linear infinite, um-gap-breathe calc(var(--period) * 2) ease-in-out infinite; }
+@keyframes um-gap-spin { to { rotate: 1turn; } }
+@keyframes um-gap-breathe { 0%, 100% { scale: 1; opacity: 1; } 50% { scale: .82; opacity: .55; } }
 
 .um-pixel-snake { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6%; padding: 18%; }
-.um-pixel-snake .px { border-radius: 22%; background: currentColor; opacity: .16; animation: um-snake var(--period) linear infinite; }
-${Array.from({ length: 16 }, (_, i) => `.um-pixel-snake .px-${i}{animation-delay:calc(var(--period)*${(i / 16 - 1).toFixed(3)});}`).join('\n')}
-@keyframes um-snake { 0% { opacity: 1; } 24%,100% { opacity: .16; } }
+.um-pixel-snake .px { border-radius: 22%; background: currentColor; opacity: .14; animation: um-snake var(--period) linear infinite; }
+${Array.from({ length: 16 }, (_, i) => `.um-pixel-snake .px-${i}{animation-delay:calc(var(--period)*${(i / 16 - 1).toFixed(4)});}`).join('\n')}
+@keyframes um-snake { 0% { opacity: 1; } 22% { opacity: .14; } 100% { opacity: .14; } }
 
 .um-flip-tile { perspective: calc(var(--size, 40px) * 3); }
-.um-flip-tile .tile { position: absolute; inset: 26%; border-radius: 14%; background: currentColor; animation: um-flip var(--period) ease-in-out infinite; }
+.um-flip-tile .tile { position: absolute; inset: 26%; border-radius: 12%; background: currentColor; animation: um-flip var(--period) cubic-bezier(.45,0,.55,1) infinite; }
 @keyframes um-flip { 0%{transform:rotateX(0) rotateY(0)} 50%{transform:rotateX(-180deg) rotateY(0)} 100%{transform:rotateX(-180deg) rotateY(-180deg)} }
 
 @media (prefers-reduced-motion: reduce) {
@@ -716,6 +759,27 @@ export function createUiMomentInstance(id, container = null, opts = {}) {
   }
 
   let localRaf = 0;
+  const activeTimers = new Set();
+  const cleanupFns = [];
+  function scheduleTimer(fn, ms) {
+    const t = setTimeout(() => {
+      activeTimers.delete(t);
+      if (!disposed) fn();
+    }, ms);
+    activeTimers.add(t);
+    return t;
+  }
+  function clearTimers() {
+    for (const t of activeTimers) clearTimeout(t);
+    activeTimers.clear();
+  }
+  function on(target, type, fn, optsArg) {
+    if (!target || typeof target.addEventListener !== 'function') return;
+    target.addEventListener(type, fn, optsArg);
+    cleanupFns.push(() => {
+      try { target.removeEventListener?.(type, fn, optsArg); } catch {}
+    });
+  }
   function pumpSpring() {
     if (disposed || reducedMotion || isStageSuspended() || typeof requestAnimationFrame !== 'function') return;
     if (localRaf) return;
@@ -821,6 +885,11 @@ export function createUiMomentInstance(id, container = null, opts = {}) {
     },
     dispose() {
       disposed = true;
+      clearTimers();
+      while (cleanupFns.length) {
+        const fn = cleanupFns.pop();
+        try { fn(); } catch {}
+      }
       if (localRaf && typeof cancelAnimationFrame === 'function') {
         try { cancelAnimationFrame(localRaf); } catch {}
         localRaf = 0;
@@ -832,13 +901,49 @@ export function createUiMomentInstance(id, container = null, opts = {}) {
     },
   };
 
-  // Auto-wire genuine browser interactions when mounted in a real DOM
+  // Auto-wire genuine browser interactions (ui-moments physics: rubberBand, velocity release, hold/detent/stepper)
   if (!isLoader && rootEl && typeof rootEl.addEventListener === 'function') {
     const kind = preset?.kind || 'action';
-    if (kind === 'toggle' || kind === 'ambient' || kind === 'hold') {
-      rootEl.addEventListener('click', () => inst.trigger());
+    if (kind === 'hold') {
+      let holdTimer = 0;
+      let holdDone = false;
+      on(rootEl, 'pointerdown', (ev) => {
+        if (ev && ev.button !== undefined && ev.button !== 0) return;
+        holdDone = false;
+        if (pressStretch === 'normal' && !reducedMotion) {
+          stretchX = 1.035;
+          stretchY = 0.965;
+          applyDomSkin();
+        }
+        holdTimer = scheduleTimer(() => {
+          holdTimer = 0;
+          holdDone = true;
+          inst.trigger(true);
+        }, reducedMotion ? 10 : 420);
+      });
+      const cancelHold = () => {
+        if (holdTimer) {
+          clearTimeout(holdTimer);
+          activeTimers.delete(holdTimer);
+          holdTimer = 0;
+          if (!holdDone) {
+            stretchX = 1;
+            stretchY = 1;
+            inst.trigger(false);
+          }
+        }
+      };
+      on(rootEl, 'pointerup', cancelHold);
+      on(rootEl, 'pointercancel', cancelHold);
+      on(rootEl, 'pointerleave', cancelHold);
+      on(rootEl, 'click', () => {
+        if (holdDone) { holdDone = false; return; }
+        inst.trigger();
+      });
+    } else if (kind === 'toggle' || kind === 'ambient') {
+      on(rootEl, 'click', () => inst.trigger());
     } else if (kind === 'tabs') {
-      rootEl.addEventListener('click', (ev) => {
+      on(rootEl, 'click', (ev) => {
         const btn = ev.target && ev.target.closest ? ev.target.closest('.ds-lg-seg-item') : null;
         if (!btn) return;
         const siblings = rootEl.querySelectorAll ? rootEl.querySelectorAll('.ds-lg-seg-item') : [];
@@ -852,66 +957,108 @@ export function createUiMomentInstance(id, container = null, opts = {}) {
       const min = preset?.min ?? 0;
       const max = preset?.max ?? 100;
       const step = preset?.step ?? 1;
-      const updateFromClientX = (clientX) => {
+      const span = Math.max(1e-6, max - min);
+      const updateFromClientX = (clientX, snapToStep) => {
         const rect = rootEl.getBoundingClientRect ? rootEl.getBoundingClientRect() : null;
         if (!rect || rect.width <= 0) return;
-        const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
-        const raw = min + ratio * (max - min);
-        const snapped = Math.round(raw / step) * step;
-        inst.setValue(snapped);
+        const rawPx = clientX - rect.left;
+        const bandedPx = rubberBand(rawPx, 0, rect.width, 22);
+        const ratio = clamp(bandedPx / rect.width, 0, 1);
+        const raw = min + ratio * span;
+        const nextVal = snapToStep ? (Math.round((raw - min) / step) * step + min) : raw;
+        if (rawPx < 0 || rawPx > rect.width) {
+          inst.setPointerStretch(rawPx < 0 ? rawPx : rawPx - rect.width, 0);
+        }
+        inst.setValue(clamp(nextVal, min, max));
       };
       let dragging = false;
-      rootEl.addEventListener('pointerdown', (ev) => {
+      on(rootEl, 'pointerdown', (ev) => {
         dragging = true;
-        updateFromClientX(ev.clientX);
+        updateFromClientX(ev.clientX, false);
         try { rootEl.setPointerCapture?.(ev.pointerId); } catch {}
       });
-      rootEl.addEventListener('pointermove', (ev) => {
-        if (dragging) updateFromClientX(ev.clientX);
+      on(rootEl, 'pointermove', (ev) => {
+        if (dragging) updateFromClientX(ev.clientX, false);
       });
-      const stopDrag = () => { dragging = false; };
-      rootEl.addEventListener('pointerup', stopDrag);
-      rootEl.addEventListener('pointercancel', stopDrag);
+      const stopDrag = (ev) => {
+        if (!dragging) return;
+        dragging = false;
+        if (ev && Number.isFinite(ev.clientX)) updateFromClientX(ev.clientX, true);
+        inst.setPointerStretch(0, 0);
+        pumpSpring();
+      };
+      on(rootEl, 'pointerup', stopDrag);
+      on(rootEl, 'pointercancel', stopDrag);
     } else if (kind === 'stepper') {
       const decEl = rootEl.querySelector?.('.ds-um-step-dec');
       const incEl = rootEl.querySelector?.('.ds-um-step-inc');
       if (decEl) decEl.textContent = '−';
       if (incEl) incEl.textContent = '+';
-      rootEl.addEventListener('click', (ev) => {
-        if (decEl && ev.target === decEl) inst.setValue(value - 1);
-        else inst.setValue(value + 1);
+      on(rootEl, 'click', (ev) => {
+        const dir = (decEl && ev.target === decEl) ? -1 : 1;
+        const min = preset?.min ?? 0;
+        const max = preset?.max ?? 99;
+        const next = value + dir;
+        if (next < min || next > max) {
+          inst.setPointerStretch(dir * 10, 0);
+          pumpSpring();
+          return;
+        }
+        inst.setValue(next);
       });
     } else if (kind === 'pointer' || kind === 'drag') {
       let sx = 0;
       let sy = 0;
       let down = false;
-      rootEl.addEventListener('pointerdown', (ev) => {
+      let samples = [];
+      on(rootEl, 'pointerdown', (ev) => {
         down = true;
         sx = ev.clientX;
         sy = ev.clientY;
+        samples = [{ x: sx, y: sy, time: ev.timeStamp || Date.now() }];
+        try { rootEl.setPointerCapture?.(ev.pointerId); } catch {}
         inst.trigger();
       });
-      rootEl.addEventListener('pointermove', (ev) => {
-        if (!down) return;
-        inst.setPointerStretch(ev.clientX - sx, ev.clientY - sy);
+      on(rootEl, 'pointermove', (ev) => {
+        if (!down) {
+          if (kind === 'pointer' && rootEl.getBoundingClientRect) {
+            const r = rootEl.getBoundingClientRect();
+            if (r && r.width > 0 && r.height > 0) {
+              inst.setPointerStretch((ev.clientX - (r.left + r.width / 2)) * 0.25, (ev.clientY - (r.top + r.height / 2)) * 0.25);
+            }
+          }
+          return;
+        }
+        const nowTs = ev.timeStamp || Date.now();
+        samples.push({ x: ev.clientX, y: ev.clientY, time: nowTs });
+        while (samples.length > 2 && nowTs - samples[1].time >= 100) samples.shift();
+        const dx = rubberBand(ev.clientX - sx, -24, 24, 18);
+        const dy = rubberBand(ev.clientY - sy, -24, 24, 18);
+        inst.setPointerStretch(dx, dy);
       });
-      const rel = () => {
-        if (!down) return;
+      const rel = (ev) => {
+        if (!down) {
+          if (kind === 'pointer') { inst.setPointerStretch(0, 0); pumpSpring(); }
+          return;
+        }
         down = false;
+        const vel = computeDragVelocity(samples, ev?.timeStamp || Date.now(), ev?.type === 'pointerup');
+        if (Math.hypot(vel.vx, vel.vy) > 380) inst.trigger(true);
         inst.setPointerStretch(0, 0);
         pumpSpring();
       };
-      rootEl.addEventListener('pointerup', rel);
-      rootEl.addEventListener('pointerleave', rel);
+      on(rootEl, 'pointerup', rel);
+      on(rootEl, 'pointercancel', rel);
+      on(rootEl, 'pointerleave', rel);
     } else {
-      rootEl.addEventListener('click', () => {
+      on(rootEl, 'click', () => {
         inst.trigger();
         const lbl = rootEl.querySelector?.('.ds-um-btn-label');
         if (lbl && (id === 'copy-morph' || id === 'paper-plane' || id === 'swipe-confirm')) {
           const orig = lbl.getAttribute('data-orig') || lbl.textContent;
           lbl.setAttribute('data-orig', orig);
           lbl.textContent = id === 'copy-morph' ? '✓ 已复制' : id === 'paper-plane' ? '✓ 已发送' : '✓ 已确认';
-          setTimeout(() => {
+          scheduleTimer(() => {
             if (!disposed && lbl) {
               lbl.textContent = orig;
               if (active) inst.trigger(false);

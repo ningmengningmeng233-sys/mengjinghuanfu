@@ -41,6 +41,8 @@ const BUNDLE_MODULES = [
   'motion-themes-9.js',
   'crystal-prism-core.js',
   'model-glyph-crystal.js',
+  'vial-core.js',
+  'pulse-vial-bridge.js',
   'model-picker-enhanced.js',
   'effort-slider.js',
   'slider-coexist.js',
@@ -91,6 +93,9 @@ function sanitizeForPrivacy(name, source) {
     out = out.replace(/\blocalStorage\b/g, '__agMemStorageDisabled');
     out = out.replace(/\bsessionStorage\b/g, '__agMemSessionDisabled');
     out = 'try { (typeof globalThis !== "undefined" ? globalThis : window).__agCodexEffortSliderDisableAutoBoot = true; } catch (_) {}\n' + out;
+  }
+  if (name === 'pulse-vial-bridge.js') {
+    out = out.replace(/sG=\(\)\s*=>\s*o\.storage\|\|W\.localStorage/g, 'sG=()=>o.storage||null');
   }
   // Strip any stray http(s):// comment links so privacy guardrail tests stay 100% green
   out = out.replace(/https?:\/\/(?!127\.0\.0\.1|localhost)[^\s"'`)]+/gi, '[upstream-ref]');
