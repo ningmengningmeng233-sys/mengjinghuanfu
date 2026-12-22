@@ -12,6 +12,8 @@ export const NESTED_CONFIG_GROUPS = Object.freeze([
   'modules',
   'rhine',
   'artScene',
+  'autopilot',
+  'codeHarmony',
   'workbench',
   'telemetry',
   'effortAndPicker',
@@ -41,6 +43,7 @@ export const RHINE_APPEARANCE_SYNC_KEYS = Object.freeze([
   'base',
   'chatBackground',
   'uiDetails',
+  'clickReticle',
 ]);
 
 export const ART_SCENE_APPEARANCE_SYNC_KEYS = Object.freeze([
@@ -53,6 +56,24 @@ export const ART_SCENE_APPEARANCE_SYNC_KEYS = Object.freeze([
   'resolution',
   'cleanChat',
   'veilOpacity',
+]);
+
+export const AUTOPILOT_APPEARANCE_SYNC_KEYS = Object.freeze([
+  'enabled',
+  'focusOnDiff',
+  'focusOnTerminal',
+  'circadianShift',
+  'batterySaver',
+  'focusVeilBoost',
+]);
+
+export const CODE_HARMONY_APPEARANCE_SYNC_KEYS = Object.freeze([
+  'enabled',
+  'strength',
+  'minCodeLc',
+  'minCommentLc',
+  'terminalHarmony',
+  'cvdSafeDiff',
 ]);
 
 export const APPEARANCE_SYNC_FIELDS = Object.freeze([
@@ -299,6 +320,20 @@ export function buildAppearanceSyncPatch(sourceEff = {}, opts = {}) {
       if (sourceEff.artScene[ak] !== undefined) artSnap[ak] = cloneJsonSafe(sourceEff.artScene[ak]);
     }
     snap.artScene = artSnap;
+  }
+  if (isPlainObject(sourceEff.autopilot)) {
+    const apSnap = {};
+    for (const apk of AUTOPILOT_APPEARANCE_SYNC_KEYS) {
+      if (sourceEff.autopilot[apk] !== undefined) apSnap[apk] = cloneJsonSafe(sourceEff.autopilot[apk]);
+    }
+    snap.autopilot = apSnap;
+  }
+  if (isPlainObject(sourceEff.codeHarmony)) {
+    const chSnap = {};
+    for (const chk of CODE_HARMONY_APPEARANCE_SYNC_KEYS) {
+      if (sourceEff.codeHarmony[chk] !== undefined) chSnap[chk] = cloneJsonSafe(sourceEff.codeHarmony[chk]);
+    }
+    snap.codeHarmony = chSnap;
   }
   return snap;
 }

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const ART_SCENES_ROOT = __dirname;
+export const ART_VENDOR_DIR = join(__dirname, 'vendor');
 export const ART_BUNDLE_DIST_PATH = join(__dirname, 'dist', 'art-scene-bundle.js');
 
 export const ART_THEME_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
@@ -211,7 +212,134 @@ export const BUILTIN_ART_THEMES = Object.freeze([
     builtin: true,
     hasLiveShader: true,
   }),
+  Object.freeze({
+    id: 'vangogh',
+    name: '梵高',
+    subtitle: '星月夜 · 麦田群鸦 — 活的油画',
+    sceneSubtitle: Object.freeze({
+      light: '麦田群鸦 (1890) · 鸦群飞起',
+      dark: '星月夜 (1889) · 原作笔触流动',
+    }),
+    description: '普鲁士夜蓝与奥维尔麦金四阶无框色块层级；深色取《星月夜》(1889) 厚涂原作展开广角星野，漩涡星云沿笔触流场回旋、丝柏随夜风摇曳；浅色取《麦田群鸦》(1890) 明朗晴空与金黄麦浪，田间稻草人静立、群鸦迎风振翅滑翔。',
+    stageFallback: Object.freeze({
+      light: 'linear-gradient(180deg, #3F74C2 0%, #7DAEDF 40%, #E2BE45 44%, #C9963A 100%)',
+      dark: 'linear-gradient(145deg, #0C1A38 0%, #10182A 54%, #1B2B4B 100%)',
+    }),
+    accentDot: '#A64E12',
+    accentDotDark: '#E9BC42',
+    palette: Object.freeze({
+      light: Object.freeze({
+        shell: '#EFE4CE',
+        bg: '#FCF7EC',
+        card: '#F5ECDA',
+        popover: '#FFFDF8',
+        fg: '#261C12',
+        fg2: '#4D3B28',
+        muted: '#68533C',
+        accent: '#A64E12',
+        accentFg: '#FFFFFF',
+        border: 'rgba(38, 28, 18, 0.08)',
+        bgRgb: '252, 247, 236',
+        shellRgb: '239, 228, 206',
+      }),
+      dark: Object.freeze({
+        shell: '#0A101E',
+        bg: '#10182A',
+        card: '#18233B',
+        popover: '#1F2D4A',
+        fg: '#F4F1E4',
+        fg2: '#D4D8E6',
+        muted: '#98A6C4',
+        accent: '#E9BC42',
+        accentFg: '#10182A',
+        border: 'rgba(244, 241, 228, 0.08)',
+        bgRgb: '16, 24, 42',
+        shellRgb: '10, 16, 30',
+      }),
+    }),
+    baseCss: [
+      '/* 梵高 (vangogh) — Impasto Brushwork Crest & Editorial Markdown Rules */',
+      'html[data-prism-art-scene="vangogh"][data-prism-theme="light"] {',
+      '  --theme-brush-accent: #D98524;',
+      '  --ag-composer-crest-bg: linear-gradient(90deg, #5F8A5B 0%, #E7BF3C 28%, #F2C94C 50%, #D98524 76%, #A64E12 100%);',
+      '  --ag-heading-rule: rgba(166, 78, 18, 0.24);',
+      '  --ag-hr-line: rgba(38, 28, 18, 0.16);',
+      '  --ag-table-rule-strong: rgba(38, 28, 18, 0.15);',
+      '}',
+      'html[data-prism-art-scene="vangogh"]:not([data-prism-theme="light"]) {',
+      '  --theme-brush-accent: #E9BC42;',
+      '  --ag-composer-crest-bg: linear-gradient(90deg, #1E3A7A 0%, #2F64B5 26%, #4596A8 50%, #E9BC42 78%, #E58D35 100%);',
+      '  --ag-heading-rule: rgba(233, 188, 66, 0.24);',
+      '  --ag-hr-line: rgba(212, 216, 230, 0.18);',
+      '  --ag-table-rule-strong: rgba(212, 216, 230, 0.18);',
+      '}',
+      'html[data-prism-art-scene="vangogh"] :is(:where(#antigravity\\.agentSidePanelInputBox)[id], .surface-composer)::before {',
+      '  content: "";',
+      '  position: absolute;',
+      '  top: 0; left: 0; right: 0;',
+      '  height: var(--ag-composer-outer-radius, 13px);',
+      '  border-radius: var(--ag-composer-outer-radius, 13px) var(--ag-composer-outer-radius, 13px) 0 0;',
+      '  background-image: var(--theme-crest-strip, var(--ag-composer-crest-bg));',
+      '  background-size: 100% 5px;',
+      '  background-position: top center;',
+      '  background-repeat: no-repeat;',
+      '  pointer-events: none;',
+      '  z-index: 2;',
+      '}',
+      'html[data-prism-art-scene="vangogh"] :where(#antigravity\\.agentSidePanelInputBox)[id] .surface-composer::before {',
+      '  content: none !important;',
+      '}',
+      'html[data-prism-art-scene="vangogh"] :is([data-markdown-root], .prose, .markdown) :is(h1, h2) {',
+      '  border-bottom: none;',
+      '  background-repeat: no-repeat;',
+      '  background-position: left bottom;',
+      '  background-size: 100% 1.5px;',
+      '}',
+      'html[data-prism-art-scene="vangogh"] :is([data-markdown-root], .prose, .markdown) h1 {',
+      '  padding-bottom: 0.42em;',
+      '  background-image: linear-gradient(90deg, var(--theme-brush-accent, var(--ds-art-accent)) 0%, var(--ag-heading-rule, rgba(233, 188, 66, 0.24)) 36%, transparent 88%);',
+      '}',
+      'html[data-prism-art-scene="vangogh"] :is([data-markdown-root], .prose, .markdown) h2 {',
+      '  padding-bottom: 0.30em;',
+      '  background-image: linear-gradient(90deg, var(--ag-heading-rule, rgba(233, 188, 66, 0.24)) 0%, transparent 78%);',
+      '}',
+    ].join('\n'),
+    builtin: true,
+    hasLiveShader: true,
+    lazyHook: true,
+  }),
 ]);
+
+const LAZY_BUILTIN_HOOK_FILES = Object.freeze({
+  vangogh: join(ART_VENDOR_DIR, 'vangogh.hook.js'),
+});
+const _lazyBuiltinHookCache = new Map();
+
+/**
+ * Lazily load & cache heavy built-in official art hook source (e.g. `vangogh.hook.js` ~1.84 MB)
+ * on demand so list endpoints (`/api/state`, `listAllArtThemes`) never serialize multi-MB payloads.
+ */
+export function readLazyBuiltinHookSource(themeId) {
+  const id = String(themeId || '').trim().toLowerCase();
+  const hookPath = LAZY_BUILTIN_HOOK_FILES[id];
+  if (!hookPath || !existsSync(hookPath)) return '';
+  try {
+    const lst = lstatSync(hookPath);
+    if (lst.isSymbolicLink() || !lst.isFile() || lst.size > MAX_EXTERNAL_THEME_FILE_BYTES) return '';
+    const cached = _lazyBuiltinHookCache.get(id);
+    if (cached && cached.mtimeMs === lst.mtimeMs && cached.size === lst.size) {
+      return cached.source;
+    }
+    const source = readFileSync(hookPath, 'utf8');
+    const codeOnly = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    if (/https?:\/\/[^\s'"`)]+/i.test(codeOnly)) return '';
+    if (/\b(localStorage|sessionStorage|indexedDB|document\.cookie)\b/.test(codeOnly)) return '';
+    _lazyBuiltinHookCache.set(id, { mtimeMs: lst.mtimeMs, size: lst.size, source });
+    return source;
+  } catch {
+    return '';
+  }
+}
 
 export const BUILTIN_ART_THEME_IDS = Object.freeze(BUILTIN_ART_THEMES.map((t) => t.id));
 
@@ -449,7 +577,12 @@ export function listAllArtThemes(userThemesDir = '') {
 export function resolveArtTheme(themeId = 'washi', userThemesDir = '') {
   const id = String(themeId || 'washi').trim().toLowerCase();
   const { themes } = listAllArtThemes(userThemesDir);
-  return themes.find((t) => t.id === id) || BUILTIN_ART_THEMES[0];
+  const found = themes.find((t) => t.id === id) || BUILTIN_ART_THEMES[0];
+  if (found && found.builtin && found.lazyHook && !found.hookSource) {
+    const hookSource = readLazyBuiltinHookSource(found.id);
+    return hookSource ? Object.freeze({ ...found, hookSource }) : found;
+  }
+  return found;
 }
 
 /**

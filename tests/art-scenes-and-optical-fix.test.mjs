@@ -30,6 +30,7 @@ import {
   buildArtSceneThemeCss,
   listAllArtThemes,
   loadUserArtThemes,
+  resolveArtTheme,
   validateExternalThemeDir,
 } from '../src/prism/art-scenes/catalog.mjs';
 import { aggregateUsage, computeLatencyWaterfall } from '../src/analytics/usage-aggregator.mjs';
@@ -79,8 +80,14 @@ test('WebGL2 Art Scenes bundle exists, matches DSH copy byte-for-byte, and enfor
   assert.doesNotMatch(codeOnly, /https?:\/\//i, 'art-scene-bundle must contain zero external HTTP/HTTPS URLs');
   assert.doesNotMatch(codeOnly, /\b(localStorage|sessionStorage|indexedDB|document\.cookie)\b/, 'art-scene-bundle must not touch host storage or cookies');
   assert.doesNotMatch(codeOnly, /transition\s*:\s*all\b/i, 'art-scene-bundle must not use transition: all');
-  assert.equal(BUILTIN_ART_THEMES.length, 3);
-  assert.deepEqual(BUILTIN_ART_THEMES.map((t) => t.id), ['washi', 'eclipse', 'monolith']);
+  assert.equal(BUILTIN_ART_THEMES.length, 4);
+  assert.deepEqual(BUILTIN_ART_THEMES.map((t) => t.id), ['washi', 'eclipse', 'monolith', 'vangogh']);
+  const builtinList = listAllArtThemes();
+  assert.equal(builtinList.themes.length, 4);
+  assert.ok(builtinList.themes.every((t) => !t.hookSource), 'listAllArtThemes() must not inline 1.9MB hookSource');
+  assert.ok(JSON.stringify(builtinList).length < 30000, 'listAllArtThemes() payload must stay lightweight (<30KB)');
+  const resolvedVangogh = resolveArtTheme('vangogh');
+  assert.ok(resolvedVangogh && typeof resolvedVangogh.hookSource === 'string' && resolvedVangogh.hookSource.length > 1000000, 'resolveArtTheme("vangogh").hookSource must lazily load on demand');
 });
 
 test('External user art theme validator accepts safe packs and strictly rejects unsafe CSS, external URLs, storage access, oversize & symlinks', () => {
@@ -157,7 +164,8 @@ test('External user art theme validator accepts safe packs and strictly rejects 
     assert.equal(scan.themes[0].id, 'mist-jade');
     assert.ok(scan.errors.length >= 4);
     const all = listAllArtThemes(tmp);
-    assert.equal(all.themes.length, 4); // 3 builtin + 1 valid custom
+    assert.equal(all.themes.length, 5); // 4 builtin + 1 valid custom
+    assert.ok(all.themes.filter((t) => t.builtin).every((t) => !t.hookSource), 'builtin themes in listAllArtThemes() must not inline hookSource');
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

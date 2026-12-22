@@ -18,6 +18,11 @@
     'chevron': 'm6 9 6 6 6-6',
     'check': 'm5 12 4 4L19 6',
     'pet': 'M5 10V6l4 2.2a7.5 7.5 0 0 1 6 0L19 6v4a7 7 0 0 1-14 0Zm4.5 2h.01M14.5 12h.01M10 15.2c1 .8 3 .8 4 0',
+    'share': 'M14 4h6v6M20 4l-8.5 8.5M18 13.5V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 19V7.5A1.5 1.5 0 0 1 5.5 6H11',
+    'close': 'M6 6l12 12M18 6L6 18',
+    'copy': 'M9 9h10v11H9zM5 15H4V4h10v1',
+    'download': 'M12 4v11m0 0-4-4m4 4 4-4M5 19h14',
+    'image': 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Zm0 11 4.5-4.5 3.5 3.5 3-3 5 5M15.5 8.5h.01',
   };
 
   function studioIcon(name) {
@@ -73,12 +78,12 @@
   };
 
   var SKIN_MODE_CARDS = [
-    { id: 'optical', name: '纯黑曜光学', desc: '光带、动效与桌宠' },
-    { id: 'wallpaper', name: '纯梦境壁纸', desc: '壁纸与液态玻璃' },
-    { id: 'hybrid', name: '自由混搭', desc: '自行选择功能模块' },
-    { id: 'codex-minimal', name: 'Codex 极简昼夜纯净', desc: '浅色或炭灰，保留原生布局' },
-    { id: 'rhine-lab', name: '莱茵生命终端', desc: '暖白暖炭纸感、档案图纸与开屏动效' },
-    { id: 'art-canvas', name: '实时艺术画境', desc: '宣墨、星空、印象厚涂 WebGL2 画境' },
+    { id: 'optical', name: '黑曜光学', desc: '纯黑曜光学 · 光带、动效与桌宠' },
+    { id: 'wallpaper', name: '梦境壁纸', desc: '纯梦境壁纸 · 壁纸与液态玻璃' },
+    { id: 'hybrid', name: '自由混搭', desc: '自由混搭 · 自行选择功能模块' },
+    { id: 'codex-minimal', name: 'Codex 极简', desc: 'Codex 极简昼夜纯净 · 浅色或炭灰，保留原生布局' },
+    { id: 'rhine-lab', name: '莱茵生命', desc: '莱茵生命终端 · 暖白暖炭纸感、档案图纸与开屏动效' },
+    { id: 'art-canvas', name: '艺术画境', desc: '实时艺术画境 · 宣墨、星空、印象厚涂、梵高画境' },
   ];
 
   var MODE_PRESET_MODULES = {
@@ -96,6 +101,7 @@
     accentColor: '#e46f24',
     base: 'warm',
     uiDetails: true,
+    clickReticle: true,
     chatBackground: 'grid',
     splashEnabled: false,
     splashStyle: 'rhine',
@@ -129,6 +135,8 @@
     { id: 'grid', name: '档案图纸' },
     { id: 'diagonal', name: '对角板条' },
     { id: 'horizon', name: '地平线测绘' },
+    { id: 'lone-trail', name: '孤星星轨' },
+    { id: 'prism', name: '棱镜光路' },
     { id: 'plain', name: '素净网格' },
     { id: 'random', name: '每次随机' },
     { id: 'off', name: '关闭' },
@@ -190,6 +198,21 @@
       builtin: true,
       hasLiveShader: true,
     },
+    {
+      id: 'vangogh',
+      name: '梵高',
+      subtitle: '星月夜 · 麦田群鸦 — 活的油画',
+      sceneSubtitle: { light: '麦田群鸦 (1890) · 鸦群飞起', dark: '星月夜 (1889) · 原作笔触流动' },
+      stageFallback: {
+        light: 'linear-gradient(180deg, #3F74C2 0%, #7DAEDF 40%, #E2BE45 44%, #C9963A 100%)',
+        dark: 'linear-gradient(145deg, #0C1A38 0%, #10182A 54%, #1B2B4B 100%)',
+      },
+      accentDot: '#A64E12',
+      accentDotDark: '#E9BC42',
+      builtin: true,
+      lazyHook: true,
+      hasLiveShader: true,
+    },
   ];
 
   var ART_BACKDROP_OPTIONS = [
@@ -215,6 +238,7 @@
 
   var ART_BUNDLE_LOAD_PROMISE = null;
   var ART_EXTERNAL_HOOK_LOADED = {};
+  var ART_EXTERNAL_HOOK_INFLIGHT = {};
   var OPTICAL_STAGE_CTL = null;
 
   var OBSIDIAN_PRESET_THEMES = [
@@ -562,11 +586,11 @@
     }).join('');
 
     return '<div class="ds-section ds-optical-panel" id="ds-optical-panel">' +
-      '<div class="ds-sec-title" style="margin-bottom:4px">' +
-        '<span style="display:inline-flex;align-items:center;gap:8px">' + studioIcon('optical') + '<span>黑曜光学 · Obsidian Prism 原厂配置</span></span>' +
-        '<div class="ds-toolbar" style="gap:6px">' +
-          '<label class="ds-switch"><input type="checkbox" data-module-toggle="rippleField"' + (comp.effective.rippleField ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>地平线字符光场</span></label>' +
-          '<label class="ds-switch"><input type="checkbox" data-module-toggle="opticalFacet"' + (comp.effective.opticalFacet ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>300Hz 棱镜光带</span></label>' +
+      '<div class="ds-sec-title">' +
+        '<span class="ds-panel-heading">' + studioIcon('optical') + '<span>黑曜光学</span></span>' +
+        '<div class="ds-toolbar" style="gap:8px">' +
+          '<label class="ds-switch"><input type="checkbox" data-module-toggle="rippleField"' + (comp.effective.rippleField ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>字符光场</span></label>' +
+          '<label class="ds-switch"><input type="checkbox" data-module-toggle="opticalFacet"' + (comp.effective.opticalFacet ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>棱镜光带</span></label>' +
         '</div>' +
       '</div>' +
       '<div class="ds-opt-theme-grid">' + presetCards + '</div>' +
@@ -602,9 +626,9 @@
     }).join('');
 
     return '<div class="ds-section ds-codex-panel" id="ds-codex-panel">' +
-      '<div class="ds-sec-title" style="margin-bottom:4px">' +
-        '<span style="display:inline-flex;align-items:center;gap:8px">' + studioIcon('codex-minimal') + '<span>Codex 极简昼夜纯净 · 原生几何配置</span></span>' +
-        '<span class="ds-muted" style="font-size:11.5px">零模糊 · 零色偏 · 保留原生布局</span>' +
+      '<div class="ds-sec-title">' +
+        '<span class="ds-panel-heading">' + studioIcon('codex-minimal') + '<span>Codex 极简</span></span>' +
+        '<span class="ds-muted">零模糊 · 原生布局</span>' +
       '</div>' +
       '<div class="ds-rhine-rows">' +
         '<div class="ds-rhine-row"><span class="ds-muted">昼夜极净</span><div class="ds-chips">' + polHtml + '</div></div>' +
@@ -680,6 +704,18 @@
     { id: 'nebula', name: '星云流光' },
     { id: 'beam', name: '光束导轨' },
     { id: 'orb', name: '能量光球' },
+  ];
+  var CAPSULE_MOTION_THEMES = [
+    { id: 'neon', name: '绯红 · Neon', dot: '#e14d67' },
+    { id: 'argon', name: '星紫 · Argon', dot: '#7c5ce6' },
+    { id: 'hydrogen', name: '深青 · Hydrogen', dot: '#38a3c7' },
+    { id: 'helium', name: '冰川蓝 · Helium', dot: '#8cbce6' },
+    { id: 'carbon', name: '黑金 · Carbon', dot: '#c78c3c' },
+    { id: 'flash', name: '流金 · Flash', dot: '#eab308' },
+    { id: 'opus', name: '赤陶 · Opus', dot: '#e07b53' },
+    { id: 'sonnet', name: '暖褐 · Sonnet', dot: '#d47c5d' },
+    { id: 'haiku', name: '青黛 · Haiku', dot: '#5ea8a0' },
+    { id: 'codex', name: '星云 · Codex', dot: '#8b5cf6' },
   ];
   var MICRO_CAT_LABELS = {
     controls: '物理控件',
@@ -778,10 +814,22 @@
     v5DrawerOpen: false,
     modulesOpen: false,
     showHelp: false,
-    showUninstalled: true,
+    showUninstalled: false,
     showTakeoverSteps: false,
     draggingOver: false,
     presetExportJson: '',
+    stageScene: 'chat',
+    autopilotDetailOpen: false,
+    codeHarmonyDetailOpen: false,
+    forgePrompt: '',
+    forgeImageDataUri: '',
+    forgeImageName: '',
+    shareSheetOpen: false,
+    shareImportText: '',
+    shareImportFeedback: '',
+    shareImportError: false,
+    radarByAppId: {},
+    radarSummary: null,
   };
 
   function apiFetch(url, init) {
@@ -1030,6 +1078,697 @@
   }
 
   var CP = window.__PRISM_CONFIG_PATCH__ || null;
+  var EXPERT = window.__PRISM_EXPERT_RUNTIME__ || null;
+  var SHARE_RETURN_FOCUS_EL = null;
+
+  var DEFAULT_AUTOPILOT_UI = {
+    enabled: true,
+    focusOnDiff: true,
+    focusOnTerminal: true,
+    circadianShift: false,
+    batterySaver: true,
+    focusVeilBoost: 0.34,
+  };
+
+  var DEFAULT_CODE_HARMONY_UI = {
+    enabled: true,
+    strength: 0.72,
+    minCodeLc: 75,
+    minCommentLc: 58,
+    terminalHarmony: true,
+    cvdSafeDiff: true,
+  };
+
+  function getEffectiveAutopilot(cfg) {
+    var raw = (cfg && cfg.autopilot && typeof cfg.autopilot === 'object') ? cfg.autopilot : {};
+    if (EXPERT && typeof EXPERT.sanitizeAutopilotConfig === 'function') {
+      return EXPERT.sanitizeAutopilotConfig(raw, DEFAULT_AUTOPILOT_UI);
+    }
+    return Object.assign({}, DEFAULT_AUTOPILOT_UI, raw);
+  }
+
+  function getEffectiveCodeHarmony(cfg) {
+    var raw = (cfg && cfg.codeHarmony && typeof cfg.codeHarmony === 'object') ? cfg.codeHarmony : {};
+    if (EXPERT && typeof EXPERT.sanitizeCodeHarmonyConfig === 'function') {
+      return EXPERT.sanitizeCodeHarmonyConfig(raw, DEFAULT_CODE_HARMONY_UI);
+    }
+    return Object.assign({}, DEFAULT_CODE_HARMONY_UI, raw);
+  }
+
+  function rgbTripletToHex(tripletStr, fallbackHex) {
+    var parts = String(tripletStr || '').split(',').map(function (s) { return parseInt(s.trim(), 10); });
+    if (parts.length < 3 || parts.some(function (n) { return !Number.isFinite(n); })) {
+      return fallbackHex || '#15161a';
+    }
+    var to2 = function (v) { return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'); };
+    return '#' + to2(parts[0]) + to2(parts[1]) + to2(parts[2]);
+  }
+
+  function resolveStageSurfaceAndAccentHex(cfg, isLight) {
+    var c = cfg || {};
+    var sch = schemeInfoOf(c.colorScheme);
+    var rh = getEffectiveRhine(c);
+    var art = getEffectiveArtScene(c);
+    var comp = resolveUiComposition(c);
+    var hasWall = Boolean(comp.effective.wallpaperLayer);
+    var isRh = Boolean(rh.enabled);
+    var isArt = Boolean(art.enabled) && !isRh;
+    var isCodex = (c.skinMode === 'codex-minimal') && !hasWall && !isRh && !isArt;
+
+    var bgHex = isLight ? '#f4f7fc' : rgbTripletToHex(sch.panelBg, '#141722');
+    var accentHex = (c.accentMode === 'custom' && /^#[0-9a-f]{6}$/i.test(String(c.customAccent || '')))
+      ? c.customAccent
+      : (sch.dot || '#3b82f6');
+
+    if (isCodex) {
+      bgHex = isLight ? '#f6f6f6' : '#181818';
+      accentHex = isLight ? '#2b7fff' : '#2c67c5';
+    } else if (isRh) {
+      bgHex = isLight ? '#f5f4ef' : '#171715';
+      accentHex = resolveRhineAccentHex(rh, isLight);
+    } else if (isArt) {
+      var artMeta = findArtThemeMeta(art.themeId);
+      bgHex = isLight ? '#f6f3ec' : '#12141b';
+      accentHex = (artMeta && (isLight ? artMeta.accentDot : artMeta.accentDotDark)) || (artMeta && artMeta.accentDot) || accentHex;
+    }
+    return { bgHex: bgHex, accentHex: accentHex };
+  }
+
+  function buildStaticFallbackCodePalette(bgHex, accentHex, isLight) {
+    var syntax = isLight
+      ? {
+          plain: '#1e293b',
+          keyword: '#7c3aed',
+          string: '#15803d',
+          number: '#b45309',
+          func: '#2563eb',
+          type: '#0f766e',
+          variable: '#be123c',
+          operator: '#0369a1',
+          comment: '#64748b',
+          punctuation: '#475569',
+          diffAdded: '#16a34a',
+          diffRemoved: '#dc2626',
+          diffAddedBg: 'rgba(22, 163, 74, 0.12)',
+          diffRemovedBg: 'rgba(220, 38, 38, 0.12)',
+        }
+      : {
+          plain: '#e2e8f0',
+          keyword: '#c084fc',
+          string: '#4ade80',
+          number: '#fbbf24',
+          func: '#60a5fa',
+          type: '#2dd4bf',
+          variable: '#fb7185',
+          operator: '#38bdf8',
+          comment: '#94a3b8',
+          punctuation: '#cbd5e1',
+          diffAdded: '#22c55e',
+          diffRemoved: '#ef4444',
+          diffAddedBg: 'rgba(34, 197, 94, 0.14)',
+          diffRemovedBg: 'rgba(239, 68, 68, 0.14)',
+        };
+    var ansi = isLight
+      ? ['#1e293b', '#dc2626', '#16a34a', '#ca8a04', '#2563eb', '#9333ea', '#0891b2', '#475569', '#64748b', '#ef4444', '#22c55e', '#eab308', '#3b82f6', '#a855f7', '#06b6d4', '#f8fafc']
+      : ['#0f172a', '#ef4444', '#22c55e', '#eab308', '#3b82f6', '#a855f7', '#06b6d4', '#cbd5e1', '#64748b', '#f87171', '#4ade80', '#facc15', '#60a5fa', '#c084fc', '#22d3ee', '#f8fafc'];
+    var minSynLc = 68;
+    var minAnsiLc = 54;
+    if (EXPERT && typeof EXPERT.calcApcaLc === 'function') {
+      try {
+        minSynLc = Math.round(Math.min(
+          Math.abs(EXPERT.calcApcaLc(syntax.keyword, bgHex)),
+          Math.abs(EXPERT.calcApcaLc(syntax.diffAdded, bgHex)),
+          Math.abs(EXPERT.calcApcaLc(syntax.diffRemoved, bgHex))
+        ) * 10) / 10;
+        minAnsiLc = Math.round(Math.min.apply(null, ansi.slice(1, 15).map(function (h) {
+          return Math.abs(EXPERT.calcApcaLc(h, bgHex));
+        })) * 10) / 10;
+      } catch (_) {}
+    }
+    return {
+      meta: {
+        bg: bgHex,
+        accent: accentHex,
+        dark: !isLight,
+        cvdSafeDiff: false,
+        diagnostics: {
+          minSyntaxAbsLc: minSynLc,
+          minAnsiColorAbsLc: minAnsiLc,
+        },
+      },
+      syntax: syntax,
+      ansi: ansi,
+    };
+  }
+
+  function resolveStageExpertSnapshot(cfg, isLight, sceneOverride) {
+    var rawScene = sceneOverride || state.stageScene || 'chat';
+    var scene = (rawScene === 'diff' || rawScene === 'terminal') ? rawScene : 'chat';
+    var autopilotCfg = getEffectiveAutopilot(cfg);
+    var harmonyCfg = getEffectiveCodeHarmony(cfg);
+    var surf = resolveStageSurfaceAndAccentHex(cfg, isLight);
+    var modulation = (EXPERT && typeof EXPERT.resolveAutopilotModulation === 'function')
+      ? EXPERT.resolveAutopilotModulation({
+          autopilot: autopilotCfg,
+          activeContext: scene,
+          isDark: !isLight,
+        })
+      : {
+          activeState: !autopilotCfg.enabled
+            ? 'off'
+            : (scene === 'diff' && autopilotCfg.focusOnDiff)
+              ? 'focus-diff'
+              : (scene === 'terminal' && autopilotCfg.focusOnTerminal)
+                ? 'focus-terminal'
+                : 'chat',
+          veilBoost: (!autopilotCfg.enabled || scene === 'chat') ? 0 : (autopilotCfg.focusVeilBoost || 0.34),
+          glassRefractionScale: (!autopilotCfg.enabled || scene === 'chat') ? 1 : 0.35,
+          pauseBackgroundShaders: false,
+          warmTintRgba: 'rgba(255, 196, 132, 0)',
+          reasonZh: '',
+        };
+    var palette = (harmonyCfg.enabled !== false && EXPERT && typeof EXPERT.buildHarmonizedCodePalette === 'function')
+      ? EXPERT.buildHarmonizedCodePalette({
+          bg: surf.bgHex,
+          accent: surf.accentHex,
+          dark: !isLight,
+          strength: harmonyCfg.strength,
+          minCodeLc: harmonyCfg.minCodeLc,
+          minCommentLc: harmonyCfg.minCommentLc,
+          cvdSafeDiff: harmonyCfg.cvdSafeDiff,
+        })
+      : buildStaticFallbackCodePalette(surf.bgHex, surf.accentHex, isLight);
+
+    return {
+      scene: scene,
+      autopilotCfg: autopilotCfg,
+      harmonyCfg: harmonyCfg,
+      modulation: modulation,
+      palette: palette,
+      bgHex: surf.bgHex,
+      accentHex: surf.accentHex,
+    };
+  }
+
+  function renderStageMockPaneInner(snap, ctx) {
+    var scene = snap.scene;
+    var pal = snap.palette;
+    var syn = pal.syntax;
+    var hCfg = snap.harmonyCfg;
+    var mod = snap.modulation;
+    var diag = (pal.meta && pal.meta.diagnostics) || {};
+
+    if (scene === 'diff') {
+      var minLc = Number(diag.minSyntaxAbsLc || 75).toFixed(1);
+      var diffBadge = hCfg.enabled !== false
+        ? ('APCA Lc ' + minLc + (hCfg.cvdSafeDiff ? ' · 无障碍青绯' : ''))
+        : ('默认配色 · Lc ' + minLc);
+      var diffFocusNote = mod.activeState === 'focus-diff'
+        ? '专注护眼已激活 · 玻璃折射已收敛'
+        : 'Git Diff 语法与色觉对比检视';
+      var diffVars = [
+        'background:' + ctx.codeBg,
+        'color:' + esc(syn.plain),
+        '--ds-diff-add:' + esc(syn.diffAdded),
+        '--ds-diff-del:' + esc(syn.diffRemoved),
+        '--ds-diff-add-bg:' + esc(syn.diffAddedBg),
+        '--ds-diff-del-bg:' + esc(syn.diffRemovedBg),
+      ].join(';');
+      return '<div class="ds-mock-diff-view" id="ds-mock-diff-view" data-harmony-on="' + (hCfg.enabled !== false ? '1' : '0') + '" data-cvd-safe="' + (hCfg.cvdSafeDiff ? '1' : '0') + '" style="' + diffVars + '">' +
+        '<div class="ds-mock-diff-head">' +
+          '<span class="ds-mock-diff-file">src/theme/apca-harmonizer.mjs</span>' +
+          '<span class="ds-mock-diff-stats"><span style="color:' + esc(syn.diffAdded) + '">+2</span><span style="color:' + esc(syn.diffRemoved) + '">-2</span></span>' +
+        '</div>' +
+        '<div class="ds-mock-diff-lines">' +
+          '<div class="ds-mock-diff-line"><span class="ds-mock-diff-ln">18</span><span class="ds-mock-diff-sig"> </span><span class="ds-mock-diff-code"><span style="color:' + esc(syn.keyword) + '">export function</span> <span style="color:' + esc(syn.func) + '">calibrateToken</span>(fg, bg) {</span></div>' +
+          '<div class="ds-mock-diff-line is-del"><span class="ds-mock-diff-ln">19</span><span class="ds-mock-diff-sig">-</span><span class="ds-mock-diff-code">  <span style="color:' + esc(syn.keyword) + '">const</span> floor = <span style="color:' + esc(syn.number) + '">48</span>;</span></div>' +
+          '<div class="ds-mock-diff-line is-del"><span class="ds-mock-diff-ln">20</span><span class="ds-mock-diff-sig">-</span><span class="ds-mock-diff-code">  <span style="color:' + esc(syn.keyword) + '">return</span> <span style="color:' + esc(syn.func) + '">legacyMix</span>(fg, floor);</span></div>' +
+          '<div class="ds-mock-diff-line is-add"><span class="ds-mock-diff-ln">19</span><span class="ds-mock-diff-sig">+</span><span class="ds-mock-diff-code">  <span style="color:' + esc(syn.keyword) + '">const</span> minLc = <span style="color:' + esc(syn.number) + '">75</span>; <span style="color:' + esc(syn.comment) + '">// Colab LUT</span></span></div>' +
+          '<div class="ds-mock-diff-line is-add"><span class="ds-mock-diff-ln">20</span><span class="ds-mock-diff-sig">+</span><span class="ds-mock-diff-code">  <span style="color:' + esc(syn.keyword) + '">return</span> <span style="color:' + esc(syn.func) + '">ensureApcaContrast</span>(fg, bg, minLc);</span></div>' +
+        '</div>' +
+        '<div class="ds-mock-scene-foot">' +
+          '<span class="ds-mock-scene-note">' + esc(diffFocusNote) + '</span>' +
+          '<span class="ds-mock-lc-badge" id="ds-stage-lc-badge">' + esc(diffBadge) + '</span>' +
+        '</div>' +
+      '</div>';
+    }
+
+    if (scene === 'terminal') {
+      var ansi = pal.ansi || [];
+      var minAnsi = Number(diag.minAnsiColorAbsLc || 65).toFixed(1);
+      var termBadge = hCfg.enabled !== false
+        ? ('ANSI 16色 · Lc ' + minAnsi)
+        : ('默认终端 · Lc ' + minAnsi);
+      var termFocusNote = mod.activeState === 'focus-terminal'
+        ? '专注护眼已激活 · 堆栈长文防眩光'
+        : 'xterm.js 16 色感知和谐检视';
+      var swatchesHtml = '';
+      for (var ai = 0; ai < 16; ai += 1) {
+        var hex = ansi[ai] || '#64748b';
+        swatchesHtml += '<span class="ds-ansi-swatch" data-ansi-idx="' + ai + '" style="background:' + esc(hex) + '" title="ANSI ' + ai + ': ' + esc(hex) + '"></span>';
+      }
+      return '<div class="ds-mock-term-view" id="ds-mock-term-view" data-harmony-on="' + (hCfg.enabled !== false ? '1' : '0') + '" style="background:' + ctx.codeBg + ';color:' + esc(syn.plain) + '">' +
+        '<div class="ds-mock-diff-head">' +
+          '<span class="ds-mock-diff-file">pwsh — dreamskin-prism-v5</span>' +
+          '<span class="ds-mock-diff-stats" style="color:' + esc(ansi[6] || syn.operator) + '">xterm-256color</span>' +
+        '</div>' +
+        '<div class="ds-mock-term-rows">' +
+          '<div class="ds-mock-term-line"><span style="color:' + esc(ansi[2] || syn.string) + '">PS&gt;</span> <span style="color:' + esc(ansi[4] || syn.func) + '">node</span> scripts/build-studio-ui.mjs</div>' +
+          '<div class="ds-mock-term-line"><span style="color:' + esc(ansi[10] || syn.string) + '">[pass]</span> <span style="color:' + esc(ansi[6] || syn.operator) + '">OKLCH + APCA-W3</span> 16-color terminal synced</div>' +
+          '<div class="ds-mock-term-line"><span style="color:' + esc(ansi[3] || syn.number) + '">[guard]</span> <span style="color:' + esc(ansi[8] || syn.comment) + '">0 rAF hidden · 0 external deps · CRC32 verified</span></div>' +
+        '</div>' +
+        '<div class="ds-mock-ansi-strip" id="ds-stage-ansi-strip">' + swatchesHtml + '</div>' +
+        '<div class="ds-mock-scene-foot">' +
+          '<span class="ds-mock-scene-note">' + esc(termFocusNote) + '</span>' +
+          '<span class="ds-mock-lc-badge" id="ds-stage-lc-badge">' + esc(termBadge) + '</span>' +
+        '</div>' +
+      '</div>';
+    }
+
+    var codeTextStyle = hCfg.enabled !== false ? (';color:' + esc(syn.plain)) : '';
+    return '<div class="ds-mock-chat-q">' + esc(ctx.chatQText) + '</div>' +
+      '<div class="ds-mock-chat-a">' + esc(ctx.chatAText) + '</div>' +
+      '<div class="ds-mock-code-card" id="ds-preview-code" style="background:' + ctx.codeBg + codeTextStyle + '">' + ctx.codeCardHtml + '</div>' +
+      ctx.codexQuotaInlineHtml +
+      '<div class="ds-mock-input-bar' + ctx.composerCls + '" id="ds-mock-input-bar">' + ctx.composerInnerHtml + '</div>';
+  }
+
+  var LAST_STAGE_PANE_CTX = null;
+
+  function buildStagePaneContextFallback(cfg, isLight) {
+    var sch = schemeInfoOf(cfg && cfg.colorScheme);
+    var baseRgb = isLight ? '248, 250, 255' : sch.panelBg;
+    var blurPx = (cfg && cfg.glassSurfaces === false) ? 0 : Math.max(0, Math.min(24, Math.round(Number(cfg && cfg.glassBlur != null ? cfg.glassBlur : 8))));
+    var codeBg = cfg && cfg.codeReadabilityMode === 'solid'
+      ? ('rgba(' + baseRgb + ', 0.96)')
+      : cfg && cfg.codeReadabilityMode === 'frosted'
+        ? ('rgba(' + baseRgb + ', 0.84)')
+        : (isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.06)');
+    return {
+      codeBg: codeBg,
+      chatQText: '如何让文字在壁纸上更清晰？',
+      chatAText: '降低玻璃通透度，或适当提高背景压暗与模糊。',
+      codeCardHtml: '<span class="ds-mock-code-kw">const</span> prism = { v: <span class="ds-mock-code-kw">"5.0.0"</span>, blur: <span id="ds-mock-blur" class="ds-mock-code-kw">' + blurPx + 'px</span> };',
+      codexQuotaInlineHtml: '',
+      composerCls: '',
+      composerInnerHtml: '<span>输入消息…</span><span>↵</span>',
+    };
+  }
+
+  function syncStageExpertInPlace(opts) {
+    opts = opts || {};
+    var cfg = currentConfig();
+    var isLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
+    var snap = resolveStageExpertSnapshot(cfg, isLight, state.stageScene);
+
+    var apChecks = document.querySelectorAll('[data-autopilot-check]');
+    for (var ai = 0; ai < apChecks.length; ai += 1) {
+      var ak = apChecks[ai].getAttribute('data-autopilot-check');
+      var wantAp = Boolean(snap.autopilotCfg[ak]);
+      if (apChecks[ai].checked !== wantAp) apChecks[ai].checked = wantAp;
+    }
+    var chChecks = document.querySelectorAll('[data-harmony-check]');
+    for (var hi = 0; hi < chChecks.length; hi += 1) {
+      var hk = chChecks[hi].getAttribute('data-harmony-check');
+      var wantCh = Boolean(snap.harmonyCfg[hk]);
+      if (chChecks[hi].checked !== wantCh) chChecks[hi].checked = wantCh;
+    }
+    if (!opts.skipRangeSync) {
+      var hRange = document.querySelector('input[data-harmony-range="strength"]');
+      if (hRange && document.activeElement !== hRange) {
+        var pctVal = Math.max(0, Math.min(100, Math.round(Number(snap.harmonyCfg.strength != null ? snap.harmonyCfg.strength : 0.72) * 100)));
+        hRange.value = String(pctVal);
+        hRange.style.setProperty('--pct', pctVal + '%');
+        var hLbl = document.getElementById('val-harmony-strength');
+        if (hLbl) hLbl.textContent = pctVal + '%';
+      }
+    }
+
+    var sceneBtns = document.querySelectorAll('[data-stage-scene]');
+    for (var si = 0; si < sceneBtns.length; si += 1) {
+      setBtnActiveState(sceneBtns[si], sceneBtns[si].getAttribute('data-stage-scene') === snap.scene);
+    }
+
+    var stageEl = document.getElementById('ds-stage-wrap');
+    if (!stageEl) return;
+    if (stageEl.getAttribute('data-stage-scene') !== snap.scene) {
+      stageEl.setAttribute('data-stage-scene', snap.scene);
+    }
+    if (stageEl.getAttribute('data-stage-autopilot') !== snap.modulation.activeState) {
+      stageEl.setAttribute('data-stage-autopilot', snap.modulation.activeState);
+    }
+    var veilEl = document.getElementById('ds-stage-autopilot-veil');
+    if (veilEl) {
+      var nextOpacity = String(snap.modulation.veilBoost || 0);
+      if (veilEl.style.opacity !== nextOpacity) veilEl.style.opacity = nextOpacity;
+      veilEl.style.setProperty('--ds-ap-warm', snap.modulation.warmTintRgba || 'rgba(255, 196, 132, 0)');
+    }
+
+    var navItems = stageEl.querySelectorAll('#ds-preview-side .ds-mock-nav-item');
+    if (navItems && navItems.length >= 3) {
+      var activeNavIdx = snap.scene === 'diff' ? 1 : snap.scene === 'terminal' ? 2 : 0;
+      for (var ni = 0; ni < navItems.length; ni += 1) {
+        navItems[ni].classList.toggle('active', ni === activeNavIdx);
+      }
+    }
+
+    var sch = schemeInfoOf(cfg.colorScheme);
+    var baseRgb = isLight ? '248, 250, 255' : sch.panelBg;
+    var liveCodeBg = cfg.codeReadabilityMode === 'solid'
+      ? ('rgba(' + baseRgb + ', 0.96)')
+      : cfg.codeReadabilityMode === 'frosted'
+        ? ('rgba(' + baseRgb + ', 0.84)')
+        : (isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.06)');
+
+    var pPane = document.getElementById('ds-preview-pane');
+    if (!pPane) return;
+    var renderedScene = pPane.getAttribute('data-rendered-scene') || 'chat';
+    if (renderedScene === 'chat' && snap.scene === 'chat' && !opts.sceneChanged) {
+      var codeCardEl = document.getElementById('ds-preview-code');
+      if (codeCardEl) {
+        codeCardEl.style.background = liveCodeBg;
+        codeCardEl.style.color = snap.harmonyCfg.enabled !== false ? snap.palette.syntax.plain : '';
+      }
+      return;
+    }
+
+    var baseCtx = LAST_STAGE_PANE_CTX || buildStagePaneContextFallback(cfg, isLight);
+    var blurPxNow = cfg.glassSurfaces === false ? 0 : Math.max(0, Math.min(24, Math.round(Number(cfg.glassBlur != null ? cfg.glassBlur : 8))));
+    var patchedCodeHtml = String(baseCtx.codeCardHtml || '').replace(/(id="ds-mock-blur"[^>]*>)\d+px(<\/span>)/, '$1' + blurPxNow + 'px$2');
+    var liveCtx = Object.assign({}, baseCtx, {
+      codeBg: liveCodeBg,
+      codeCardHtml: patchedCodeHtml,
+    });
+    LAST_STAGE_PANE_CTX = liveCtx;
+    pPane.setAttribute('data-rendered-scene', snap.scene);
+    pPane.innerHTML = renderStageMockPaneInner(snap, liveCtx);
+  }
+
+  function switchStageSceneInPlace(nextScene) {
+    var clean = (nextScene === 'diff' || nextScene === 'terminal') ? nextScene : 'chat';
+    var prev = state.stageScene || 'chat';
+    state.stageScene = clean;
+    syncStageExpertInPlace({ sceneChanged: prev !== clean });
+    var pill = document.getElementById('ds-stage-scene-pill');
+    if (pill) positionSingleSegIndicator(pill, null, true);
+  }
+
+  function loadAppsRadar(silent) {
+    return apiJson('/api/apps/radar').then(function (res) {
+      if (!res || !Array.isArray(res.apps)) return;
+      var map = {};
+      for (var i = 0; i < res.apps.length; i += 1) {
+        var row = res.apps[i];
+        if (row && row.id) map[row.id] = row;
+      }
+      state.radarByAppId = map;
+      state.radarSummary = res.summary || null;
+      if (state.activeTab === 'apps' && HAS_RENDERED_ONCE) {
+        renderMainOnly({ preserveScroll: true });
+      }
+    }).catch(function (err) {
+      if (!silent) showToast((err && err.message) || '读取软件接入雷达失败');
+    });
+  }
+
+  function renderExpertQuietControls(cfg) {
+    var ap = getEffectiveAutopilot(cfg);
+    var ch = getEffectiveCodeHarmony(cfg);
+    var strengthPct = Math.max(0, Math.min(100, Math.round(Number(ch.strength != null ? ch.strength : 0.72) * 100)));
+
+    return '<div class="ds-expert-quiet-box" id="ds-expert-controls">' +
+      '<div class="ds-expert-row-block">' +
+        '<div class="ds-expert-row-main">' +
+          '<div class="ds-expert-row-copy">' +
+            '<span class="ds-expert-row-title">智能专注护航</span>' +
+            '<span class="ds-expert-row-sub">审阅 Diff 与终端时自动柔化背景，低电量静默省电</span>' +
+          '</div>' +
+          '<div class="ds-expert-row-ctl">' +
+            '<label class="ds-switch"><input type="checkbox" aria-label="智能专注护航" data-autopilot-check="enabled"' + (ap.enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span></label>' +
+            '<button type="button" class="ds-icon-chevron-btn" data-action="toggle-autopilot-detail" aria-label="展开智能专注护航细项" aria-expanded="' + (state.autopilotDetailOpen ? 'true' : 'false') + '">' + studioIcon('chevron') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ds-expert-detail-strip" id="ds-autopilot-detail"' + (state.autopilotDetailOpen ? '' : ' hidden') + '>' +
+          '<label class="ds-switch"><input type="checkbox" aria-label="Diff 专注压暗" data-autopilot-check="focusOnDiff"' + (ap.focusOnDiff ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>Diff 专注压暗</span></label>' +
+          '<label class="ds-switch"><input type="checkbox" aria-label="终端专注压暗" data-autopilot-check="focusOnTerminal"' + (ap.focusOnTerminal ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>终端专注压暗</span></label>' +
+          '<label class="ds-switch"><input type="checkbox" aria-label="昼夜护眼色温" data-autopilot-check="circadianShift"' + (ap.circadianShift ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>昼夜护眼色温</span></label>' +
+          '<label class="ds-switch"><input type="checkbox" aria-label="低电省电" data-autopilot-check="batterySaver"' + (ap.batterySaver ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>低电省电</span></label>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ds-expert-row-block">' +
+        '<div class="ds-expert-row-main">' +
+          '<div class="ds-expert-row-copy">' +
+            '<span class="ds-expert-row-title">代码与终端感知调色</span>' +
+            '<span class="ds-expert-row-sub">按壁纸与画境实时校准语法高亮及终端 16 色 APCA 对比度</span>' +
+          '</div>' +
+          '<div class="ds-expert-row-ctl">' +
+            '<label class="ds-switch"><input type="checkbox" aria-label="代码与终端感知调色" data-harmony-check="enabled"' + (ch.enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span></label>' +
+            '<button type="button" class="ds-icon-chevron-btn" data-action="toggle-harmony-detail" aria-label="展开代码感知调色细项" aria-expanded="' + (state.codeHarmonyDetailOpen ? 'true' : 'false') + '">' + studioIcon('chevron') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ds-expert-detail-strip" id="ds-harmony-detail"' + (state.codeHarmonyDetailOpen ? '' : ' hidden') + '>' +
+          '<label class="ds-switch"><input type="checkbox" aria-label="色觉无障碍 Diff" data-harmony-check="cvdSafeDiff"' + (ch.cvdSafeDiff ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>色觉无障碍 Diff</span></label>' +
+          '<div class="ds-expert-range-inline">' +
+            '<span class="ds-muted">柔和度</span>' +
+            '<div class="ds-slider-box">' +
+              '<input class="ds-range" type="range" min="0" max="100" step="1" value="' + strengthPct + '" aria-label="感知调色柔和度" style="--pct:' + strengthPct + '%" data-harmony-range="strength" />' +
+            '</div>' +
+            '<span class="ds-slider-val" id="val-harmony-strength">' + strengthPct + '%</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function buildCurrentShareCode(cfg) {
+    if (EXPERT && typeof EXPERT.encodeShareCode === 'function') {
+      try {
+        return EXPERT.encodeShareCode(cfg || currentConfig());
+      } catch (_) {}
+    }
+    return '';
+  }
+
+  function drawRoundedRectPath(ctx2d, x, y, w, h, r) {
+    var rr = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx2d.beginPath();
+    ctx2d.moveTo(x + rr, y);
+    ctx2d.arcTo(x + w, y, x + w, y + h, rr);
+    ctx2d.arcTo(x + w, y + h, x, y + h, rr);
+    ctx2d.arcTo(x, y + h, x, y, rr);
+    ctx2d.arcTo(x, y, x + w, y, rr);
+    ctx2d.closePath();
+  }
+
+  function hexToRgbaCss(rawHex, alpha) {
+    var s = String(rawHex || '').trim();
+    var r = 59;
+    var g = 130;
+    var b = 246;
+    if (/^#[0-9a-f]{3,4}$/i.test(s)) {
+      r = parseInt(s[1] + s[1], 16);
+      g = parseInt(s[2] + s[2], 16);
+      b = parseInt(s[3] + s[3], 16);
+    } else if (/^#[0-9a-f]{6,8}$/i.test(s)) {
+      r = parseInt(s.slice(1, 3), 16);
+      g = parseInt(s.slice(3, 5), 16);
+      b = parseInt(s.slice(5, 7), 16);
+    }
+    var a = Math.max(0, Math.min(1, Number(alpha) || 0));
+    return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + a + ')';
+  }
+
+  function renderSharePosterCanvas(canvas, cfg, app, shareCode) {
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    var w = 640;
+    var h = 360;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    var ctx2d = canvas.getContext('2d');
+    if (!ctx2d) return;
+
+    var isLight = resolveStudioIsLight(cfg);
+    var snap = resolveStageExpertSnapshot(cfg, isLight, 'diff');
+    var sch = schemeInfoOf(cfg && cfg.colorScheme);
+    var modeCard = SKIN_MODE_CARDS.find(function (m) { return m.id === (cfg && cfg.skinMode); }) || SKIN_MODE_CARDS[2];
+    var art = getEffectiveArtScene(cfg);
+    var rh = getEffectiveRhine(cfg);
+    var recipeTitle = rh.enabled
+      ? ('莱茵生命 · ' + (rh.chatBackground || 'grid'))
+      : art.enabled
+        ? ('艺术画境 · ' + (findArtThemeMeta(art.themeId).name || '宣墨'))
+        : (modeCard.name + ' · ' + sch.name);
+
+    var bgGrad = ctx2d.createLinearGradient(0, 0, w, h);
+    bgGrad.addColorStop(0, snap.bgHex || (isLight ? '#f4f7fc' : '#131620'));
+    bgGrad.addColorStop(1, isLight ? '#e7edf7' : '#0c0e14');
+    ctx2d.fillStyle = bgGrad;
+    ctx2d.fillRect(0, 0, w, h);
+
+    var glowGrad = ctx2d.createRadialGradient(w * 0.82, h * 0.18, 12, w * 0.82, h * 0.18, 260);
+    glowGrad.addColorStop(0, hexToRgbaCss(snap.accentHex || '#3b82f6', isLight ? 0.15 : 0.2));
+    glowGrad.addColorStop(1, hexToRgbaCss(snap.accentHex || '#3b82f6', 0));
+    ctx2d.fillStyle = glowGrad;
+    ctx2d.fillRect(0, 0, w, h);
+
+    drawRoundedRectPath(ctx2d, 24, 24, w - 48, h - 48, 16);
+    ctx2d.fillStyle = isLight ? 'rgba(255, 255, 255, 0.76)' : 'rgba(18, 21, 30, 0.76)';
+    ctx2d.fill();
+    ctx2d.lineWidth = 1;
+    ctx2d.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.10)';
+    ctx2d.stroke();
+
+    var fgPrimary = isLight ? '#0f172a' : '#f1f5f9';
+    var fgMuted = isLight ? '#64748b' : '#94a3b8';
+    ctx2d.textBaseline = 'top';
+    ctx2d.font = '600 13px "Segoe UI", system-ui, sans-serif';
+    ctx2d.fillStyle = snap.accentHex || '#3b82f6';
+    ctx2d.fillText('DREAMSKIN PRISM V5 · 隐写配方名片', 48, 48);
+
+    ctx2d.font = '700 26px "Segoe UI", system-ui, sans-serif';
+    ctx2d.fillStyle = fgPrimary;
+    ctx2d.fillText(recipeTitle, 48, 76);
+
+    var minLc = Number((snap.palette && snap.palette.meta && snap.palette.meta.diagnostics && snap.palette.meta.diagnostics.minSyntaxAbsLc) || 75).toFixed(1);
+    ctx2d.font = '500 13px "Segoe UI", system-ui, sans-serif';
+    ctx2d.fillStyle = fgMuted;
+    ctx2d.fillText((app && app.name ? app.name : 'DreamSkin Studio') + ' · APCA Lc ' + minLc + (snap.harmonyCfg.cvdSafeDiff ? ' · 色觉无障碍青绯' : ''), 48, 116);
+
+    var syn = (snap.palette && snap.palette.syntax) || {};
+    var dots = [
+      snap.accentHex || '#3b82f6',
+      syn.keyword || '#c084fc',
+      syn.func || '#60a5fa',
+      syn.string || '#4ade80',
+      syn.diffAdded || '#2dd4bf',
+      syn.diffRemoved || '#fb923c',
+    ];
+    for (var di = 0; di < dots.length; di += 1) {
+      ctx2d.beginPath();
+      ctx2d.arc(60 + di * 30, 174, 10, 0, Math.PI * 2);
+      ctx2d.fillStyle = dots[di];
+      ctx2d.fill();
+      ctx2d.lineWidth = 1;
+      ctx2d.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.22)';
+      ctx2d.stroke();
+    }
+
+    drawRoundedRectPath(ctx2d, 48, 224, w - 96, 86, 10);
+    ctx2d.fillStyle = isLight ? 'rgba(15, 23, 42, 0.045)' : 'rgba(0, 0, 0, 0.28)';
+    ctx2d.fill();
+    ctx2d.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.08)';
+    ctx2d.stroke();
+
+    ctx2d.font = '500 12px "Segoe UI", system-ui, sans-serif';
+    ctx2d.fillStyle = fgMuted;
+    ctx2d.fillText('将本 PNG 海报图直接拖入 DreamSkin「分享」窗口即可一秒还原同款外观（零隐私路径）', 64, 242);
+
+    var codePreview = String(shareCode || 'DS5-1-...').slice(0, 58) + (String(shareCode || '').length > 58 ? '…' : '');
+    ctx2d.font = '600 12.5px Consolas, ui-monospace, monospace';
+    ctx2d.fillStyle = fgPrimary;
+    ctx2d.fillText(codePreview, 64, 272);
+  }
+
+  function paintSharePosterCanvasIfOpen(app, cfg) {
+    if (!state.shareSheetOpen) return;
+    var canvas = document.getElementById('ds-share-poster-canvas');
+    if (!canvas) return;
+    var codeEl = document.getElementById('ds-share-code-output');
+    var code = (codeEl && codeEl.value) || buildCurrentShareCode(cfg);
+    renderSharePosterCanvas(canvas, cfg, app, code);
+  }
+
+  function buildEmbeddedSharePngBytes(cfg, app, shareCode) {
+    var code = shareCode || buildCurrentShareCode(cfg);
+    if (!code) throw new Error('未能生成有效的 DS5-1 分享口令');
+    if (!EXPERT || typeof EXPERT.embedShareCodeInPng !== 'function') {
+      throw new Error('内联分享编解码运行时未就绪');
+    }
+    var off = document.createElement('canvas');
+    off.width = 640;
+    off.height = 360;
+    renderSharePosterCanvas(off, cfg, app, code);
+    var dataUrl = off.toDataURL('image/png');
+    var commaIdx = dataUrl.indexOf(',');
+    if (commaIdx < 0) throw new Error('海报图编码失败');
+    var b64 = dataUrl.slice(commaIdx + 1);
+    var bin = window.atob(b64);
+    var rawBytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i += 1) {
+      rawBytes[i] = bin.charCodeAt(i) & 0xff;
+    }
+    return EXPERT.embedShareCodeInPng(rawBytes, code);
+  }
+
+  function renderShareSheetModalHtml(app, cfg) {
+    var code = buildCurrentShareCode(cfg);
+    var fbHtml = state.shareImportFeedback
+      ? '<div class="ds-share-feedback' + (state.shareImportError ? ' is-error' : '') + '" id="ds-share-feedback">' + esc(state.shareImportFeedback) + '</div>'
+      : '';
+    return '<div class="ds-share-backdrop" id="ds-share-sheet-backdrop">' +
+      '<div class="ds-share-sheet" id="ds-share-sheet" role="dialog" aria-modal="true" aria-labelledby="ds-share-sheet-title">' +
+        '<div class="ds-share-head">' +
+          '<span class="ds-share-title" id="ds-share-sheet-title">分享与导入外观配方</span>' +
+          '<button type="button" class="ds-btn sm ghost" data-action="close-share-sheet" aria-label="关闭分享窗口">' + studioIcon('close') + '</button>' +
+        '</div>' +
+        '<div class="ds-share-block">' +
+          '<div class="ds-share-label"><span>当前配方海报与短口令</span><span class="ds-muted">已自动剥离本机壁纸路径与隐私项</span></div>' +
+          '<div class="ds-share-poster-wrap"><canvas class="ds-share-poster-canvas" id="ds-share-poster-canvas" width="640" height="360"></canvas></div>' +
+          '<div class="ds-share-code-row">' +
+            '<input type="text" class="ds-input ds-share-code-input" id="ds-share-code-output" readonly value="' + esc(code) + '" aria-label="当前外观分享口令" />' +
+            '<button type="button" class="ds-btn sm" data-action="copy-share-code">' + studioIcon('copy') + ' 复制口令</button>' +
+            '<button type="button" class="ds-btn sm primary" data-action="download-share-png">' + studioIcon('download') + ' 下载配置海报图 (PNG)</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ds-share-block">' +
+          '<div class="ds-share-label"><span>一秒抄作业导入</span><span class="ds-muted">支持口令文本或隐写 PNG 海报</span></div>' +
+          '<div class="ds-share-code-row">' +
+            '<input type="text" class="ds-input ds-share-code-input" id="ds-share-import-input" placeholder="粘贴含 DS5-1-... 的文本或口令…" value="' + esc(state.shareImportText) + '" />' +
+            '<button type="button" class="ds-btn sm primary" data-action="apply-share-code">应用口令</button>' +
+          '</div>' +
+          '<div class="ds-share-dropzone" id="ds-share-png-dropzone" data-action="pick-share-png" role="button" tabindex="0">' +
+            '<span>' + studioIcon('image') + ' 拖入他人分享的 PNG 配置海报图，或点击选择图片</span>' +
+            '<span class="ds-muted">毫秒级本地提取</span>' +
+          '</div>' +
+          '<input type="file" id="ds-share-png-input" style="display:none" accept="image/png" />' +
+          fbHtml +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function closeShareSheetAndRestoreFocus() {
+    if (!state.shareSheetOpen) return;
+    state.shareSheetOpen = false;
+    state.shareImportFeedback = '';
+    state.shareImportError = false;
+    var triggerSelector = '[data-action="open-share-sheet"]';
+    renderMainOnly({ preserveScroll: true });
+    var targetBtn = (SHARE_RETURN_FOCUS_EL && SHARE_RETURN_FOCUS_EL.isConnected)
+      ? SHARE_RETURN_FOCUS_EL
+      : document.querySelector(triggerSelector);
+    SHARE_RETURN_FOCUS_EL = null;
+    if (targetBtn && typeof targetBtn.focus === 'function') {
+      targetBtn.focus({ preventScroll: true });
+    }
+  }
+
+  function applyImportedShareRecipe(recipe, sourceLabel) {
+    if (!recipe || typeof recipe !== 'object') return;
+    state.shareSheetOpen = false;
+    state.shareImportText = '';
+    state.shareImportFeedback = '';
+    state.shareImportError = false;
+    queueStageTransition({ enterMode: recipe.skinMode || '' });
+    var patch = Object.assign({}, recipe, { skinEnabled: true });
+    patchCurrentAppConfig(patch, true);
+    showToast('已导入并应用' + (sourceLabel || '分享配方'));
+    var targetBtn = document.querySelector('[data-action="open-share-sheet"]');
+    SHARE_RETURN_FOCUS_EL = null;
+    if (targetBtn && typeof targetBtn.focus === 'function') {
+      targetBtn.focus({ preventScroll: true });
+    }
+  }
 
   function appNameById(id) {
     var found = (state.apps || []).find(function (a) { return a.id === id; });
@@ -1328,6 +2067,9 @@
           tag === 'VIDEO' ||
           tag === 'IFRAME' ||
           ch.id === 'ds-rhine-splash' ||
+          ch.classList.contains('ds-rhine-click-reticle') ||
+          ch.classList.contains('ds-art-crossfade-ghost') ||
+          ch.classList.contains('ds-stage-autopilot-veil') ||
           ch.classList.contains('ds-stage-outgoing-ghost') ||
           ch.classList.contains('ds-stage-arrival-fx') ||
           ch.classList.contains('ds-prism-sweep')
@@ -1526,6 +2268,7 @@
     var appEntry = (store && store.apps && store.apps[app.id]) || null;
     var enabled = appEntry ? appEntry.skinEnabled !== false : (app.skinEnabled !== false);
     if (hasPluginConflict(app) && !enabled) return compact ? ('已避让 ' + app.pluginConflicts[0].name.split(' ')[0]) : ('已避让 ' + app.pluginConflicts[0].name);
+    if (!app.installed && app.id !== 'antigravity') return '未安装';
     if (!enabled) return '已暂停';
     if (app.canary && app.canary.state === 'tripped') return '保护暂停';
     if (app.attached || app.skinActive) return '生效中';
@@ -1605,12 +2348,33 @@
         }
       });
       syncQueuesFromLoadedStore();
-      var appEl = document.getElementById('app');
-      if (appEl) appEl.setAttribute('data-prism-ready', 'true');
-      render();
-      loadShortcutStatus();
-      loadDshPluginStatus();
-      loadFonts();
+      function commitLoadedStateRender() {
+        var appEl = document.getElementById('app');
+        if (appEl) appEl.setAttribute('data-prism-ready', 'true');
+        render();
+        loadShortcutStatus();
+        loadDshPluginStatus();
+        loadFonts();
+        loadAppsRadar(true);
+      }
+      if (!HAS_RENDERED_ONCE && !document.hidden && typeof window.requestAnimationFrame === 'function') {
+        return new Promise(function (resolve) {
+          var done = false;
+          function finish() {
+            if (done) return;
+            done = true;
+            commitLoadedStateRender();
+            resolve();
+          }
+          window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(function () {
+              window.requestAnimationFrame(finish);
+            });
+          });
+          setTimeout(finish, 2400);
+        });
+      }
+      commitLoadedStateRender();
     }).catch(function (err) {
       var appEl = document.getElementById('app');
       if (appEl) appEl.setAttribute('data-prism-ready', 'true');
@@ -1669,10 +2433,23 @@
     }).catch(function () {});
   }
 
+  function formatUpdaterStatusText() {
+    return state.updaterStatus
+      ? (state.updaterStatus.allowed ? '可安全热更新（含 core.prev 回滚）' : ('保护中（开发仓不覆盖：' + esc(state.updaterStatus.reason || '.git') + '）'))
+      : '检测热更新护栏…';
+  }
+
   function loadUpdaterStatus() {
     apiJson('/api/updater/status').then(function (res) {
       state.updaterStatus = res;
-      if (state.activeTab === 'apps') renderMainOnly({ preserveScroll: true });
+      if (state.activeTab === 'apps') {
+        var updEl = document.getElementById('ds-updater-status-line');
+        if (updEl) {
+          updEl.innerHTML = formatUpdaterStatusText() + ' · Ctrl+Alt+W 唤出悬浮窗 · 连按 4 下 Esc 秒还原';
+        } else {
+          renderMainOnly({ preserveScroll: true });
+        }
+      }
     }).catch(function () {});
   }
 
@@ -1725,16 +2502,37 @@
     return { skinMode: mode, requested: requested, effective: eff, locked: locked, paused: paused, notes: notes };
   }
 
+  function renderDshPluginStrip(app) {
+    if (!app || app.id !== 'dsh') return '';
+    var st = state.dshPluginStatus;
+    var installed = Boolean(st && st.installed);
+    var enabled = Boolean(st && st.enabled);
+    return '<div class="ds-dsh-plugin-bar">' +
+      '<div><b>DSH NEXT 插件</b> · ' +
+        (installed ? (enabled ? '已启用（免重启热生效）' : '已暂停') : '未安装（安装后免重启热生效）') +
+      '</div>' +
+      '<div class="ds-toolbar" style="gap:8px">' +
+        (!installed
+          ? '<button type="button" class="ds-btn sm primary" data-dsh-plugin-action="install">安装插件</button>'
+          : '<button type="button" class="ds-btn sm ' + (enabled ? '' : 'primary') + '" data-dsh-plugin-action="toggle">' + (enabled ? '暂停通道' : '开启通道') + '</button>' +
+            '<button type="button" class="ds-btn sm danger" data-dsh-plugin-action="uninstall">卸载</button>') +
+      '</div>' +
+    '</div>';
+  }
+
   function renderFiveModePanel(app, cfg) {
     var comp = resolveUiComposition(cfg);
     var cardsHtml = SKIN_MODE_CARDS.map(function (m) {
       var act = comp.skinMode === m.id ? ' active' : '';
-      return '<button class="ds-mode-card' + act + '" data-skin-mode="' + m.id + '">' +
-        '<div class="ds-mode-card-head"><span>' + studioIcon(m.id) + ' ' + esc(m.name) + '</span>' + (act ? '<span class="ds-mode-active-tag">' + studioIcon('check') + '</span>' : '') + '</div>' +
-        '<div class="ds-mode-card-desc">' + esc(m.desc) + '</div>' +
+      return '<button type="button" class="ds-mode-card' + act + '" data-skin-mode="' + m.id + '" title="' + esc(m.desc) + '">' +
+        '<div class="ds-mode-card-head"><span class="ds-mode-card-label">' + studioIcon(m.id) + '<span>' + esc(m.name) + '</span></span>' + (act ? '<span class="ds-mode-active-tag">' + studioIcon('check') + '</span>' : '') + '</div>' +
       '</button>';
     }).join('');
+    return '<div class="ds-mode-grid" role="group" aria-label="外观模式">' + cardsHtml + '</div>';
+  }
 
+  function renderHomeQuietBottom(app, cfg) {
+    var comp = resolveUiComposition(cfg);
     var modsHtml = MODULE_LABELS.map(function (ml) {
       var isLocked = Boolean(comp.locked[ml.key]);
       var pauseNote = comp.paused[ml.key] || '';
@@ -1752,13 +2550,13 @@
       var curRim = cfg.rimTone || 'follow';
       var parts = [];
       if (comp.effective.pixelCompanion) {
-        parts.push('<span class="ds-muted">桌宠阵容：</span>' + COMPANION_OPTIONS.map(function (o) {
-          return '<button class="ds-chip' + (curMascot === o.id ? ' active' : '') + '" data-mascot-spec="' + o.id + '">' + esc(o.name) + '</button>';
+        parts.push('<span class="ds-muted">桌宠：</span>' + COMPANION_OPTIONS.map(function (o) {
+          return '<button type="button" class="ds-chip' + (curMascot === o.id ? ' active' : '') + '" data-mascot-spec="' + o.id + '">' + esc(o.name) + '</button>';
         }).join(''));
       }
       if (comp.effective.opticalFacet) {
-        parts.push('<span class="ds-muted" style="margin-left:6px">棱镜光带：</span>' + RIM_TONE_OPTIONS.map(function (r) {
-          return '<button class="ds-chip' + (curRim === r.id ? ' active' : '') + '" data-rim-tone="' + r.id + '">' + esc(r.name) + '</button>';
+        parts.push('<span class="ds-muted" style="margin-left:6px">光谱：</span>' + RIM_TONE_OPTIONS.map(function (r) {
+          return '<button type="button" class="ds-chip' + (curRim === r.id ? ' active' : '') + '" data-rim-tone="' + r.id + '">' + esc(r.name) + '</button>';
         }).join(''));
       }
       if (parts.length) {
@@ -1767,51 +2565,36 @@
     }
 
     var notesHtml = comp.notes.length
-      ? '<div class="ds-conflict-note">模块冲突：' + esc(comp.notes.join(' ')) + '</div>'
+      ? '<div class="ds-conflict-note">模块提示：' + esc(comp.notes.join(' ')) + '</div>'
       : '';
 
-    var dshBar = '';
-    if (app && app.id === 'dsh') {
-      var st = state.dshPluginStatus;
-      var installed = Boolean(st && st.installed);
-      var enabled = Boolean(st && st.enabled);
-      dshBar = '<div class="ds-dsh-plugin-bar">' +
-        '<div><b>DSH NEXT 本地插件：</b>' +
-          (installed ? (enabled ? '已安装并开启（含 active-micro.js，默认礼让 dsh-quota-panel）' : '已安装但已暂停') : '未安装（安装后免 CDP 免重启热生效）') +
-        '</div>' +
-        '<div class="ds-toolbar" style="gap:6px">' +
-          (!installed
-            ? '<button class="ds-btn sm primary" data-dsh-plugin-action="install">授权安装原生插件</button>'
-            : '<button class="ds-btn sm ' + (enabled ? '' : 'primary') + '" data-dsh-plugin-action="toggle">' + (enabled ? '暂停插件通道' : '开启插件通道') + '</button>' +
-              '<button class="ds-btn sm danger" data-dsh-plugin-action="uninstall">卸载插件</button>') +
-        '</div>' +
-      '</div>';
-    }
+    var shortcutBtnHtml = (state.shortcutInfo && state.shortcutInfo.supported && !state.shortcutInfo.normalShortcutEnabled && !isPeacefulYield(app, cfg))
+      ? '<button type="button" class="ds-btn sm ghost" data-action="enable-shortcut" title="开启原图标启动时自动接管换肤">原图标自动换肤</button>'
+      : '';
 
-    var store = state.v5Store && state.v5Store.global ? state.v5Store : state.v4Store;
-    var savedPill = (state.saveStatusByApp && app && state.saveStatusByApp[app.id]) || '已同步';
-    var scopeBarHtml = '<div class="ds-scope-strip" id="ds-scope-strip">' +
-      renderScopeStripInner(app, store, savedPill) +
-    '</div>';
-
-    return dshBar +
-      '<div class="ds-mode-panel">' +
-        '<div class="ds-sec-title" style="margin-bottom:0"><span>外观模式</span>' +
-          '<div class="ds-toolbar" style="gap:6px">' +
-            '<button class="ds-btn sm" data-action="export-preset">导出预设</button>' +
-            '<button class="ds-btn sm" data-action="import-preset">导入预设</button>' +
-          '</div>' +
-        '</div>' +
-        scopeBarHtml +
-        '<div class="ds-mode-grid">' + cardsHtml + '</div>' +
+    var enabledCount = MODULE_LABELS.filter(function (m) { return comp.effective[m.key]; }).length;
+    return '<div class="ds-quiet-bottom">' +
+      renderExpertQuietControls(cfg) +
+      '<div class="ds-quiet-drawers">' +
         '<details class="ds-modules-details"' + (state.modulesOpen ? ' open' : '') + '>' +
-          '<summary>功能模块<span class="ds-muted">已启用 ' +
-            MODULE_LABELS.filter(function (m) { return comp.effective[m.key]; }).length + ' / ' + MODULE_LABELS.length +
-          '</span>' + studioIcon('chevron') + '</summary>' +
+          '<summary><span>功能模块</span><span class="ds-muted">' + enabledCount + ' / ' + MODULE_LABELS.length + '</span>' + studioIcon('chevron') + '</summary>' +
           '<div class="ds-drawer-clip"><div class="ds-drawer-inner"><div class="ds-modules-grid">' + modsHtml + '</div>' + petBarHtml + '</div></div>' +
         '</details>' +
         notesHtml +
-      '</div>';
+        renderLiquidGlassAndV5Panel(cfg) +
+      '</div>' +
+      '<footer class="ds-home-quiet-foot">' +
+        '<div class="ds-quiet-foot-group">' +
+          '<button type="button" class="ds-btn sm ghost" data-action="sync-all" title="同步当前软件的外观、配色、模块与莱茵视觉到其余软件">同步到全部软件</button>' +
+          '<button type="button" class="ds-btn sm danger" data-action="restore-cur">还原当前软件</button>' +
+        '</div>' +
+        '<div class="ds-quiet-foot-group">' +
+          shortcutBtnHtml +
+          '<button type="button" class="ds-btn sm ghost" data-action="import-preset">导入预设</button>' +
+          '<button type="button" class="ds-btn sm ghost" data-action="export-preset">导出预设</button>' +
+        '</div>' +
+      '</footer>' +
+    '</div>';
   }
 
   function renderFontSelectOptions(fonts, selectedVal, monoPreferred) {
@@ -1866,7 +2649,7 @@
     return '<div class="ds-v5-grid-2">' +
           '<div class="ds-v5-field">' +
             '<label><span>玻璃材质</span><button class="ds-btn sm ghost" data-action="reset-lg">恢复默认</button></label>' +
-            '<div class="ds-seg-pill ds-lg-segment" data-skin="liquid-glass">' +
+            '<div class="ds-seg-pill ds-lg-segment" role="group" aria-label="液态玻璃材质" data-skin="liquid-glass">' +
               '<button class="ds-seg-btn ds-lg-seg-item' + (gMat === 'classic-frost' ? ' active is-active' : '') + '" data-lg-prop="glassMaterial" data-lg-val="classic-frost">经典磨砂</button>' +
               '<button class="ds-seg-btn ds-lg-seg-item' + (gMat === 'liquid-glass' ? ' active is-active' : '') + '" data-lg-prop="glassMaterial" data-lg-val="liquid-glass">液态玻璃</button>' +
               '<button class="ds-seg-btn ds-lg-seg-item' + (gMat === 'clear-lens' ? ' active is-active' : '') + '" data-lg-prop="glassMaterial" data-lg-val="clear-lens">晶透透镜</button>' +
@@ -1886,12 +2669,12 @@
         '</div>' +
 
         '<div class="ds-v5-grid-3">' +
-          '<div class="ds-v5-field"><label><span>背景模糊</span><span class="ds-slider-val" id="val-lg-blur">' + lgBlur + 'px</span></label><input class="ds-range" type="range" min="0" max="48" step="1" value="' + lgBlur + '" style="--pct:' + pctOf(lgBlur, 0, 48) + '%" data-lg-range="blur" /></div>' +
-          '<div class="ds-v5-field"><label><span>边缘折射</span><span class="ds-slider-val" id="val-lg-bend">' + lgBend.toFixed(2) + '</span></label><input class="ds-range" type="range" min="-1" max="1" step="0.05" value="' + lgBend + '" style="--pct:' + pctOf(lgBend, -1, 1) + '%" data-lg-range="bend" /></div>' +
-          '<div class="ds-v5-field"><label><span>折射厚度</span><span class="ds-slider-val" id="val-lg-depth">' + lgDepth.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgDepth + '" style="--pct:' + pctOf(lgDepth, 0, 1) + '%" data-lg-range="depth" /></div>' +
-          '<div class="ds-v5-field"><label><span>色散强度</span><span class="ds-slider-val" id="val-lg-dispersion">' + lgDisp.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgDisp + '" style="--pct:' + pctOf(lgDisp, 0, 1) + '%" data-lg-range="dispersion" /></div>' +
-          '<div class="ds-v5-field"><label><span>放大倍率</span><span class="ds-slider-val" id="val-lg-zoom">' + lgZoom.toFixed(2) + '×</span></label><input class="ds-range" type="range" min="0.8" max="1.5" step="0.02" value="' + lgZoom + '" style="--pct:' + pctOf(lgZoom, 0.8, 1.5) + '%" data-lg-range="zoom" /></div>' +
-          '<div class="ds-v5-field"><label><span>边缘高光</span><span class="ds-slider-val" id="val-lg-rimShine">' + Math.round(lgRim * 100) + '%</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgRim + '" style="--pct:' + pctOf(lgRim, 0, 1) + '%" data-lg-range="rimShine" /></div>' +
+          '<div class="ds-v5-field ds-slider-box"><label><span>背景模糊</span><span class="ds-slider-val" id="val-lg-blur">' + lgBlur + 'px</span></label><input class="ds-range" type="range" min="0" max="48" step="1" value="' + lgBlur + '" style="--pct:' + pctOf(lgBlur, 0, 48) + '%" data-lg-range="blur" /></div>' +
+          '<div class="ds-v5-field ds-slider-box"><label><span>边缘折射</span><span class="ds-slider-val" id="val-lg-bend">' + lgBend.toFixed(2) + '</span></label><input class="ds-range" type="range" min="-1" max="1" step="0.05" value="' + lgBend + '" style="--pct:' + pctOf(lgBend, -1, 1) + '%" data-lg-range="bend" /></div>' +
+          '<div class="ds-v5-field ds-slider-box"><label><span>折射厚度</span><span class="ds-slider-val" id="val-lg-depth">' + lgDepth.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgDepth + '" style="--pct:' + pctOf(lgDepth, 0, 1) + '%" data-lg-range="depth" /></div>' +
+          '<div class="ds-v5-field ds-slider-box"><label><span>色散强度</span><span class="ds-slider-val" id="val-lg-dispersion">' + lgDisp.toFixed(2) + '</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgDisp + '" style="--pct:' + pctOf(lgDisp, 0, 1) + '%" data-lg-range="dispersion" /></div>' +
+          '<div class="ds-v5-field ds-slider-box"><label><span>放大倍率</span><span class="ds-slider-val" id="val-lg-zoom">' + lgZoom.toFixed(2) + '×</span></label><input class="ds-range" type="range" min="0.8" max="1.5" step="0.02" value="' + lgZoom + '" style="--pct:' + pctOf(lgZoom, 0.8, 1.5) + '%" data-lg-range="zoom" /></div>' +
+          '<div class="ds-v5-field ds-slider-box"><label><span>边缘高光</span><span class="ds-slider-val" id="val-lg-rimShine">' + Math.round(lgRim * 100) + '%</span></label><input class="ds-range" type="range" min="0" max="1" step="0.05" value="' + lgRim + '" style="--pct:' + pctOf(lgRim, 0, 1) + '%" data-lg-range="rimShine" /></div>' +
         '</div>' +
 
         '<div class="ds-v5-field">' +
@@ -1950,7 +2733,7 @@
         '</div>' +
 
         '<div class="ds-v5-grid-3">' +
-          '<div class="ds-v5-field"><label><span>9 套 3D 推理条与模型菜单</span></label>' +
+          '<div class="ds-v5-field"><label><span>9 套 3D 推理条与模型菜单</span><span class="ds-capsule-palette-dots" aria-label="10 套胶囊动效主题（含冰川蓝 · Helium）">' + CAPSULE_MOTION_THEMES.map(function (t) { return '<i class="ds-capsule-dot" data-capsule-theme="' + t.id + '" title="' + esc(t.name + ' (' + t.dot + ') · 随模型自动匹配') + '" style="background:' + t.dot + '"></i>'; }).join('') + '</span></label>' +
             '<div class="ds-toolbar" style="gap:6px">' +
               '<select class="ds-select" data-v5-nested="effortAndPicker.orchestrator3dStyle">' + ORCHESTRATOR_3D_STYLES.map(function (s) { return '<option value="' + s.id + '"' + ((ep.orchestrator3dStyle || 'chamber') === s.id ? ' selected' : '') + '>推理条: ' + esc(s.name) + '</option>'; }).join('') + '</select>' +
               '<select class="ds-select" data-v5-nested="effortAndPicker.pickerProvider">' +
@@ -2020,13 +2803,14 @@
     var isFollowing = !curEntry || Boolean(curEntry.inheritGlobal);
     var hasSuspended = Boolean(isFollowing && curEntry && curEntry.overrides && Object.keys(curEntry.overrides).length > 0);
     LAST_SCOPE_STRIP_SIG = (app ? app.id : '') + '|' + (isFollowing ? '1' : '0') + '|' + (hasSuspended ? '1' : '0');
-    return '<span class="ds-muted">正在编辑 <b>' + esc(app ? app.name : '') + '</b> · ' + (isFollowing ? '跟随全局默认' : '独立外观方案') + '</span>' +
-      '<div class="ds-toolbar" style="gap:6px">' +
-        (isFollowing
-          ? (hasSuspended ? '<button class="ds-btn sm" data-action="restore-saved-overrides">恢复旧独立方案</button><button class="ds-btn sm ghost" data-action="clear-saved-overrides">清除旧方案</button>' : '')
-          : '<button class="ds-btn sm" data-action="follow-global">改回跟随全局</button>') +
-        '<span class="ds-save-badge" id="ds-save-status-pill" aria-live="polite">' + esc(pillText || '已同步') + '</span>' +
-      '</div>';
+    return '<span class="ds-scope-state' + (isFollowing ? '' : ' is-custom') + '">' + (isFollowing ? '全局方案' : '独立外观方案') + '</span>' +
+      (isFollowing
+        ? (hasSuspended
+            ? '<button type="button" class="ds-link-btn" data-action="restore-saved-overrides">恢复独立</button><button type="button" class="ds-link-btn muted" data-action="clear-saved-overrides">清除</button>'
+            : '')
+        : '<button type="button" class="ds-link-btn" data-action="follow-global">改回全局</button>') +
+      '<span class="ds-scope-sep" aria-hidden="true">·</span>' +
+      '<span class="ds-save-badge" id="ds-save-status-pill" aria-live="polite">' + esc(pillText || '已同步') + '</span>';
   }
 
   function updateScopeStripInPlace() {
@@ -2070,29 +2854,29 @@
 
     var accentHtml = RHINE_ACCENT_OPTIONS.map(function (o) {
       var act = rh.accent === o.id ? ' active' : '';
-      return '<button class="ds-scheme-dot-btn' + act + '" data-rhine-prop="accent" data-rhine-val="' + o.id + '"><span class="ds-swatch" style="background:' + o.dot + '"></span>' + esc(o.name) + '</button>';
+      return '<button type="button" class="ds-chip ds-rhine-accent-chip' + act + '" data-rhine-prop="accent" data-rhine-val="' + o.id + '"><span class="ds-swatch" style="background:' + o.dot + '"></span>' + esc(o.name) + '</button>';
     }).join('');
 
     var baseHtml = RHINE_BASE_OPTIONS.map(function (o) {
       var act = rh.base === o.id ? ' active' : '';
-      return '<button class="ds-chip' + act + '" data-rhine-prop="base" data-rhine-val="' + o.id + '">' + esc(o.name) + '</button>';
+      return '<button type="button" class="ds-chip' + act + '" data-rhine-prop="base" data-rhine-val="' + o.id + '">' + esc(o.name) + '</button>';
     }).join('');
 
     var bgHtml = RHINE_BG_OPTIONS.map(function (o) {
       var act = rh.chatBackground === o.id ? ' active' : '';
-      return '<button class="ds-chip' + act + '" data-rhine-prop="chatBackground" data-rhine-val="' + o.id + '">' + esc(o.name) + '</button>';
+      return '<button type="button" class="ds-chip' + act + '" data-rhine-prop="chatBackground" data-rhine-val="' + o.id + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(o.name) + '</button>';
     }).join('');
 
     var isWarmLight = resolveStudioIsLight(cfg);
 
     return '<div class="ds-section ds-rhine-panel" id="ds-rhine-panel">' +
-      '<div class="ds-sec-title" style="margin-bottom:6px">' +
-        '<span style="display:inline-flex;align-items:center;gap:8px">' + studioIcon('rhine-lab') + '<span>莱茵生命 · Rhine Lab 主题与动效</span></span>' +
+      '<div class="ds-sec-title">' +
+        '<span class="ds-panel-heading">' + studioIcon('rhine-lab') + '<span>莱茵生命</span></span>' +
         '<div class="ds-toolbar" style="gap:8px">' +
           '<label class="ds-switch" title="开启或关闭莱茵视觉与档案图纸"><input type="checkbox" data-rhine-check="enabled"' + (rh.enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span id="ds-rhine-enabled-label">' + (rh.enabled ? '已启用' : '已关闭') + '</span></label>' +
           '<div class="ds-seg-pill sm" role="group" aria-label="莱茵明暗纸感">' +
-            '<button class="ds-seg-btn' + (isWarmLight ? ' active' : '') + '" data-scheme="rhine-warm">暖白纸感</button>' +
-            '<button class="ds-seg-btn' + (!isWarmLight ? ' active' : '') + '" data-scheme="rhine-dark">暖炭暗夜</button>' +
+            '<button type="button" class="ds-seg-btn' + (isWarmLight ? ' active' : '') + '" data-scheme="rhine-warm">暖白</button>' +
+            '<button type="button" class="ds-seg-btn' + (!isWarmLight ? ' active' : '') + '" data-scheme="rhine-dark">暗夜</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -2129,6 +2913,7 @@
               '<option value="random"' + (rh.resumeEffect === 'random' ? ' selected' : '') + '>每次随机</option>' +
             '</select>' +
             '<label class="ds-switch"><input type="checkbox" data-rhine-check="uiDetails"' + (rh.uiDetails !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>细节细线/水印</span></label>' +
+            '<label class="ds-switch"><input type="checkbox" data-rhine-check="clickReticle"' + (rh.clickReticle !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>点击战术准星</span></label>' +
             '<label class="ds-switch"><input type="checkbox" data-rhine-check="sound"' + (rh.sound ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>纯合成音效</span></label>' +
           '</div>' +
         '</div>' +
@@ -2219,9 +3004,11 @@
   }
 
   function ensureExternalArtHook(themeMeta) {
-    if (!themeMeta || themeMeta.builtin || !themeMeta.hasLiveShader) return Promise.resolve();
+    if (!themeMeta || (themeMeta.builtin && !themeMeta.lazyHook) || !themeMeta.hasLiveShader) return Promise.resolve();
     if (ART_EXTERNAL_HOOK_LOADED[themeMeta.id]) return Promise.resolve();
-    return apiJson('/api/art-scene/hook/' + encodeURIComponent(themeMeta.id)).then(function (res) {
+    if (ART_EXTERNAL_HOOK_INFLIGHT[themeMeta.id]) return ART_EXTERNAL_HOOK_INFLIGHT[themeMeta.id];
+    var req = apiJson('/api/art-scene/hook/' + encodeURIComponent(themeMeta.id)).then(function (res) {
+      delete ART_EXTERNAL_HOOK_INFLIGHT[themeMeta.id];
       if (res && res.ok && res.hookSource && window.__PRISM_ART_RUNTIME__ && typeof window.__PRISM_ART_RUNTIME__.registerExternalHookSource === 'function') {
         window.__PRISM_ART_RUNTIME__.registerExternalHookSource(themeMeta.id, res.hookSource, {
           id: themeMeta.id,
@@ -2230,7 +3017,11 @@
         });
         ART_EXTERNAL_HOOK_LOADED[themeMeta.id] = true;
       }
-    }).catch(function () {});
+    }).catch(function () {
+      delete ART_EXTERNAL_HOOK_INFLIGHT[themeMeta.id];
+    });
+    ART_EXTERNAL_HOOK_INFLIGHT[themeMeta.id] = req;
+    return req;
   }
 
   function syncStudioArtStage() {
@@ -2294,10 +3085,12 @@
     var themeCardsHtml = themes.map(function (t) {
       var act = activeTheme.id === t.id ? ' active' : '';
       var grad = (t.stageFallback && (isLight ? t.stageFallback.light : t.stageFallback.dark)) || 'linear-gradient(135deg,#222,#111)';
+      var dot = (isLight ? t.accentDot : t.accentDotDark) || t.accentDot || '';
+      var glowStyle = dot ? ';box-shadow:inset 0 0 0 1px ' + (isLight ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.15)') + ',inset 0 -4px 8px ' + esc(dot) + '55' : '';
       var sub = (t.sceneSubtitle && (isLight ? t.sceneSubtitle.light : t.sceneSubtitle.dark)) || t.subtitle || '';
       var extTag = t.builtin ? '' : '<span class="ds-art-ext-tag">自定义</span>';
       return '<button type="button" class="ds-art-theme-card' + act + '" data-art-theme="' + esc(t.id) + '" aria-pressed="' + (act ? 'true' : 'false') + '">' +
-        '<span class="ds-art-swatch" style="background:' + esc(grad) + '"></span>' +
+        '<span class="ds-art-swatch" style="background:' + esc(grad) + glowStyle + '"></span>' +
         '<span class="ds-art-theme-meta">' +
           '<span class="ds-art-theme-name">' + esc(t.name) + extTag + '</span>' +
           '<span class="ds-art-theme-sub">' + esc(sub) + '</span>' +
@@ -2321,25 +3114,36 @@
       : '';
 
     return '<div class="ds-section ds-art-panel" id="ds-art-panel">' +
-      '<div class="ds-sec-title" style="margin-bottom:4px">' +
-        '<span style="display:inline-flex;align-items:center;gap:8px">' + studioIcon('art-canvas') + '<span>实时艺术画境 · WebGL2</span></span>' +
-        '<div class="ds-toolbar" style="gap:6px">' +
+      '<div class="ds-sec-title">' +
+        '<span class="ds-panel-heading">' + studioIcon('art-canvas') + '<span>艺术画境</span></span>' +
+        '<div class="ds-toolbar" style="gap:8px">' +
           '<label class="ds-switch" title="开启或暂停实时艺术画境"><input type="checkbox" data-art-check="enabled"' + (artCfg.enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span id="ds-art-enabled-label">' + (artCfg.enabled ? '已启用' : '已关闭') + '</span></label>' +
           '<div class="ds-seg-pill sm" role="group" aria-label="画境浅深色调">' +
-            '<button type="button" class="ds-seg-btn' + (isLight ? ' active' : '') + '" data-art-polarity="light">浅色画境</button>' +
-            '<button type="button" class="ds-seg-btn' + (!isLight ? ' active' : '') + '" data-art-polarity="dark">深色画境</button>' +
+            '<button type="button" class="ds-seg-btn' + (isLight ? ' active' : '') + '" data-art-polarity="light">浅色</button>' +
+            '<button type="button" class="ds-seg-btn' + (!isLight ? ' active' : '') + '" data-art-polarity="dark">深色</button>' +
           '</div>' +
-          '<button type="button" class="ds-btn sm" data-action="refresh-art-themes">' + studioIcon('refresh') + ' 刷新主题</button>' +
-          '<button type="button" class="ds-btn sm" data-action="open-art-themes-dir">主题目录</button>' +
+          '<button type="button" class="ds-btn sm" data-action="refresh-art-themes">' + studioIcon('refresh') + ' 刷新</button>' +
+          '<button type="button" class="ds-btn sm" data-action="open-art-themes-dir" title="打开自定义主题包目录">目录</button>' +
         '</div>' +
       '</div>' +
       '<div class="ds-art-theme-grid">' + themeCardsHtml + '</div>' +
+      '<div class="ds-art-forge-bar" id="ds-art-forge-bar">' +
+        '<input type="text" class="ds-input ds-art-forge-input" id="ds-art-forge-prompt" placeholder="输入意境生成专属画境，如：赛博雨夜深海玻璃、京都秋叶宣纸…" value="' + esc(state.forgePrompt) + '" />' +
+        (state.forgeImageDataUri
+          ? '<span class="ds-forge-img-pill" title="' + esc(state.forgeImageName || '已选参考图') + '"><span class="ds-forge-img-name">' + esc(state.forgeImageName || '已选图片') + '</span><button type="button" class="ds-forge-img-clear" data-action="clear-forge-image" aria-label="清除已选参考图">×</button></span>'
+          : '') +
+        '<input type="file" id="ds-art-forge-file" style="display:none" accept="image/png,image/jpeg,image/webp,image/bmp" />' +
+        '<div class="ds-art-forge-actions">' +
+          '<button type="button" class="ds-btn sm" data-action="pick-forge-image">' + studioIcon('image') + ' 选图</button>' +
+          '<button type="button" class="ds-btn sm primary" id="ds-art-forge-btn" data-action="forge-art-theme">生成画境</button>' +
+        '</div>' +
+      '</div>' +
       '<div class="ds-rhine-rows">' +
         '<div class="ds-rhine-row"><span class="ds-muted">对话区透出</span><div class="ds-chips">' + backdropHtml + '</div></div>' +
       '</div>' +
       '<div class="ds-art-controls-bar">' +
-        '<label class="ds-switch" title="关闭后保留静止画面，GPU 占用归零"><input type="checkbox" data-art-check="dynamic"' + (artCfg.dynamic !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>动态播放（关则 0% GPU）</span></label>' +
-        '<label class="ds-switch"><input type="checkbox" data-art-check="interactive"' + (artCfg.interactive !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>鼠标微动视差</span></label>' +
+        '<label class="ds-switch" title="关闭后保留静止画面，GPU 占用归零"><input type="checkbox" data-art-check="dynamic"' + (artCfg.dynamic !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>动态渲染</span></label>' +
+        '<label class="ds-switch"><input type="checkbox" data-art-check="interactive"' + (artCfg.interactive !== false ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>微动视差</span></label>' +
         cleanChatToggle +
         '<select class="ds-select" data-art-select="quality" aria-label="渲染画质">' +
           ART_QUALITY_OPTIONS.map(function (q) {
@@ -2353,13 +3157,12 @@
         '</select>' +
       '</div>' +
       errHtml +
-      '<div class="ds-muted" style="font-size:11.5px">提示：可让 AI 按内置主题指南在目录中生成自定义主题包，保存后点「刷新主题」即可热加载。</div>' +
     '</div>';
   }
 
   function renderLiquidGlassAndV5Panel(cfg) {
     return '<details class="prism-adv-drawer"' + (state.v5DrawerOpen ? ' open' : '') + '>' +
-      '<summary><span>高级设置（全局默认）</span><span class="ds-muted">影响所有跟随全局的软件 · 玻璃、字体、工具与桌宠</span>' + studioIcon('chevron') + '</summary>' +
+      '<summary><span>高级光学与字体</span><span class="ds-muted">玻璃 · 字体 · 效率套件</span>' + studioIcon('chevron') + '</summary>' +
       '<div class="ds-drawer-clip"><div class="ds-drawer-inner">' +
         '<div class="ds-adv-body"' + (state.v5DrawerOpen ? ' data-adv-hydrated="1"' : ' data-adv-hydrated="0"') + '>' +
           (state.v5DrawerOpen ? renderLiquidGlassDrawerBody(cfg) : '') +
@@ -2848,10 +3651,10 @@
       '</div>' +
       '<div class="ds-toolbar" style="gap:14px;padding:6px 0">' +
         '<button type="button" class="ds-lg-switch is-on" role="switch" aria-label="试用开关" aria-checked="true" data-skin="' + lgSkin + '" data-press-stretch="normal" onclick="var c=this.getAttribute(\'aria-checked\')===\'true\';this.setAttribute(\'aria-checked\',c?\'false\':\'true\');this.classList.toggle(\'is-on\',!c);"><span class="ds-lg-thumb"></span></button>' +
-        '<div class="ds-lg-segment" data-skin="' + lgSkin + '" data-press-stretch="normal">' +
-          '<button type="button" class="ds-lg-seg-item is-active" onclick="Array.from(this.parentNode.children).forEach(function(b){b.classList.remove(\'is-active\')});this.classList.add(\'is-active\')">极简</button>' +
-          '<button type="button" class="ds-lg-seg-item" onclick="Array.from(this.parentNode.children).forEach(function(b){b.classList.remove(\'is-active\')});this.classList.add(\'is-active\')">平衡</button>' +
-          '<button type="button" class="ds-lg-seg-item" onclick="Array.from(this.parentNode.children).forEach(function(b){b.classList.remove(\'is-active\')});this.classList.add(\'is-active\')">晶透</button>' +
+        '<div class="ds-lg-segment ds-seg-pill" role="group" aria-label="微交互分段试用" data-skin="' + lgSkin + '" data-press-stretch="normal">' +
+          '<button type="button" class="ds-lg-seg-item ds-seg-btn is-active active" onclick="Array.from(this.parentNode.querySelectorAll(\'.ds-lg-seg-item\')).forEach(function(b){b.classList.remove(\'is-active\',\'active\')});this.classList.add(\'is-active\',\'active\')">极简</button>' +
+          '<button type="button" class="ds-lg-seg-item ds-seg-btn" onclick="Array.from(this.parentNode.querySelectorAll(\'.ds-lg-seg-item\')).forEach(function(b){b.classList.remove(\'is-active\',\'active\')});this.classList.add(\'is-active\',\'active\')">平衡</button>' +
+          '<button type="button" class="ds-lg-seg-item ds-seg-btn" onclick="Array.from(this.parentNode.querySelectorAll(\'.ds-lg-seg-item\')).forEach(function(b){b.classList.remove(\'is-active\',\'active\')});this.classList.add(\'is-active\',\'active\')">晶透</button>' +
         '</div>' +
         '<button type="button" class="ds-lg-btn" data-skin="' + lgSkin + '" data-variant="' + esc(state.microButtonState) + '" data-press-stretch="normal"' + (state.microButtonState === 'loading' ? ' data-loading="true"' : '') + (state.microButtonState === 'destructive' ? ' data-destructive="true"' : '') + '>按住感受液态拉伸</button>' +
       '</div>' +
@@ -2894,7 +3697,7 @@
             return '<button class="ds-chip' + ((wPrefs.size || 'md') === sz.id ? ' active' : '') + '" data-widget-size="' + sz.id + '">' + sz.lbl + '</button>';
           }).join('') +
           '<span class="ds-muted" style="margin-left:6px">动效速率：<b id="val-widget-speed">' + wSpeed.toFixed(1) + '×</b></span>' +
-          '<input class="ds-range" type="range" aria-label="动效速率" min="0.5" max="2.0" step="0.1" value="' + wSpeed + '" style="width:96px;--pct:' + Math.round(((wSpeed - 0.5) / 1.5) * 100) + '%" data-widget-speed />' +
+          '<span class="ds-slider-box ds-inline-slider-box" style="width:96px"><input class="ds-range" type="range" aria-label="动效速率" min="0.5" max="2.0" step="0.1" value="' + wSpeed + '" style="width:100%;--pct:' + Math.round(((wSpeed - 0.5) / 1.5) * 100) + '%" data-widget-speed /></span>' +
         '</div>' +
       '</div>' +
       '<div class="ds-section">' +
@@ -3083,7 +3886,7 @@
 
     var wfPanelHtml = renderLatencyWaterfallPanel(u, isWaitingData);
 
-    return '<div class="ds-section">' +
+    return '<div class="ds-analytics-root">' +
       analyticsErrorBar +
       '<div class="ds-sec-title">' +
         '<div><span>本机用量</span><div class="ds-muted" id="ds-usage-status-meta" style="font-weight:400;font-size:11px;margin-top:2px">' + esc(scanMeta) + '</div></div>' +
@@ -3103,6 +3906,20 @@
         '<div class="ds-kpi-card"><span class="ds-kpi-label">平均生成速度 / 首字耗时</span><span class="ds-kpi-value">' + speedKpiText + '</span><span class="ds-kpi-sub">' + esc(speedKpiSub) + '</span></div>' +
       '</div>' +
 
+      '<div class="ds-analytics-panel">' +
+        '<div class="ds-analytics-subhead">' +
+          '<span>' + (state.analyticsHeatView === '7x24' ? '每周分时活跃度' : '近 26 周活跃度') + (state.analyticsDateFilter ? (' · 已选 ' + esc(state.analyticsDateFilter)) : '') + '</span>' +
+          '<div class="ds-toolbar" style="gap:6px">' +
+            (state.analyticsDateFilter ? '<button class="ds-chip active" data-heat-date="">清除筛选</button>' : '') +
+            '<div class="ds-seg-pill sm" role="group" aria-label="活跃度热力视图">' +
+              '<button type="button" class="ds-seg-btn' + (state.analyticsHeatView === '26w' ? ' active' : '') + '" data-heat-view="26w">26 周日历</button>' +
+              '<button type="button" class="ds-seg-btn' + (state.analyticsHeatView === '7x24' ? ' active' : '') + '" data-heat-view="7x24">7×24 分时</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        heatHtml +
+      '</div>' +
+
       '<div class="ds-analytics-split">' +
         '<div class="ds-analytics-panel">' +
           '<div class="ds-analytics-subhead">' +
@@ -3115,18 +3932,6 @@
           '<div class="ds-analytics-subhead"><span>模型占比与速度</span><span class="ds-muted">Top 5</span></div>' +
           '<div class="ds-donut-wrap">' + buildDonutSvg(u.familyTotals, u.totalTokens, isWaitingData) + '<div class="ds-model-list">' + topModelsHtml + '</div></div>' +
         '</div>' +
-      '</div>' +
-
-      '<div class="ds-analytics-panel">' +
-        '<div class="ds-analytics-subhead">' +
-          '<span>' + (state.analyticsHeatView === '7x24' ? '每周分时活跃度' : '近 26 周活跃度 · 选择日期筛选请求') + (state.analyticsDateFilter ? (' · 已选 ' + esc(state.analyticsDateFilter)) : '') + '</span>' +
-          '<div class="ds-toolbar" style="gap:6px">' +
-            (state.analyticsDateFilter ? '<button class="ds-chip active" data-heat-date="">清除日期筛选</button>' : '') +
-            '<button class="ds-chip' + (state.analyticsHeatView === '26w' ? ' active' : '') + '" data-heat-view="26w">26 周日历</button>' +
-            '<button class="ds-chip' + (state.analyticsHeatView === '7x24' ? ' active' : '') + '" data-heat-view="7x24">7×24 分时</button>' +
-          '</div>' +
-        '</div>' +
-        heatHtml +
       '</div>' +
 
       wfPanelHtml +
@@ -3255,19 +4060,19 @@
 
     if (peaceful) {
       return '<div class="ds-compact-bar peaceful">' +
-        '<div class="ds-compact-bar-left"><span class="ds-dot yielded"></span><span><b>和平共存</b> · ' + esc(app.name) + ' 当前由 ' + esc(conflict.name) + ' 接管（点击“应用”只保存偏好，停用 ' + esc(conflict.name) + ' 后即生效；其余 12 款软件与用量大屏照常可用）</span></div>' +
+        '<div class="ds-compact-bar-left"><span class="ds-dot yielded"></span><span><b>和平共存</b> · 当前由 ' + esc(conflict.name) + ' 接管</span></div>' +
         '<div class="ds-toolbar" style="gap:6px">' +
-          '<button class="ds-btn sm" data-action="toggle-takeover-steps">接管引导</button>' +
+          '<button class="ds-btn sm ghost" data-action="toggle-takeover-steps">接管引导</button>' +
           '<button class="ds-btn sm ghost" data-action="recheck-conflict" title="重新检测插件状态">' + studioIcon('refresh') + '</button>' +
         '</div>' +
       '</div>' + (state.showTakeoverSteps ? renderTakeoverSteps(conflict) : '');
     }
 
     return '<div class="ds-compact-bar">' +
-      '<div class="ds-compact-bar-left"><span>检测到 <b>' + esc(conflict.name) + '</b> 开启中，可一键选择共存或切换：</span></div>' +
+      '<div class="ds-compact-bar-left"><span>检测到 <b>' + esc(conflict.name) + '</b> 开启中</span></div>' +
       '<div class="ds-toolbar" style="gap:6px">' +
-        '<button class="ds-btn sm success" data-action="yield-to-conflict">和平共存（只管其他软件）</button>' +
-        '<button class="ds-btn sm primary" data-action="toggle-takeover-steps">查看接管引导</button>' +
+        '<button class="ds-btn sm" data-action="yield-to-conflict">和平共存</button>' +
+        '<button class="ds-btn sm primary" data-action="toggle-takeover-steps">接管引导</button>' +
         '<button class="ds-btn sm ghost" data-action="recheck-conflict" title="重新检测插件状态">' + studioIcon('refresh') + '</button>' +
       '</div>' +
     '</div>' + (state.showTakeoverSteps ? renderTakeoverSteps(conflict) : '');
@@ -3284,7 +4089,7 @@
     '</div>';
   }
 
-  function renderPreviewAndControls(app, cfg) {
+  function renderStageHero(app, cfg) {
     var activeItem = activeWallpaperOf(cfg);
     var previewDyn = state.previewDynamicId ? findDynamicTheme(state.previewDynamicId) : matchedDynamicForItem(activeItem);
     var isVideo = Boolean(!previewDyn && activeItem && activeItem.kind === 'video' && activeItem.mediaUrl);
@@ -3344,14 +4149,6 @@
       : cfg.codeReadabilityMode === 'frosted'
         ? ('rgba(' + baseRgb + ', 0.84)')
         : (isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.06)');
-
-    var scenesHtml = SCENE_CARDS.map(function (sc) {
-      var active = (cfg.preset || 'islands') === sc.id ? ' active' : '';
-      return '<button class="ds-scene-card' + active + '" data-scene-preset="' + sc.id + '">' +
-        '<div class="ds-scene-top"><span class="ds-scene-name">' + esc(sc.name) + '</span><span class="ds-scene-ico">' + studioIcon(sc.id) + '</span></div>' +
-        '<div class="ds-scene-desc">' + esc(sc.desc) + '</div>' +
-      '</button>';
-    }).join('');
 
     var compPreview = resolveUiComposition(cfg);
     var hasWallpaperLayer = Boolean(compPreview.effective.wallpaperLayer);
@@ -3492,7 +4289,7 @@
         : isOpticalStage
           ? (app.name + ' · 黑曜光学')
           : isCodexStage
-            ? (app.name + ' · Codex 极简纯净')
+            ? (app.name + ' · Codex 极简')
             : isHybridStage
               ? (app.name + ' · 自由混搭')
               : (app.name + ' · 梦境壁纸');
@@ -3508,29 +4305,47 @@
               ? ('混搭 · 已开 ' + enabledModCount + ' 项')
               : (blurPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + blurPx + 'px'));
     if (isArtActive && activeArtTheme) {
-      wallKind = '实时画境';
+      wallKind = '画境';
       wallTitle = activeArtTheme.name + ' · ' + ((activeArtTheme.sceneSubtitle && (isLight ? activeArtTheme.sceneSubtitle.light : activeArtTheme.sceneSubtitle.dark)) || activeArtTheme.subtitle || '');
     } else if (isOpticalStage) {
-      wallKind = '黑曜光学';
+      wallKind = '光学';
       wallTitle = sch.name + ' · ' + rimToneLabel(cfg.rimTone);
     } else if (isCodexStage) {
-      wallKind = 'Codex 极简';
-      wallTitle = isLight ? '极净纯白 #FFFFFF · 10px 胶囊' : '中性炭灰 #181818 · 零色偏';
+      wallKind = '极简';
+      wallTitle = isLight ? '极净纯白 #FFFFFF' : '中性炭灰 #181818';
     } else if (isRhineActive) {
-      wallKind = '莱茵终端';
+      wallKind = '莱茵';
       wallTitle = (rhineCfg.identity || 'RHINE LAB') + ' · ' + (rhineCfg.chatBackground || 'grid');
     } else if (isHybridStage) {
-      wallKind = '自由混搭';
-      wallTitle = wallTitle + ' · 已启 ' + enabledModCount + ' 项模块';
+      wallKind = '混搭';
+      wallTitle = wallTitle + ' · ' + enabledModCount + ' 项模块';
     }
 
-    return '<div class="ds-hero-grid' + (hasWallpaperLayer ? '' : ' no-wall-controls') + '" id="ds-hero-grid">' +
+    var expertSnap = resolveStageExpertSnapshot(cfg, isLight, state.stageScene);
+    LAST_STAGE_PANE_CTX = {
+      codeBg: codeBg,
+      chatQText: chatQText,
+      chatAText: chatAText,
+      codeCardHtml: codeCardHtml,
+      codexQuotaInlineHtml: codexQuotaInlineHtml,
+      composerCls: composerCls,
+      composerInnerHtml: composerInnerHtml,
+    };
+    var activeNavIdx = expertSnap.scene === 'diff' ? 1 : expertSnap.scene === 'terminal' ? 2 : 0;
+    var scenePillHtml = '<div class="ds-seg-pill sm ds-stage-scene-pill" id="ds-stage-scene-pill" role="group" aria-label="舞台实景场景">' +
+      '<button type="button" class="ds-seg-btn' + (expertSnap.scene === 'chat' ? ' active' : '') + '" data-stage-scene="chat" aria-pressed="' + (expertSnap.scene === 'chat' ? 'true' : 'false') + '">对话</button>' +
+      '<button type="button" class="ds-seg-btn' + (expertSnap.scene === 'diff' ? ' active' : '') + '" data-stage-scene="diff" aria-pressed="' + (expertSnap.scene === 'diff' ? 'true' : 'false') + '">Diff</button>' +
+      '<button type="button" class="ds-seg-btn' + (expertSnap.scene === 'terminal' ? ' active' : '') + '" data-stage-scene="terminal" aria-pressed="' + (expertSnap.scene === 'terminal' ? 'true' : 'false') + '">终端</button>' +
+    '</div>';
+
+    return '<div class="ds-hero-grid" id="ds-hero-grid">' +
       '<div class="ds-stage-column">' +
-        '<div class="ds-stage-wrap' + opticalOnlyCls + opticalStageCls + optWarmCls + optFacetCls + rhineStageCls + artStageCls + '" id="ds-stage-wrap" data-prism-backdrop="1"' + rhineStageStyle + '>' +
+        '<div class="ds-stage-wrap' + opticalOnlyCls + opticalStageCls + optWarmCls + optFacetCls + rhineStageCls + artStageCls + '" id="ds-stage-wrap" data-prism-backdrop="1" data-stage-scene="' + esc(expertSnap.scene) + '" data-stage-autopilot="' + esc(expertSnap.modulation.activeState) + '"' + rhineStageStyle + '>' +
           bgMediaHtml +
           '<div class="ds-art-stage-veil" id="ds-art-stage-veil" aria-hidden="true"></div>' +
           '<div class="ds-optical-horizon" aria-hidden="true"></div>' +
           '<div class="ds-stage-scrim" id="ds-preview-scrim" style="background:' + scrimBg + '"></div>' +
+          '<div class="ds-stage-autopilot-veil" id="ds-stage-autopilot-veil" aria-hidden="true" style="opacity:' + esc(String(expertSnap.modulation.veilBoost || 0)) + ';--ds-ap-warm:' + esc(expertSnap.modulation.warmTintRgba || 'rgba(255, 196, 132, 0)') + '"></div>' +
           '<div id="ds-rhine-stage-slot">' + rhineOverlayHtml + '</div>' +
           '<div class="ds-stage-arrival-fx" aria-hidden="true"></div>' +
           '<div class="ds-prism-sweep" id="ds-prism-sweep"></div>' +
@@ -3543,18 +4358,14 @@
             '</div>' +
             '<div class="ds-mock-body">' +
               '<div class="ds-mock-side lg-glass-regular" id="ds-preview-side" style="' + sideStyle + '">' +
-                '<div class="ds-mock-nav-item active">当前对话</div>' +
-                '<div class="ds-mock-nav-item">项目文件</div>' +
-                '<div class="ds-mock-nav-item">微交互工坊</div>' +
+                '<div class="ds-mock-nav-item' + (activeNavIdx === 0 ? ' active' : '') + '">当前对话</div>' +
+                '<div class="ds-mock-nav-item' + (activeNavIdx === 1 ? ' active' : '') + '">项目文件</div>' +
+                '<div class="ds-mock-nav-item' + (activeNavIdx === 2 ? ' active' : '') + '">微交互工坊</div>' +
                 '<div class="ds-mock-nav-item">用量大屏</div>' +
                 codexQuotaHtml +
               '</div>' +
-              '<div class="ds-mock-pane lg-glass-regular" id="ds-preview-pane" style="' + paneStyle + '">' +
-                '<div class="ds-mock-chat-q">' + esc(chatQText) + '</div>' +
-                '<div class="ds-mock-chat-a">' + esc(chatAText) + '</div>' +
-                '<div class="ds-mock-code-card" id="ds-preview-code" style="background:' + codeBg + '">' + codeCardHtml + '</div>' +
-                codexQuotaInlineHtml +
-                '<div class="ds-mock-input-bar' + composerCls + '" id="ds-mock-input-bar">' + composerInnerHtml + '</div>' +
+              '<div class="ds-mock-pane lg-glass-regular" id="ds-preview-pane" data-rendered-scene="' + esc(expertSnap.scene) + '" style="' + paneStyle + '">' +
+                renderStageMockPaneInner(expertSnap, LAST_STAGE_PANE_CTX) +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -3564,47 +4375,63 @@
             '<span class="ds-stage-live-tag">' + esc(wallKind) + '</span>' +
             '<span class="ds-stage-wall-name" id="ds-stage-wall-name" title="' + esc(wallTitle) + '">' + esc(wallTitle) + '</span>' +
           '</div>' +
-          (hasWallpaperLayer
-            ? ('<div class="ds-toolbar" id="ds-stage-foot-actions" style="gap:6px">' +
-                '<button class="ds-btn sm" id="ds-peek-raw-btn" title="按住鼠标、空格或回车查看原图">' + studioIcon('eye') + ' 按住看原图</button>' +
-                '<button class="ds-btn sm" data-action="random-wall">' + studioIcon('shuffle') + ' 随机</button>' +
-                '<button class="ds-btn sm" data-action="step-next">换一张</button>' +
-              '</div>')
-            : isCodexStage
-              ? ('<div class="ds-toolbar" id="ds-stage-foot-actions" style="gap:6px">' +
-                  '<button type="button" class="ds-btn sm" id="ds-codex-quick-toggle" data-action="codex-quick-toggle">' + (isLight ? '切到中性炭灰' : '切到纯白昼间') + '</button>' +
+          '<div class="ds-stage-foot-right">' +
+            scenePillHtml +
+            (hasWallpaperLayer
+              ? ('<div class="ds-toolbar" id="ds-stage-foot-actions" style="gap:4px">' +
+                  '<button type="button" class="ds-btn sm ghost" id="ds-peek-raw-btn" title="按住鼠标、空格或回车查看原图">' + studioIcon('eye') + ' 原图</button>' +
+                  '<button type="button" class="ds-btn sm ghost" data-action="random-wall">' + studioIcon('shuffle') + ' 随机</button>' +
+                  '<button type="button" class="ds-btn sm ghost" data-action="step-next">换一张</button>' +
                 '</div>')
-              : ('<span class="ds-stage-foot-hint" id="ds-stage-foot-hint">' +
-                  (isOpticalStage ? '纯光学直出 · 无壁纸层'
-                    : isRhineActive ? '档案图纸 · 零模糊'
-                    : isArtActive ? 'WebGL2 实时画境'
-                    : '壁纸层已关闭') +
-                '</span>')) +
-        '</div>' +
-      '</div>' +
-
-      '<div class="ds-section ds-preview-controls" id="ds-preview-controls"' + (hasWallpaperLayer ? '' : ' hidden') + '>' +
-        '<div class="ds-scene-grid">' + scenesHtml + '</div>' +
-        '<div class="ds-sliders-stack">' +
-          '<div class="ds-slider-box"><div class="ds-slider-head"><span>玻璃通透度</span><span class="ds-slider-val" id="val-glass">' + clarityPct + '%</span></div><input class="ds-range" type="range" min="4" max="80" value="' + clarityPct + '" style="--pct:' + Math.round(((clarityPct - 4) / 76) * 100) + '%" data-slider="glassClarity" /></div>' +
-          '<div class="ds-slider-box"><div class="ds-slider-head"><span>背景模糊</span><span class="ds-slider-val" id="val-blur">' + blurPx + 'px</span></div><input class="ds-range" type="range" min="0" max="24" value="' + blurPx + '" style="--pct:' + Math.round((blurPx / 24) * 100) + '%" data-slider="glassBlur" /></div>' +
-          '<div class="ds-slider-box"><div class="ds-slider-head"><span>背景压暗</span><span class="ds-slider-val" id="val-scrim">' + scrimPct + '%</span></div><input class="ds-range" type="range" min="0" max="80" value="' + scrimPct + '" style="--pct:' + Math.round((scrimPct / 80) * 100) + '%" data-slider="scrimOpacity" /></div>' +
+              : isCodexStage
+                ? ('<div class="ds-toolbar" id="ds-stage-foot-actions" style="gap:4px">' +
+                    '<button type="button" class="ds-btn sm ghost" id="ds-codex-quick-toggle" data-action="codex-quick-toggle">' + (isLight ? '切到中性炭灰' : '切到纯白昼间') + '</button>' +
+                  '</div>')
+                : ('<span class="ds-stage-foot-hint" id="ds-stage-foot-hint">' +
+                    (isOpticalStage ? '纯光学直出'
+                      : isRhineActive ? '档案图纸 · 零模糊'
+                      : isArtActive ? 'WebGL2 实时渲染'
+                      : '无壁纸层') +
+                  '</span>')) +
+          '</div>' +
         '</div>' +
       '</div>' +
     '</div>';
   }
 
+  function renderWallpaperGlassControls(cfg, hasWallpaperLayer) {
+    var rawGlassOpacity = Number(cfg.glassOpacity != null ? cfg.glassOpacity : 0.56);
+    var clarityPct = Math.max(4, Math.min(80, Math.round((1 - rawGlassOpacity) * 100)));
+    var blurPx = cfg.glassSurfaces === false ? 0 : Math.max(0, Math.min(24, Math.round(Number(cfg.glassBlur != null ? cfg.glassBlur : 8))));
+    var scrimPct = Math.max(0, Math.min(80, Math.round((Number(cfg.scrimOpacity != null ? cfg.scrimOpacity : 0.14)) * 100)));
+    var scenesHtml = SCENE_CARDS.map(function (sc) {
+      var active = (cfg.preset || 'islands') === sc.id ? ' active' : '';
+      return '<button type="button" class="ds-scene-card' + active + '" data-scene-preset="' + sc.id + '" title="' + esc(sc.desc) + '">' +
+        '<span class="ds-scene-ico">' + studioIcon(sc.id) + '</span><span class="ds-scene-name">' + esc(sc.name) + '</span>' +
+      '</button>';
+    }).join('');
+    return '<div class="ds-section ds-preview-controls" id="ds-preview-controls"' + (hasWallpaperLayer ? '' : ' hidden') + '>' +
+      '<div class="ds-scene-grid">' + scenesHtml + '</div>' +
+      '<div class="ds-sliders-stack">' +
+        '<div class="ds-slider-box"><div class="ds-slider-head"><span>玻璃通透度</span><span class="ds-slider-val" id="val-glass">' + clarityPct + '%</span></div><input class="ds-range" type="range" min="4" max="80" value="' + clarityPct + '" style="--pct:' + Math.round(((clarityPct - 4) / 76) * 100) + '%" data-slider="glassClarity" /></div>' +
+        '<div class="ds-slider-box"><div class="ds-slider-head"><span>背景模糊</span><span class="ds-slider-val" id="val-blur">' + blurPx + 'px</span></div><input class="ds-range" type="range" min="0" max="24" value="' + blurPx + '" style="--pct:' + Math.round((blurPx / 24) * 100) + '%" data-slider="glassBlur" /></div>' +
+        '<div class="ds-slider-box"><div class="ds-slider-head"><span>背景压暗</span><span class="ds-slider-val" id="val-scrim">' + scrimPct + '%</span></div><input class="ds-range" type="range" min="0" max="80" value="' + scrimPct + '" style="--pct:' + Math.round((scrimPct / 80) * 100) + '%" data-slider="scrimOpacity" /></div>' +
+      '</div>' +
+    '</div>';
+  }
+
   function renderColorAndFilterTools(cfg) {
+    var curScheme = schemeInfoOf(cfg.colorScheme);
     var schemesHtml = SCHEMES.map(function (s) {
       var act = (cfg.colorScheme || 'prism-default') === s.id ? ' active' : '';
-      return '<button class="ds-scheme-dot-btn' + act + '" data-scheme="' + s.id + '"><span class="ds-swatch" style="background:' + s.dot + '"></span>' + esc(s.name) + '</button>';
+      return '<button type="button" class="ds-scheme-dot-btn' + act + '" data-scheme="' + s.id + '" aria-label="' + esc(s.name) + '" title="' + esc(s.name) + '" aria-pressed="' + (act ? 'true' : 'false') + '"><span class="ds-swatch-fill" style="background:' + s.dot + '"></span></button>';
     }).join('');
     var filtersHtml = FILTERS.map(function (f) {
       var act = (cfg.filterPreset || 'none') === f.id ? ' active' : '';
-      return '<button class="ds-chip' + act + '" data-filter-preset="' + f.id + '">' + esc(f.name) + '</button>';
+      return '<button type="button" class="ds-chip' + act + '" data-filter-preset="' + f.id + '">' + esc(f.name) + '</button>';
     }).join('');
     return '<div class="ds-color-tools" id="ds-color-tools">' +
-      '<div class="ds-scheme-dots"><span class="ds-muted ds-color-row-label">配色</span><div class="ds-scheme-grid">' + schemesHtml + '</div></div>' +
+      '<div class="ds-scheme-dots"><div class="ds-color-row-head"><span class="ds-muted ds-color-row-label">配色</span><span class="ds-color-active-name" id="ds-active-scheme-name">· ' + esc(curScheme.name) + '</span></div><div class="ds-scheme-grid" role="group" aria-label="配色方案">' + schemesHtml + '</div></div>' +
       '<div class="ds-filter-bar"><span class="ds-muted ds-color-row-label">滤镜</span><div class="ds-filter-list">' + filtersHtml + '</div></div>' +
     '</div>';
   }
@@ -3613,17 +4440,17 @@
     var mode = state.studioMode;
     var dynList = state.dynamicThemes || [];
     var headerRow = '<div class="ds-sec-title">' +
-      '<div class="ds-seg-pill">' +
-        '<button class="ds-seg-btn' + (mode === 'prism' ? ' active' : '') + '" data-studio-mode="prism">我的壁纸（' + (state.items ? state.items.length : 0) + '）</button>' +
-        '<button class="ds-seg-btn' + (mode === 'dynamic' ? ' active' : '') + '" data-studio-mode="dynamic">动态主题（' + dynList.length + '）</button>' +
-        '<button class="ds-seg-btn' + (mode === 'classic' ? ' active' : '') + '" data-studio-mode="classic">在线壁纸</button>' +
+      '<div class="ds-seg-pill" role="group" aria-label="壁纸与主题库来源">' +
+        '<button class="ds-seg-btn' + (mode === 'prism' ? ' active' : '') + '" data-studio-mode="prism">壁纸（' + (state.items ? state.items.length : 0) + '）</button>' +
+        '<button class="ds-seg-btn' + (mode === 'dynamic' ? ' active' : '') + '" data-studio-mode="dynamic">动态（' + dynList.length + '）</button>' +
+        '<button class="ds-seg-btn' + (mode === 'classic' ? ' active' : '') + '" data-studio-mode="classic">在线</button>' +
       '</div>' +
       '<div class="ds-toolbar">' +
         (mode === 'prism'
-          ? '<button class="ds-btn sm primary" data-action="upload-file">+ 导入图片/视频</button><button class="ds-btn sm" data-action="scan-lib">扫描 Steam</button>'
+          ? '<button class="ds-btn sm" data-action="upload-file">导入</button><button class="ds-btn sm ghost" data-action="scan-lib">扫描 Steam</button>'
           : mode === 'dynamic'
-            ? '<button class="ds-btn sm primary" data-action="upload-file">+ 导入本地 MP4/网页</button>'
-            : '<button class="ds-btn sm primary" data-action="import-dsskin">导入 .dsskin</button><button class="ds-btn sm" data-action="reload-gallery">刷新</button>') +
+            ? '<button class="ds-btn sm" data-action="upload-file">导入媒体</button>'
+            : '<button class="ds-btn sm" data-action="import-dsskin">导入 .dsskin</button><button class="ds-btn sm ghost" data-action="reload-gallery">刷新</button>') +
       '</div>' +
     '</div>';
 
@@ -3631,11 +4458,11 @@
       var dynCards = dynList.map(function (t) {
         var isSel = state.previewDynamicId === t.id || (activeWallpaperOf(cfg) && activeWallpaperOf(cfg).title === t.title);
         return '<div class="ds-wall-card' + (isSel ? ' active' : '') + '" data-install-dyn="' + esc(t.id) + '">' +
-          '<div class="ds-wall-thumb">' + thumbImgHtml(t.thumbUrl) + (isSel ? '<span class="ds-wall-active-badge">● 动态播放中</span>' : '') + '<span class="ds-wall-badge">' + esc(t.category || '动态') + '</span></div>' +
+          '<div class="ds-wall-thumb">' + thumbImgHtml(t.thumbUrl) + (isSel ? '<span class="ds-wall-active-badge">动态播放中</span>' : '') + '<span class="ds-wall-badge">' + esc(t.category || '动态') + '</span></div>' +
           '<div class="ds-wall-meta"><div class="ds-wall-title">' + esc(t.title) + '</div><div class="ds-dyn-card-sub">' + esc(t.subtitle) + '</div></div>' +
         '</div>';
       }).join('');
-      return '<div class="ds-section">' + headerRow + '<div class="ds-url-import-bar"><input class="ds-input" id="ds-import-url" placeholder="粘贴 MP4 / WebM / 高清图直链…" value="' + esc(state.importUrlText) + '" /><button class="ds-btn sm primary" data-action="import-url">下载导入</button></div><div class="ds-wall-grid">' + dynCards + '</div></div>';
+      return '<div class="ds-section">' + headerRow + '<div class="ds-url-import-bar"><input class="ds-input" id="ds-import-url" placeholder="粘贴 MP4 / WebM / 高清图直链…" value="' + esc(state.importUrlText) + '" /><button class="ds-btn sm" data-action="import-url">下载导入</button></div><div class="ds-wall-grid">' + dynCards + '</div></div>';
     }
 
     if (mode === 'classic') {
@@ -3671,61 +4498,101 @@
   }
 
   function renderHome(app, cfg) {
-    var topStrips = renderCompatCompactStrip(app, cfg);
+    var comp = resolveUiComposition(cfg);
+    var hasWallpaperLayer = Boolean(comp.effective.wallpaperLayer);
+    var topStrips = renderCompatCompactStrip(app, cfg) + renderDshPluginStrip(app);
     if (app.canary && app.canary.state === 'tripped') {
       topStrips += '<div class="ds-compact-bar"><span><b>' + esc(app.name) + '</b> 已进入保护模式</span><button class="ds-btn primary sm" data-action="reset-canary">解除保护</button></div>';
     }
-    if (state.shortcutInfo && state.shortcutInfo.supported && !state.shortcutInfo.normalShortcutEnabled && !isPeacefulYield(app, cfg)) {
-      topStrips += '<div class="ds-compact-bar accent"><div class="ds-compact-bar-left"><span>开启原图标自动换肤</span></div><button class="ds-btn primary sm" data-action="enable-shortcut">一键开启</button></div>';
-    }
 
     return topStrips +
+      renderStageHero(app, cfg) +
       renderFiveModePanel(app, cfg) +
-      renderPreviewAndControls(app, cfg) +
+      renderWallpaperGlassControls(cfg, hasWallpaperLayer) +
       renderOpticalPanel(app, cfg) +
       renderCodexPanel(app, cfg) +
       renderArtScenePanel(app, cfg) +
       renderRhineLabPanel(app, cfg) +
-      renderColorAndFilterTools(cfg) +
-      renderLiquidGlassAndV5Panel(cfg) +
-      renderUnifiedLibraryPanel(cfg);
+      (hasWallpaperLayer ? renderColorAndFilterTools(cfg) : '') +
+      (hasWallpaperLayer ? renderUnifiedLibraryPanel(cfg) : '') +
+      renderHomeQuietBottom(app, cfg);
   }
 
   function renderAppsTab() {
     var rows = state.apps.map(function (a) {
-      return '<div class="ds-banner">' +
-        '<div style="display:flex;align-items:center;gap:10px;flex:1;min-width:180px">' +
+      var isInstalled = Boolean(a.installed || a.id === 'antigravity');
+      var uninstCls = !isInstalled ? ' is-uninstalled' : '';
+      var radar = state.radarByAppId && state.radarByAppId[a.id];
+      var radarBadgesHtml = '';
+      var fixBtnHtml = '';
+      if (!isInstalled) {
+        radarBadgesHtml = '<span class="ds-app-radar-badges"><span class="ds-radar-badge muted">未安装</span></span>';
+      } else if (radar && radar.accessHealth) {
+        var ah = radar.accessHealth;
+        var rr = radar.radarReport || null;
+        var ahCls = ah.level === 'ok' ? 'ok' : ah.level === 'warn' ? 'warn' : ah.code === 'coexist-yield' ? 'healed' : '';
+        var hitHtml = '';
+        if (ah.code === 'coexist-yield') {
+          hitHtml = '<span class="ds-radar-badge healed" data-radar-status="coexist-yield" title="' + esc(ah.detailZh || '') + '">礼貌退让</span>';
+        } else if (rr) {
+          if (!rr.liveSampled) {
+            hitHtml = '<span class="ds-radar-badge muted" data-radar-status="standby" title="' + esc('软件连接并启用皮肤后将实时采样界面锚点命中率') + '">待连接检测</span>';
+          } else if (rr.status === 'healed') {
+            hitHtml = '<span class="ds-radar-badge healed" data-radar-status="healed" title="' + esc(rr.summaryZh || '') + '">几何自愈保护</span>';
+          } else if (rr.status === 'degraded') {
+            hitHtml = '<span class="ds-radar-badge warn" data-radar-status="degraded" title="' + esc(rr.summaryZh || '') + '">' + esc(String(rr.hitRatePct != null ? rr.hitRatePct : 0) + '% 兼容降级') + '</span>';
+          } else {
+            hitHtml = '<span class="ds-radar-badge ok" data-radar-status="' + esc(rr.status || 'healthy') + '" title="' + esc(rr.summaryZh || '') + '">' + esc(String(rr.hitRatePct != null ? rr.hitRatePct : 100) + '% 命中') + '</span>';
+          }
+        }
+        radarBadgesHtml = '<span class="ds-app-radar-badges">' +
+          '<span class="ds-radar-badge' + (ahCls ? (' ' + ahCls) : '') + '" data-radar-access="' + esc(ah.code || '') + '" title="' + esc(ah.detailZh || '') + '">' + esc(ah.badgeZh || appStatusText(a)) + '</span>' +
+          hitHtml +
+        '</span>';
+        if (ah.canAutoFixShortcut && a.channel !== 'msix') {
+          fixBtnHtml = '<button type="button" class="ds-btn sm ghost" data-app-fix-shortcut="' + esc(a.id) + '" title="' + esc(ah.detailZh || '一键修补快捷方式无感接入') + '">修补接入</button>';
+        }
+      } else {
+        radarBadgesHtml = '<span class="ds-muted">· ' + esc(appStatusText(a)) + '</span>';
+      }
+      return '<div class="ds-app-list-row' + uninstCls + '" data-radar-app="' + esc(a.id) + '">' +
+        '<div class="ds-app-list-main">' +
           '<span class="ds-app-icon-wrap">' + appIconHtml(a.id) + '</span>' +
-          '<div><b>' + esc(a.name) + '</b> <span class="ds-muted">· ' + esc(appStatusText(a)) + '</span></div>' +
+          '<div class="ds-app-list-meta"><span class="ds-app-list-name">' + esc(a.name) + '</span>' + radarBadgesHtml + '</div>' +
         '</div>' +
-        '<div class="ds-toolbar">' +
-          '<button class="ds-btn sm" data-app-apply="' + esc(a.id) + '">应用</button>' +
-          '<button class="ds-btn sm danger" data-app-restore="' + esc(a.id) + '">还原</button>' +
+        '<div class="ds-toolbar" style="gap:6px">' +
+          fixBtnHtml +
+          '<button type="button" class="ds-btn sm" data-app-apply="' + esc(a.id) + '">应用</button>' +
+          '<button type="button" class="ds-btn sm danger" data-app-restore="' + esc(a.id) + '">还原</button>' +
         '</div>' +
       '</div>';
     }).join('');
 
-    var updText = state.updaterStatus
-      ? (state.updaterStatus.allowed ? '可安全热更新（含 core.prev 回滚）' : ('保护中（开发仓不覆盖：' + esc(state.updaterStatus.reason || '.git') + '）'))
-      : '检测热更新护栏…';
+    var updText = formatUpdaterStatusText();
 
     var curApp = currentApp();
-    var appsPillText = (state.saveStatusByApp && curApp && state.saveStatusByApp[curApp.id]) || '已同步';
-    return '<div class="ds-section"><div class="ds-sec-title"><span>软件列表（' + state.apps.length + '）</span><div class="ds-toolbar" style="gap:6px"><span class="ds-save-badge" id="ds-save-status-pill" aria-live="polite">' + esc(appsPillText) + '</span><button class="ds-btn sm" data-action="refresh-apps">' + studioIcon('refresh') + ' 刷新</button></div></div>' + rows + '</div>' +
-      '<div class="ds-section"><div class="ds-sec-title"><span>更新与还原</span></div>' +
-      '<div class="ds-muted">' + updText + ' · <b>Ctrl+Alt+W</b> 唤出悬浮窗 · 连按 <b>4 下 Esc</b> 秒还原</div>' +
-      '<div class="ds-toolbar"><button class="ds-btn sm" data-action="disable-shortcut">恢复当前软件原图标</button><button class="ds-btn sm danger" data-action="restore-all">一键还原全部软件</button></div></div>';
+    var curCfg = currentConfig();
+    var enableShortcutBtn = (state.shortcutInfo && state.shortcutInfo.supported && !state.shortcutInfo.normalShortcutEnabled && !isPeacefulYield(curApp, curCfg))
+      ? '<button type="button" class="ds-btn sm" data-action="enable-shortcut">开启原图标自动换肤</button>'
+      : '';
+
+    return '<div class="ds-section"><div class="ds-sec-title"><span>软件列表（' + state.apps.length + '）</span><div class="ds-toolbar" style="gap:6px"><button type="button" class="ds-btn sm ghost" data-action="refresh-apps">' + studioIcon('refresh') + ' 刷新</button></div></div><div class="ds-apps-list">' + rows + '</div></div>' +
+      '<div class="ds-section"><div class="ds-sec-title"><span>快捷图标与还原</span></div>' +
+      '<div class="ds-muted" id="ds-updater-status-line">' + updText + ' · Ctrl+Alt+W 唤出悬浮窗 · 连按 4 下 Esc 秒还原</div>' +
+      '<div class="ds-toolbar" style="gap:8px">' + enableShortcutBtn + '<button type="button" class="ds-btn sm" data-action="disable-shortcut">恢复当前软件原图标</button><button type="button" class="ds-btn sm danger" data-action="restore-all">还原全部软件</button></div></div>';
   }
 
   function renderAppRow(a, curId) {
     var act = a.id === curId ? ' active' : '';
     var uninst = (!a.installed && a.id !== 'antigravity') ? ' uninstalled' : '';
-    return '<button class="ds-app-row' + act + uninst + '" data-app-id="' + esc(a.id) + '" title="' + esc(a.name + ' · ' + appStatusText(a, false)) + '">' +
+    var dCls = dotClass(a);
+    var liveDotHtml = (dCls === 'active' || dCls === 'running' || dCls === 'warn')
+      ? '<span class="ds-dot ' + dCls + '" aria-hidden="true"></span>'
+      : '';
+    return '<button type="button" class="ds-app-row' + act + uninst + '" data-app-id="' + esc(a.id) + '" aria-pressed="' + (act ? 'true' : 'false') + '" title="' + esc(a.name + ' · ' + appStatusText(a, false)) + '">' +
       '<span class="ds-app-icon-wrap">' + appIconHtml(a.id) + '</span>' +
-      '<span class="ds-app-info">' +
-        '<span class="ds-app-name-line">' + esc(appShortName(a)) + '</span>' +
-        '<span class="ds-app-sub-line"><span class="ds-dot ' + dotClass(a) + '"></span><span class="ds-app-sub-txt">' + esc(appStatusText(a, true)) + '</span></span>' +
-      '</span>' +
+      '<span class="ds-app-name-line">' + esc(appShortName(a)) + '</span>' +
+      liveDotHtml +
     '</button>';
   }
 
@@ -3740,30 +4607,194 @@
     var stateErrorBar = state.stateError
       ? '<div class="ds-compact-bar error" id="ds-state-error-banner"><div class="ds-compact-bar-left"><span>连接管家失败：' + esc(state.stateError) + '</span></div><button type="button" class="ds-btn sm primary" data-action="retry-load-state">重试</button></div>'
       : '';
+    var store = state.v5Store && state.v5Store.global ? state.v5Store : state.v4Store;
+    var pillText = (state.saveStatusByApp && app && state.saveStatusByApp[app.id]) || '已同步';
 
     return '<header class="ds-header">' +
       '<div class="ds-header-left" id="ds-header-left">' +
-        appIconHtml(app.id, 'ds-cur-app-icon') +
-        '<span class="ds-cur-title">' + esc(app.name) + '</span>' +
-        '<span class="ds-status-pill ' + statusPillClass(app) + '"><span class="ds-dot ' + dotClass(app) + '"></span>' + esc(appStatusText(app)) + '</span>' +
+        '<span class="ds-cur-title" title="' + esc(app.name + ' · ' + appStatusText(app)) + '">' + esc(appShortName(app)) + '</span>' +
+        '<div class="ds-scope-strip" id="ds-scope-strip">' + renderScopeStripInner(app, store, pillText) + '</div>' +
       '</div>' +
       '<div class="ds-header-right">' +
-        '<label class="ds-switch" title="开启或暂停对此软件的换肤">' +
-          '<input type="checkbox" id="ds-app-enabled-toggle"' + (cfg.skinEnabled !== false ? ' checked' : '') + ' />' +
-          '<span class="ds-switch-track"></span>' +
-          '<span>' + (cfg.skinEnabled !== false ? '开启' : '暂停') + '</span>' +
-        '</label>' +
-        '<button class="ds-btn primary sm" data-action="apply-cur">应用到当前软件</button>' +
+        '<div class="ds-header-actions">' +
+          '<label class="ds-switch ds-header-switch" title="' + (cfg.skinEnabled !== false ? '已开启换肤，点击暂停' : '已暂停换肤，点击开启') + '">' +
+            '<input type="checkbox" id="ds-app-enabled-toggle" aria-label="开启或暂停对此软件的换肤"' + (cfg.skinEnabled !== false ? ' checked' : '') + ' />' +
+            '<span class="ds-switch-track"></span>' +
+          '</label>' +
+          '<button type="button" class="ds-btn sm ds-share-trigger-btn" data-action="open-share-sheet" aria-haspopup="dialog" aria-expanded="' + (state.shareSheetOpen ? 'true' : 'false') + '">分享</button>' +
+          '<button type="button" class="ds-btn primary sm ds-apply-btn" data-action="apply-cur">应用</button>' +
+        '</div>' +
         '<div class="ds-tabs" id="ds-tabs">' +
           '<div class="ds-tab-indicator" id="ds-tab-indicator" aria-hidden="true"></div>' +
-          '<button class="ds-tab' + (state.activeTab === 'home' ? ' active' : '') + '" data-tab="home">外观</button>' +
-          '<button class="ds-tab' + (state.activeTab === 'micro' ? ' active' : '') + '" data-tab="micro">89 微交互</button>' +
-          '<button class="ds-tab' + (state.activeTab === 'analytics' ? ' active' : '') + '" data-tab="analytics">用量大屏</button>' +
-          '<button class="ds-tab' + (state.activeTab === 'apps' ? ' active' : '') + '" data-tab="apps">软件管理</button>' +
+          '<button type="button" class="ds-tab' + (state.activeTab === 'home' ? ' active' : '') + '" data-tab="home">外观</button>' +
+          '<button type="button" class="ds-tab' + (state.activeTab === 'micro' ? ' active' : '') + '" data-tab="micro" title="89 微交互">微交互</button>' +
+          '<button type="button" class="ds-tab' + (state.activeTab === 'analytics' ? ' active' : '') + '" data-tab="analytics" title="用量大屏">用量</button>' +
+          '<button type="button" class="ds-tab' + (state.activeTab === 'apps' ? ' active' : '') + '" data-tab="apps" title="软件管理">软件</button>' +
         '</div>' +
       '</div>' +
     '</header>' +
-    '<section class="ds-body">' + stateErrorBar + bodyHtml + '</section>';
+    '<section class="ds-body">' + stateErrorBar + bodyHtml + '</section>' +
+    (state.shareSheetOpen ? renderShareSheetModalHtml(app, cfg) : '');
+  }
+
+  function markIndicatorGliding(indEl, durationMs) {
+    if (!indEl || !shouldAnimateStudioMotion()) return;
+    if (indEl.__dsGlideTimer) {
+      clearTimeout(indEl.__dsGlideTimer);
+      indEl.__dsGlideTimer = 0;
+    }
+    indEl.classList.add('is-gliding');
+    indEl.__dsGlideTimer = setTimeout(function () {
+      indEl.__dsGlideTimer = 0;
+      if (indEl.isConnected) indEl.classList.remove('is-gliding');
+    }, durationMs || 235);
+  }
+
+  function segKeyOf(pillEl, idx) {
+    if (!pillEl) return 'seg-' + (idx || 0);
+    var explicit = pillEl.id || pillEl.getAttribute('data-seg-key') || pillEl.getAttribute('aria-label');
+    if (explicit) return explicit;
+    var firstBtn = pillEl.querySelector('.ds-seg-btn, .ds-lg-seg-item');
+    if (firstBtn) {
+      if (firstBtn.hasAttribute('data-studio-mode')) return 'studio-mode';
+      if (firstBtn.hasAttribute('data-stage-scene')) return 'stage-scene';
+      if (firstBtn.hasAttribute('data-art-polarity')) return 'art-polarity';
+      if (firstBtn.hasAttribute('data-heat-view')) return 'heat-view';
+      if (firstBtn.hasAttribute('data-lg-prop')) return 'lg-' + firstBtn.getAttribute('data-lg-prop');
+      if (firstBtn.hasAttribute('data-scheme')) return 'seg-scheme';
+      var txt = (firstBtn.textContent || '').trim();
+      if (txt) return 'seg-txt-' + txt;
+    }
+    return 'seg-' + (idx || 0);
+  }
+
+  function ensureSegIndicatorEl(pillEl) {
+    if (!pillEl) return null;
+    var children = pillEl.children;
+    for (var i = 0; i < children.length; i += 1) {
+      if (children[i].classList && children[i].classList.contains('ds-seg-indicator')) {
+        return children[i];
+      }
+    }
+    var ind = document.createElement('div');
+    ind.className = 'ds-seg-indicator';
+    ind.setAttribute('aria-hidden', 'true');
+    pillEl.insertBefore(ind, pillEl.firstChild);
+    return ind;
+  }
+
+  function measureSegPillIndicatorRect(pillEl) {
+    if (!pillEl) return null;
+    var indEl = null;
+    var children = pillEl.children;
+    for (var i = 0; i < children.length; i += 1) {
+      if (children[i].classList && children[i].classList.contains('ds-seg-indicator')) {
+        indEl = children[i];
+        break;
+      }
+    }
+    if (indEl && indEl.style.opacity === '1') {
+      var pillRect = pillEl.getBoundingClientRect();
+      var indRect = indEl.getBoundingClientRect();
+      if (indRect.width > 0 && indRect.height > 0 && pillRect.width > 0) {
+        return {
+          x: indRect.left - pillRect.left - (pillEl.clientLeft || 0),
+          y: indRect.top - pillRect.top - (pillEl.clientTop || 0),
+          w: indRect.width,
+          h: indRect.height,
+        };
+      }
+    }
+    var activeBtn = pillEl.querySelector('.ds-seg-btn.active, .ds-lg-seg-item.is-active');
+    if (!activeBtn || !(activeBtn.offsetWidth > 0 && activeBtn.offsetHeight > 0)) return null;
+    return {
+      x: activeBtn.offsetLeft,
+      y: activeBtn.offsetTop,
+      w: activeBtn.offsetWidth,
+      h: activeBtn.offsetHeight,
+    };
+  }
+
+  function captureCurrentSegIndicatorRects(scopeRoot) {
+    var rootEl = scopeRoot || document;
+    var pills = rootEl.querySelectorAll('.ds-seg-pill');
+    var map = {};
+    for (var i = 0; i < pills.length; i += 1) {
+      var rect = measureSegPillIndicatorRect(pills[i]);
+      if (rect) map[segKeyOf(pills[i], i)] = rect;
+    }
+    return map;
+  }
+
+  function positionSingleSegIndicator(pillEl, prevRect, animate) {
+    if (!pillEl) return;
+    var ind = ensureSegIndicatorEl(pillEl);
+    if (!ind) return;
+    var activeBtn = pillEl.querySelector('.ds-seg-btn.active, .ds-lg-seg-item.is-active');
+    if (!activeBtn) {
+      ind.style.opacity = '0';
+      pillEl.classList.remove('has-indicator');
+      return;
+    }
+    var targetW = activeBtn.offsetWidth;
+    var targetH = activeBtn.offsetHeight;
+    var targetX = activeBtn.offsetLeft;
+    var targetY = activeBtn.offsetTop;
+    if (!(targetW > 0 && targetH > 0)) {
+      ind.style.opacity = '0';
+      pillEl.classList.remove('has-indicator');
+      return;
+    }
+    var fromRect = prevRect;
+    if (!fromRect && ind.style.opacity === '1') {
+      fromRect = measureSegPillIndicatorRect(pillEl);
+    }
+    pillEl.classList.add('has-indicator');
+    var moved = Boolean(
+      fromRect &&
+      fromRect.w > 0 &&
+      fromRect.h > 0 &&
+      (Math.abs(fromRect.x - targetX) > 0.75 ||
+        Math.abs(fromRect.y - targetY) > 0.75 ||
+        Math.abs(fromRect.w - targetW) > 0.75 ||
+        Math.abs(fromRect.h - targetH) > 0.75)
+    );
+    var canGlide = Boolean(moved && (animate !== false) && shouldAnimateStudioMotion());
+    if (!canGlide) {
+      ind.classList.add('instant');
+      ind.classList.remove('is-gliding');
+      ind.style.width = targetW + 'px';
+      ind.style.height = targetH + 'px';
+      ind.style.transform = 'translate3d(' + targetX + 'px, ' + targetY + 'px, 0)';
+      ind.style.opacity = '1';
+      void ind.offsetWidth;
+      ind.classList.remove('instant');
+      return;
+    }
+    ind.classList.add('instant');
+    ind.style.width = fromRect.w + 'px';
+    ind.style.height = fromRect.h + 'px';
+    ind.style.transform = 'translate3d(' + fromRect.x + 'px, ' + fromRect.y + 'px, 0)';
+    ind.style.opacity = '1';
+    void ind.offsetWidth;
+    void window.getComputedStyle(ind).transform;
+    ind.classList.remove('instant');
+    void ind.offsetWidth;
+    void window.getComputedStyle(ind).transform;
+    ind.style.width = targetW + 'px';
+    ind.style.height = targetH + 'px';
+    ind.style.transform = 'translate3d(' + targetX + 'px, ' + targetY + 'px, 0)';
+    markIndicatorGliding(ind, 225);
+  }
+
+  function syncAllSegIndicators(scopeRoot, prevMap, animate) {
+    var rootEl = scopeRoot || document;
+    var pills = rootEl.querySelectorAll('.ds-seg-pill');
+    for (var i = 0; i < pills.length; i += 1) {
+      var key = segKeyOf(pills[i], i);
+      var prev = prevMap && prevMap[key] ? prevMap[key] : null;
+      positionSingleSegIndicator(pills[i], prev, animate);
+    }
   }
 
   function positionSidebarIndicator(animate) {
@@ -3785,6 +4816,8 @@
       nav.classList.remove('has-indicator');
       return;
     }
+    var prevTf = ind.style.transform || '';
+    var nextTf = 'translate3d(' + x + 'px, ' + y + 'px, 0)';
     nav.classList.add('has-indicator');
     var shouldAnim = Boolean(animate && shouldAnimateStudioMotion());
     if (nav.scrollWidth > nav.clientWidth && window.getComputedStyle(nav).flexDirection === 'row') {
@@ -3798,11 +4831,14 @@
     if (!shouldAnim) ind.classList.add('instant');
     ind.style.width = w + 'px';
     ind.style.height = h + 'px';
-    ind.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0)';
+    ind.style.transform = nextTf;
     ind.style.opacity = '1';
     if (!shouldAnim) {
+      ind.classList.remove('is-gliding');
       void ind.offsetWidth;
       ind.classList.remove('instant');
+    } else if (prevTf && prevTf !== nextTf) {
+      markIndicatorGliding(ind, 250);
     }
   }
 
@@ -3868,6 +4904,7 @@
     var canGlide = Boolean((animate || moved) && prevRect && prevRect.w > 0 && prevRect.h > 0 && shouldAnimateStudioMotion());
     if (!canGlide) {
       ind.classList.add('instant');
+      ind.classList.remove('is-gliding');
       ind.style.width = targetW + 'px';
       ind.style.height = targetH + 'px';
       ind.style.transform = 'translate3d(' + targetX + 'px, ' + targetY + 'px, 0)';
@@ -3887,6 +4924,7 @@
     ind.style.width = targetW + 'px';
     ind.style.height = targetH + 'px';
     ind.style.transform = 'translate3d(' + targetX + 'px, ' + targetY + 'px, 0)';
+    markIndicatorGliding(ind, 250);
   }
 
   function commitPostRenderMotion(scopeRoot, cfg, opts) {
@@ -3988,6 +5026,7 @@
       if (pb) prevBodyScroll = pb.scrollTop;
     }
     var prevTabRect = HAS_RENDERED_ONCE ? captureCurrentTabIndicatorRect() : null;
+    var prevSegRects = HAS_RENDERED_ONCE ? captureCurrentSegIndicatorRects(mainEl) : null;
     var app = currentApp();
     var cfg = currentConfig();
     LAST_RHINE_SLOT_SIG = '';
@@ -3999,8 +5038,11 @@
     hydrateHomeMedia(mainEl);
     syncStudioArtStage();
     syncStudioOpticalStage();
+    paintSharePosterCanvasIfOpen(app, cfg);
     renderToastOnly();
     positionTabIndicator(Boolean(opts.animateTab), prevTabRect);
+    syncAllSegIndicators(mainEl, prevSegRects, HAS_RENDERED_ONCE);
+    syncPostRenderSwitchGlide(mainEl);
     commitPostRenderMotion(mainEl, cfg, opts);
     if (opts.preserveScroll) {
       var nb = mainEl.querySelector('.ds-body');
@@ -4025,17 +5067,19 @@
       ? '<img class="ds-brand-icon" src="' + iconUri + '" alt="梦境换肤" />'
       : '<span class="ds-app-icon-wrap">' + appIconHtml('antigravity') + '</span>';
 
+    var visibleOtherApps = state.showUninstalled
+      ? otherApps
+      : otherApps.filter(function (a) { return a.id === app.id; });
+    var hiddenOtherCount = Math.max(0, otherApps.length - visibleOtherApps.length);
     var appListHtml = '<div class="ds-nav-hover" id="ds-nav-hover"></div>' +
       '<div class="ds-nav-indicator" id="ds-nav-indicator"></div>' +
-      '<div class="ds-nav-group-label"><span>本机软件（' + installedApps.length + '）</span></div>' +
-      installedApps.map(function (a) { return renderAppRow(a, app.id); }).join('');
+      installedApps.map(function (a) { return renderAppRow(a, app.id); }).join('') +
+      visibleOtherApps.map(function (a) { return renderAppRow(a, app.id); }).join('');
 
     if (otherApps.length > 0) {
-      appListHtml += '<div class="ds-nav-group-label"><span>未安装（' + otherApps.length + '）</span>' +
-        '<button class="ds-uninstalled-toggle" data-action="toggle-uninstalled">' + (state.showUninstalled ? '收起' : '展开') + '</button></div>';
-      if (state.showUninstalled) {
-        appListHtml += otherApps.map(function (a) { return renderAppRow(a, app.id); }).join('');
-      }
+      appListHtml += '<button type="button" class="ds-uninstalled-toggle" data-action="toggle-uninstalled" title="' + (state.showUninstalled ? '收起未安装软件' : ('展开其余 ' + hiddenOtherCount + ' 款未安装软件')) + '">' +
+        (state.showUninstalled ? '收起' : ('+' + hiddenOtherCount)) +
+      '</button>';
     }
 
     root.innerHTML =
@@ -4045,10 +5089,6 @@
             '<div class="ds-brand-text"><div class="ds-brand-title">梦境换肤 <span class="ds-ver-badge">v' + esc(state.version) + '</span></div><div class="ds-brand-sub">DreamSkin Prism</div></div>' +
           '</div>' +
           '<div class="ds-apps-scroll" id="ds-apps-scroll">' + appListHtml + '</div>' +
-          '<div class="ds-sidebar-foot">' +
-            '<button class="ds-btn primary" data-action="sync-all" title="同步当前软件的外观、配色、模块与莱茵视觉到其余软件（保留各端启停与身份信息）">同步外观到全部软件</button>' +
-            '<button class="ds-btn danger" data-action="restore-cur">还原当前软件</button>' +
-          '</div>' +
         '</aside>' +
         '<main class="ds-main" id="ds-main">' + renderMainInner(app, cfg) + '</main>' +
       '</div>' +
@@ -4065,9 +5105,11 @@
     hydrateHomeMedia(root);
     syncStudioArtStage();
     syncStudioOpticalStage();
+    paintSharePosterCanvasIfOpen(app, cfg);
     renderToastOnly();
     positionSidebarIndicator(false);
     positionTabIndicator(false);
+    syncAllSegIndicators(root, null, false);
     commitPostRenderMotion(root, cfg, opts);
     HAS_RENDERED_ONCE = true;
   }
@@ -4177,8 +5219,13 @@
 
   function setBtnActiveState(el, on) {
     var nextStr = on ? 'true' : 'false';
-    if (el.classList.contains('active') !== on) el.classList.toggle('active', on);
+    var changed = el.classList.contains('active') !== on;
+    if (changed) el.classList.toggle('active', on);
     if (el.getAttribute('aria-pressed') !== nextStr) el.setAttribute('aria-pressed', nextStr);
+    if (changed && on && el.classList.contains('ds-seg-btn')) {
+      var pill = el.closest('.ds-seg-pill');
+      if (pill) positionSingleSegIndicator(pill, null, true);
+    }
   }
 
   function ensureRhineAccentDomCache() {
@@ -4287,6 +5334,11 @@
     for (var i = 0; i < schemeBtns.length; i++) {
       setBtnActiveState(schemeBtns[i], (cfg.colorScheme || 'prism-default') === schemeBtns[i].getAttribute('data-scheme'));
     }
+    var activeSchemeNameEl = document.getElementById('ds-active-scheme-name');
+    if (activeSchemeNameEl) {
+      var nextSchemeTxt = '· ' + sch.name;
+      if (activeSchemeNameEl.textContent !== nextSchemeTxt) activeSchemeNameEl.textContent = nextSchemeTxt;
+    }
     var filterBtns = document.querySelectorAll('[data-filter-preset]');
     for (var fi = 0; fi < filterBtns.length; fi++) {
       setBtnActiveState(filterBtns[fi], (cfg.filterPreset || 'none') === filterBtns[fi].getAttribute('data-filter-preset'));
@@ -4296,6 +5348,12 @@
       var rp = rhBtns[ri].getAttribute('data-rhine-prop');
       var rv = rhBtns[ri].getAttribute('data-rhine-val');
       setBtnActiveState(rhBtns[ri], String(rh[rp] || '') === String(rv || ''));
+    }
+    var rhChecks = document.querySelectorAll('[data-rhine-check]');
+    for (var rci = 0; rci < rhChecks.length; rci++) {
+      var rk = rhChecks[rci].getAttribute('data-rhine-check');
+      var wantRhChk = (rk === 'uiDetails' || rk === 'clickReticle') ? (rh[rk] !== false) : Boolean(rh[rk]);
+      if (rhChecks[rci].checked !== wantRhChk) rhChecks[rci].checked = wantRhChk;
     }
     var rhLbl = document.getElementById('ds-rhine-enabled-label');
     var nextRhLbl = isRhineActive ? '已启用' : '已关闭';
@@ -4330,6 +5388,12 @@
       }
       if (!isRhineActive && stageEl.style.getPropertyValue('--ds-rl-accent')) {
         stageEl.style.removeProperty('--ds-rl-accent');
+      }
+      if (!isRhineActive || rh.clickReticle === false || cfg.motionTier === 'off') {
+        var strayReticles = stageEl.querySelectorAll('.ds-rhine-click-reticle');
+        for (var sri = 0; sri < strayReticles.length; sri++) {
+          if (strayReticles[sri].parentNode) strayReticles[sri].parentNode.removeChild(strayReticles[sri]);
+        }
       }
 
       var mockWin = document.getElementById('ds-mock-window');
@@ -4506,7 +5570,9 @@
         if (pPane.style.background !== paneBg) pPane.style.background = paneBg;
         if (pPane.style.backdropFilter !== bfNow) { pPane.style.backdropFilter = bfNow; pPane.style.webkitBackdropFilter = bfNow; }
       }
+      syncStageExpertInPlace();
     }
+    paintSharePosterCanvasIfOpen(app, cfg);
   }
 
   function schedulePartialAppearanceUpdate(hint) {
@@ -4648,9 +5714,12 @@
         if (state.selectedAppId === targetAppId) {
           var revertedCfg = currentConfig();
           var revertedRh = getEffectiveRhine(revertedCfg);
+          var revertedComp = resolveUiComposition(revertedCfg);
           var shouldShowRhine = Boolean(revertedCfg && (revertedCfg.skinMode === 'rhine-lab' || revertedRh.enabled));
           var hasRhineDom = Boolean(document.getElementById('ds-rhine-panel'));
-          if (shouldShowRhine !== hasRhineDom) {
+          var shouldShowWallTools = Boolean(revertedComp.effective.wallpaperLayer);
+          var hasWallToolsDom = Boolean(document.getElementById('ds-color-tools'));
+          if (shouldShowRhine !== hasRhineDom || shouldShowWallTools !== hasWallToolsDom) {
             renderMainOnly({ preserveScroll: true });
           } else {
             updateScopeStripInPlace();
@@ -4810,7 +5879,7 @@
     state.galleryLoading = true;
     state.galleryError = '';
     renderMainOnly({ preserveScroll: true });
-    apiJson('/api/gallery?limit=18&q=' + encodeURIComponent(state.searchQuery.trim())).then(function (data) {
+    return apiJson('/api/gallery?limit=18&q=' + encodeURIComponent(state.searchQuery.trim())).then(function (data) {
       state.galleryLoading = false;
       state.galleryError = data && data.ok === false ? (data.error || '加载失败') : '';
       state.galleryItems = Array.isArray(data.items) ? data.items : [];
@@ -4880,6 +5949,8 @@
       var label = field && field.querySelector('.ds-slider-head span, label span');
       if (label && !control.hasAttribute('aria-label')) control.setAttribute('aria-label', label.textContent);
     });
+    ensureRangeLensesInScope(root);
+    syncBusyActionButtons(root);
     root.querySelectorAll('.ds-input[placeholder]').forEach(function (input) {
       if (!input.hasAttribute('aria-label')) input.setAttribute('aria-label', input.placeholder);
     });
@@ -4925,9 +5996,244 @@
         var currentTab = document.querySelector('.ds-tab.active');
         if (currentTab) currentTab.focus({ preventScroll: true });
         if (nextTab === 'analytics' && !state.analyticsData) loadAnalytics();
-        if (nextTab === 'apps' && !state.updaterStatus) loadUpdaterStatus();
+        if (nextTab === 'apps') {
+          if (!state.updaterStatus) loadUpdaterStatus();
+          loadAppsRadar(true);
+        }
       });
     });
+
+    root.querySelectorAll('[data-stage-scene]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchStageSceneInPlace(btn.getAttribute('data-stage-scene') || 'chat');
+      });
+    });
+
+    root.querySelectorAll('[data-autopilot-check]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        var k = cb.getAttribute('data-autopilot-check');
+        if (!k) return;
+        var p = {};
+        p[k] = cb.checked;
+        patchCurrentAppConfig({ autopilot: p }, true, { skipRender: true, coalesceMs: 55 });
+        schedulePartialAppearanceUpdate();
+      });
+    });
+
+    root.querySelectorAll('[data-harmony-check]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        var k = cb.getAttribute('data-harmony-check');
+        if (!k) return;
+        var p = {};
+        p[k] = cb.checked;
+        patchCurrentAppConfig({ codeHarmony: p }, true, { skipRender: true, coalesceMs: 55 });
+        schedulePartialAppearanceUpdate();
+      });
+    });
+
+    root.querySelectorAll('input[data-harmony-range="strength"]').forEach(function (inp) {
+      var hRaf = 0;
+      var pendingPct = Number(inp.value);
+      var lastCommitted = Number((Number(inp.value) / 100).toFixed(2));
+      var isDragging = false;
+      var hasPending = false;
+      function flushHarmonyRange() {
+        hRaf = 0;
+        var pct = Math.max(0, Math.min(100, Math.round(pendingPct)));
+        inp.style.setProperty('--pct', pct + '%');
+        var lbl = document.getElementById('val-harmony-strength');
+        if (lbl) lbl.textContent = pct + '%';
+        var strengthNum = Number((pct / 100).toFixed(2));
+        applyOptimisticEntry(state.selectedAppId, { codeHarmony: { strength: strengthNum } });
+        syncStageExpertInPlace({ skipRangeSync: true });
+      }
+      function finishHarmonyDrag(forceCommit) {
+        if (hRaf) {
+          try { cancelAnimationFrame(hRaf); } catch (_) {}
+          flushHarmonyRange();
+        }
+        var pct = Math.max(0, Math.min(100, Math.round(Number(inp.value))));
+        var finalStrength = Number((pct / 100).toFixed(2));
+        var wasActive = isDragging || hasPending;
+        isDragging = false;
+        hasPending = false;
+        if ((forceCommit || wasActive) && finalStrength !== lastCommitted) {
+          lastCommitted = finalStrength;
+          patchCurrentAppConfig({ codeHarmony: { strength: finalStrength } }, true, { skipRender: true, coalesceMs: 55 });
+          schedulePartialAppearanceUpdate();
+        }
+      }
+      inp.addEventListener('pointerdown', function () { isDragging = true; });
+      inp.addEventListener('input', function () {
+        pendingPct = Number(inp.value);
+        hasPending = true;
+        if (!hRaf) hRaf = requestAnimationFrame(flushHarmonyRange);
+      });
+      inp.addEventListener('pointerup', function () { finishHarmonyDrag(true); });
+      inp.addEventListener('pointercancel', function () { finishHarmonyDrag(false); });
+      inp.addEventListener('blur', function () { finishHarmonyDrag(false); });
+      inp.addEventListener('change', function () { finishHarmonyDrag(true); });
+    });
+
+    function loadForgeImageFile(file) {
+      if (!file) return;
+      var okType = /^image\/(png|jpeg|jpg|webp|bmp)$/i.test(String(file.type || '')) || /\.(png|jpe?g|webp|bmp)$/i.test(String(file.name || ''));
+      if (!okType) {
+        showToast('仅支持 PNG / JPG / WebP / BMP 参考图片');
+        return;
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        showToast('参考图片不能超过 8MB');
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var uri = String(reader.result || '');
+        if (uri.indexOf('data:image/') !== 0) {
+          showToast('读取参考图片失败');
+          return;
+        }
+        state.forgeImageDataUri = uri;
+        state.forgeImageName = file.name || 'reference.png';
+        renderMainOnly({ preserveScroll: true });
+        var forgeInp = document.getElementById('ds-art-forge-prompt');
+        if (forgeInp) forgeInp.focus({ preventScroll: true });
+      };
+      reader.onerror = function () { showToast('读取参考图片失败'); };
+      reader.readAsDataURL(file);
+    }
+
+    var forgePromptEl = root.querySelector('#ds-art-forge-prompt');
+    if (forgePromptEl) {
+      var forgeComposing = false;
+      forgePromptEl.addEventListener('compositionstart', function () { forgeComposing = true; });
+      forgePromptEl.addEventListener('compositionend', function () {
+        forgeComposing = false;
+        state.forgePrompt = forgePromptEl.value;
+      });
+      forgePromptEl.addEventListener('input', function () {
+        state.forgePrompt = forgePromptEl.value;
+      });
+      forgePromptEl.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && !forgeComposing && !ev.isComposing) {
+          ev.preventDefault();
+          var forgeBtn = document.getElementById('ds-art-forge-btn');
+          if (forgeBtn) forgeBtn.click();
+        }
+      });
+    }
+
+    var forgeFileInp = root.querySelector('#ds-art-forge-file');
+    if (forgeFileInp) {
+      forgeFileInp.addEventListener('change', function () {
+        var f = forgeFileInp.files && forgeFileInp.files[0];
+        forgeFileInp.value = '';
+        if (f) loadForgeImageFile(f);
+      });
+    }
+
+    var forgeBarEl = root.querySelector('#ds-art-forge-bar');
+    if (forgeBarEl) {
+      forgeBarEl.addEventListener('dragover', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        forgeBarEl.classList.add('is-dragover');
+      });
+      forgeBarEl.addEventListener('dragleave', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!forgeBarEl.contains(ev.relatedTarget)) forgeBarEl.classList.remove('is-dragover');
+      });
+      forgeBarEl.addEventListener('drop', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        forgeBarEl.classList.remove('is-dragover');
+        var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (f) loadForgeImageFile(f);
+      });
+    }
+
+    function importSharePngFile(file) {
+      if (!file) return;
+      file.arrayBuffer().then(function (ab) {
+        var bytes = new Uint8Array(ab);
+        if (EXPERT && typeof EXPERT.extractShareCodeFromPng === 'function') {
+          var extracted = EXPERT.extractShareCodeFromPng(bytes);
+          if (!extracted || !extracted.ok) {
+            state.shareImportFeedback = (extracted && extracted.error) || '该 PNG 图片中未包含 DreamSkin Prism v5 配置配方';
+            state.shareImportError = true;
+            renderMainOnly({ preserveScroll: true });
+            return;
+          }
+          applyImportedShareRecipe(extracted.recipe, ' PNG 海报配方');
+          return;
+        }
+        state.shareImportFeedback = '内联 PNG 提取运行时未就绪';
+        state.shareImportError = true;
+        renderMainOnly({ preserveScroll: true });
+      }).catch(function (err) {
+        state.shareImportFeedback = (err && err.message) || '读取 PNG 海报失败';
+        state.shareImportError = true;
+        renderMainOnly({ preserveScroll: true });
+      });
+    }
+
+    var shareBackdropEl = root.querySelector('#ds-share-sheet-backdrop');
+    if (shareBackdropEl) {
+      shareBackdropEl.addEventListener('click', function (ev) {
+        if (ev.target === shareBackdropEl) closeShareSheetAndRestoreFocus();
+      });
+    }
+
+    var shareImportInp = root.querySelector('#ds-share-import-input');
+    if (shareImportInp) {
+      shareImportInp.addEventListener('input', function () {
+        state.shareImportText = shareImportInp.value;
+      });
+      shareImportInp.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && !ev.isComposing) {
+          ev.preventDefault();
+          var applyCodeBtn = root.querySelector('[data-action="apply-share-code"]');
+          if (applyCodeBtn) applyCodeBtn.click();
+        }
+      });
+    }
+
+    var sharePngInp = root.querySelector('#ds-share-png-input');
+    if (sharePngInp) {
+      sharePngInp.addEventListener('change', function () {
+        var f = sharePngInp.files && sharePngInp.files[0];
+        sharePngInp.value = '';
+        if (f) importSharePngFile(f);
+      });
+    }
+
+    var shareDropEl = root.querySelector('#ds-share-png-dropzone');
+    if (shareDropEl) {
+      shareDropEl.addEventListener('dragover', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        shareDropEl.classList.add('is-dragover');
+      });
+      shareDropEl.addEventListener('dragleave', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!shareDropEl.contains(ev.relatedTarget)) shareDropEl.classList.remove('is-dragover');
+      });
+      shareDropEl.addEventListener('drop', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        shareDropEl.classList.remove('is-dragover');
+        var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (f) importSharePngFile(f);
+      });
+      shareDropEl.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          shareDropEl.click();
+        }
+      });
+    }
 
     root.querySelectorAll('[data-studio-mode]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -5344,6 +6650,9 @@
         advBody.setAttribute('data-adv-hydrated', '1');
         bindEvents(advBody, true);
       }
+      if (advBody) {
+        syncAllSegIndicators(advBody, null, false);
+      }
     }
 
     function bindAnimatedDetailsDrawer(detailsEl, drawerOpts) {
@@ -5756,7 +7065,8 @@
           if (bPx === lastBlurPx) return;
           lastBlurPx = bPx;
           el.style.setProperty('--pct', Math.max(0, Math.min(100, Math.round(((v - min) / (max - min)) * 100))) + '%');
-          if (mockBlur) mockBlur.textContent = bPx + 'px';
+          var liveMockBlur = (mockBlur && mockBlur.isConnected) ? mockBlur : document.getElementById('ds-mock-blur');
+          if (liveMockBlur) liveMockBlur.textContent = bPx + 'px';
           if (bLbl) bLbl.textContent = bPx + 'px';
           if (badgeEl) badgeEl.textContent = bPx === 0 ? '0px 原画超清' : ('毛玻璃 ' + bPx + 'px');
           var bf = bPx > 0 ? ('blur(' + bPx + 'px)') : 'none';
@@ -5850,8 +7160,27 @@
         patchCurrentAppConfig({ activeWallpaperId: wid, wallpaperId: wid, skinEnabled: true }, true);
       });
     });
+    root.querySelectorAll('[data-app-fix-shortcut]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var targetId = b.getAttribute('data-app-fix-shortcut');
+        runWithButtonLoading(b, 'app-fix:' + targetId, '[data-app-fix-shortcut="' + targetId + '"]', function () {
+          return apiJson('/api/apps/' + encodeURIComponent(targetId) + '/shortcuts/enable', { method: 'POST', body: {} }).then(function () {
+            showToast('已修补快捷方式无感接入');
+            if (targetId === state.selectedAppId) loadShortcutStatus();
+            return loadState();
+          }).catch(function (err) {
+            showToast((err && err.message) || '修补快捷方式失败');
+          });
+        });
+      });
+    });
     root.querySelectorAll('[data-app-apply]').forEach(function (b) {
-      b.addEventListener('click', function () { applyAppNow(b.getAttribute('data-app-apply'), { force: false }); });
+      b.addEventListener('click', function () {
+        var targetId = b.getAttribute('data-app-apply');
+        runWithButtonLoading(b, 'app-apply:' + targetId, '[data-app-apply="' + targetId + '"]', function () {
+          return applyAppNow(targetId, { force: false });
+        });
+      });
     });
     root.querySelectorAll('[data-app-restore]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -5931,6 +7260,24 @@
           e.preventDefault();
           setPeek(type === 'keydown');
         });
+      });
+    }
+
+    var stageForReticle = root.querySelector('#ds-stage-wrap');
+    if (stageForReticle && !stageForReticle.__dsRhineReticleBound) {
+      stageForReticle.__dsRhineReticleBound = true;
+      stageForReticle.addEventListener('pointerdown', function (ev) {
+        if (!ev || (typeof ev.button === 'number' && ev.button !== 0)) return;
+        if (ev.target && ev.target.closest && ev.target.closest('#ds-rhine-splash')) return;
+        var rt = window.__PRISM_RHINE_RUNTIME__;
+        if (!rt || typeof rt.spawnClickReticle !== 'function') return;
+        var curCfg = currentConfig();
+        var rh = getRhineWithDraft(state.selectedAppId, curCfg);
+        if (!rh.enabled || rh.clickReticle === false || curCfg.motionTier === 'off') return;
+        rt.spawnClickReticle(ev.clientX, ev.clientY, Object.assign({}, rh, {
+          enabled: true,
+          motionTier: curCfg.motionTier || 'standard',
+        }), { container: stageForReticle });
       });
     }
 
@@ -6071,17 +7418,20 @@
           });
           showToast('已恢复液态玻璃默认光学参数');
         } else if (act === 'refresh-art-themes') {
-          apiJson('/api/art-scene/themes').then(function (r) {
-            if (r && r.ok) {
-              if (Array.isArray(r.themes) && r.themes.length) state.artThemes = r.themes;
-              if (typeof r.themesDir === 'string') state.artThemesDir = r.themesDir;
-              state.artThemeErrors = Array.isArray(r.errors) ? r.errors : [];
-              ART_EXTERNAL_HOOK_LOADED = {};
-              renderMainOnly({ preserveScroll: true });
-              showToast('已刷新画境主题列表（共 ' + state.artThemes.length + ' 套）');
-            }
-          }).catch(function () {
-            showToast('刷新主题目录失败');
+          runWithActionLoading(act, btn, function () {
+            return apiJson('/api/art-scene/themes').then(function (r) {
+              if (r && r.ok) {
+                if (Array.isArray(r.themes) && r.themes.length) state.artThemes = r.themes;
+                if (typeof r.themesDir === 'string') state.artThemesDir = r.themesDir;
+                state.artThemeErrors = Array.isArray(r.errors) ? r.errors : [];
+                ART_EXTERNAL_HOOK_LOADED = {};
+                ART_EXTERNAL_HOOK_INFLIGHT = {};
+                renderMainOnly({ preserveScroll: true });
+                showToast('已刷新画境主题列表（共 ' + state.artThemes.length + ' 套）');
+              }
+            }).catch(function () {
+              showToast('刷新主题目录失败');
+            });
           });
         } else if (act === 'open-art-themes-dir') {
           apiJson('/api/art-scene/open-themes-dir', { method: 'POST', body: {} }).then(function (r) {
@@ -6162,28 +7512,34 @@
             }
           });
         } else if (act === 'scan-lib') {
-          apiJson('/api/library/scan', { method: 'POST', body: {} }).then(function (r) {
-            showToast('已重新扫描壁纸库（共 ' + ((r.items && r.items.length) || 0) + ' 项）');
-            loadState();
-          }).catch(function (err) { showToast(err.message || '扫描失败'); });
+          runWithActionLoading(act, btn, function () {
+            return apiJson('/api/library/scan', { method: 'POST', body: {} }).then(function (r) {
+              showToast('已重新扫描壁纸库（共 ' + ((r.items && r.items.length) || 0) + ' 项）');
+              return loadState();
+            }).catch(function (err) { showToast(err.message || '扫描失败'); });
+          });
         } else if (act === 'reload-gallery') {
-          state.galleryError = '';
-          loadGallery();
+          runWithActionLoading(act, btn, function () {
+            state.galleryError = '';
+            return loadGallery();
+          });
         } else if (act === 'import-url') {
           var urlEl = document.getElementById('ds-import-url');
           var rawUrl = urlEl ? String(urlEl.value || '').trim() : '';
           state.importUrlText = rawUrl;
           if (!rawUrl) { showToast('请先输入图片或视频直链'); return; }
-          showToast('正在下载导入直链…');
-          apiJson('/api/library/import-url', { method: 'POST', body: { url: rawUrl } }).then(function (r) {
-            state.importUrlText = '';
-            showToast('直链壁纸导入成功');
-            return loadState().then(function () {
-              if (r && r.item && r.item.id) {
-                return patchCurrentAppConfig({ activeWallpaperId: r.item.id, wallpaperId: r.item.id, skinEnabled: true }, true);
-              }
-            });
-          }).catch(function (err) { showToast(err.message || '直链导入失败'); });
+          runWithActionLoading(act, btn, function () {
+            showToast('正在下载导入直链…');
+            return apiJson('/api/library/import-url', { method: 'POST', body: { url: rawUrl } }).then(function (r) {
+              state.importUrlText = '';
+              showToast('直链壁纸导入成功');
+              return loadState().then(function () {
+                if (r && r.item && r.item.id) {
+                  return patchCurrentAppConfig({ activeWallpaperId: r.item.id, wallpaperId: r.item.id, skinEnabled: true }, true);
+                }
+              });
+            }).catch(function (err) { showToast(err.message || '直链导入失败'); });
+          });
         } else if (act === 'reset-canary') {
           apiJson('/api/apps/' + encodeURIComponent(state.selectedAppId) + '/canary/reset', { method: 'POST', body: {} }).then(function () {
             showToast('已解除保护模式');
@@ -6202,10 +7558,14 @@
             loadState();
           }).catch(function (err) { showToast(err.message || '恢复失败'); });
         } else if (act === 'refresh-apps' || act === 'recheck-conflict') {
-          apiJson('/api/apps/refresh', { method: 'POST', body: {} }).then(function () {
-            showToast('已刷新软件状态');
-            loadState();
-          }).catch(function (err) { showToast(err.message || '刷新失败'); });
+          var runRefreshApps = function () {
+            return apiJson('/api/apps/refresh', { method: 'POST', body: {} }).then(function () {
+              showToast('已刷新软件状态');
+              return loadState();
+            }).catch(function (err) { showToast(err.message || '刷新失败'); });
+          };
+          if (act === 'refresh-apps') runWithActionLoading(act, btn, runRefreshApps);
+          else runRefreshApps();
         } else if (act === 'follow-global') {
           clearRhineDraft(state.selectedAppId);
           patchCurrentAppConfig({ inheritGlobal: true }, true);
@@ -6216,22 +7576,26 @@
           clearRhineDraft(state.selectedAppId);
           patchCurrentAppConfig({ inheritGlobal: true, clearOverrides: true }, false);
         } else if (act === 'apply-cur') {
-          applyAppNow(state.selectedAppId, { force: false });
+          runWithActionLoading(act, btn, function () {
+            return applyAppNow(state.selectedAppId, { force: false });
+          });
         } else if (act === 'sync-all') {
-          var srcId = state.selectedAppId;
-          var srcName = currentApp().name;
-          waitForAppQueueSettled(srcId).then(function (settled) {
-            if (!settled || !settled.ok) {
-              showToast('同步取消：「' + srcName + '」的改动保存失败，请重试保存后再同步');
-              return;
-            }
-            return apiJson('/api/sync', { method: 'POST', body: { from: srcId } }).then(function (r) {
-              var s = (r && r.summary) || { synced: (r && r.syncedApps && r.syncedApps.length) || 0, skipped: 0, failed: 0 };
-              state.saveStatusByApp = {};
-              showToast('已同步「' + srcName + '」的外观：成功 ' + s.synced + ' / 跳过 ' + s.skipped + ' / 失败 ' + s.failed);
-              loadState();
-            });
-          }).catch(function (err) { showToast((err && err.message) || '同步失败'); });
+          runWithActionLoading(act, btn, function () {
+            var srcId = state.selectedAppId;
+            var srcName = currentApp().name;
+            return waitForAppQueueSettled(srcId).then(function (settled) {
+              if (!settled || !settled.ok) {
+                showToast('同步取消：「' + srcName + '」的改动保存失败，请重试保存后再同步');
+                return;
+              }
+              return apiJson('/api/sync', { method: 'POST', body: { from: srcId } }).then(function (r) {
+                var s = (r && r.summary) || { synced: (r && r.syncedApps && r.syncedApps.length) || 0, skipped: 0, failed: 0 };
+                state.saveStatusByApp = {};
+                showToast('已同步「' + srcName + '」的外观：成功 ' + s.synced + ' / 跳过 ' + s.skipped + ' / 失败 ' + s.failed);
+                return loadState();
+              });
+            }).catch(function (err) { showToast((err && err.message) || '同步失败'); });
+          });
         } else if (act === 'restore-cur') {
           var restoreTargetId = state.selectedAppId;
           clearRhineDraft(restoreTargetId);
@@ -6260,14 +7624,696 @@
         } else if (act === 'toggle-uninstalled') {
           state.showUninstalled = !state.showUninstalled;
           render();
+        } else if (act === 'toggle-autopilot-detail') {
+          state.autopilotDetailOpen = !state.autopilotDetailOpen;
+          var apDet = document.getElementById('ds-autopilot-detail');
+          if (apDet) apDet.hidden = !state.autopilotDetailOpen;
+          btn.setAttribute('aria-expanded', state.autopilotDetailOpen ? 'true' : 'false');
+        } else if (act === 'toggle-harmony-detail') {
+          state.codeHarmonyDetailOpen = !state.codeHarmonyDetailOpen;
+          var hmDet = document.getElementById('ds-harmony-detail');
+          if (hmDet) {
+            hmDet.hidden = !state.codeHarmonyDetailOpen;
+            if (state.codeHarmonyDetailOpen) ensureRangeLensesInScope(hmDet);
+          }
+          btn.setAttribute('aria-expanded', state.codeHarmonyDetailOpen ? 'true' : 'false');
+        } else if (act === 'pick-forge-image') {
+          var forgeFileTarget = document.getElementById('ds-art-forge-file');
+          if (forgeFileTarget) forgeFileTarget.click();
+        } else if (act === 'clear-forge-image') {
+          state.forgeImageDataUri = '';
+          state.forgeImageName = '';
+          renderMainOnly({ preserveScroll: true });
+        } else if (act === 'forge-art-theme') {
+          var fPromptEl = document.getElementById('ds-art-forge-prompt');
+          var rawPrompt = String((fPromptEl && fPromptEl.value != null) ? fPromptEl.value : state.forgePrompt).trim();
+          state.forgePrompt = rawPrompt;
+          if (!rawPrompt && !state.forgeImageDataUri) {
+            showToast('请输入画境意境描述或选择一张参考图片');
+            if (fPromptEl) fPromptEl.focus();
+            return;
+          }
+          runWithActionLoading('forge-art-theme', btn, function () {
+            var forgeBody = { prompt: rawPrompt };
+            if (state.forgeImageDataUri) forgeBody.imageDataUri = state.forgeImageDataUri;
+            return apiJson('/api/themes/forge', { method: 'POST', body: forgeBody }).then(function (forgedRes) {
+              if (!forgedRes || !forgedRes.ok || !forgedRes.id) {
+                throw new Error((forgedRes && forgedRes.error) || '生成画境失败');
+              }
+              var newId = forgedRes.id;
+              state.forgePrompt = '';
+              state.forgeImageDataUri = '';
+              state.forgeImageName = '';
+              delete ART_EXTERNAL_HOOK_LOADED[newId];
+              delete ART_EXTERNAL_HOOK_INFLIGHT[newId];
+              return apiJson('/api/art-scene/themes').catch(function () { return null; }).then(function (listRes) {
+                if (listRes && listRes.ok && Array.isArray(listRes.themes) && listRes.themes.length) {
+                  state.artThemes = listRes.themes;
+                  if (typeof listRes.themesDir === 'string') state.artThemesDir = listRes.themesDir;
+                  state.artThemeErrors = Array.isArray(listRes.errors) ? listRes.errors : [];
+                }
+                if (forgedRes.theme && !state.artThemes.some(function (t) { return t.id === newId; })) {
+                  state.artThemes = state.artThemes.concat([forgedRes.theme]);
+                }
+                queueStageTransition({ enterMode: 'art-canvas' });
+                var sugArt = (forgedRes.suggestedConfig && forgedRes.suggestedConfig.artScene) || {};
+                var forgePatch = {
+                  skinMode: 'art-canvas',
+                  glassSurfaces: false,
+                  codexNativeGeometry: false,
+                  rhine: { enabled: false },
+                  artScene: Object.assign({}, sugArt, {
+                    enabled: true,
+                    themeId: newId,
+                    dynamic: true,
+                  }),
+                };
+                if (forgedRes.suggestedConfig && forgedRes.suggestedConfig.themeMode) {
+                  forgePatch.themeMode = forgedRes.suggestedConfig.themeMode;
+                }
+                return patchCurrentAppConfig(forgePatch, true).then(function () {
+                  showToast('已生成专属画境：' + ((forgedRes.theme && forgedRes.theme.name) || newId));
+                });
+              });
+            }).catch(function (err) {
+              showToast((err && err.message) || '生成画境失败');
+            });
+          });
+        } else if (act === 'open-share-sheet') {
+          SHARE_RETURN_FOCUS_EL = btn;
+          state.shareSheetOpen = true;
+          state.shareImportFeedback = '';
+          state.shareImportError = false;
+          renderMainOnly({ preserveScroll: true });
+          var closeShareBtn = document.querySelector('#ds-share-sheet [data-action="close-share-sheet"]');
+          if (closeShareBtn) closeShareBtn.focus({ preventScroll: true });
+        } else if (act === 'close-share-sheet') {
+          closeShareSheetAndRestoreFocus();
+        } else if (act === 'copy-share-code') {
+          var codeOutEl = document.getElementById('ds-share-code-output');
+          var codeTxt = (codeOutEl && codeOutEl.value) || buildCurrentShareCode(currentConfig());
+          if (!codeTxt) { showToast('未能生成分享口令'); return; }
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(codeTxt).then(function () {
+              showToast('已复制 DS5-1 外观分享口令');
+            }).catch(function () {
+              if (codeOutEl) { codeOutEl.select(); try { document.execCommand('copy'); } catch (_) {} }
+              showToast('已复制 DS5-1 外观分享口令');
+            });
+          } else {
+            if (codeOutEl) { codeOutEl.select(); try { document.execCommand('copy'); } catch (_) {} }
+            showToast('已复制 DS5-1 外观分享口令');
+          }
+        } else if (act === 'download-share-png') {
+          try {
+            var curCfgForPng = currentConfig();
+            var curAppForPng = currentApp();
+            var curCodeForPng = buildCurrentShareCode(curCfgForPng);
+            var embeddedBytes = buildEmbeddedSharePngBytes(curCfgForPng, curAppForPng, curCodeForPng);
+            var pngBlob = new Blob([embeddedBytes], { type: 'image/png' });
+            var pngUrl = URL.createObjectURL(pngBlob);
+            var dlLink = document.createElement('a');
+            dlLink.href = pngUrl;
+            dlLink.download = 'dreamskin-prism-' + (curCfgForPng.skinMode || 'recipe') + '.png';
+            dlLink.click();
+            setTimeout(function () {
+              try { URL.revokeObjectURL(pngUrl); } catch (_) {}
+            }, 1200);
+            showToast('已下载含隐写配方的 PNG 海报图');
+          } catch (pngErr) {
+            showToast((pngErr && pngErr.message) || '生成 PNG 海报图失败');
+          }
+        } else if (act === 'apply-share-code') {
+          var shareImpEl = document.getElementById('ds-share-import-input');
+          var rawShareTxt = String((shareImpEl && shareImpEl.value != null) ? shareImpEl.value : state.shareImportText).trim();
+          state.shareImportText = rawShareTxt;
+          if (!rawShareTxt) {
+            state.shareImportFeedback = '请先粘贴 DS5-1-... 分享口令';
+            state.shareImportError = true;
+            renderMainOnly({ preserveScroll: true });
+            return;
+          }
+          if (!EXPERT || typeof EXPERT.decodeShareCode !== 'function') {
+            state.shareImportFeedback = '内联口令解码运行时未就绪';
+            state.shareImportError = true;
+            renderMainOnly({ preserveScroll: true });
+            return;
+          }
+          var decoded = EXPERT.decodeShareCode(rawShareTxt);
+          if (!decoded || !decoded.ok) {
+            state.shareImportFeedback = (decoded && decoded.error) || '未识别到有效的 DS5-1 分享口令';
+            state.shareImportError = true;
+            renderMainOnly({ preserveScroll: true });
+            return;
+          }
+          applyImportedShareRecipe(decoded.recipe, '口令配方');
+        } else if (act === 'pick-share-png') {
+          var shareFileTarget = document.getElementById('ds-share-png-input');
+          if (shareFileTarget) shareFileTarget.click();
         }
       });
     });
   }
 
+  var BUSY_ACTION_SELECTORS = {};
+  var LAST_SWITCH_GLIDE = null;
+
+  function syncBusyActionButtons(scopeRoot) {
+    var rootEl = scopeRoot || document;
+    var keys = Object.keys(BUSY_ACTION_SELECTORS);
+    for (var i = 0; i < keys.length; i += 1) {
+      var sel = BUSY_ACTION_SELECTORS[keys[i]];
+      if (!sel) continue;
+      var matches = rootEl.querySelectorAll(sel);
+      for (var j = 0; j < matches.length; j += 1) {
+        matches[j].setAttribute('data-loading', 'true');
+        matches[j].setAttribute('aria-busy', 'true');
+      }
+    }
+  }
+
+  function runWithButtonLoading(triggerBtn, busyKey, selector, taskFn) {
+    if (BUSY_ACTION_SELECTORS[busyKey]) return Promise.resolve();
+    var p;
+    try {
+      p = taskFn();
+    } catch (err) {
+      return Promise.reject(err);
+    }
+    if (!p || typeof p.then !== 'function') return Promise.resolve(p);
+    BUSY_ACTION_SELECTORS[busyKey] = selector;
+    var applyDomLoading = function (on) {
+      var list = document.querySelectorAll(selector);
+      for (var i = 0; i < list.length; i += 1) {
+        var el = list[i];
+        if (on) {
+          el.setAttribute('data-loading', 'true');
+          el.setAttribute('aria-busy', 'true');
+        } else {
+          el.removeAttribute('data-loading');
+          el.removeAttribute('aria-busy');
+          if (shouldAnimateStudioMotion()) {
+            el.classList.remove('is-load-done');
+            void el.offsetWidth;
+            el.classList.add('is-load-done');
+            (function (targetEl) {
+              setTimeout(function () {
+                if (targetEl.isConnected) targetEl.classList.remove('is-load-done');
+              }, 380);
+            })(el);
+          }
+        }
+      }
+    };
+    if (triggerBtn && triggerBtn.isConnected) {
+      triggerBtn.setAttribute('data-loading', 'true');
+      triggerBtn.setAttribute('aria-busy', 'true');
+    }
+    applyDomLoading(true);
+    return Promise.resolve(p).finally(function () {
+      delete BUSY_ACTION_SELECTORS[busyKey];
+      applyDomLoading(false);
+    });
+  }
+
+  function runWithActionLoading(act, triggerBtn, taskFn) {
+    return runWithButtonLoading(triggerBtn, 'action:' + act, '[data-action="' + act + '"]', taskFn);
+  }
+
+  function switchKeyOf(swEl) {
+    if (!swEl) return '';
+    var inp = swEl.querySelector('input[type="checkbox"]');
+    if (!inp) return '';
+    return (
+      inp.id ||
+      inp.getAttribute('data-module-toggle') ||
+      inp.getAttribute('data-autopilot-check') ||
+      inp.getAttribute('data-harmony-check') ||
+      inp.getAttribute('data-art-check') ||
+      inp.getAttribute('data-rhine-check') ||
+      inp.getAttribute('data-v5-check') ||
+      inp.getAttribute('data-optical-check') ||
+      inp.getAttribute('aria-label') ||
+      (swEl.textContent || '').trim()
+    );
+  }
+
+  function armSwitchGliding(swEl, durationMs) {
+    if (!swEl || !shouldAnimateStudioMotion()) return;
+    if (swEl.__dsSwGlideTimer) {
+      clearTimeout(swEl.__dsSwGlideTimer);
+      swEl.__dsSwGlideTimer = 0;
+    }
+    swEl.classList.add('is-gliding');
+    swEl.__dsSwGlideTimer = setTimeout(function () {
+      swEl.__dsSwGlideTimer = 0;
+      if (swEl.isConnected) swEl.classList.remove('is-gliding');
+    }, durationMs || 215);
+  }
+
+  function syncPostRenderSwitchGlide(scopeRoot) {
+    var rec = LAST_SWITCH_GLIDE;
+    LAST_SWITCH_GLIDE = null;
+    if (!rec || !rec.key || (performance.now() - rec.ts) > 110 || !shouldAnimateStudioMotion()) return;
+    var switches = (scopeRoot || document).querySelectorAll('.ds-switch');
+    for (var i = 0; i < switches.length; i += 1) {
+      var sw = switches[i];
+      if (switchKeyOf(sw) !== rec.key) continue;
+      var inp = sw.querySelector('input[type="checkbox"]');
+      if (!inp || inp.disabled) return;
+      var startX = rec.fromDragX != null ? rec.fromDragX : (rec.wasChecked ? 9 : -1);
+      var targetX = inp.checked ? 9 : -1;
+      if (Math.abs(startX - targetX) < 0.5) return;
+      sw.classList.add('is-instant', 'is-dragging');
+      sw.style.setProperty('--sw-drag-x', startX.toFixed(2) + 'px');
+      void sw.offsetWidth;
+      sw.classList.remove('is-instant', 'is-dragging');
+      sw.style.removeProperty('--sw-drag-x');
+      armSwitchGliding(sw, 215);
+      return;
+    }
+  }
+
+  function isPressStretchAllowed(el) {
+    if (!shouldAnimateStudioMotion()) return false;
+    if (typeof LIVE_LG_STATE === 'object' && LIVE_LG_STATE && LIVE_LG_STATE.pressStretch === 'none') return false;
+    var rootVal = document.documentElement.style.getPropertyValue('--lg-press-stretch').trim();
+    if (rootVal === 'none' || rootVal === '1') return false;
+    if (el && el.isConnected) {
+      var csVal = window.getComputedStyle(el).getPropertyValue('--lg-press-stretch').trim();
+      if (csVal === 'none' || csVal === '1') return false;
+    }
+    return true;
+  }
+
+  function ensureRangeLensesInScope(scopeRoot) {
+    var rootEl = scopeRoot || document;
+    var ranges = rootEl.querySelectorAll('input.ds-range');
+    for (var i = 0; i < ranges.length; i += 1) {
+      var inp = ranges[i];
+      var box = inp.closest('.ds-slider-box');
+      if (!box) {
+        var field = inp.closest('.ds-v5-field');
+        if (field) {
+          field.classList.add('ds-slider-box');
+          box = field;
+        }
+      }
+      if (!box) continue;
+      var hasLens = false;
+      var ch = box.children;
+      for (var j = 0; j < ch.length; j += 1) {
+        if (ch[j].classList && ch[j].classList.contains('ds-range-lens')) {
+          hasLens = true;
+          break;
+        }
+      }
+      if (!hasLens) {
+        var lens = document.createElement('span');
+        lens.className = 'ds-range-lens';
+        lens.setAttribute('aria-hidden', 'true');
+        box.appendChild(lens);
+      }
+    }
+  }
+
+  function updateRangeLensPosition(inp, box, stretchX) {
+    if (!inp || !box) return;
+    var min = Number(inp.min !== '' ? inp.min : 0);
+    var max = Number(inp.max !== '' ? inp.max : 100);
+    var val = Number(inp.value);
+    var span = (max - min) || 1;
+    var pct = Math.max(0, Math.min(1, (val - min) / span));
+    var trackW = Math.max(0, inp.offsetWidth - 14);
+    var lx = inp.offsetLeft + 7 + pct * trackW;
+    var ly = inp.offsetTop + inp.offsetHeight / 2;
+    var cutPct = Math.max(6, Math.min(94, Math.round(((10.5 + 7 * (2 * pct - 1)) / 21) * 100)));
+    box.style.setProperty('--lens-x', lx.toFixed(1) + 'px');
+    box.style.setProperty('--lens-y', ly.toFixed(1) + 'px');
+    box.style.setProperty('--lens-cut', cutPct + '%');
+    var sx = (stretchX && stretchX !== 1 && isPressStretchAllowed(inp)) ? stretchX : 1;
+    var sy = sx === 1 ? 1 : Number((2 - sx).toFixed(3));
+    box.style.setProperty('--lg-stretch-x', String(sx));
+    box.style.setProperty('--lg-stretch-y', String(sy));
+  }
+
+  function initGlisseDynamicControlsOnce() {
+    if (window.__dsGlisseControlsBound) return;
+    window.__dsGlisseControlsBound = true;
+
+    var SHEEN_SEL = '.ds-btn, .ds-mode-card, .ds-chip, .ds-art-theme-card, .ds-opt-theme-card, .ds-scheme-dot-btn';
+    var cachedSheenEl = null;
+    var cachedSheenRect = null;
+    var cachedSheenTs = 0;
+    var activeBtnDrag = null;
+    var activeSwitchDrag = null;
+    var suppressSwitchClickUntil = 0;
+    var suppressSwitchClearTimer = 0;
+    var activeRangeDrag = null;
+    var activePressedIndicator = null;
+
+    function isCtlDisabled(el) {
+      return Boolean(
+        !el ||
+        el.disabled ||
+        el.getAttribute('aria-disabled') === 'true' ||
+        el.getAttribute('data-loading') === 'true'
+      );
+    }
+
+    function updateElementSheenCoords(el, clientX, clientY, forceRect) {
+      if (!el || isCtlDisabled(el)) return;
+      var now = performance.now();
+      if (forceRect || cachedSheenEl !== el || !cachedSheenRect || (now - cachedSheenTs) > 140) {
+        cachedSheenEl = el;
+        cachedSheenRect = el.getBoundingClientRect();
+        cachedSheenTs = now;
+      }
+      var r = cachedSheenRect;
+      if (!(r.width > 0 && r.height > 0)) return;
+      var px = Math.round(clientX - r.left);
+      var py = Math.round(clientY - r.top);
+      el.style.setProperty('--lg-px', px + 'px');
+      el.style.setProperty('--lg-py', py + 'px');
+    }
+
+    function clearActiveBtnDrag() {
+      if (!activeBtnDrag) return;
+      var el = activeBtnDrag.el;
+      activeBtnDrag = null;
+      if (el) {
+        el.classList.remove('is-lg-stretching');
+        el.style.removeProperty('--lg-drag-x');
+        el.style.removeProperty('--lg-drag-y');
+        el.style.removeProperty('--lg-stretch-sx');
+        el.style.removeProperty('--lg-stretch-sy');
+      }
+    }
+
+    function clearActiveRangeDrag() {
+      if (!activeRangeDrag) return;
+      var st = activeRangeDrag;
+      activeRangeDrag = null;
+      if (st.settleTimer) clearTimeout(st.settleTimer);
+      if (st.box) {
+        st.box.classList.remove('is-dragging');
+        st.box.style.setProperty('--lg-stretch-x', '1');
+        st.box.style.setProperty('--lg-stretch-y', '1');
+      }
+    }
+
+    function clearActivePressedIndicator() {
+      if (!activePressedIndicator) return;
+      activePressedIndicator.classList.remove('is-pressing');
+      activePressedIndicator = null;
+    }
+
+    function finishActiveSwitchDrag(isCancel) {
+      if (!activeSwitchDrag) return;
+      var st = activeSwitchDrag;
+      activeSwitchDrag = null;
+      var sw = st.sw;
+      var inp = st.inp;
+      var fromDragPx = st.hasDragged ? (-1 + st.lastProg * 10) : null;
+      var prevChecked = Boolean(inp && inp.checked);
+      if (sw) {
+        sw.classList.remove('is-pressing', 'is-dragging');
+        sw.style.removeProperty('--sw-drag-x');
+        sw.style.removeProperty('--sw-fill-pct');
+      }
+      if (!inp || inp.disabled) return;
+      LAST_SWITCH_GLIDE = {
+        key: switchKeyOf(sw),
+        wasChecked: prevChecked,
+        fromDragX: fromDragPx,
+        ts: performance.now(),
+      };
+      armSwitchGliding(sw, 215);
+      if (st.hasDragged && !isCancel) {
+        suppressSwitchClickUntil = performance.now() + 260;
+        if (suppressSwitchClearTimer) clearTimeout(suppressSwitchClearTimer);
+        suppressSwitchClearTimer = setTimeout(function () {
+          suppressSwitchClearTimer = 0;
+          suppressSwitchClickUntil = 0;
+        }, 64);
+        var nextChecked = st.lastProg >= 0.5;
+        if (nextChecked !== prevChecked) {
+          inp.checked = nextChecked;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          inp.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+    }
+
+    document.addEventListener('pointerdown', function (ev) {
+      if (!ev || (typeof ev.button === 'number' && ev.button !== 0)) return;
+      var t = ev.target;
+      if (!t || !t.closest) return;
+
+      if (suppressSwitchClickUntil) {
+        suppressSwitchClickUntil = 0;
+        if (suppressSwitchClearTimer) {
+          clearTimeout(suppressSwitchClearTimer);
+          suppressSwitchClearTimer = 0;
+        }
+      }
+
+      // 1. Range slider magnifying lens
+      var rangeInp = t.matches && t.matches('input.ds-range') ? t : null;
+      if (rangeInp && !rangeInp.disabled) {
+        ensureRangeLensesInScope(rangeInp.parentNode || document);
+        var rangeBox = rangeInp.closest('.ds-slider-box');
+        if (rangeBox) {
+          updateRangeLensPosition(rangeInp, rangeBox, 1);
+          rangeBox.classList.add('is-dragging');
+          activeRangeDrag = {
+            inp: rangeInp,
+            box: rangeBox,
+            lastX: ev.clientX,
+            lastTs: performance.now(),
+            settleTimer: 0,
+          };
+        }
+        return;
+      }
+
+      // 2. Liquid Glass Switch press & drag
+      var sw = t.closest('.ds-switch');
+      if (sw) {
+        var swInp = sw.querySelector('input[type="checkbox"]');
+        var swTrack = sw.querySelector('.ds-switch-track');
+        if (swInp && swTrack && !swInp.disabled) {
+          var trackRect = swTrack.getBoundingClientRect();
+          var swRect = sw.getBoundingClientRect();
+          sw.classList.add('is-pressing');
+          activeSwitchDrag = {
+            sw: sw,
+            inp: swInp,
+            trackRect: trackRect,
+            swRect: swRect,
+            useSwBox: ev.clientX > trackRect.right + 4,
+            startX: ev.clientX,
+            hasDragged: false,
+            lastProg: swInp.checked ? 1 : 0,
+          };
+        }
+        return;
+      }
+
+      // 3. SegmentedControl / TabBar / Sidebar Nav indicator lens lift while held
+      var segPill = t.closest('.ds-seg-pill');
+      if (segPill) {
+        var segInd = ensureSegIndicatorEl(segPill);
+        if (segInd && shouldAnimateStudioMotion()) {
+          segInd.classList.add('is-pressing');
+          activePressedIndicator = segInd;
+        }
+      } else if (t.closest('#ds-tabs .ds-tab')) {
+        var tabInd = document.getElementById('ds-tab-indicator');
+        if (tabInd && shouldAnimateStudioMotion()) {
+          tabInd.classList.add('is-pressing');
+          activePressedIndicator = tabInd;
+        }
+      } else if (t.closest('#ds-apps-scroll .ds-app-row')) {
+        var navInd = document.getElementById('ds-nav-indicator');
+        if (navInd && shouldAnimateStudioMotion()) {
+          navInd.classList.add('is-pressing');
+          activePressedIndicator = navInd;
+        }
+      }
+
+      // 4. Button / Card / Chip Fresnel sheen + press-stretch seed (<= 3px stays pure scale(0.965)!)
+      var btnEl = t.closest(SHEEN_SEL);
+      if (btnEl && !isCtlDisabled(btnEl)) {
+        if (!btnEl.style.getPropertyValue('--lg-px')) {
+          updateElementSheenCoords(btnEl, ev.clientX, ev.clientY, true);
+        }
+        activeBtnDrag = {
+          el: btnEl,
+          startX: ev.clientX,
+          startY: ev.clientY,
+        };
+      }
+    }, { passive: true });
+
+    document.addEventListener('pointermove', function (ev) {
+      if (!ev) return;
+
+      if (activeRangeDrag) {
+        var now = performance.now();
+        var dt = Math.max(8, now - activeRangeDrag.lastTs);
+        var vx = Math.abs(ev.clientX - activeRangeDrag.lastX) / dt;
+        activeRangeDrag.lastX = ev.clientX;
+        activeRangeDrag.lastTs = now;
+        var stretchX = Number(Math.min(1.14, 1 + vx * 0.085).toFixed(3));
+        updateRangeLensPosition(activeRangeDrag.inp, activeRangeDrag.box, stretchX);
+        if (activeRangeDrag.settleTimer) clearTimeout(activeRangeDrag.settleTimer);
+        activeRangeDrag.settleTimer = setTimeout(function () {
+          if (activeRangeDrag && activeRangeDrag.box) {
+            updateRangeLensPosition(activeRangeDrag.inp, activeRangeDrag.box, 1);
+          }
+        }, 72);
+      }
+
+      if (activeSwitchDrag) {
+        var sdx = ev.clientX - activeSwitchDrag.startX;
+        if (!activeSwitchDrag.hasDragged && Math.abs(sdx) > 4) {
+          activeSwitchDrag.hasDragged = true;
+          activeSwitchDrag.sw.classList.add('is-dragging');
+        }
+        if (activeSwitchDrag.hasDragged) {
+          var ref = activeSwitchDrag.useSwBox ? activeSwitchDrag.swRect : activeSwitchDrag.trackRect;
+          var prog = Math.max(0, Math.min(1, (ev.clientX - (ref.left + 7)) / Math.max(12, ref.width - 14)));
+          activeSwitchDrag.lastProg = prog;
+          var dragPx = shouldAnimateStudioMotion() ? (-1 + prog * 10) : (prog * 16);
+          activeSwitchDrag.sw.style.setProperty('--sw-drag-x', dragPx.toFixed(2) + 'px');
+          activeSwitchDrag.sw.style.setProperty('--sw-fill-pct', Math.round(18 + prog * 64) + '%');
+        }
+      }
+
+      if (activeBtnDrag) {
+        var el = activeBtnDrag.el;
+        if (!el || !el.isConnected || isCtlDisabled(el)) {
+          clearActiveBtnDrag();
+        } else {
+          updateElementSheenCoords(el, ev.clientX, ev.clientY, false);
+          var bdx = ev.clientX - activeBtnDrag.startX;
+          var bdy = ev.clientY - activeBtnDrag.startY;
+          var dist = Math.hypot(bdx, bdy);
+          if (dist > 3 && isPressStretchAllowed(el)) {
+            var ox = Math.max(-3, Math.min(3, bdx * 0.12));
+            var oy = Math.max(-3, Math.min(3, bdy * 0.12));
+            var amt = Math.min(0.032, (dist - 3) * 0.0012);
+            var sx = Math.abs(bdx) >= Math.abs(bdy) ? (0.965 + amt) : (0.965 - amt * 0.82);
+            var sy = Math.abs(bdx) >= Math.abs(bdy) ? (0.965 - amt * 0.82) : (0.965 + amt);
+            el.style.setProperty('--lg-drag-x', ox.toFixed(2) + 'px');
+            el.style.setProperty('--lg-drag-y', oy.toFixed(2) + 'px');
+            el.style.setProperty('--lg-stretch-sx', sx.toFixed(4));
+            el.style.setProperty('--lg-stretch-sy', sy.toFixed(4));
+            el.classList.add('is-lg-stretching');
+          } else if (dist <= 3 && el.classList.contains('is-lg-stretching')) {
+            el.classList.remove('is-lg-stretching');
+          }
+        }
+        return;
+      }
+
+      if (LIVE_MICRO_IS_SCROLLING) return;
+      var hoverEl = ev.target && ev.target.closest ? ev.target.closest(SHEEN_SEL) : null;
+      if (hoverEl) {
+        updateElementSheenCoords(hoverEl, ev.clientX, ev.clientY, false);
+      }
+    }, { passive: true });
+
+    document.addEventListener('input', function (ev) {
+      if (activeRangeDrag && ev && ev.target === activeRangeDrag.inp) {
+        var curSx = parseFloat(activeRangeDrag.box.style.getPropertyValue('--lg-stretch-x')) || 1;
+        updateRangeLensPosition(activeRangeDrag.inp, activeRangeDrag.box, curSx);
+      }
+    }, true);
+
+    document.addEventListener('change', function (ev) {
+      var cb = ev && ev.target;
+      if (!cb || cb.tagName !== 'INPUT' || cb.type !== 'checkbox') return;
+      var sw = cb.closest ? cb.closest('.ds-switch') : null;
+      if (!sw) return;
+      if (!LAST_SWITCH_GLIDE || (performance.now() - LAST_SWITCH_GLIDE.ts) > 80) {
+        LAST_SWITCH_GLIDE = {
+          key: switchKeyOf(sw),
+          wasChecked: !cb.checked,
+          fromDragX: null,
+          ts: performance.now(),
+        };
+      }
+      armSwitchGliding(sw, 215);
+    }, true);
+
+    window.addEventListener('pointerup', function () {
+      clearActiveRangeDrag();
+      finishActiveSwitchDrag(false);
+      clearActivePressedIndicator();
+      clearActiveBtnDrag();
+    }, { passive: true });
+
+    window.addEventListener('pointercancel', function () {
+      clearActiveRangeDrag();
+      finishActiveSwitchDrag(true);
+      clearActivePressedIndicator();
+      clearActiveBtnDrag();
+    }, { passive: true });
+
+    window.addEventListener('blur', function () {
+      clearActiveRangeDrag();
+      finishActiveSwitchDrag(true);
+      clearActivePressedIndicator();
+      clearActiveBtnDrag();
+    });
+
+    document.addEventListener('click', function (ev) {
+      if (suppressSwitchClickUntil > performance.now()) {
+        var hitSw = ev.target && ev.target.closest ? ev.target.closest('.ds-switch') : null;
+        if (hitSw) {
+          suppressSwitchClickUntil = 0;
+          if (suppressSwitchClearTimer) {
+            clearTimeout(suppressSwitchClearTimer);
+            suppressSwitchClearTimer = 0;
+          }
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+          return;
+        }
+      }
+    }, true);
+
+    document.addEventListener('click', function (ev) {
+      var segBtn = ev.target && ev.target.closest ? ev.target.closest('.ds-seg-pill .ds-seg-btn, .ds-seg-pill .ds-lg-seg-item') : null;
+      if (segBtn && segBtn.isConnected) {
+        var pill = segBtn.closest('.ds-seg-pill');
+        if (pill && pill.isConnected) {
+          var ind = pill.querySelector(':scope > .ds-seg-indicator');
+          if (!ind || !ind.classList.contains('is-gliding')) {
+            positionSingleSegIndicator(pill, null, true);
+          }
+        }
+      }
+    });
+  }
+
+  initGlisseDynamicControlsOnce();
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev && ev.key === 'Escape' && state.shareSheetOpen) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeShareSheetAndRestoreFocus();
+    }
+  });
+
   window.addEventListener('resize', function () {
     positionSidebarIndicator(false);
     positionTabIndicator(false);
+    syncAllSegIndicators(document, null, false);
   });
   loadState();
 })();

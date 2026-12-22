@@ -29,6 +29,15 @@ export const HOST_CHANNEL_MANIFEST = Object.freeze([
   { id: 'stream-choreography', file: 'stream-choreography.js' },
 ]);
 
+export const V5_EXPERT_CHANNEL_MANIFEST = Object.freeze([
+  { id: 'ch27-context-autopilot', file: 'ch27-context-autopilot.js', nestedGroup: 'autopilot', nestedFlag: 'enabled' },
+]);
+
+export const ALL_HOST_CHANNELS = Object.freeze([
+  ...HOST_CHANNEL_MANIFEST,
+  ...V5_EXPERT_CHANNEL_MANIFEST,
+]);
+
 const scriptCache = new Map();
 
 export function readChannelSource(file, { reload = false } = {}) {
@@ -44,8 +53,17 @@ export function selectActiveChannels(config = {}) {
     || (cfg.workbench && typeof cfg.workbench === 'object' ? cfg.workbench : {});
   const isDsh = cfg.appId === 'dsh' || cfg.activeAppId === 'dsh';
 
-  return HOST_CHANNEL_MANIFEST.filter((entry) => {
+  return ALL_HOST_CHANNELS.filter((entry) => {
     if (entry.forbidInDsh && isDsh) return false;
+    if (entry.nestedGroup) {
+      const grp = (cfg[entry.nestedGroup] && typeof cfg[entry.nestedGroup] === 'object')
+        ? cfg[entry.nestedGroup]
+        : (cfg.global && typeof cfg.global === 'object' && cfg.global[entry.nestedGroup] && typeof cfg.global[entry.nestedGroup] === 'object'
+          ? cfg.global[entry.nestedGroup]
+          : null);
+      if (entry.defaultOff) return Boolean(grp && grp[entry.nestedFlag] === true);
+      return !grp || grp[entry.nestedFlag] !== false;
+    }
     if (entry.topFlag) {
       return entry.defaultOff ? cfg[entry.topFlag] === true : cfg[entry.topFlag] !== false;
     }

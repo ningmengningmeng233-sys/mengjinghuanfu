@@ -992,6 +992,9 @@
       skinMode: (c.skinMode === 'optical' || c.skinMode === 'hybrid' || c.skinMode === 'codex-minimal' || c.skinMode === 'rhine-lab' || c.skinMode === 'art-canvas') ? c.skinMode : 'wallpaper',
       rhine: c.rhine && typeof c.rhine === 'object' ? c.rhine : null,
       artScene: c.artScene && typeof c.artScene === 'object' ? c.artScene : null,
+      autopilot: c.autopilot && typeof c.autopilot === 'object' ? c.autopilot : null,
+      codeHarmony: c.codeHarmony && typeof c.codeHarmony === 'object' ? c.codeHarmony : null,
+      microInteractions: c.microInteractions && typeof c.microInteractions === 'object' ? c.microInteractions : null,
       modules: c.modules && typeof c.modules === 'object' ? c.modules : null,
       liquidGlass: (c.appearance && c.appearance.liquidGlass && typeof c.appearance.liquidGlass === 'object')
         ? c.appearance.liquidGlass
@@ -3800,6 +3803,15 @@
         W.__PRISM_ART_RUNTIME__.applyHostArt(doc, effectiveArt, artDark, artExtraCss || '');
       } catch (_) {}
     }
+    if (W.__dreamSkinMicro && typeof W.__dreamSkinMicro.apply === 'function') {
+      try {
+        W.__dreamSkinMicro.apply({
+          skinEnabled: state.skinEnabled,
+          config: state.cfg,
+          composition: state.composition,
+        });
+      } catch (_) {}
+    }
     syncBrowserHoleCutout();
     syncSidecarIframes(state.cfg);
   }
@@ -3820,6 +3832,7 @@
     '__PRISM_CH24_CONTEXT_GUARD__',
     '__PRISM_CH25_COMPOSER_DRAFTS__',
     '__PRISM_CH26_HOST_PERF__',
+    '__PRISM_CH27_CONTEXT_AUTOPILOT__',
     '__PRISM_CONV_AURA__',
     '__PRISM_STREAM_CHOREOGRAPHY__',
   ];
@@ -4052,12 +4065,24 @@
     );
 
     var effMods = resolveEffectiveModules(state.cfg, state.composition);
+    var rawAutopilot = (rawCfg && rawCfg.autopilot && typeof rawCfg.autopilot === 'object')
+      ? rawCfg.autopilot
+      : ((p && p.v5 && p.v5.autopilot && typeof p.v5.autopilot === 'object')
+        ? p.v5.autopilot
+        : (state.cfg && state.cfg.autopilot && typeof state.cfg.autopilot === 'object' ? state.cfg.autopilot : null));
+    var mergedAutopilot = rawAutopilot
+      ? Object.assign({}, prevPc.autopilot && typeof prevPc.autopilot === 'object' ? prevPc.autopilot : {}, rawAutopilot)
+      : (prevPc.autopilot && typeof prevPc.autopilot === 'object' ? Object.assign({}, prevPc.autopilot) : { enabled: true });
     var nextPc = Object.assign({}, prevPc, {
       appId: resolvedAppId,
       skinEnabled: Boolean(state.skinEnabled),
       skinMode: state.cfg.skinMode || prevPc.skinMode || 'wallpaper',
+      motionTier: state.cfg.motionTier || prevPc.motionTier || 'ultra',
+      ignoreReducedMotion: Boolean(state.cfg.ignoreReducedMotion),
+      themeMode: state.effectiveTheme || state.cfg.themeMode || 'dark',
       modules: Object.assign({}, effMods),
       workbench: mergedWb,
+      autopilot: mergedAutopilot,
       language: state.cfg.language || prevPc.language || 'zh',
     });
     if (typeof rawCfg.convAura === 'boolean' || typeof state.cfg.convAura === 'boolean') {
@@ -4084,6 +4109,17 @@
       try {
         var ch = W[cKey];
         if (!ch) continue;
+        if (cKey === '__PRISM_CH27_CONTEXT_AUTOPILOT__') {
+          if (!state.skinEnabled || (mergedAutopilot && mergedAutopilot.enabled === false)) {
+            if (typeof ch.destroy === 'function') ch.destroy();
+          } else if (typeof ch.getState === 'function' && ch.getState() && ch.getState().mounted && typeof ch.updateConfig === 'function') {
+            ch.updateConfig(nextPc);
+          } else if (typeof ch.mount === 'function') {
+            var ch27Ok = ch.mount(nextPc);
+            if (ch27Ok === false && typeof ch.destroy === 'function') ch.destroy();
+          }
+          continue;
+        }
         if (typeof ch.destroy === 'function') ch.destroy();
         if (typeof ch.mount === 'function') {
           var ok = ch.mount(nextPc);
@@ -4157,6 +4193,9 @@
     if (W.__PRISM_ART_RUNTIME__ && typeof W.__PRISM_ART_RUNTIME__.destroyHostArt === 'function') {
       try { W.__PRISM_ART_RUNTIME__.destroyHostArt(doc); } catch (_) {}
     }
+    if (W.__dreamSkinMicro && typeof W.__dreamSkinMicro.teardown === 'function') {
+      try { W.__dreamSkinMicro.teardown(); } catch (_) {}
+    }
     removePixelCompanion();
     if (W.__PRISM_CONFIG__ && typeof W.__PRISM_CONFIG__ === 'object') {
       W.__PRISM_CONFIG__.skinEnabled = false;
@@ -4187,10 +4226,20 @@
         'data-prism-glass',
         'data-prism-code-mode',
         'data-prism-kind',
+        'data-prism-autopilot',
+        'data-prism-autopilot-motion',
         THEME_SWITCH_ATTR,
       ];
       for (var i = 0; i < attrs.length; i += 1) root.removeAttribute(attrs[i]);
     }
+    try {
+      var healedNodes = doc.querySelectorAll ? doc.querySelectorAll('[data-prism-healed-part]') : [];
+      for (var hi = 0; hi < healedNodes.length; hi += 1) {
+        if (healedNodes[hi] && typeof healedNodes[hi].removeAttribute === 'function') {
+          healedNodes[hi].removeAttribute('data-prism-healed-part');
+        }
+      }
+    } catch (_) {}
   }
 
   function attachWatchers() {
@@ -4386,6 +4435,12 @@
         } else if (k === 'companions' && pObj.companions && typeof pObj.companions === 'object') {
           var baseComp = cur.companions && typeof cur.companions === 'object' ? cur.companions : {};
           merged.companions = Object.assign({}, baseComp, pObj.companions);
+        } else if (k === 'autopilot' && pObj.autopilot && typeof pObj.autopilot === 'object') {
+          var baseAp = cur.autopilot && typeof cur.autopilot === 'object' ? cur.autopilot : {};
+          merged.autopilot = Object.assign({}, baseAp, pObj.autopilot);
+        } else if (k === 'codeHarmony' && pObj.codeHarmony && typeof pObj.codeHarmony === 'object') {
+          var baseCh = cur.codeHarmony && typeof cur.codeHarmony === 'object' ? cur.codeHarmony : {};
+          merged.codeHarmony = Object.assign({}, baseCh, pObj.codeHarmony);
         } else {
           merged[k] = pObj[k];
         }

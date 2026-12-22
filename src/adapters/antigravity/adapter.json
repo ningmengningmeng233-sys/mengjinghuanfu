@@ -9,11 +9,15 @@
       "%LOCALAPPDATA%\\Programs\\antigravity\\Antigravity.exe",
       "%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe",
       "%LOCALAPPDATA%\\Antigravity\\Antigravity.exe",
-      "%ProgramFiles%\\Antigravity\\Antigravity.exe"
+      "%ProgramFiles%\\Antigravity\\Antigravity.exe",
+      "%LOCALAPPDATA%\\Programs\\Antigravity Lab\\Antigravity Lab.exe",
+      "%LOCALAPPDATA%\\Antigravity Lab\\Antigravity Lab.exe",
+      "%ProgramFiles%\\Antigravity Lab\\Antigravity Lab.exe"
     ],
     "envExe": "DREAMSKIN_ANTIGRAVITY_EXE",
     "exeNames": [
-      "Antigravity.exe"
+      "Antigravity.exe",
+      "Antigravity Lab.exe"
     ],
     "mac": {
       "bundle": "Antigravity",

@@ -88,7 +88,11 @@ function buildBrowserConfigPatchIife() {
   window.__PRISM_CONFIG_PATCH__ = {
     APP_ENTRY_META_KEYS: APP_ENTRY_META_KEYS,
     NESTED_CONFIG_GROUPS: NESTED_CONFIG_GROUPS,
+    SECOND_LEVEL_NESTED_GROUPS: SECOND_LEVEL_NESTED_GROUPS,
     RHINE_APPEARANCE_SYNC_KEYS: RHINE_APPEARANCE_SYNC_KEYS,
+    ART_SCENE_APPEARANCE_SYNC_KEYS: ART_SCENE_APPEARANCE_SYNC_KEYS,
+    AUTOPILOT_APPEARANCE_SYNC_KEYS: AUTOPILOT_APPEARANCE_SYNC_KEYS,
+    CODE_HARMONY_APPEARANCE_SYNC_KEYS: CODE_HARMONY_APPEARANCE_SYNC_KEYS,
     APPEARANCE_SYNC_FIELDS: APPEARANCE_SYNC_FIELDS,
     cloneJsonSafe: cloneJsonSafe,
     mergeConfigPatch: mergeConfigPatch,
@@ -96,11 +100,154 @@ function buildBrowserConfigPatchIife() {
     applyAppEntryPatch: applyAppEntryPatch,
     resolveMergedAppConfig: resolveMergedAppConfig,
     resolveExplicitRhineEnabled: resolveExplicitRhineEnabled,
+    resolveExplicitArtSceneEnabled: resolveExplicitArtSceneEnabled,
     buildAppearanceSyncPatch: buildAppearanceSyncPatch,
     formatApplyFeedback: formatApplyFeedback
   };
 })();`;
   new vm.Script(bundle, { filename: 'prism-config-patch.iife.js' });
+  return bundle;
+}
+
+function buildBrowserExpertRuntimeIife() {
+  const lutRaw = readFileSync(join(ROOT, 'src', 'theme', 'data', 'apca-colab-lut.mjs'), 'utf8');
+  const apcaRaw = readFileSync(join(ROOT, 'src', 'theme', 'apca-harmonizer.mjs'), 'utf8');
+  const autopilotRaw = readFileSync(join(ROOT, 'src', 'prism', 'autopilot', 'context-autopilot.mjs'), 'utf8');
+  const shareRaw = readFileSync(join(ROOT, 'src', 'prism', 'shared', 'share-codec.mjs'), 'utf8');
+
+  for (const [label, src] of [
+    ['apca-colab-lut.mjs', lutRaw],
+    ['apca-harmonizer.mjs', apcaRaw],
+    ['context-autopilot.mjs', autopilotRaw],
+    ['share-codec.mjs', shareRaw],
+  ]) {
+    if (/^\s*import\s+[\s\S]*?['"]node:[^'"]+['"]|\brequire\s*\(\s*['"]node:/m.test(src)) {
+      throw new Error(`[build-studio-ui] Isomorphic violation: ${label} must not import node:* builtins`);
+    }
+  }
+
+  const lutSrc = stripEsmSyntax(lutRaw);
+  const apcaSrc = stripEsmSyntax(apcaRaw);
+  const autopilotSrc = stripEsmSyntax(autopilotRaw);
+  const shareSrc = stripEsmSyntax(shareRaw);
+
+  const bundle = `(function initPrismExpertRuntime() {
+  'use strict';
+  var __lutExports = (function () {
+    ${lutSrc}
+    return {
+      COLAB_APCA_LUT: COLAB_APCA_LUT
+    };
+  })();
+  var __apcaExports = (function (COLAB_APCA_LUT) {
+    ${apcaSrc}
+    return {
+      COLAB_APCA_LUT: COLAB_APCA_LUT,
+      BUILTIN_APCA_LUT: BUILTIN_APCA_LUT,
+      DEFAULT_CODE_HARMONY: DEFAULT_CODE_HARMONY,
+      setDefaultApcaLut: setDefaultApcaLut,
+      sanitizeCodeHarmonyConfig: sanitizeCodeHarmonyConfig,
+      srgbToOklch: srgbToOklch,
+      oklchToHex: oklchToHex,
+      calcApcaLc: calcApcaLc,
+      ensureApcaContrast: ensureApcaContrast,
+      evaluateCvdSeparability: evaluateCvdSeparability,
+      buildHarmonizedCodePalette: buildHarmonizedCodePalette,
+      buildHarmonizedCodeCss: buildHarmonizedCodeCss
+    };
+  })(__lutExports.COLAB_APCA_LUT);
+  var __autopilotExports = (function () {
+    ${autopilotSrc}
+    return {
+      AUTOPILOT_CONTEXTS: AUTOPILOT_CONTEXTS,
+      AUTOPILOT_STATES: AUTOPILOT_STATES,
+      DEFAULT_AUTOPILOT: DEFAULT_AUTOPILOT,
+      LOW_BATTERY_THRESHOLD: LOW_BATTERY_THRESHOLD,
+      FOCUS_REFRACTION_SCALE: FOCUS_REFRACTION_SCALE,
+      AUTOPILOT_VEIL_ID: AUTOPILOT_VEIL_ID,
+      AUTOPILOT_STYLE_ID: AUTOPILOT_STYLE_ID,
+      AUTOPILOT_VEIL_EASING: AUTOPILOT_VEIL_EASING,
+      AUTOPILOT_SELECTORS: AUTOPILOT_SELECTORS,
+      sanitizeAutopilotConfig: sanitizeAutopilotConfig,
+      computeCircadianState: computeCircadianState,
+      resolveAutopilotModulation: resolveAutopilotModulation,
+      buildAutopilotCss: buildAutopilotCss,
+      mountCh27ContextAutopilot: mountCh27ContextAutopilot,
+      buildCh27ContextAutopilotSource: buildCh27ContextAutopilotSource
+    };
+  })();
+  var __shareExports = (function () {
+    ${shareSrc}
+    return {
+      PNG_RECIPE_KEYWORD: PNG_RECIPE_KEYWORD,
+      SHARE_CODE_PREFIX: SHARE_CODE_PREFIX,
+      SHARE_CODE_VERSION: SHARE_CODE_VERSION,
+      computeCrc32: computeCrc32,
+      extractShareableRecipe: extractShareableRecipe,
+      encodeShareCode: encodeShareCode,
+      decodeShareCode: decodeShareCode,
+      embedShareCodeInPng: embedShareCodeInPng,
+      extractShareCodeFromPng: extractShareCodeFromPng
+    };
+  })();
+  window.__PRISM_EXPERT_RUNTIME__ = Object.assign(
+    {},
+    __lutExports,
+    __apcaExports,
+    __autopilotExports,
+    __shareExports,
+    {
+      lut: __lutExports.COLAB_APCA_LUT,
+      apca: __apcaExports,
+      autopilot: __autopilotExports,
+      share: __shareExports
+    }
+  );
+})();`;
+  const script = new vm.Script(bundle, { filename: 'prism-expert-runtime.iife.js' });
+  const verifyWin = {};
+  script.runInNewContext({
+    window: verifyWin,
+    Object,
+    Array,
+    Math,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    Date,
+    Error,
+    TypeError,
+    RangeError,
+    URIError,
+    JSON,
+    Map,
+    Set,
+    WeakMap,
+    WeakSet,
+    Uint8Array,
+    Uint32Array,
+    Int16Array,
+    ArrayBuffer,
+    DataView,
+    TextEncoder,
+    TextDecoder,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite,
+  });
+  const rt = verifyWin.__PRISM_EXPERT_RUNTIME__;
+  if (
+    !rt ||
+    typeof rt.buildHarmonizedCodePalette !== 'function' ||
+    typeof rt.resolveAutopilotModulation !== 'function' ||
+    typeof rt.encodeShareCode !== 'function' ||
+    typeof rt.embedShareCodeInPng !== 'function' ||
+    typeof rt.extractShareCodeFromPng !== 'function'
+  ) {
+    throw new Error('[build-studio-ui] Failed to verify __PRISM_EXPERT_RUNTIME__ exports');
+  }
   return bundle;
 }
 
@@ -126,6 +273,7 @@ export function buildStudioUi() {
   const safeJson = (val) => JSON.stringify(val).replace(/<\/script>/gi, '<\\/script>');
   const microRuntimeIife = buildBrowserMicroRuntimeIife(safeJson);
   const configPatchIife = buildBrowserConfigPatchIife();
+  const expertRuntimeIife = buildBrowserExpertRuntimeIife();
   const rhineRuntimeIife = buildRhineBrowserRuntimeIife({ embedCss: false });
   new vm.Script(rhineRuntimeIife, { filename: 'prism-rhine-runtime.iife.js' });
   const microBundleMeta = {
@@ -144,6 +292,7 @@ export function buildStudioUi() {
     `window.__PRISM_DYNAMIC_THEMES__=${safeJson(BUILTIN_DYNAMIC_THEMES)};`,
     `window.__PRISM_MICRO_CATALOG__=${safeJson(microBundleMeta)};`,
     configPatchIife,
+    expertRuntimeIife,
     microRuntimeIife,
     rhineRuntimeIife,
     appJs,

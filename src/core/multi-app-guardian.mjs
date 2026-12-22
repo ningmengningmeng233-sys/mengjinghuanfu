@@ -8,6 +8,12 @@ import { collectAppsStatusAsync } from './apps-status.mjs';
 import { debugPortOf, listProcessesAsync } from './app-process.mjs';
 import { conflictToolsOf, detectForeignStyles, detectInstalledPluginConflicts, pageStyleIdsExpr } from './conflicts.mjs';
 import { evaluateHealth, partChecksOf, partsProbeExpr } from './health.mjs';
+import {
+  buildCleanupGeometricHealExpr,
+  buildLiveRadarAndHealExpr,
+  classifyHostAccessHealth,
+  evaluateRadarReport,
+} from './self-healing-radar.mjs';
 import { compatRecordOf, writeCompatRecord } from '../store/compat.mjs';
 import { compileAdapterPrismCss } from '../theme/prism-bridge.mjs';
 import { buildClientSkinPayload, buildStaticCssSheet, getHostPanelScript, getHostSkinScript } from '../prism/host/index.mjs';
@@ -95,6 +101,8 @@ export function createMultiAppGuardian({
   const profiles = listRuntimeProfiles();
   const profileById = new Map(profiles.map((p) => [p.id, p]));
   const attachedTargets = new Map(); // appId -> { port, wsUrl, sessionId, lastAppliedSig, dynamic }
+  const radarReports = new Map(); // appId -> latest radarReport
+  const shortcutPatchedCache = new Map(); // appId -> boolean
   let appsCache = loadInitialCache();
   let refreshing = null;
   let pollingInFlight = null;
@@ -160,6 +168,19 @@ export function createMultiAppGuardian({
         hasPluginConflict,
         forceTakeover: false,
       });
+      const attached = attachedTargets.has(row.id);
+      const shortcutPatched = shortcutPatchedCache.has(row.id)
+        ? Boolean(shortcutPatchedCache.get(row.id))
+        : Boolean(row.shortcutPatched);
+      const accessHealth = classifyHostAccessHealth({
+        appId: row.id,
+        nativePlugin: row.id === 'dsh' && Boolean(row.pluginInstalled || row.channel === 'dsh-plugin'),
+        running: Boolean(row.running),
+        cdpReachable: Boolean(row.debugPort > 0 || attached),
+        shortcutPatched,
+        coexistYield: Boolean(composition.yielded),
+        coexistOwner: pluginConflicts[0]?.id || '',
+      });
       return {
         ...row,
         pluginConflicts,
@@ -174,7 +195,10 @@ export function createMultiAppGuardian({
         modules: eff.modules,
         composition,
         canary: canary.status(row.id),
-        attached: attachedTargets.has(row.id),
+        attached,
+        shortcutPatched,
+        accessHealth,
+        radarReport: radarReports.get(row.id) || null,
       };
     });
   }
@@ -240,6 +264,7 @@ export function createMultiAppGuardian({
   async function yieldOwnResourcesForConflict(appId) {
     const wasAttached = attachedTargets.has(appId);
     attachedTargets.delete(appId);
+    radarReports.delete(appId);
     if (appId === 'antigravity') {
       try {
         const agCdp = await getAntigravityCdp();
@@ -312,6 +337,9 @@ export function createMultiAppGuardian({
         colorScheme: effCfgPre.colorScheme,
         rhine: effCfgPre.rhine,
         artScene: effCfgPre.artScene,
+        codeHarmony: effCfgPre.codeHarmony,
+        autopilot: effCfgPre.autopilot,
+        config: effCfgPre,
         userThemesDir: agUserThemesDir,
         isDark: resolveCompiledIsDark(effCfgPre),
       });
@@ -344,12 +372,18 @@ export function createMultiAppGuardian({
         attachedTargets,
         forceTakeover: allowConflictBypass,
         coexistMode: store?.global?.startupMode === 'coexist-yield' ? 'coexist-yield' : 'standalone',
+        radarChecks: partChecksOf(profile.partsMap),
+        enableGeometricHeal: true,
       });
       if (res?.attached) {
         const isDynamic = ['video', 'web', 'scene', 'slideshow'].includes(String(activeItemPre?.kind || ''));
         attachedTargets.set('antigravity', { port: 0, host: '127.0.0.1', wsUrl: '', sessionId: 'antigravity-persistent', dynamic: isDynamic });
+        if (res.radarReport) {
+          radarReports.set('antigravity', res.radarReport);
+        }
       } else {
         attachedTargets.delete('antigravity');
+        if (res?.yielded) radarReports.delete('antigravity');
       }
       return {
         ok: Boolean(res?.ok !== false),
@@ -358,6 +392,7 @@ export function createMultiAppGuardian({
         yielded: Boolean(res?.yielded),
         attached: Boolean(res?.attached),
         reason: res?.reason || '',
+        radarReport: res?.radarReport || radarReports.get('antigravity') || null,
       };
     }
 
@@ -384,6 +419,9 @@ export function createMultiAppGuardian({
             colorScheme: effCfgPre.colorScheme,
             rhine: effCfgPre.rhine,
             artScene: effCfgPre.artScene,
+            codeHarmony: effCfgPre.codeHarmony,
+            autopilot: effCfgPre.autopilot,
+            config: effCfgPre,
             userThemesDir: dshUserThemesDir,
             isDark: resolveCompiledIsDark(effCfgPre),
           });
@@ -465,11 +503,11 @@ export function createMultiAppGuardian({
 
     // Semantic parts health check -> full or compat degrade
     let mode = 'full';
+    const partChecks = partChecksOf(profile.partsMap);
     try {
-      const checks = partChecksOf(profile.partsMap);
-      if (checks.length > 0) {
-        const hits = await evaluateTargetEphemeral(wsUrl, partsProbeExpr(checks), { timeoutMs: 2500 });
-        const verdict = evaluateHealth({ partStates: hits || {}, checks, contrast: null });
+      if (partChecks.length > 0) {
+        const hits = await evaluateTargetEphemeral(wsUrl, partsProbeExpr(partChecks), { timeoutMs: 2500 });
+        const verdict = evaluateHealth({ partStates: hits || {}, checks: partChecks, contrast: null });
         mode = verdict.mode === 'compat' ? 'compat' : 'full';
         if (legacyRootDir) {
           try {
@@ -502,6 +540,9 @@ export function createMultiAppGuardian({
       colorScheme: effCfg.colorScheme,
       rhine: effCfg.rhine,
       artScene: effCfg.artScene,
+      codeHarmony: effCfg.codeHarmony,
+      autopilot: effCfg.autopilot,
+      config: effCfg,
       userThemesDir: appUserThemesDir,
       isDark: resolveCompiledIsDark(effCfg),
     });
@@ -544,13 +585,34 @@ export function createMultiAppGuardian({
       if (!hasPanel) {
         await evaluateTargetEphemeral(wsUrl, getHostPanelScript(), { timeoutMs: 5000 }).catch(() => {});
       }
+      // 4. Lightweight <2ms live DOM hit-rate radar & bounded geometric self-healing
+      let radarReport = null;
+      if (partChecks.length > 0) {
+        try {
+          const rawRadar = await evaluateTargetEphemeral(
+            wsUrl,
+            buildLiveRadarAndHealExpr(partChecks, { enableGeometricHeal: true }),
+            { timeoutMs: 2200 },
+          );
+          if (rawRadar && typeof rawRadar === 'object') {
+            radarReport = evaluateRadarReport({
+              appId,
+              partStates: rawRadar.partStates || {},
+              checks: partChecks,
+              geometricHealed: rawRadar.geometricHealed || [],
+              elapsedMs: Number(rawRadar.elapsedMs) || 0,
+            });
+            radarReports.set(appId, radarReport);
+          }
+        } catch {}
+      }
       canary.markHealthy(appId, sessionId);
 
       const isDynamic = ['video', 'web', 'scene', 'slideshow'].includes(String(activeItem?.kind || ''));
       attachedTargets.set(appId, { port: probe.port, host: probe.host, wsUrl, sessionId, dynamic: isDynamic });
       focusArbiter?.registerWindow(appId, { dynamic: isDynamic, visible: true });
 
-      return { ok: true, appId, mode, port: probe.port, status };
+      return { ok: true, appId, mode, port: probe.port, status, radarReport };
     } catch (err) {
       return { ok: false, appId, reason: 'inject-error', message: err?.message || String(err) };
     }
@@ -558,6 +620,7 @@ export function createMultiAppGuardian({
 
   async function restoreApp(appId) {
     attachedTargets.delete(appId);
+    radarReports.delete(appId);
     focusArbiter?.unregisterWindow(appId);
     if (appId === 'antigravity') {
       const agCdp = await getAntigravityCdp();
@@ -582,11 +645,12 @@ export function createMultiAppGuardian({
     const probe = await resolveDebugPortForApp(profile);
     if (!probe) return { ok: true, appId, detached: pluginStopped, pluginStopped };
     const targets = await findMainTargets(profile, probe.port, probe.host);
+    const cleanupHealExpr = buildCleanupGeometricHealExpr();
     for (const t of targets) {
       try {
         await evaluateTargetEphemeral(
           t.webSocketDebuggerUrl,
-          `(() => { try { window.__agyPrismPanel && window.__agyPrismPanel.destroy(); } catch {} try { window.__agyPrism && window.__agyPrism.destroy(); } catch {} return true; })()`,
+          `(() => { try { ${cleanupHealExpr}; } catch {} try { window.__agyPrismPanel && window.__agyPrismPanel.destroy(); } catch {} try { window.__agyPrism && window.__agyPrism.destroy(); } catch {} return true; })()`,
           { timeoutMs: 2500 },
         );
       } catch {}
@@ -690,5 +754,10 @@ export function createMultiAppGuardian({
     startPolling,
     stopPolling,
     resetCanary: (appId) => canary.reset(appId),
+    getRadarReport: (appId) => radarReports.get(appId) || null,
+    listRadarReports: () => Object.fromEntries(radarReports.entries()),
+    setShortcutPatched: (appId, patched) => {
+      if (appId) shortcutPatchedCache.set(String(appId), Boolean(patched));
+    },
   };
 }

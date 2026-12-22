@@ -42,9 +42,21 @@ import {
   sanitizeArtSceneConfig,
 } from '../art-scenes/catalog.mjs';
 import {
+  DEFAULT_CODE_HARMONY,
+  sanitizeCodeHarmonyConfig,
+} from '../../theme/apca-harmonizer.mjs';
+import {
+  AUTOPILOT_CONTEXTS,
+  AUTOPILOT_STATES,
+  DEFAULT_AUTOPILOT,
+  sanitizeAutopilotConfig,
+} from '../autopilot/context-autopilot.mjs';
+import {
   APPEARANCE_SYNC_FIELDS,
   APP_ENTRY_META_KEYS,
   ART_SCENE_APPEARANCE_SYNC_KEYS,
+  AUTOPILOT_APPEARANCE_SYNC_KEYS,
+  CODE_HARMONY_APPEARANCE_SYNC_KEYS,
   NESTED_CONFIG_GROUPS,
   RHINE_APPEARANCE_SYNC_KEYS,
   applyAppEntryPatch,
@@ -64,12 +76,18 @@ export {
   ART_QUALITIES,
   ART_RESOLUTIONS,
   ART_SCENE_APPEARANCE_SYNC_KEYS,
+  AUTOPILOT_APPEARANCE_SYNC_KEYS,
+  AUTOPILOT_CONTEXTS,
+  AUTOPILOT_STATES,
   BUILTIN_ART_THEMES,
   BUILTIN_ART_THEME_IDS,
   CODE_FONTS,
+  CODE_HARMONY_APPEARANCE_SYNC_KEYS,
   COMPANION_POSITIONS,
   COMPANION_STYLES,
   DEFAULT_ART_SCENE,
+  DEFAULT_AUTOPILOT,
+  DEFAULT_CODE_HARMONY,
   DEFAULT_RHINE_CONFIG,
   DEFAULT_SKIN_MODULES,
   EXCLUDED_HOST_FEATURES,
@@ -101,6 +119,8 @@ export {
   resolveRhineAccent,
   resolveSkinComposition,
   sanitizeArtSceneConfig,
+  sanitizeAutopilotConfig,
+  sanitizeCodeHarmonyConfig,
   sanitizeRhineConfig,
   sanitizeSkinModules,
   stripEntryMetaKeys,
@@ -168,6 +188,16 @@ export const SIDEBAR_RADII = Object.freeze(['auto', 'native', '0', '6', '12', '1
 export const QUOTA_STYLES = Object.freeze(['segments', 'bar', 'rings', 'gauge', 'dots', 'compact']);
 export const QUOTA_OTHER_STYLES = Object.freeze(['lines', 'text', 'segments', 'rings', 'rows', 'hidden']);
 export const LIQUID_GLASS_MATERIALS = Object.freeze(['classic-frost', 'liquid-glass', 'clear-lens']);
+export const RHINE_CHAT_BACKGROUND_DEFS = Object.freeze({
+  grid: Object.freeze({ id: 'grid', nameZh: '档案坐标网格', nameEn: 'Archive Grid' }),
+  diagonal: Object.freeze({ id: 'diagonal', nameZh: '对角结构板条', nameEn: 'Diagonal Structure' }),
+  horizon: Object.freeze({ id: 'horizon', nameZh: '地平线测绘', nameEn: 'Horizon Telemetry' }),
+  'lone-trail': Object.freeze({ id: 'lone-trail', nameZh: '孤星星轨测绘', nameEn: 'Lone Trail Orbital' }),
+  prism: Object.freeze({ id: 'prism', nameZh: '光学折线测绘', nameEn: 'Optical Prism Bench' }),
+  plain: Object.freeze({ id: 'plain', nameZh: '纯净实验纸面', nameEn: 'Plain Archival Sheet' }),
+  random: Object.freeze({ id: 'random', nameZh: '随机轮换', nameEn: 'Random' }),
+  off: Object.freeze({ id: 'off', nameZh: '关闭图纸', nameEn: 'Off' }),
+});
 
 /** 8 Paired Light/Dark Color Schemes (Obsidian Prism + Theme Classics). */
 export const COLOR_SCHEMES = Object.freeze({
@@ -1480,6 +1510,8 @@ export const DEFAULT_V5_GLOBAL_EXT = Object.freeze({
   }),
   rhine: DEFAULT_RHINE_CONFIG,
   artScene: DEFAULT_ART_SCENE,
+  autopilot: DEFAULT_AUTOPILOT,
+  codeHarmony: DEFAULT_CODE_HARMONY,
 });
 
 /** Keys reset by each non-destructive 3-tier reset scope (preserves library/uploads/userProps/favorites/hiddenIds). */
@@ -2304,8 +2336,17 @@ function sanitizeV5Extensions(merged = {}, base = {}, ctx = {}) {
     workbench: sanitizeWorkbench(merged.workbench, base.workbench),
     activityView: sanitizeActivityView(merged.activityView, base.activityView),
     sqliteAnalytics: sanitizeSqliteAnalytics(merged.sqliteAnalytics, base.sqliteAnalytics),
-    rhine: sanitizeRhineConfig(merged.rhine, base.rhine),
+    rhine: (() => {
+      const rh = sanitizeRhineConfig(merged.rhine, base.rhine);
+      return {
+        ...rh,
+        chatBackground: oneOf(rh.chatBackground, RHINE_CHAT_BACKGROUNDS, DEFAULT_RHINE_CONFIG.chatBackground),
+        clickReticle: bool(rh.clickReticle, DEFAULT_RHINE_CONFIG.clickReticle ?? true),
+      };
+    })(),
     artScene: sanitizeArtSceneConfig(merged.artScene, base.artScene),
+    autopilot: sanitizeAutopilotConfig(merged.autopilot, base.autopilot || DEFAULT_AUTOPILOT),
+    codeHarmony: sanitizeCodeHarmonyConfig(merged.codeHarmony, base.codeHarmony || DEFAULT_CODE_HARMONY),
   };
   return out;
 }

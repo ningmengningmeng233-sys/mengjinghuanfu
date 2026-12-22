@@ -86,11 +86,15 @@ export function removeGlisseAttributes(doc) {
   if (!root) return false;
   if (typeof root.removeAttribute === 'function') {
     root.removeAttribute('data-prism-refraction');
+    root.removeAttribute('data-ds-art-scene');
+    root.removeAttribute('data-prism-art-scene');
+    root.removeAttribute('data-ag-clean-chat');
   }
   if (root.style && typeof root.style.removeProperty === 'function') {
     for (const cssVar of Object.values(LG_CSS_PROP_MAP)) {
       root.style.removeProperty(cssVar);
     }
+    root.style.removeProperty('--theme-crest-strip');
   }
   return true;
 }

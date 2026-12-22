@@ -5,6 +5,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  DEFAULT_AUTOPILOT,
+  DEFAULT_CODE_HARMONY,
   DEFAULT_CONFIG,
   DEFAULT_LIQUID_GLASS,
   DEFAULT_V5_GLOBAL_EXT,
@@ -15,6 +17,8 @@ import {
   resolveSchemeTokens,
   resolveSkinComposition,
   sanitizeArtSceneConfig,
+  sanitizeAutopilotConfig,
+  sanitizeCodeHarmonyConfig,
   sanitizeConfig,
 } from '../shared/schema.mjs';
 import {
@@ -30,6 +34,12 @@ import {
 } from '../../theme/liquid-glass.mjs';
 import { buildOpticsTokensCss } from '../../theme/optics-tokens.mjs';
 import { buildFontRulesCss } from '../../theme/font-rules.mjs';
+import {
+  buildHarmonizedCodeCss,
+  buildHarmonizedCodePalette,
+} from '../../theme/apca-harmonizer.mjs';
+import { buildAutopilotCss } from '../autopilot/context-autopilot.mjs';
+import { buildGeometricSelfHealCss } from '../../core/self-healing-radar.mjs';
 import {
   buildRhineBrowserRuntimeIife,
   buildRhineThemeCss,
@@ -61,6 +71,7 @@ const OPTIONAL_FEATURE_SCRIPTS = [
   { id: 'm4-capsule-engine-iife', path: join(__dirname, '..', 'telemetry', 'capsule-engine.js'), browserIife: true },
   { id: 'm6-micro-engine', path: join(__dirname, '..', 'micro', 'engine.mjs'), browserIife: false },
   { id: 'm6-host-overlay', path: join(__dirname, '..', 'micro', 'host-overlay.mjs'), browserIife: false },
+  { id: 'm6-host-micro-runtime', path: join(__dirname, '..', 'micro', 'host-micro-runtime.js'), browserIife: true },
   { id: 'm6-prism-dock', path: join(__dirname, 'prism-dock.js'), browserIife: true },
 ];
 
@@ -194,6 +205,46 @@ function resolveMediaUrl(rawUrl, mediaOrigin) {
   return u.startsWith('/') ? `${origin}${u}` : `${origin}/${u}`;
 }
 
+function rgbTripletToHexHost(triplet, fallback = '#0e0e11') {
+  const m = /^(\d+)\s*,\s*(\d+)\s*,\s*(\d+)$/.exec(String(triplet || '').trim());
+  if (!m) return fallback;
+  const to2 = (v) => Math.max(0, Math.min(255, Number(v) || 0)).toString(16).padStart(2, '0');
+  return `#${to2(m[1])}${to2(m[2])}${to2(m[3])}`;
+}
+
+function buildPayloadCodeHarmonySummary(effective, tokensDark, tokensLight, isDark) {
+  const cfg = sanitizeCodeHarmonyConfig(effective?.codeHarmony || DEFAULT_CODE_HARMONY, DEFAULT_CODE_HARMONY);
+  if (cfg.enabled === false) {
+    return {
+      ...cfg,
+      enabled: false,
+      summary: null,
+    };
+  }
+  const tok = isDark ? tokensDark : tokensLight;
+  const bg = rgbTripletToHexHost(tok?.baseRgb, isDark ? '#0e0e11' : '#f4f7fb');
+  const accent = tok?.accent || (isDark ? '#669df6' : '#2563eb');
+  const palette = buildHarmonizedCodePalette({
+    bg,
+    accent,
+    dark: isDark,
+    strength: cfg.strength,
+    minCodeLc: cfg.minCodeLc,
+    minCommentLc: cfg.minCommentLc,
+    cvdSafeDiff: cfg.cvdSafeDiff,
+  });
+  return {
+    ...cfg,
+    enabled: true,
+    bg: palette.meta.bg,
+    accent: palette.meta.accent,
+    dark: palette.meta.dark,
+    lutAccelerator: palette.meta.lutAccelerator,
+    diagnostics: palette.meta.diagnostics,
+    syntax: palette.syntax,
+  };
+}
+
 /**
  * Assemble the canonical JSON-serializable payload consumed by `window.__agyPrism.applyPayload(payload)`.
  */
@@ -266,6 +317,12 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
           forceTakeover: Boolean(extra?.forceTakeover),
         });
 
+  const tokensDark = resolveSchemeTokens(effective, 'dark');
+  const tokensLight = resolveSchemeTokens(effective, 'light');
+  const payloadIsDark = resolveStaticIsDark(effective);
+  const codeHarmonySummary = buildPayloadCodeHarmonySummary(effective, tokensDark, tokensLight, payloadIsDark);
+  const autopilotConfig = sanitizeAutopilotConfig(effective.autopilot || DEFAULT_AUTOPILOT, DEFAULT_AUTOPILOT);
+
   return {
     version: PRISM_DOM.skinVersion,
     skinEnabled,
@@ -274,8 +331,11 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
     activeItem: normalizedItem,
     mediaOrigin: String(mediaOrigin || ''),
     activeChannels: selectActiveChannels(effective).map((c) => c.id),
+    codeHarmony: codeHarmonySummary,
     v5: {
       liquidGlass: extractLiquidGlassConfig(effective),
+      autopilot: autopilotConfig,
+      codeHarmony: codeHarmonySummary,
       optics: {
         scrimCurve: effective.scrimCurve || DEFAULT_V5_GLOBAL_EXT.scrimCurve || 'bezier-13stop',
         blueNoiseGrain: (effective.blueNoiseGrain ?? DEFAULT_V5_GLOBAL_EXT.blueNoiseGrain) !== false,
@@ -321,16 +381,16 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
           artScene: artCfg,
           artSceneCssLight: resolvedArtTheme ? buildArtSceneThemeCss(resolvedArtTheme, false, artCfg) : '',
           artSceneCssDark: resolvedArtTheme ? buildArtSceneThemeCss(resolvedArtTheme, true, artCfg) : '',
-          artSceneHookSource: resolvedArtTheme && !resolvedArtTheme.builtin && resolvedArtTheme.hookSource ? resolvedArtTheme.hookSource : '',
-          artSceneMeta: resolvedArtTheme ? { id: resolvedArtTheme.id, name: resolvedArtTheme.name, stageFallback: resolvedArtTheme.stageFallback } : null,
+          artSceneHookSource: resolvedArtTheme && (resolvedArtTheme.lazyHook || !resolvedArtTheme.builtin) && resolvedArtTheme.hookSource ? resolvedArtTheme.hookSource : '',
+          artSceneMeta: resolvedArtTheme ? { id: resolvedArtTheme.id, name: resolvedArtTheme.name, lazyHook: Boolean(resolvedArtTheme.lazyHook), stageFallback: resolvedArtTheme.stageFallback } : null,
         };
       })(),
     },
     ...(slides ? { slides } : {}),
     ...(adapterProfile ? { adapterProfile } : {}),
     tokensPreview: {
-      dark: resolveSchemeTokens(effective, 'dark'),
-      light: resolveSchemeTokens(effective, 'light'),
+      dark: tokensDark,
+      light: tokensLight,
     },
   };
 }
@@ -338,6 +398,9 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
 export function buildV5SupplementalCss(config = DEFAULT_CONFIG, isDark = true) {
   const cfg = sanitizeConfig(config || {});
   const lgCfg = extractLiquidGlassConfig(cfg);
+  const tok = resolveSchemeTokens(cfg, isDark ? 'dark' : 'light');
+  const codeHarmonyCfg = sanitizeCodeHarmonyConfig(cfg.codeHarmony || DEFAULT_CODE_HARMONY, DEFAULT_CODE_HARMONY);
+  const autopilotCfg = sanitizeAutopilotConfig(cfg.autopilot || DEFAULT_AUTOPILOT, DEFAULT_AUTOPILOT);
   const parts = [
     buildOpticsTokensCss({
       isDark,
@@ -361,6 +424,29 @@ export function buildV5SupplementalCss(config = DEFAULT_CONFIG, isDark = true) {
     const artCfg = sanitizeArtSceneConfig(config?.artScene || cfg.artScene || {});
     parts.push(buildArtSceneThemeCss(resolveArtTheme(artCfg.themeId), isDark, artCfg));
   }
+  if (codeHarmonyCfg.enabled !== false) {
+    const bgHex = rgbTripletToHexHost(tok.baseRgb, isDark ? '#0e0e11' : '#f4f7fb');
+    const codePalette = buildHarmonizedCodePalette({
+      bg: bgHex,
+      accent: tok.accent || (isDark ? '#669df6' : '#2563eb'),
+      dark: isDark,
+      strength: codeHarmonyCfg.strength,
+      minCodeLc: codeHarmonyCfg.minCodeLc,
+      minCommentLc: codeHarmonyCfg.minCommentLc,
+      cvdSafeDiff: codeHarmonyCfg.cvdSafeDiff,
+    });
+    parts.push(
+      buildHarmonizedCodeCss(codePalette, {
+        selector: ':root',
+        includeTerminal: codeHarmonyCfg.terminalHarmony !== false,
+        includeMonaco: true,
+      }),
+    );
+  }
+  if (autopilotCfg.enabled !== false) {
+    parts.push(buildAutopilotCss(autopilotCfg, isDark));
+  }
+  parts.push(buildGeometricSelfHealCss());
   return parts.join('\n\n');
 }
 

@@ -11,7 +11,7 @@
     try { root[NS].destroy(); } catch (_) {}
   }
 
-  var PROMPT_SUGGESTIONS_CSS = "/*\n * Part 40: Claude Code-style Prompt Suggestions (Ghost Text + Tab Badge)\n */\n\n[data-ag-has-suggestion=\"true\"] > p.pointer-events-none,\n[data-ag-has-suggestion=\"true\"] [data-lexical-editor=\"true\"] ~ p.pointer-events-none {\n  opacity: 0 !important;\n}\n\n.ag-prompt-ghost-overlay {\n  position: absolute;\n  inset: 0;\n  display: flex;\n  align-items: flex-start;\n  gap: 8px;\n  pointer-events: none;\n  z-index: 2;\n  overflow: hidden;\n  user-select: none;\n  -webkit-user-select: none;\n  opacity: 1;\n  transition: opacity 120ms ease;\n}\n\n.ag-prompt-ghost-overlay[hidden] {\n  display: none !important;\n}\n\n#antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-text,\n.ag-prompt-ghost-text {\n  color: rgba(140, 140, 148, 0.68) !important;\n  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, sans-serif) !important;\n  font-weight: 400 !important;\n  font-size: inherit !important;\n  line-height: inherit !important;\n  letter-spacing: normal !important;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  min-width: 0;\n  flex: 0 1 auto;\n}\n\n#antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-kbd,\n.ag-prompt-ghost-kbd {\n  pointer-events: auto;\n  cursor: pointer;\n  flex: 0 0 auto;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  height: 18px;\n  padding: 0 5px;\n  margin-top: 2px;\n  border-radius: 5px;\n  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace) !important;\n  font-size: 10.5px !important;\n  font-weight: 400 !important;\n  line-height: 1 !important;\n  letter-spacing: 0.01em !important;\n  color: rgba(130, 130, 138, 0.78) !important;\n  background: rgba(0, 0, 0, 0.035) !important;\n  border: 1px solid rgba(0, 0, 0, 0.08) !important;\n  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;\n}\n\n#antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-kbd:hover,\n.ag-prompt-ghost-kbd:hover {\n  color: #171717 !important;\n  background: rgba(0, 0, 0, 0.07) !important;\n  border-color: rgba(0, 0, 0, 0.15) !important;\n}\n\nhtml[data-ag-theme-mode=\"dark\"] #antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-text,\nhtml[data-ag-theme-mode=\"dark\"] .ag-prompt-ghost-text {\n  color: rgba(175, 175, 185, 0.46) !important;\n}\n\nhtml[data-ag-theme-mode=\"dark\"] #antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-kbd,\nhtml[data-ag-theme-mode=\"dark\"] .ag-prompt-ghost-kbd {\n  color: rgba(185, 185, 195, 0.65) !important;\n  background: rgba(255, 255, 255, 0.06) !important;\n  border-color: rgba(255, 255, 255, 0.12) !important;\n}\n\nhtml[data-ag-theme-mode=\"dark\"] #antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-kbd:hover,\nhtml[data-ag-theme-mode=\"dark\"] .ag-prompt-ghost-kbd:hover {\n  color: #FFFFFF !important;\n  background: rgba(255, 255, 255, 0.13) !important;\n  border-color: rgba(255, 255, 255, 0.22) !important;\n}\n";
+  var PROMPT_SUGGESTIONS_CSS = "/*\n * Part 40: Claude Code-style Prompt Suggestions (Ghost Text + Tab Badge)\n */\n\n[data-ag-has-suggestion=\"true\"] > p.pointer-events-none,\n[data-ag-has-suggestion=\"true\"] [data-lexical-editor=\"true\"] ~ p.pointer-events-none {\n  opacity: 0 !important;\n}\n\n.ag-prompt-ghost-overlay {\n  position: absolute;\n  inset: 0;\n  display: flex;\n  align-items: flex-start;\n  gap: 8px;\n  pointer-events: none;\n  z-index: 2;\n  overflow: hidden;\n  user-select: none;\n  -webkit-user-select: none;\n  opacity: 1;\n  transition: opacity 120ms ease;\n}\n\n.ag-prompt-ghost-overlay[hidden] {\n  display: none !important;\n}\n\n#antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-text,\n.ag-prompt-ghost-text {\n  color: rgba(140, 140, 148, 0.68) !important;\n  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, sans-serif) !important;\n  font-weight: 400 !important;\n  font-size: inherit !important;\n  line-height: inherit !important;\n  letter-spacing: normal !important;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  min-width: 0;\n  flex: 0 1 auto;\n}\n\n#antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-kbd,\n.ag-prompt-ghost-kbd {\n  pointer-events: auto;\n  cursor: pointer;\n  flex: 0 0 auto;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  height: 18px;\n  padding: 0 5px;\n  margin-top: 2px;\n  border-radius: 5px;\n  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace) !important;\n  font-size: 10.5px !important;\n  font-weight: 400 !important;\n  line-height: 1 !important;\n  letter-spacing: 0.01em !important;\n  color: rgba(130, 130, 138, 0.78) !important;\n  background: rgba(0, 0, 0, 0.035) !important;\n  border: 1px solid rgba(0, 0, 0, 0.08) !important;\n  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;\n}\n\n#antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-kbd:hover,\n.ag-prompt-ghost-kbd:hover {\n  color: #171717 !important;\n  background: rgba(0, 0, 0, 0.07) !important;\n  border-color: rgba(0, 0, 0, 0.15) !important;\n}\n\n:is(html[data-prism-theme=\"dark\"], html[data-ag-theme-mode=\"dark\"], html.dark, body.dark, body.theme-dark) #antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-text,\n:is(html[data-prism-theme=\"dark\"], html[data-ag-theme-mode=\"dark\"], html.dark, body.dark, body.theme-dark) .ag-prompt-ghost-text {\n  color: rgba(175, 175, 185, 0.46) !important;\n}\n\n:is(html[data-prism-theme=\"dark\"], html[data-ag-theme-mode=\"dark\"], html.dark, body.dark, body.theme-dark) #antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-kbd,\n:is(html[data-prism-theme=\"dark\"], html[data-ag-theme-mode=\"dark\"], html.dark, body.dark, body.theme-dark) .ag-prompt-ghost-kbd {\n  color: rgba(185, 185, 195, 0.65) !important;\n  background: rgba(255, 255, 255, 0.06) !important;\n  border-color: rgba(255, 255, 255, 0.12) !important;\n}\n\n:is(html[data-prism-theme=\"dark\"], html[data-ag-theme-mode=\"dark\"], html.dark, body.dark, body.theme-dark) #antigravity\\.agentSidePanelInputBox .ag-prompt-ghost-kbd:hover,\n:is(html[data-prism-theme=\"dark\"], html[data-ag-theme-mode=\"dark\"], html.dark, body.dark, body.theme-dark) .ag-prompt-ghost-kbd:hover {\n  color: #FFFFFF !important;\n  background: rgba(255, 255, 255, 0.13) !important;\n  border-color: rgba(255, 255, 255, 0.22) !important;\n}\n";
   var ghostEl = null;
   var currentSuggestion = '';
   var keyHandler = null;
@@ -84,7 +84,7 @@
       const OVERLAY_CLASS = 'ag-prompt-ghost-overlay';
       const HAS_SUGGESTION_ATTR = 'data-ag-has-suggestion';
       const CANCEL_BTN_SELECTOR =
-        '[data-testid="input-cancel-button"], [data-tooltip-id="input-send-button-cancel-tooltip"], [aria-label^="Cancel ("], [aria-label^="取消生成"]';
+        '[data-testid="input-cancel-button"], [data-tooltip-id="input-send-button-cancel-tooltip"], [aria-label^="Cancel ("], [aria-label^="取消生成"], [aria-label^="取消 ("]';
       const SIDE_CONTAINER_SELECTOR = '[data-testid="side-question-tab-content"]';
       const SIDE_COMPOSER_SELECTOR = '[data-testid="side-question-tab-composer"]';
       const SUBAGENT_CONTAINER_SELECTOR = '[data-media-drop-scope="subpane"]';
@@ -124,7 +124,11 @@
 
       let disposed = false;
       let reqSeq = 0;
-      let isComposing = false;
+      const composingEditors = new Set();
+      let imeKey229Editor = null;
+      let globalComposingFallback = false;
+      let globalImeKey229Fallback = false;
+      let imeKey229RafId = null;
       let isAccepting = false;
       let scanTimer = null;
       let scanFirstScheduledAt = 0;
@@ -437,6 +441,13 @@
         for (let i = 0; i < panes.length; i++) {
           activeEditors.add(panes[i].editor);
         }
+        for (const editor of composingEditors) {
+          if (!activeEditors.has(editor)) composingEditors.delete(editor);
+        }
+        if (imeKey229Editor && !activeEditors.has(imeKey229Editor)) {
+          cancelImeKey229Raf();
+          imeKey229Editor = null;
+        }
         for (const editor of Array.from(paneStates.keys())) {
           if (!activeEditors.has(editor)) {
             const st = paneStates.get(editor);
@@ -507,7 +518,8 @@
 
       function getNodeText(el) {
         if (!el) return '';
-        const raw = el.innerText !== undefined && el.innerText !== null ? el.innerText : el.textContent || '';
+        const rawInner = el.innerText;
+        const raw = rawInner !== undefined && rawInner !== null ? rawInner : el.textContent || '';
         return String(raw).trim();
       }
 
@@ -954,8 +966,8 @@
 
       function isEditorEmpty(editor) {
         if (!editor) return false;
-        const raw =
-          editor.innerText !== undefined && editor.innerText !== null ? editor.innerText : editor.textContent || '';
+        const rawText = editor.textContent;
+        const raw = rawText !== undefined && rawText !== null ? rawText : editor.innerText || '';
         const text = String(raw)
           .replace(/[\u200B-\u200D\uFEFF\n\r]/g, '')
           .trim();
@@ -1369,7 +1381,7 @@
             state.currentSuggestion &&
             state.currentFingerprint &&
             !dismissedFingerprints.has(state.currentFingerprint) &&
-            !isComposing &&
+            !isEditorImeComposing(editor) &&
             isEditorEmpty(editor)
           ) {
             if (pane.turn === undefined || pane.generating === undefined) {
@@ -1385,8 +1397,8 @@
           }
 
           if (!activeText) {
-            if (overlay) overlay.hidden = true;
-            host.removeAttribute(HAS_SUGGESTION_ATTR);
+            if (overlay && !overlay.hidden) overlay.hidden = true;
+            if (host.getAttribute(HAS_SUGGESTION_ATTR) !== null) host.removeAttribute(HAS_SUGGESTION_ATTR);
             continue;
           }
 
@@ -1423,11 +1435,16 @@
             if (typeof getComputedStyle === 'function') {
               const cs = getComputedStyle(editor);
               if (cs) {
-                overlay.style.paddingTop = cs.paddingTop;
-                overlay.style.paddingLeft = cs.paddingLeft;
-                overlay.style.paddingRight = cs.paddingRight;
-                overlay.style.fontSize = cs.fontSize;
-                overlay.style.lineHeight = cs.lineHeight;
+                const styleSig =
+                  cs.paddingTop + '|' + cs.paddingLeft + '|' + cs.paddingRight + '|' + cs.fontSize + '|' + cs.lineHeight;
+                if (overlay.__agStyleSig !== styleSig) {
+                  overlay.__agStyleSig = styleSig;
+                  overlay.style.paddingTop = cs.paddingTop;
+                  overlay.style.paddingLeft = cs.paddingLeft;
+                  overlay.style.paddingRight = cs.paddingRight;
+                  overlay.style.fontSize = cs.fontSize;
+                  overlay.style.lineHeight = cs.lineHeight;
+                }
               }
             }
           } catch {}
@@ -1437,15 +1454,19 @@
             textEl.textContent = activeText;
           }
 
-          overlay.hidden = false;
-          host.setAttribute(HAS_SUGGESTION_ATTR, 'true');
+          if (overlay.hidden) overlay.hidden = false;
+          if (host.getAttribute(HAS_SUGGESTION_ATTR) !== 'true') {
+            host.setAttribute(HAS_SUGGESTION_ATTR, 'true');
+          }
           activeOverlays.add(overlay);
         }
 
         for (const ov of Array.from(createdOverlays)) {
           if (!activeOverlays.has(ov)) {
-            ov.hidden = true;
-            if (ov.parentElement) ov.parentElement.removeAttribute(HAS_SUGGESTION_ATTR);
+            if (!ov.hidden) ov.hidden = true;
+            if (ov.parentElement && ov.parentElement.getAttribute(HAS_SUGGESTION_ATTR) !== null) {
+              ov.parentElement.removeAttribute(HAS_SUGGESTION_ATTR);
+            }
             if (!ov.isConnected) createdOverlays.delete(ov);
           }
         }
@@ -1610,8 +1631,67 @@
         }, effectiveDelay);
       }
 
+      function scheduleImeFrame(callback) {
+        const schedule = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 0);
+        const rafId = schedule(() => {
+          if (pendingRafs.delete(rafId)) callback();
+        });
+        pendingRafs.add(rafId);
+        return rafId;
+      }
+
+      function cancelImeKey229Raf() {
+        if (imeKey229RafId === null) return;
+        const rafId = imeKey229RafId;
+        imeKey229RafId = null;
+        pendingRafs.delete(rafId);
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+        else clearTimeout(rafId);
+      }
+
+      function resolveEventEditor(e) {
+        const target = e?.target;
+        const element = typeof target?.closest === 'function' ? target : target?.parentElement;
+        const selector = '[data-lexical-editor="true"]';
+        return element?.closest?.(selector) || document.activeElement?.closest?.(selector) || null;
+      }
+
+      function isUnscopedImeEvent(e) {
+        const target = e?.target;
+        const active = document.activeElement;
+        return (!target || target === document || target === document.body || target === window) &&
+          (!active || active === document.body);
+      }
+
+      function isEditorImeComposing(editor) {
+        return Boolean(globalComposingFallback || globalImeKey229Fallback ||
+          (editor && (composingEditors.has(editor) || imeKey229Editor === editor)));
+      }
+
       function onKeyDown(e) {
-        if (disposed || e.isComposing || isComposing) return;
+        if (disposed) return;
+        if (e.keyCode === 229) {
+          const imeEditor = resolveEventEditor(e);
+          if (imeEditor) {
+            if (composingEditors.has(imeEditor) || !paneHasRenderableSuggestion(paneStates.get(imeEditor))) return;
+          } else if (!isUnscopedImeEvent(e) || globalComposingFallback || !hasAnyRenderableSuggestion()) {
+            return;
+          }
+
+          imeKey229Editor = imeEditor;
+          globalImeKey229Fallback = !imeEditor;
+          syncOverlays();
+          cancelImeKey229Raf();
+          if (!imeKey229Editor && !globalImeKey229Fallback) return;
+          imeKey229RafId = scheduleImeFrame(() => {
+            imeKey229RafId = null;
+            imeKey229Editor = null;
+            globalImeKey229Fallback = false;
+            if (!isEditorImeComposing(imeEditor)) syncOverlays();
+          });
+          return;
+        }
+        if (e.isComposing || isEditorImeComposing(resolveEventEditor(e))) return;
 
         const activeEl = document.activeElement;
         const editor =
@@ -1629,6 +1709,21 @@
             maybePrewarmDaemon(true);
             scheduleTick(SUBMIT_PROBE_DELAY_MS);
           }
+          return;
+        }
+
+        const isAcceptKey =
+          (e.key === 'Tab' || e.key === 'ArrowRight') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+        const isDismissKey = e.key === 'Escape';
+        if (!isAcceptKey && !isDismissKey) return;
+
+        const cachedState = paneStates.get(editor);
+        if (
+          !cachedState ||
+          !cachedState.currentSuggestion ||
+          !cachedState.currentFingerprint ||
+          dismissedFingerprints.has(cachedState.currentFingerprint)
+        ) {
           return;
         }
 
@@ -1658,13 +1753,7 @@
           return;
         }
 
-        if (
-          (e.key === 'Tab' || e.key === 'ArrowRight') &&
-          !e.shiftKey &&
-          !e.ctrlKey &&
-          !e.metaKey &&
-          !e.altKey
-        ) {
+        if (isAcceptKey) {
           if (hasOpenPopupMenu()) return;
           e.preventDefault();
           e.stopPropagation();
@@ -1672,7 +1761,7 @@
           return;
         }
 
-        if (e.key === 'Escape') {
+        if (isDismissKey) {
           markDismissed(
             state.currentFingerprint,
             pane.scopeKey,
@@ -1684,13 +1773,35 @@
         }
       }
 
-      function onCompositionStart() {
-        isComposing = true;
+      function onCompositionStart(e) {
+        const imeEditor = resolveEventEditor(e);
+        if (imeEditor) {
+          if (composingEditors.has(imeEditor)) return;
+          composingEditors.add(imeEditor);
+          if (imeKey229Editor === imeEditor) {
+            cancelImeKey229Raf();
+            imeKey229Editor = null;
+          }
+        } else {
+          if (!isUnscopedImeEvent(e) || globalComposingFallback) return;
+          globalComposingFallback = true;
+          if (globalImeKey229Fallback) {
+            cancelImeKey229Raf();
+            globalImeKey229Fallback = false;
+          }
+        }
         syncOverlays();
       }
 
-      function onCompositionEnd() {
-        isComposing = false;
+      function onCompositionEnd(e) {
+        const imeEditor = resolveEventEditor(e);
+        if (imeEditor) {
+          if (!composingEditors.delete(imeEditor)) return;
+        } else {
+          if (!isUnscopedImeEvent(e) || !globalComposingFallback) return;
+          globalComposingFallback = false;
+        }
+        scheduleImeFrame(syncOverlays);
         scheduleTick(60);
       }
 
@@ -1720,16 +1831,33 @@
         const s = String(val);
         if (attrName === 'data-testid') return s === 'input-cancel-button';
         if (attrName === 'data-tooltip-id') return s === 'input-send-button-cancel-tooltip';
-        if (attrName === 'aria-label') return s.startsWith('Cancel (') || s.startsWith('取消生成');
+        if (attrName === 'aria-label') return s.startsWith('Cancel (') || s.startsWith('取消生成') || s.startsWith('取消 (');
         return false;
+      }
+
+      const IGNORED_PLUGIN_ROOT_SELECTOR =
+        '.' +
+        OVERLAY_CLASS +
+        ', .ag-prompt-ghost-text, .ag-prompt-ghost-kbd, #ag-quota, .ag-quota, #ag-quota-popover, .ag-quota-tt, #ag-live-metrics-pill, .ag-live-metrics-pill, #ag-live-metrics-tooltip, #ag-turn-metrics-tooltip, .ag-turn-metrics, #ag-activity-toggle-btn, #ag-activity-view, #ag-activity-options-menu, #ag-activity-tooltip, #ag-analytics-nav-btn, #ag-analytics-pane, #ag-settings-nav-wrap, #ag-settings-pane, #ag-settings-model-menu, #ag-settings-effort-menu, #ag-settings-font-menu';
+
+      function isIgnoredPluginNode(n) {
+        if (!n || n.nodeType !== 1) return false;
+        if (n.classList && (n.classList.contains(OVERLAY_CLASS) || n.classList.contains('ag-quota') || n.classList.contains('ag-live-metrics-pill') || n.classList.contains('ag-turn-metrics'))) {
+          return true;
+        }
+        return Boolean(n.id && String(n.id).startsWith('ag-'));
       }
 
       function nodeMatchesOrContainsCancelBtn(node) {
         if (!node || node.nodeType !== 1) return false;
-        if (node.classList && node.classList.contains(OVERLAY_CLASS)) return false;
+        if (isIgnoredPluginNode(node)) return false;
         try {
           if (node.matches && node.matches(CANCEL_BTN_SELECTOR)) return true;
-          if (node.querySelector && node.querySelector(CANCEL_BTN_SELECTOR)) return true;
+          const hasChildEls =
+            typeof node.childElementCount === 'number'
+              ? node.childElementCount > 0
+              : Boolean(node.children && node.children.length > 0);
+          if (hasChildEls && node.querySelector && node.querySelector(CANCEL_BTN_SELECTOR)) return true;
         } catch {}
         return false;
       }
@@ -1737,19 +1865,24 @@
       function isOwnOverlayRecord(r) {
         if (!r) return true;
         const target = r.target;
-        if (target && target.closest && target.closest('.' + OVERLAY_CLASS)) return true;
+        const targetEl = target && target.nodeType === 1 ? target : target && target.parentElement;
+        if (targetEl && targetEl.closest && targetEl.closest(IGNORED_PLUGIN_ROOT_SELECTOR)) return true;
         if (r.type === 'attributes') return false;
-        const nodes = [];
-        if (r.addedNodes) {
-          for (let j = 0; j < r.addedNodes.length; j++) nodes.push(r.addedNodes[j]);
+        const added = r.addedNodes;
+        const removed = r.removedNodes;
+        const total = (added ? added.length : 0) + (removed ? removed.length : 0);
+        if (total === 0) return false;
+        if (added) {
+          for (let j = 0; j < added.length; j++) {
+            if (!isIgnoredPluginNode(added[j])) return false;
+          }
         }
-        if (r.removedNodes) {
-          for (let j = 0; j < r.removedNodes.length; j++) nodes.push(r.removedNodes[j]);
+        if (removed) {
+          for (let j = 0; j < removed.length; j++) {
+            if (!isIgnoredPluginNode(removed[j])) return false;
+          }
         }
-        if (nodes.length === 0) return false;
-        return nodes.every(
-          (n) => n && n.nodeType === 1 && n.classList && n.classList.contains(OVERLAY_CLASS)
-        );
+        return true;
       }
 
       function inspectMutationBatch(records) {
@@ -1801,7 +1934,7 @@
           if (!targetEl || !targetEl.closest || !targetEl.closest('[data-lexical-editor="true"]')) {
             result.hasNonEditor = true;
           }
-          if (r.addedNodes) {
+          if (!result.cancelAdded && r.addedNodes) {
             for (let j = 0; j < r.addedNodes.length; j++) {
               if (nodeMatchesOrContainsCancelBtn(r.addedNodes[j])) {
                 result.cancelAdded = true;
@@ -1810,7 +1943,7 @@
               }
             }
           }
-          if (r.removedNodes) {
+          if (!result.cancelRemoved && r.removedNodes) {
             for (let j = 0; j < r.removedNodes.length; j++) {
               if (nodeMatchesOrContainsCancelBtn(r.removedNodes[j])) {
                 result.cancelRemoved = true;
@@ -1909,6 +2042,11 @@
         disposed = true;
         cancelScheduledTick();
         cancelScheduledFastReconcile();
+        cancelImeKey229Raf();
+        composingEditors.clear();
+        imeKey229Editor = null;
+        globalComposingFallback = false;
+        globalImeKey229Fallback = false;
         for (const rafId of pendingRafs) {
           try {
             if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);

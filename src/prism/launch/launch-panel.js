@@ -27,6 +27,7 @@
     return {
       dotColorFor: function (name) {
         var n = String(name || '').toLowerCase();
+        if (/\bhelium\b/.test(n)) return '#8cbce6';
         if (n.indexOf('gemini') >= 0) return '#4f86e8';
         if (n.indexOf('claude') >= 0) return '#e07b53';
         return '#3aa67c';
@@ -881,8 +882,8 @@ const LAUNCH_PANEL_CSS = `
 .uonly{display:flex;align-items:center}
 .uonly .kpi-strip{width:100%}
 .ms{display:flex;flex-direction:column;gap:7px;flex:1}
-.ms-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.ms-h .cap{white-space:nowrap;flex-shrink:0}
+.ms-h{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.ms-h .cap{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .seg{display:inline-flex;padding:2px;border-radius:999px;border:1px solid var(--lp-line);background:color-mix(in srgb,var(--lp-bg) 55%,transparent);flex-shrink:0}
 .seg button{all:unset;cursor:pointer;font-size:10.5px;line-height:1;padding:3px 7px;border-radius:999px;color:var(--lp-muted);white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--lp-bg);color:var(--lp-fg);box-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px var(--lp-line)}
@@ -1645,7 +1646,7 @@ function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       en: {
         lpModels: 'Models', lpOtherModels: 'Other', lpWeek: '7d', lpToday: 'Today', lpCache: 'Cache',
         lpWeeks: '53 weeks', lpActive: 'Active', lpNoUsage: 'No usage yet',
-        lpPeriodWeek: '7d', lpPeriodMonth: '30d', lpPeriodAll: 'All',
+        lpPeriodWeek: 'Wk', lpPeriodMonth: 'Mo', lpPeriodAll: 'All',
         lpPaceAhead: 'Ahead of pace', lpPaceBehind: 'Behind pace',
         lpResetsIn: 'Resets in {t}', lpFiveHours: '5h', lpWeekly: 'Weekly'
       },

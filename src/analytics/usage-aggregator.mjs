@@ -293,6 +293,7 @@ function finalizeParsedAntigravityDb({ cascadeId, sigInfo, cutoffMs, parsedGens,
     const contextPct = reqInTotal > 0 ? Number(Math.min(100, (reqInTotal / ctxWindow) * 100).toFixed(1)) : 0;
 
     requests.push({
+      id: `${cascadeId}:${g.idx}`,
       cid: cascadeId.slice(0, 8),
       timestampMs: tsMs,
       date: dayKey,
@@ -412,7 +413,7 @@ function parseSingleAntigravityDb(dbPath, cascadeId, sigInfo, presentIds, cutoff
       if (!g) continue;
       if (g.maxStepIdx >= 0 && g.maxStepIdx <= forkCutoff) continue;
       const totalStepTok = g.inTok + g.outTok + g.cacheRead + g.cacheWrite;
-      if (totalStepTok <= 0 && !g.errCode && !g.errMsg) continue;
+      if (totalStepTok <= 0 && !(g.totDur > 0) && !g.errCode && !g.errMsg) continue;
       parsedGens.push(g);
       const sIdx = g.maxStepIdx >= 0 ? g.maxStepIdx : g.idx;
       if (sIdx >= 0 && !seenStepIdx.has(sIdx)) {
@@ -1346,6 +1347,23 @@ export function computeStackedSeries(days182 = [], range = '14d', referenceDate 
     return buckets;
   }
 
+  if (range === 'today' || range === '24h') {
+    const span = range === '24h' ? 2 : 1;
+    for (let i = span - 1; i >= 0; i--) {
+      const dt = shiftLocalCalendarDate(referenceDate, -i);
+      const day = localDateKeyFromDate(dt);
+      const rec = byDate.get(day);
+      const fam = {
+        claude: rec?.tokensByFamily?.claude || 0,
+        gemini: rec?.tokensByFamily?.gemini || 0,
+        gpt: rec?.tokensByFamily?.gpt || 0,
+        other: rec?.tokensByFamily?.other || 0,
+      };
+      buckets.push({ key: day, label: day.slice(5), families: fam, total: fam.claude + fam.gemini + fam.gpt + fam.other });
+    }
+    return buckets;
+  }
+
   const len = range === '182d' ? 182 : 14;
   for (let i = len - 1; i >= 0; i--) {
     const dt = shiftLocalCalendarDate(referenceDate, -i);
@@ -1549,8 +1567,8 @@ export function aggregateUsage({
   const avgTtftSec = totalTtftCount > 0 ? Number((totalTtftSum / totalTtftCount).toFixed(2)) : 0;
 
   const topModels = Object.values(combinedModels)
-    .filter((m) => m.totalTokens > 0)
-    .sort((a, b) => b.totalTokens - a.totalTokens)
+    .filter((m) => m.totalTokens > 0 || m.calls > 0)
+    .sort((a, b) => b.totalTokens - a.totalTokens || b.calls - a.calls)
     .slice(0, 10)
     .map((m) => ({
       model: m.model,
@@ -1688,6 +1706,7 @@ export function computeLatencyWaterfall(recentRequests = []) {
     const contextPct = Number(Math.max(0, Math.min(100, Number(r.contextPct || 0))).toFixed(1));
     return {
       index: idx + 1,
+      id: String(r.id || `${r.cid || ''}:${idx + 1}`),
       cid: String(r.cid || ''),
       model: String(r.model || 'Unknown'),
       family: String(r.family || 'other'),
@@ -1781,6 +1800,27 @@ function computePbAndVscdbSig(ctx) {
     );
   }
   return parts.join(';');
+}
+
+export function resolveDefaultAntigravityConversationsDir({
+  env = process.env,
+  home = os.homedir(),
+  platform = process.platform,
+  existsFn = fs.existsSync,
+} = {}) {
+  const e = env || {};
+  const h = home || os.homedir();
+  const stdDir = path.join(h, '.gemini', 'antigravity', 'conversations');
+  let labDir = '';
+  if (platform === 'darwin') {
+    labDir = path.join(h, 'Library', 'Application Support', 'AGY Lab', 'gemini', 'agy-lab', 'conversations');
+  } else if (platform === 'win32') {
+    const appData = (e.APPDATA && String(e.APPDATA).trim()) || path.join(h, 'AppData', 'Roaming');
+    labDir = path.join(appData, 'AGY Lab', 'gemini', 'agy-lab', 'conversations');
+  }
+  if (existsFn(stdDir)) return stdDir;
+  if (labDir && existsFn(labDir)) return labDir;
+  return stdDir;
 }
 
 async function scanLocalUsageSources(ctx, { forceRefresh = false, skipSnapshot = false, lifecycle = null } = {}) {
@@ -1881,7 +1921,7 @@ async function scanLocalUsageSources(ctx, { forceRefresh = false, skipSnapshot =
   // Real Antigravity SQLite conversations directory (skipped automatically in isolated tmpdir tests unless explicit)
   const explicitAgDir = ctx.antigravityConversationsDir || process.env.DREAMSKIN_AG_CONVERSATIONS_DIR || '';
   const shouldScanHostAg = Boolean(explicitAgDir) || (!ctx.skipHostAntigravityScan && !isUnderTempDir(ctx.dataDir));
-  const agConvDir = explicitAgDir || path.join(os.homedir(), '.gemini', 'antigravity', 'conversations');
+  const agConvDir = explicitAgDir || resolveDefaultAntigravityConversationsDir();
   if (shouldScanHostAg && fs.existsSync(agConvDir)) {
     const cacheFile = ctx.v5Dir ? path.join(ctx.v5Dir, 'usage-cache-v1.json') : '';
     const tAg0 = Date.now();
@@ -1944,7 +1984,7 @@ export function registerRoutes(ctx) {
   const cacheFile = ctx.v5Dir ? path.join(ctx.v5Dir, 'usage-cache-v1.json') : '';
   const explicitAgDir = ctx.antigravityConversationsDir || process.env.DREAMSKIN_AG_CONVERSATIONS_DIR || '';
   const shouldScanHostAg = Boolean(explicitAgDir) || (!ctx.skipHostAntigravityScan && !isUnderTempDir(ctx.dataDir));
-  const agConvDir = explicitAgDir || path.join(os.homedir(), '.gemini', 'antigravity', 'conversations');
+  const agConvDir = explicitAgDir || resolveDefaultAntigravityConversationsDir();
 
   function populateAggregateCacheFromSummary(range, summary, scanning = true) {
     if (!summary || lifecycle.aborted) return;

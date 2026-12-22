@@ -493,6 +493,7 @@ async function main() {
       if (isNarrowBand) {
         await $('.prism-adv-drawer > summary').click();
         await verifyNarrowRhineFlow(width, mode);
+        await $('[data-skin-mode="wallpaper"]').click();
       }
 
       await checkSearch('#ds-search');

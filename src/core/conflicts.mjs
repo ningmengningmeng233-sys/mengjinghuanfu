@@ -71,7 +71,16 @@ export function foreignStyleMessage(appName, hit) {
     + `梦境换肤这次没有注入任何样式：请先在 ${hit.name} 里还原或退出，再用梦境换肤；或者继续用 ${hit.name}，二选一。`;
 }
 
-export function resolveAntigravityConfigDirs({ pluginsDir, configPath, configDirs } = {}) {
+export function resolveAntigravityConfigDirs({
+  pluginsDir,
+  configPath,
+  configDirs,
+  platform = process.platform,
+  env = process.env,
+  home = homedir(),
+} = {}) {
+  const e = env || {};
+  const h = home || homedir();
   if (Array.isArray(configDirs) && configDirs.length > 0) {
     return [...new Set(configDirs.filter(Boolean).map((d) => String(d)))].map((cfgDir) => ({
       configDir: cfgDir,
@@ -84,25 +93,27 @@ export function resolveAntigravityConfigDirs({ pluginsDir, configPath, configDir
     const resolvedConfigPath = configPath ? resolve(String(configPath)) : '';
     const derivedRoot = resolvedPluginsDir
       ? dirname(resolvedPluginsDir)
-      : (resolvedConfigPath ? dirname(resolvedConfigPath) : (process.env.ANTIGRAVITY_CONFIG_DIR || join(homedir(), '.gemini', 'config')));
+      : (resolvedConfigPath ? dirname(resolvedConfigPath) : (e.ANTIGRAVITY_CONFIG_DIR || join(h, '.gemini', 'config')));
     return [{
       configDir: derivedRoot,
       pluginsDir: resolvedPluginsDir || join(derivedRoot, 'plugins'),
       configPath: resolvedConfigPath || join(derivedRoot, 'config.json'),
     }];
   }
-  if (process.env.ANTIGRAVITY_CONFIG_DIR) {
-    const envRoot = process.env.ANTIGRAVITY_CONFIG_DIR;
+  if (e.ANTIGRAVITY_CONFIG_DIR) {
+    const envRoot = e.ANTIGRAVITY_CONFIG_DIR;
     return [{
       configDir: envRoot,
       pluginsDir: join(envRoot, 'plugins'),
       configPath: join(envRoot, 'config.json'),
     }];
   }
-  const roots = [join(homedir(), '.gemini', 'config')];
-  if (process.platform === 'win32') {
-    const appData = process.env.APPDATA || join(homedir(), 'AppData', 'Roaming');
+  const roots = [join(h, '.gemini', 'config')];
+  if (platform === 'win32') {
+    const appData = e.APPDATA || join(h, 'AppData', 'Roaming');
     roots.push(join(appData, 'AGY Lab', 'gemini', 'config'));
+  } else if (platform === 'darwin') {
+    roots.push(join(h, 'Library', 'Application Support', 'AGY Lab', 'gemini', 'config'));
   }
   return [...new Set(roots)].map((cfgDir) => ({
     configDir: cfgDir,

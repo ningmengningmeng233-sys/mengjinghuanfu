@@ -17,11 +17,15 @@
   var G = root || (typeof globalThis !== 'undefined' ? globalThis : window);
   if (!G) return;
 
-  var RUNTIME_VERSION = '5.1.1';
+  var RUNTIME_VERSION = '5.1.2';
   var LAYER_ID = 'ds-art-scene-layer';
   var STYLE_ID = 'ds-art-scene-style';
   var STAGE_CANVAS_CLASS = 'ds-art-stage-canvas';
   var CROSSFADE_GHOST_CLASS = 'ds-art-crossfade-ghost';
+  var SETTLE_DELAYS = [32, 100, 240, 520];
+  var NAV_CLICK_SELECTOR =
+    '[data-testid="new-conversation-button"], [data-testid="sidebar-navigation-items"], ' +
+    '[data-testid="conversation-row-sidebar"], .agy-sidebar-row, .agy-aux-tab, [role="tab"]';
   var HOST_BASE_CSS =
     'html[data-ds-art-scene="on"] body, html[data-prism-art-scene] body { isolation: isolate; background-color: transparent !important; background-image: none !important; }\n' +
     'html[data-ds-art-scene="on"][data-has-browser-hole="true"], html[data-ds-art-scene="on"][data-has-browser-hole="true"] body, html[data-ds-art-scene="on"] body[data-has-browser-hole="true"], ' +
@@ -29,7 +33,8 @@
     '#ds-art-scene-layer { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; clip-path: var(--prism-hole-clip, none); }\n' +
     '#ds-art-scene-layer > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }\n' +
     '#ds-art-scene-layer > .ds-art-crossfade-ghost { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 1; }\n' +
-    '#ds-art-scene-layer > .ds-art-veil { position: absolute; inset: 0; pointer-events: none; z-index: 2; }\n';
+    '#ds-art-scene-layer > .ds-art-veil { position: absolute; inset: 0; pointer-events: none; z-index: 2; }\n' +
+    '#ds-art-scene-layer[data-ds-art-view="home"] > .ds-art-veil { opacity: 0.56; }\n';
   var FULLSCREEN_TRI = new Float32Array([-1, -1, 3, -1, -1, 3]);
 
   var FALLBACK_GRADIENTS = {
@@ -45,11 +50,17 @@
       light: 'linear-gradient(145deg, #D6F1EA 0%, #FAFDFE 50%, #FBEED9 100%)',
       dark: 'linear-gradient(145deg, #13221C 0%, #121713 52%, #241928 100%)',
     },
+    vangogh: {
+      light: 'linear-gradient(180deg, #3F74C2 0%, #7DAEDF 40%, #E2BE45 44%, #C9963A 100%)',
+      dark: 'linear-gradient(145deg, #0C1A38 0%, #10182A 54%, #1B2B4B 100%)',
+    },
   };
 
   var THEME_HOOK_REGISTRY = Object.create(null);
   var EXTERNAL_META = Object.create(null);
+  var EXTERNAL_SOURCE_SIG = Object.create(null);
   var activeInstances = new WeakMap();
+  var liveControllers = [];
 
   function registerThemeHook(id, fn, meta) {
     if (!id || typeof fn !== 'function') return false;
@@ -58,14 +69,29 @@
     if (meta && typeof meta === 'object') {
       EXTERNAL_META[key] = meta;
     }
+    for (var i = 0; i < liveControllers.length; i++) {
+      try { liveControllers[i].onHookRegistered(key); } catch (_) {}
+    }
     return true;
   }
 
   function registerExternalHookSource(id, source, meta) {
     if (!id || typeof source !== 'string' || !source.trim()) return false;
+    var key = String(id).trim().toLowerCase();
+    var sig = source.length + ':' + source.slice(0, 64) + ':' + source.slice(-64);
+    if (EXTERNAL_SOURCE_SIG[key] === sig && typeof THEME_HOOK_REGISTRY[key] === 'function') {
+      if (meta && typeof meta === 'object') {
+        EXTERNAL_META[key] = meta;
+      }
+      for (var i = 0; i < liveControllers.length; i++) {
+        try { liveControllers[i].onHookRegistered(key); } catch (_) {}
+      }
+      return true;
+    }
     try {
       var fn = new Function('ctx', 'agLiveScene', 'agBlobUrl', source);
-      return registerThemeHook(id, fn, meta);
+      EXTERNAL_SOURCE_SIG[key] = sig;
+      return registerThemeHook(key, fn, meta);
     } catch (_) {
       return false;
     }
@@ -122,6 +148,9 @@
     var packHolder = { entry: null };
     var kit = glCore && doc ? glCore.createKit(doc) : null;
     var spec = null;
+    var activeHookScene = null;
+    var activeHookApi = null;
+    var hookGen = 0;
     var disposers = [];
     var blobUrls = [];
     var setVars = [];
@@ -131,6 +160,9 @@
     var uploadedTex = [];
     var rafId = 0;
     var timerId = 0;
+    var settleTimerId = 0;
+    var settleAttempt = 0;
+    var lastViewKey = '';
     var crossfadeGhostEl = null;
     var crossfadeTimerId = 0;
     var destroyed = false;
@@ -139,6 +171,8 @@
     var onPtrMove = null;
     var onPtrLeave = null;
     var onResize = null;
+    var onNavClick = null;
+    var onRoutePop = null;
     var onCtxLost = null;
     var currentCfg = null;
     var currentMode = 'dark';
@@ -154,6 +188,14 @@
     var sigKey = '';
     var listenerCount = 0;
 
+    function clearSettleTimer() {
+      if (settleTimerId && win && typeof win.clearTimeout === 'function') {
+        try { win.clearTimeout(settleTimerId); } catch (_) {}
+      }
+      settleTimerId = 0;
+      settleAttempt = 0;
+    }
+
     function clearSchedules() {
       if (rafId && win && typeof win.cancelAnimationFrame === 'function') {
         try { win.cancelAnimationFrame(rafId); } catch (_) {}
@@ -163,6 +205,153 @@
         try { win.clearTimeout(timerId); } catch (_) {}
       }
       timerId = 0;
+    }
+
+    function isInsideSidePanel(el) {
+      try {
+        return Boolean(el && typeof el.closest === 'function' && el.closest('[data-side-panel-body]'));
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function isNodeVisible(el) {
+      if (!el || el.isConnected === false) return false;
+      if (typeof el.getAttribute === 'function') {
+        if (el.hasAttribute && el.hasAttribute('hidden')) return false;
+        if (el.getAttribute('aria-hidden') === 'true') return false;
+      }
+      try {
+        if (win && typeof win.getComputedStyle === 'function') {
+          var cs = win.getComputedStyle(el);
+          if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) <= 0.01)) {
+            return false;
+          }
+        }
+        if (typeof el.getBoundingClientRect === 'function') {
+          var r = el.getBoundingClientRect();
+          if (r && (r.width <= 4 || r.height <= 4)) return false;
+        }
+      } catch (_) {}
+      return true;
+    }
+
+    function findAnyHomeAnchors() {
+      if (!doc || typeof doc.querySelectorAll !== 'function') return [];
+      var out = [];
+      try {
+        var nodes = doc.querySelectorAll('[data-testid="home-greeting"], [data-testid="home-splash-content"], [data-slot="home.greeting"]');
+        for (var i = 0; i < nodes.length; i++) {
+          var el = nodes[i];
+          if (!el || el.isConnected === false || isInsideSidePanel(el)) continue;
+          out.push(el);
+        }
+      } catch (_) {}
+      return out;
+    }
+
+    function findVisibleHomeAnchor() {
+      var nodes = findAnyHomeAnchors();
+      for (var i = 0; i < nodes.length; i++) {
+        if (isNodeVisible(nodes[i])) return nodes[i];
+      }
+      return null;
+    }
+
+    function hasVisibleConversation() {
+      if (!doc || typeof doc.querySelectorAll !== 'function') return false;
+      try {
+        var nodes = doc.querySelectorAll(
+          '[data-testid="conversation-view"][data-cascade-id], [data-testid="user-message-content"], ' +
+          '[data-chat-flow-kind="user"], [data-chat-group-part="response"]'
+        );
+        for (var i = 0; i < nodes.length; i++) {
+          var el = nodes[i];
+          if (!el || isInsideSidePanel(el)) continue;
+          if (typeof el.getAttribute === 'function' && el.getAttribute('data-testid') === 'conversation-view') {
+            if (!String(el.getAttribute('data-cascade-id') || '').trim()) continue;
+          }
+          if (isNodeVisible(el)) return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    function findVisibleElement(sel) {
+      if (!doc || typeof doc.querySelectorAll !== 'function') return null;
+      try {
+        var nodes = doc.querySelectorAll(sel);
+        for (var i = 0; i < nodes.length; i++) {
+          if (isNodeVisible(nodes[i])) return nodes[i];
+        }
+        return nodes.length ? nodes[0] : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function readHostViewInfo() {
+      if (!isHostMode || !doc) {
+        return { mode: currentMode, home: true, view: 'home', plugin: true, hole: false, main: containerEl, side: null };
+      }
+      var rootEl = doc.documentElement;
+      var bodyEl = doc.body;
+      var hole = Boolean(
+        (rootEl && rootEl.getAttribute && rootEl.getAttribute('data-has-browser-hole') === 'true') ||
+        (bodyEl && bodyEl.getAttribute && bodyEl.getAttribute('data-has-browser-hole') === 'true')
+      );
+      var anchor = findVisibleHomeAnchor();
+      var hasConv = hasVisibleConversation();
+      var isHome = Boolean(anchor && !hasConv);
+      var main =
+        (anchor && typeof anchor.closest === 'function' && anchor.closest('[data-main-content-body]')) ||
+        findVisibleElement('[data-main-content-body]') ||
+        containerEl;
+      var side = findVisibleElement('[data-side-panel-body]');
+      return {
+        mode: currentMode,
+        home: isHome,
+        view: isHome ? 'home' : 'conversation',
+        plugin: false,
+        hole: hole,
+        main: main,
+        side: side,
+      };
+    }
+
+    function scheduleSettleRecheck(reset) {
+      if (destroyed || !isHostMode || !win || typeof win.setTimeout !== 'function') return;
+      if (doc && doc.hidden) return;
+      if (reset) clearSettleTimer();
+      if (settleTimerId || settleAttempt >= SETTLE_DELAYS.length) return;
+      var delay = SETTLE_DELAYS[settleAttempt++];
+      settleTimerId = win.setTimeout(function () {
+        settleTimerId = 0;
+        if (destroyed || (doc && doc.hidden)) return;
+        syncHostViewVeil(false);
+      }, delay);
+    }
+
+    function syncHostViewVeil(forceOnSync) {
+      if (destroyed || !isHostMode) return;
+      var info = readHostViewInfo();
+      if (layerEl && typeof layerEl.setAttribute === 'function') {
+        layerEl.setAttribute('data-ds-art-view', info.view);
+      }
+      if (veilEl && veilEl.style && veilEl.style.background) {
+        veilEl.style.background = '';
+      }
+      var viewKey = info.mode + ':' + info.view + ':' + (info.hole ? '1' : '0');
+      var viewChanged = viewKey !== lastViewKey;
+      lastViewKey = viewKey;
+      if ((forceOnSync || viewChanged) && spec && typeof spec.onSync === 'function') {
+        try { spec.onSync(info, activeHookApi); } catch (_) {}
+      }
+      if (info.home) {
+        if (viewChanged) clearSettleTimer();
+      } else if (findAnyHomeAnchors().length > 0) {
+        scheduleSettleRecheck(false);
+      }
     }
 
     function clearCrossfade() {
@@ -288,10 +477,16 @@
     }
 
     function releaseSpecResources() {
+      hookGen += 1;
       clearUploadedTex();
       clearGpuBakes();
       clearPrograms();
       buildCache = Object.create(null);
+      if (activeHookScene) {
+        try { if (typeof activeHookScene.unmount === 'function') activeHookScene.unmount(); } catch (_) {}
+        activeHookScene = null;
+      }
+      activeHookApi = null;
       if (spec) {
         try { if (typeof spec.release === 'function' && gl) spec.release(gl); } catch (_) {}
         try { if (typeof spec.onUnmount === 'function') spec.onUnmount(); } catch (_) {}
@@ -301,6 +496,9 @@
           disposers[i]({
             revoke: function (u) {
               try { if (win && win.URL && u) win.URL.revokeObjectURL(u); } catch (_) {}
+            },
+            zeroCanvas: function (c) {
+              try { if (c && typeof c.width === 'number') { c.width = 0; c.height = 0; } } catch (_) {}
             },
           });
         } catch (_) {}
@@ -426,27 +624,65 @@
       var key = String(themeId || 'washi').trim().toLowerCase();
       var hookFn = THEME_HOOK_REGISTRY[key];
       if (!hookFn) return false;
+      var myGen = hookGen;
       var varRoot = isHostMode ? (doc && doc.documentElement) : containerEl;
       var capturedSpec = null;
+      var syncReturned = false;
       var dummyApi = {
-        isMounted: function () { return !destroyed; },
+        isMounted: function () { return !destroyed && myGen === hookGen; },
         postAux: function () {},
+        mount: function () {},
+        unmount: function () {},
+        update: function () {},
+        setMode: function () {},
+        sync: function () {},
+        getStatus: function () {
+          return { id: key, mode: currentMode, mounted: !destroyed && myGen === hookGen, state: 'running' };
+        },
         requestSync: function () {
-          if (destroyed) return;
+          if (destroyed || myGen !== hookGen) return;
           if (!rafId && win && typeof win.requestAnimationFrame === 'function') {
             rafId = win.requestAnimationFrame(function () {
               rafId = 0;
-              if (!destroyed) renderFrame(Date.now());
+              if (destroyed || myGen !== hookGen) return;
+              if (renderFrame(Date.now()) && crossfadeGhostEl) {
+                armCrossfadeFadeOut();
+              }
+              if (shouldAnimate() && !timerId) {
+                scheduleNext();
+              }
             });
+          } else {
+            if (renderFrame(Date.now()) && crossfadeGhostEl) {
+              armCrossfadeFadeOut();
+            }
+            if (shouldAnimate() && !timerId) {
+              scheduleNext();
+            }
           }
         },
         rebuild: function () {
-          if (destroyed) return;
+          if (destroyed || myGen !== hookGen) return;
           buildCache = Object.create(null);
           renderFrame(Date.now());
         },
       };
+      activeHookApi = dummyApi;
+
+      function bindCapturedSpec(nextSpec) {
+        if (!nextSpec || destroyed || myGen !== hookGen) return false;
+        spec = nextSpec;
+        if (typeof spec.onMode === 'function') {
+          try { spec.onMode(currentMode, dummyApi); } catch (_) {}
+        }
+        if (typeof spec.onSync === 'function') {
+          try { spec.onSync(readHostViewInfo(), dummyApi); } catch (_) {}
+        }
+        return true;
+      }
+
       var ctx = {
+        id: key,
         root: varRoot,
         mode: mode,
         isPluginFrame: !isHostMode,
@@ -466,28 +702,57 @@
             } catch (_) {}
           }
         },
+        removeVar: function (name) {
+          if (varRoot && varRoot.style && name) {
+            try { varRoot.style.removeProperty(name); } catch (_) {}
+          }
+        },
         registerDisposer: function (_k, fn) {
           if (typeof fn === 'function') disposers.push(fn);
         },
         createLiveScene: function (_c, s) {
           capturedSpec = s;
+          if (syncReturned && !destroyed && myGen === hookGen) {
+            if (bindCapturedSpec(s)) {
+              buildCache = Object.create(null);
+              if (renderFrame(Date.now()) && crossfadeGhostEl) {
+                armCrossfadeFadeOut();
+              }
+              scheduleNext();
+            }
+          }
           return dummyApi;
         },
       };
+      var ret = null;
       try {
-        hookFn(ctx, ctx.createLiveScene, ctx.blobUrl);
+        ret = hookFn(ctx, ctx.createLiveScene, ctx.blobUrl);
       } catch (_) {
         capturedSpec = null;
+        ret = null;
       }
-      if (!capturedSpec) return false;
-      spec = capturedSpec;
-      if (typeof spec.onMode === 'function') {
-        try { spec.onMode(mode, dummyApi); } catch (_) {}
+      syncReturned = true;
+      if (capturedSpec) {
+        return bindCapturedSpec(capturedSpec);
       }
-      if (typeof spec.onSync === 'function') {
-        try { spec.onSync({ mode: mode, home: true, plugin: !isHostMode, hole: false, main: containerEl }, dummyApi); } catch (_) {}
+      if (ret && typeof ret.mount === 'function') {
+        activeHookScene = ret;
+        try {
+          ret.mount(isHostMode ? layerEl : containerEl, {
+            mode: mode,
+            isDark: mode === 'dark',
+            dynamic: !currentCfg || currentCfg.dynamic !== false,
+            reducedMotion: isReducedMotion(win, currentCfg),
+            motionTier: (currentCfg && currentCfg.motionTier) || '',
+          });
+        } catch (_) {}
+        if (capturedSpec) {
+          return bindCapturedSpec(capturedSpec);
+        }
+        renderedOnceForState = true;
+        return true;
       }
-      return true;
+      return false;
     }
 
     function resolveRenderSize(qInfo) {
@@ -639,7 +904,12 @@
             quality: qInfo.level,
             poetryAlpha: poetryAlpha,
           });
-          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          if (extra === false) {
+            var fbPending = isHostMode ? layerEl : canvas;
+            if (fbPending) fbPending.style.background = getFallbackGradient(currentThemeId, currentMode);
+            return false;
+          }
+          if (extra) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         } catch (_) {
           extra = null;
         }
@@ -740,8 +1010,10 @@
         if (destroyed) return;
         if (doc && doc.hidden) {
           clearSchedules();
+          clearSettleTimer();
           clearCrossfade();
         } else {
+          if (isHostMode) syncHostViewVeil(false);
           renderFrame(Date.now());
           scheduleNext();
         }
@@ -768,6 +1040,25 @@
       if (ptrHost && typeof ptrHost.addEventListener === 'function') {
         ptrHost.addEventListener('pointermove', onPtrMove, { passive: true });
         ptrHost.addEventListener('pointerleave', onPtrLeave, { passive: true });
+      }
+      if (isHostMode && win && typeof win.addEventListener === 'function') {
+        onNavClick = function (e) {
+          if (destroyed) return;
+          var raw = e && e.target;
+          var tgt = raw && raw.nodeType === 3 ? raw.parentElement : raw;
+          if (!tgt || typeof tgt.closest !== 'function') return;
+          if (!tgt.closest(NAV_CLICK_SELECTOR)) return;
+          scheduleSettleRecheck(true);
+          syncHostViewVeil(false);
+        };
+        onRoutePop = function () {
+          if (destroyed) return;
+          scheduleSettleRecheck(true);
+          syncHostViewVeil(false);
+        };
+        win.addEventListener('click', onNavClick, { capture: true, passive: true });
+        win.addEventListener('popstate', onRoutePop, { passive: true });
+        win.addEventListener('hashchange', onRoutePop, { passive: true });
       }
       if (typeof win.ResizeObserver === 'function' && layerEl) {
         resizeObs = new win.ResizeObserver(function () {
@@ -798,6 +1089,15 @@
       }
       onPtrMove = null;
       onPtrLeave = null;
+      if (onNavClick && win) {
+        try { win.removeEventListener('click', onNavClick, { capture: true }); } catch (_) {}
+      }
+      if (onRoutePop && win) {
+        try { win.removeEventListener('popstate', onRoutePop); } catch (_) {}
+        try { win.removeEventListener('hashchange', onRoutePop); } catch (_) {}
+      }
+      onNavClick = null;
+      onRoutePop = null;
       if (resizeObs) {
         try { resizeObs.disconnect(); } catch (_) {}
         resizeObs = null;
@@ -835,7 +1135,7 @@
       var prevThemeId = currentThemeId;
       var prevMode = currentMode;
       var wasRendered = renderedOnceForState;
-      var hookNeedsInit = nextThemeId !== prevThemeId || nextMode !== prevMode || !spec;
+      var hookNeedsInit = nextThemeId !== prevThemeId || nextMode !== prevMode || (!spec && !activeHookScene);
       var themeOrModeChanged = Boolean(prevThemeId) && (nextThemeId !== prevThemeId || nextMode !== prevMode);
       var allowCrossfade = Boolean(
         wasRendered === true &&
@@ -874,6 +1174,20 @@
         renderedOnceForState = false;
         instantiateThemeHook(nextThemeId, nextMode);
       }
+      if (isHostMode) {
+        syncHostViewVeil(themeOrModeChanged);
+        if (themeOrModeChanged) {
+          scheduleSettleRecheck(true);
+        }
+      }
+      if (activeHookScene && !hookNeedsInit) {
+        if (typeof activeHookScene.update === 'function') {
+          try { activeHookScene.update(nextMode); } catch (_) {}
+        }
+        if (typeof activeHookScene.setDynamic === 'function') {
+          try { activeHookScene.setDynamic(nextCfg.dynamic !== false && !isReducedMotion(win, nextCfg)); } catch (_) {}
+        }
+      }
 
       if (nextSig === sigKey && renderedOnceForState) {
         if (!shouldAnimate()) clearSchedules();
@@ -882,18 +1196,38 @@
       sigKey = nextSig;
 
       clearSchedules();
-      renderFrame(Date.now());
-      if (allowCrossfade) {
+      var drew = renderFrame(Date.now());
+      var hookSelfRendered = Boolean(activeHookScene && typeof activeHookScene.setDynamic === 'function');
+      if (hookSelfRendered) renderedOnceForState = true;
+      if (allowCrossfade && (drew || !activeHookScene || hookSelfRendered)) {
         armCrossfadeFadeOut();
       }
       scheduleNext();
       return true;
     }
 
+    function onHookRegistered(hookId) {
+      if (destroyed || !currentCfg || currentThemeId !== hookId) return;
+      if (spec || activeHookScene) return;
+      renderedOnceForState = false;
+      instantiateThemeHook(currentThemeId, currentMode);
+      clearSchedules();
+      var regDrew = renderFrame(Date.now());
+      var regSelfRendered = Boolean(activeHookScene && typeof activeHookScene.setDynamic === 'function');
+      if (regSelfRendered) renderedOnceForState = true;
+      if ((regDrew || regSelfRendered) && crossfadeGhostEl) {
+        armCrossfadeFadeOut();
+      }
+      scheduleNext();
+    }
+
     function destroy() {
       if (destroyed) return;
       destroyed = true;
+      var cIdx = liveControllers.indexOf(ctrlApi);
+      if (cIdx >= 0) liveControllers.splice(cIdx, 1);
       clearSchedules();
+      clearSettleTimer();
       clearCrossfade();
       detachListeners();
       releaseSpecResources();
@@ -929,20 +1263,30 @@
       veilEl = null;
     }
 
-    return {
+    var ctrlApi = {
       update: update,
       destroy: destroy,
+      onHookRegistered: onHookRegistered,
       getStats: function () {
+        var hookAnim = false;
+        if (activeHookScene && typeof activeHookScene.getStatus === 'function') {
+          try {
+            var hSt = activeHookScene.getStatus();
+            hookAnim = Boolean(hSt && hSt.animating);
+          } catch (_) {}
+        }
         return {
           themeId: currentThemeId,
           mode: currentMode,
-          animating: Boolean(rafId || timerId),
+          animating: Boolean(rafId || timerId || hookAnim),
           hasGl: Boolean(gl),
           visibilityListeners: listenerCount,
           destroyed: destroyed,
         };
       },
     };
+    liveControllers.push(ctrlApi);
+    return ctrlApi;
   }
 
   function mountStage(containerEl, artCfg, isDark) {

@@ -175,6 +175,7 @@ export function buildOpticalBundle({ syncUpstream = false } = {}) {
   const outOptical = join(OPTICAL_DIR, 'optical-bundle.js');
   const outDsh = join(DSH_PLUGIN_LIB_DIR, 'optical-bundle.js');
   const outDshRhine = join(DSH_PLUGIN_LIB_DIR, 'rhine-runtime.js');
+  const outDshAutopilot = join(DSH_PLUGIN_LIB_DIR, 'ch27-context-autopilot.js');
   const dshRhineBundle = buildRhineBrowserRuntimeIife({ embedCss: true });
   new vm.Script(dshRhineBundle, { filename: 'dsh-rhine-runtime.js' });
   if (/https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(dshRhineBundle)) {
@@ -183,10 +184,28 @@ export function buildOpticalBundle({ syncUpstream = false } = {}) {
   if (/document\.cookie|localStorage|sessionStorage|\.credentials\.yaml/i.test(dshRhineBundle)) {
     throw new Error('dsh rhine-runtime.js failed privacy audit: references forbidden storage/cookie API');
   }
+  const ch27SourcePath = join(DEV_ROOT, 'src', 'prism', 'host', 'channels', 'ch27-context-autopilot.js');
+  const dshAutopilotBundle = readFileSync(ch27SourcePath, 'utf8');
+  new vm.Script(dshAutopilotBundle, { filename: 'dsh-ch27-context-autopilot.js' });
+  if (/https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(dshAutopilotBundle)) {
+    throw new Error('dsh ch27-context-autopilot.js failed privacy audit: contains external URL');
+  }
+  if (/document\.cookie|localStorage|sessionStorage|\.credentials\.yaml/i.test(dshAutopilotBundle)) {
+    throw new Error('dsh ch27-context-autopilot.js failed privacy audit: references forbidden storage/cookie API');
+  }
   writeFileSync(outOptical, bundle, 'utf8');
   writeFileSync(outDsh, bundle, 'utf8');
   writeFileSync(outDshRhine, dshRhineBundle, 'utf8');
-  return { bytes: Buffer.byteLength(bundle, 'utf8'), rhineBytes: Buffer.byteLength(dshRhineBundle, 'utf8'), outOptical, outDsh, outDshRhine };
+  writeFileSync(outDshAutopilot, dshAutopilotBundle, 'utf8');
+  return {
+    bytes: Buffer.byteLength(bundle, 'utf8'),
+    rhineBytes: Buffer.byteLength(dshRhineBundle, 'utf8'),
+    autopilotBytes: Buffer.byteLength(dshAutopilotBundle, 'utf8'),
+    outOptical,
+    outDsh,
+    outDshRhine,
+    outDshAutopilot,
+  };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

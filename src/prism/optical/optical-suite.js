@@ -500,6 +500,24 @@
       'html[data-ag-cs-style="1"][data-ag-cs-sidebar-compact="on"] :is([data-row-key^="session:"], [data-testid="conversation-row-sidebar"]) {',
       '  padding-top: 5px !important; padding-bottom: 5px !important;',
       '}',
+      '/* 2.40.1+ ~ 2.41.1+ Hovered Sidebar Automation Overlay Badge Mask, Model Selector Ellipsis & Mascot Menu Yield */',
+      'html[data-ag-cs-style="1"] .group\\/headerbtn:hover [data-testid="sidecar-workspace-overlay"] {',
+      '  background-color: var(--ag-cs-surface-2, #1A1B22) !important;',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"] .group\\/headerbtn:hover [data-testid="sidecar-workspace-overlay"] {',
+      '  background-color: var(--ag-cs-surface-2, #F1F5F9) !important;',
+      '}',
+      'html[data-ag-cs-style="1"] [data-testid="model-selector-trigger"] > span:not([data-testid="model-selector-icon"]):not(.ag-pp-mini-keycap) {',
+      '  overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-model-menu="1"] .ag-cs-crab, html[data-ag-cs-style="1"] .ag-cs-crab[data-peek="1"] {',
+      '  user-select: none !important; -webkit-user-select: none !important; pointer-events: none !important;',
+      '}',
+      'html[data-ag-cs-style="1"] .is-stacked > :is(.dock-badge, .micro-badge) {',
+      '  max-width: 100% !important; height: auto !important; min-height: 20px !important; padding-top: 2px !important; padding-bottom: 2px !important;',
+      '  line-height: 1.3 !important; white-space: normal !important; overflow-wrap: anywhere !important; word-break: break-word !important;',
+      '}',
+      'html[data-ag-cs-style="1"] .ag-cs-ext-star svg { pointer-events: none !important; }',
       '/* Restrained Original Obsidian Prism Effort Slider & Luminous Quota Bars Beautification */',
       '@keyframes ag-cs-star-drift { from { background-position: 0 0, 12px 6px; } to { background-position: -42px 0, -30px 6px; } }',
       '@keyframes ag-cs-bar-gleam { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }',
@@ -1735,13 +1753,42 @@
         try { pulseVialBridgeCtl.destroy(); } catch (_) {}
       }
       pulseVialBridgeCtl = null;
+      if (G.__agPrismSetting && G.__agPrismSetting.__dsFallback) {
+        try { delete G.__agPrismSetting; } catch (_) {}
+      }
     }
 
-    function syncPulseVialBridge(enable) {
+    function resolveVialModeAttr(cfg) {
+      var direct = cfg && (cfg.telemetryVialMode || (cfg.telemetry && cfg.telemetry.vialMode));
+      if (direct === 'bar' || direct === 'vial') return direct;
+      var saved = memoryStorage.getItem('agCs.pulseVialMode.v1');
+      if (saved === 'bar' || saved === 'vial') return saved;
+      if (cfg && cfg.telemetry && cfg.telemetry.vialPhysics === false) return 'bar';
+      return '';
+    }
+
+    function syncPulseVialBridge(enable, cfg) {
       var mod = G.__agCsPulseVialBridge;
       if (!enable || !mod || typeof mod.mountPulseVialBridge !== 'function') {
         teardownPulseVialBridge();
         return;
+      }
+      var vmAttr = resolveVialModeAttr(cfg);
+      if (vmAttr && D.documentElement) {
+        setAttrIfChanged(D.documentElement, 'data-ag-cs-telemetry-vial-mode', vmAttr);
+      }
+      if (typeof G.__agPrismSetting !== 'function') {
+        var fbSetting = function (rawJson) {
+          try {
+            var p = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+            if (p && p.key === 'telemetryVialMode' && (p.value === 'vial' || p.value === 'bar')) {
+              memoryStorage.setItem('agCs.pulseVialMode.v1', p.value);
+              if (D.documentElement) setAttrIfChanged(D.documentElement, 'data-ag-cs-telemetry-vial-mode', p.value);
+            }
+          } catch (_) {}
+        };
+        fbSetting.__dsFallback = true;
+        G.__agPrismSetting = fbSetting;
       }
       if (!pulseVialBridgeCtl) {
         try {
@@ -1777,6 +1824,7 @@
         'data-ag-cs-streaming',
         'data-ag-cs-model-menu',
         'data-ag-cs-orch-active',
+        'data-ag-cs-telemetry-vial-mode',
       ];
       for (var i = 0; i < keys.length; i += 1) html.removeAttribute(keys[i]);
       if (html.attributes && html.attributes.length) {
@@ -1942,15 +1990,28 @@
 
       // 4a. Authentic Model Glyph Crystal & Pulse Vial Bridge
       syncModelGlyph(Boolean(eff.opticalFacet), cfg);
-      syncPulseVialBridge(Boolean(eff.opticalFacet && cfg.pulseVialBridge !== false && skinMode !== 'codex-minimal'));
+      syncPulseVialBridge(Boolean(eff.opticalFacet && cfg.pulseVialBridge !== false && skinMode !== 'codex-minimal'), cfg);
 
       // 4b. Native Antigravity Starfield Reasoning Effort Slider (auto-yields if standalone obsidian-prism / effort-slider exists)
       syncEffortSlider(eff.effortAndPicker !== false && cfg.effortSliderModule !== 'off', cfg, appId);
 
       // 5. Streaming-safe SPA remount observer (zero layout thrash during AI token streaming!)
       if (typeof G.MutationObserver === 'function' && D.body && !spaMo) {
-        spaMo = new G.MutationObserver(function () {
+        spaMo = new G.MutationObserver(function (records) {
           if (!active || destroyed) return;
+          if (records && records.length) {
+            var hasForeignMut = false;
+            var seenTargets = typeof Set === 'function' ? new Set() : null;
+            for (var mi = 0; mi < records.length; mi += 1) {
+              var mt = records[mi] && records[mi].target;
+              if (!mt || (seenTargets && seenTargets.has(mt))) continue;
+              if (seenTargets) seenTargets.add(mt);
+              if (mt.getAttribute && (mt.getAttribute('data-ag-owned') === '1' || mt.id === 'ag-prism-overlay-portal' || (typeof mt.className === 'string' && mt.className.indexOf('ds-rhine-click-reticle') >= 0))) continue;
+              hasForeignMut = true;
+              break;
+            }
+            if (!hasForeignMut) return;
+          }
           lastBusyAt = Date.now();
           if (iconCtl && (motionTier === 'standard' || motionTier === 'ultra') && !iconRescanTimer) {
             iconRescanTimer = setTimeout(function () {

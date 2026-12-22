@@ -6,11 +6,24 @@
 
 import { resolveSkinComposition } from '../prism/shared/skin-modes.mjs';
 import { resolveExplicitArtSceneEnabled, resolveExplicitRhineEnabled } from '../prism/shared/config-patch.mjs';
+import { resolveSchemeTokens } from '../prism/shared/schema.mjs';
 import { buildLiquidGlassCss } from './liquid-glass.mjs';
 import { buildOpticsTokensCss } from './optics-tokens.mjs';
 import { buildFontRulesCss } from './font-rules.mjs';
-import { buildRhineThemeCss } from '../prism/rhine/rhine-theme-engine.mjs';
+import { buildRhineThemeCss, resolveRhineAccent } from '../prism/rhine/rhine-theme-engine.mjs';
 import { buildArtSceneThemeCss, resolveArtTheme } from '../prism/art-scenes/catalog.mjs';
+import {
+  DEFAULT_CODE_HARMONY,
+  buildHarmonizedCodeCss,
+  buildHarmonizedCodePalette,
+  sanitizeCodeHarmonyConfig,
+} from './apca-harmonizer.mjs';
+import {
+  DEFAULT_AUTOPILOT,
+  buildAutopilotCss,
+  sanitizeAutopilotConfig,
+} from '../prism/autopilot/context-autopilot.mjs';
+import { buildGeometricSelfHealCss } from '../core/self-healing-radar.mjs';
 
 /**
  * Codex 原厂几何参数（20px 输入托盘 + 10px 侧栏激活胶囊 + 原厂 1px 极简边框）
@@ -561,6 +574,134 @@ function collectPartSelectors(entry, keys = ['selector']) {
   return [...new Set(out)];
 }
 
+function rgbTripletToHex(triplet, fallback = '#15161a') {
+  const m = /^(\d+)\s*,\s*(\d+)\s*,\s*(\d+)$/.exec(String(triplet || '').trim());
+  if (!m) return fallback;
+  const to2 = (v) => Math.max(0, Math.min(255, Number(v) || 0)).toString(16).padStart(2, '0');
+  return `#${to2(m[1])}${to2(m[2])}${to2(m[3])}`;
+}
+
+function isSimpleHexColor(s) {
+  return typeof s === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(s.trim());
+}
+
+function resolveBridgeHarmonizerAnchor({
+  skinMode = 'wallpaper',
+  colorScheme = '',
+  isDark = true,
+  rhine = null,
+  useRhine = false,
+  useArtScene = false,
+  artTheme = null,
+  config = null,
+  bgColor = '',
+  accentColor = '',
+} = {}) {
+  const polarity = isDark ? 'dark' : 'light';
+  const tok = resolveSchemeTokens(
+    config && typeof config === 'object'
+      ? { ...config, ...(colorScheme ? { colorScheme } : {}) }
+      : { colorScheme: colorScheme || 'prism-default' },
+    polarity,
+  );
+  let bg = isSimpleHexColor(bgColor) ? bgColor.trim() : '';
+  let accent = isSimpleHexColor(accentColor) ? accentColor.trim() : '';
+
+  if (useArtScene && artTheme && artTheme.palette) {
+    const artPol = isDark ? artTheme.palette.dark : artTheme.palette.light;
+    if (!bg && artPol && isSimpleHexColor(artPol.bg)) bg = artPol.bg.trim();
+    if (!accent && artPol && isSimpleHexColor(artPol.accent)) accent = artPol.accent.trim();
+  }
+  if (useRhine || skinMode === 'rhine-lab') {
+    if (!bg) bg = isDark ? '#171715' : '#f5f4ef';
+    if (!accent) {
+      const rhAcc = resolveRhineAccent(rhine || {});
+      accent = isDark ? rhAcc.dark : rhAcc.light;
+    }
+  }
+  if (skinMode === 'codex-minimal') {
+    if (!bg) bg = isDark ? '#181818' : '#ffffff';
+    if (!accent) accent = isDark ? '#2c67c5' : '#2b7fff';
+  }
+  if (!bg) {
+    const porcelain = colorScheme ? V5_PORCELAIN_BRIDGE_THEMES[colorScheme] : null;
+    const pTone = porcelain && (porcelain.dark && porcelain.light ? porcelain[polarity] : porcelain);
+    if (pTone && isSimpleHexColor(pTone.floor)) {
+      bg = pTone.floor.trim();
+    } else {
+      bg = rgbTripletToHex(tok.baseRgb, isDark ? '#0e0e11' : '#f4f7fb');
+    }
+  }
+  if (!accent) {
+    accent = isSimpleHexColor(tok.accent) ? tok.accent.trim() : (isDark ? '#669df6' : '#2563eb');
+  }
+  return { bg, accent };
+}
+
+function appendV5ExpertBridgeBlocks({
+  blocks,
+  rootPrefix,
+  isDark,
+  codeHarmony,
+  autopilot,
+  bg,
+  accent,
+  enableGeometricSelfHeal = true,
+  allowHealBlur = true,
+}) {
+  const cleanCodeHarmony = sanitizeCodeHarmonyConfig(codeHarmony || {}, DEFAULT_CODE_HARMONY);
+  const cleanAutopilot = sanitizeAutopilotConfig(autopilot || {}, DEFAULT_AUTOPILOT);
+  let codeHarmonySummary = { enabled: false };
+
+  if (cleanCodeHarmony.enabled !== false) {
+    const palette = buildHarmonizedCodePalette({
+      bg,
+      accent,
+      dark: isDark,
+      strength: cleanCodeHarmony.strength,
+      minCodeLc: cleanCodeHarmony.minCodeLc,
+      minCommentLc: cleanCodeHarmony.minCommentLc,
+      cvdSafeDiff: cleanCodeHarmony.cvdSafeDiff,
+    });
+    blocks.push(
+      buildHarmonizedCodeCss(palette, {
+        selector: rootPrefix,
+        includeTerminal: cleanCodeHarmony.terminalHarmony !== false,
+        includeMonaco: true,
+      }),
+    );
+    codeHarmonySummary = {
+      enabled: true,
+      bg: palette.meta.bg,
+      accent: palette.meta.accent,
+      dark: palette.meta.dark,
+      strength: palette.meta.strength,
+      minCodeLc: palette.meta.minCodeLc,
+      minCommentLc: palette.meta.minCommentLc,
+      terminalHarmony: cleanCodeHarmony.terminalHarmony !== false,
+      cvdSafeDiff: cleanCodeHarmony.cvdSafeDiff !== false,
+      lutAccelerator: palette.meta.lutAccelerator,
+      diagnostics: palette.meta.diagnostics,
+    };
+  }
+
+  if (cleanAutopilot.enabled !== false) {
+    blocks.push(buildAutopilotCss(cleanAutopilot, isDark));
+  }
+
+  if (enableGeometricSelfHeal !== false) {
+    let healCss = buildGeometricSelfHealCss();
+    if (!allowHealBlur) {
+      healCss = healCss
+        .replace(/backdrop-filter:\s*blur\([^;]*\)\s*saturate\([^;]*\);/gi, 'backdrop-filter: none;')
+        .replace(/-webkit-backdrop-filter:\s*blur\([^;]*\)\s*saturate\([^;]*\);/gi, '-webkit-backdrop-filter: none;');
+    }
+    blocks.push(healCss);
+  }
+
+  return codeHarmonySummary;
+}
+
 export function compileAdapterPrismCss({
   appId = '',
   partsMap = {},
@@ -574,6 +715,12 @@ export function compileAdapterPrismCss({
   fonts = null,
   rhine = null,
   artScene = null,
+  codeHarmony = null,
+  autopilot = null,
+  config = null,
+  bgColor = '',
+  accentColor = '',
+  enableGeometricSelfHeal = true,
   userThemesDir = '',
   isDark = true,
 } = {}) {
@@ -587,7 +734,23 @@ export function compileAdapterPrismCss({
   const eff = comp.effectiveModules || {};
   const isCodexMinimal = skinMode === 'codex-minimal';
   const useCodexGeo = isCodexMinimal || (skinMode === 'hybrid' && codexNativeGeometry === true);
+  const useRhine = resolveExplicitRhineEnabled({ skinMode }, rhine);
   const useArtScene = resolveExplicitArtSceneEnabled({ skinMode }, artScene);
+  const resolvedArtTheme = useArtScene ? resolveArtTheme(artScene?.themeId || 'washi', userThemesDir) : null;
+  const resolvedCodeHarmonyInput = codeHarmony || (config && config.codeHarmony) || null;
+  const resolvedAutopilotInput = autopilot || (config && config.autopilot) || null;
+  const harmonizerAnchor = resolveBridgeHarmonizerAnchor({
+    skinMode,
+    colorScheme,
+    isDark,
+    rhine,
+    useRhine,
+    useArtScene,
+    artTheme: resolvedArtTheme,
+    config,
+    bgColor,
+    accentColor,
+  });
   const useWallpaper = Boolean(eff.wallpaperLayer) && !isCodexMinimal;
   const useTransparentCanvas = useWallpaper || useArtScene;
   const useGlass = Boolean(eff.glassLayer) && useWallpaper && !isCompat;
@@ -635,16 +798,29 @@ export function compileAdapterPrismCss({
 
   if (isCompat && useWallpaper) {
     if (isCodexMinimal) {
-    blocks.push(buildCodexMinimalCss({ isDark, rootPrefix }));
-  }
+      blocks.push(buildCodexMinimalCss({ isDark, rootPrefix }));
+    }
 
-  if (extraCss && String(extraCss).trim()) {
+    if (extraCss && String(extraCss).trim()) {
       blocks.push(`/* adapter extra css */\n${String(extraCss).trim()}`);
     }
+    const compatCodeHarmony = appendV5ExpertBridgeBlocks({
+      blocks,
+      rootPrefix,
+      isDark,
+      codeHarmony: resolvedCodeHarmonyInput,
+      autopilot: resolvedAutopilotInput,
+      bg: harmonizerAnchor.bg,
+      accent: harmonizerAnchor.accent,
+      enableGeometricSelfHeal,
+      allowHealBlur: useGlass,
+    });
     return {
       mode: 'compat',
       skinMode,
+      codexNativeGeometry: useCodexGeo,
       coveredParts,
+      codeHarmony: compatCodeHarmony,
       adapterCss: blocks.join('\n\n') + '\n',
     };
   }
@@ -804,22 +980,35 @@ export function compileAdapterPrismCss({
     const fCss = buildFontRulesCss(fonts);
     if (fCss) blocks.push(fCss);
   }
-  if (resolveExplicitRhineEnabled({ skinMode }, rhine)) {
+  if (useRhine) {
     blocks.push(buildRhineThemeCss());
   }
   if (useArtScene) {
-    const artTheme = resolveArtTheme(artScene?.themeId || 'washi', userThemesDir);
+    const artTheme = resolvedArtTheme || resolveArtTheme(artScene?.themeId || 'washi', userThemesDir);
     const artBaseCss = buildArtSceneThemeCss(artTheme, isDark, artScene || {});
     const artLightVars = extractArtVarsBlock(buildArtSceneThemeCss(artTheme, false, artScene || {}), artTheme.id, 'light');
     const artDarkVars = extractArtVarsBlock(buildArtSceneThemeCss(artTheme, true, artScene || {}), artTheme.id, 'dark');
     blocks.push([artBaseCss, artDarkVars, artLightVars].filter(Boolean).join('\n'));
   }
 
+  const codeHarmonySummary = appendV5ExpertBridgeBlocks({
+    blocks,
+    rootPrefix,
+    isDark,
+    codeHarmony: resolvedCodeHarmonyInput,
+    autopilot: resolvedAutopilotInput,
+    bg: harmonizerAnchor.bg,
+    accent: harmonizerAnchor.accent,
+    enableGeometricSelfHeal,
+    allowHealBlur: useGlass,
+  });
+
   return {
     mode: isCompat ? 'compat' : 'full',
     skinMode,
     codexNativeGeometry: useCodexGeo,
     coveredParts,
+    codeHarmony: codeHarmonySummary,
     adapterCss: blocks.join('\n\n') + '\n',
   };
 }

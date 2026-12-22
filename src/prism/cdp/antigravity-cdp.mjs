@@ -10,6 +10,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { detectForeignStyles, detectInstalledPluginConflicts, FOREIGN_SKIN_TOOLS, pageStyleIdsExpr } from '../../core/conflicts.mjs';
 import {
+  buildCleanupGeometricHealExpr,
+  buildLiveRadarAndHealExpr,
+  evaluateRadarReport,
+} from '../../core/self-healing-radar.mjs';
+import {
   CdpSession,
   defaultPortForApp,
   listCdpTargets,
@@ -326,6 +331,7 @@ export function createAntigravityCdpController({
   let lockHandle = null;
   let lastYieldReason = '';
   let lastError = '';
+  let lastRadarReport = null;
 
   function ensureLock() {
     if (lockHandle) return { acquired: true };
@@ -335,15 +341,22 @@ export function createAntigravityCdpController({
   }
 
   async function disconnectAll() {
+    const cleanupHealExpr = buildCleanupGeometricHealExpr();
     for (const [, entry] of sessions) {
       try {
-        if (entry.evalScriptId && !entry.session.closed) {
-          await entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.evalScriptId }).catch(() => {});
+        if (!entry.session.closed) {
+          if (typeof entry.session.evaluate === 'function') {
+            await entry.session.evaluate(cleanupHealExpr, { timeoutMs: 1200 }).catch(() => {});
+          }
+          if (entry.evalScriptId) {
+            await entry.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: entry.evalScriptId }).catch(() => {});
+          }
         }
       } catch {}
       try { entry.session.close(); } catch {}
     }
     sessions.clear();
+    lastRadarReport = null;
     if (lockHandle) {
       lockHandle.release();
       lockHandle = null;
@@ -407,7 +420,16 @@ export function createAntigravityCdpController({
     return entry;
   }
 
-  async function syncTarget(target, { port = 0, prePaintSource = '', payloadExpr = '', contextMenuI18n = true, menuDict = DEFAULT_CONTEXT_MENU_DICT, coexistMode = 'standalone' } = {}) {
+  async function syncTarget(target, {
+    port = 0,
+    prePaintSource = '',
+    payloadExpr = '',
+    contextMenuI18n = true,
+    menuDict = DEFAULT_CONTEXT_MENU_DICT,
+    coexistMode = 'standalone',
+    radarChecks = null,
+    enableGeometricHeal = true,
+  } = {}) {
     const yieldPre = shouldYieldAntigravity({ coexistMode, detectConflictFn });
     if (yieldPre.yield) {
       lastYieldReason = yieldPre.reason;
@@ -465,12 +487,32 @@ export function createAntigravityCdpController({
         return { ok: false, yielded: false, reason: 'evaluate-failed', message: lastError, injected: false };
       }
     }
+    let radarReport = null;
+    if (Array.isArray(radarChecks) && radarChecks.length > 0 && typeof entry.session.evaluate === 'function') {
+      try {
+        const rawRadar = await entry.session.evaluate(
+          buildLiveRadarAndHealExpr(radarChecks, { enableGeometricHeal: enableGeometricHeal !== false }),
+          { timeoutMs: 2200 },
+        );
+        if (rawRadar && typeof rawRadar === 'object') {
+          radarReport = evaluateRadarReport({
+            appId: 'antigravity',
+            partStates: rawRadar.partStates || {},
+            checks: radarChecks,
+            geometricHealed: rawRadar.geometricHealed || [],
+            elapsedMs: Number(rawRadar.elapsedMs) || 0,
+          });
+          lastRadarReport = radarReport;
+        }
+      } catch {}
+    }
     return {
       ok: true,
       yielded: false,
       injected: true,
       targetId: target.id,
       prePaintIdentifier: entry.evalScriptId,
+      radarReport,
     };
   }
 
@@ -482,6 +524,7 @@ export function createAntigravityCdpController({
       lastYieldReason,
       lastError,
       lockHeld: Boolean(lockHandle),
+      radarReport: lastRadarReport,
       activeSessions: [...sessions.entries()].map(([id, e]) => ({
         targetId: id,
         port: e.port,
@@ -513,9 +556,12 @@ export function createAntigravityCdpController({
         payloadExpr: ctx.payloadExpr || '',
         contextMenuI18n: ctx.contextMenuI18n !== false,
         coexistMode,
+        radarChecks: Array.isArray(ctx.radarChecks) ? ctx.radarChecks : null,
+        enableGeometricHeal: ctx.enableGeometricHeal !== false,
       }));
     }
-    return { ok: true, yielded: false, attached: results.some((r) => r.injected), results };
+    const latestRadar = results.find((r) => r && r.radarReport)?.radarReport || lastRadarReport;
+    return { ok: true, yielded: false, attached: results.some((r) => r.injected), radarReport: latestRadar, results };
   }
 
   function registerRoutes(ctx = {}) {
@@ -600,6 +646,8 @@ export async function syncAntigravityPersistentTarget({
   menuDict = DEFAULT_CONTEXT_MENU_DICT,
   coexistMode = 'standalone',
   forceTakeover = false,
+  radarChecks = null,
+  enableGeometricHeal = true,
 } = {}) {
   const ctl = getControllerForDataDir(dataDir);
   if (!target || typeof target !== 'object') {
@@ -613,6 +661,8 @@ export async function syncAntigravityPersistentTarget({
     menuDict,
     coexistMode,
     forceTakeover,
+    radarChecks,
+    enableGeometricHeal,
   });
 }
 

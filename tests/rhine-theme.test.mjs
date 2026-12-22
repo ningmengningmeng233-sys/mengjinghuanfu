@@ -34,7 +34,7 @@ import { buildStudioUi } from '../scripts/build-studio-ui.mjs';
 test('Rhine Lab config sanitizer clamps bounds, strips unsafe HTML, and preserves defaults', () => {
   assert.deepEqual(RHINE_ACCENT_IDS, ['rhine', 'life', 'ocean', 'crimson', 'custom']);
   assert.deepEqual(RHINE_BASES, ['warm', 'neutral', 'official']);
-  assert.deepEqual(RHINE_CHAT_BACKGROUNDS, ['grid', 'diagonal', 'horizon', 'plain', 'random', 'off']);
+  assert.deepEqual(RHINE_CHAT_BACKGROUNDS, ['grid', 'diagonal', 'horizon', 'lone-trail', 'prism', 'plain', 'random', 'off']);
   assert.deepEqual(RHINE_SPLASH_STYLES, ['rhine', 'access']);
   assert.deepEqual(RHINE_EXITS, ['random', 'doors', 'decode', 'glitch', 'iris']);
   assert.deepEqual(RHINE_RESUME_EFFECTS, ['off', 'scan', 'iris', 'glitch', 'rhine', 'random']);

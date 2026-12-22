@@ -166,7 +166,7 @@
       const stopBtnActive = Boolean(
         stopScope &&
           stopScope.querySelector(
-            '[data-testid="input-cancel-button"], [data-tooltip-id="input-send-button-cancel-tooltip"], [aria-label^="Cancel ("], [aria-label^="取消生成"]'
+            '[data-testid="input-cancel-button"], [data-tooltip-id="input-send-button-cancel-tooltip"], [aria-label^="Cancel ("], [aria-label^="取消生成"], [aria-label^="取消 ("]'
           )
       );
 
@@ -399,8 +399,8 @@
     const stRetrying = Boolean(st && st.pendingRetrying);
     const liveRetrying = Boolean(
       isExecuting &&
-        hasProvider &&
-        (execCase === 'modelRequest' || Boolean(loadingRetryMatch) || isLiveNonCancelErr)
+        (Boolean(loadingRetryMatch) ||
+          (hasProvider && (execCase === 'modelRequest' || isLiveNonCancelErr)))
     );
     const isRetrying = Boolean(isExecuting && !liveDefinitelyStopped && (stRetrying || liveRetrying));
 
@@ -857,13 +857,13 @@
     return null;
   }
 
-  function getWatchedCascadeIds() {
+  function getWatchedCascadeIds(existingPanes) {
     const out = [];
     const add = (id) => {
       const s = String(id || '').trim();
       if (AG_UUID_RE.test(s) && !out.includes(s)) out.push(s);
     };
-    const panes = discoverConversationPanes();
+    const panes = Array.isArray(existingPanes) ? existingPanes : discoverConversationPanes();
     for (let i = 0; i < panes.length; i++) {
       add(panes[i].cid);
     }
@@ -1667,6 +1667,8 @@
             ? (snap.chipText || '等待响应...')
             : snap.isExecuting
             ? (snap.chipText || '生成中...')
+            : curCid && !m
+            ? '读取中...'
             : '就绪';
         const fallbackHtml =
           '<span class="ag-ctx-pending-dot ag-dot-idle"></span><span>' +
@@ -1723,11 +1725,12 @@
     return snap;
   }
 
-  function applyPendingWaitVisuals() {
+  function applyPendingWaitVisuals(existingPanes) {
     if (disposed || !ENABLED || !MODULES.metrics) return null;
     const now = Date.now();
-    const panes = discoverConversationPanes();
-    pruneStalePills(panes);
+    const hasPanes = Array.isArray(existingPanes);
+    const panes = hasPanes ? existingPanes : discoverConversationPanes();
+    if (!hasPanes) pruneStalePills(panes);
     let mainSnap = null;
     for (let i = 0; i < panes.length; i++) {
       const snap = applyPendingWaitVisualsForPane(panes[i], now);
@@ -2233,7 +2236,8 @@
     window.__ag_last_daemon_hb = Date.now();
     if (!payload || typeof payload !== 'object') return;
     const payloadCid = String(payload.cid || payload.cascadeId || '').trim();
-    const watched = getWatchedCascadeIds();
+    const panes = discoverConversationPanes();
+    const watched = getWatchedCascadeIds(panes);
     if (!payloadCid || !watched.includes(payloadCid)) return;
 
     storeMetricsPayload(payloadCid, payload);
@@ -2243,7 +2247,6 @@
     }
     if (!MODULES.metrics) return;
 
-    const panes = discoverConversationPanes();
     pruneStalePills(panes);
     for (let i = 0; i < panes.length; i++) {
       const pane = panes[i];
@@ -2275,7 +2278,7 @@
 
     ensureTurnMetricsObserver();
     renderTurnMetrics();
-    applyPendingWaitVisuals();
+    applyPendingWaitVisuals(panes);
   };
   window.__ag_render_metrics = renderMetricsHandler;
 
@@ -2285,7 +2288,7 @@
     const panes = discoverConversationPanes();
     pruneStalePills(panes);
 
-    const watchedIds = getWatchedCascadeIds();
+    const watchedIds = getWatchedCascadeIds(panes);
     const watchedSig = watchedIds.join(',');
     window.__ag_watched_cascade_id = mainCid || '';
     if (window.__ag_last_watched_sig !== watchedSig) {
@@ -2335,11 +2338,12 @@
             textEl.setAttribute('data-ag-raw-html', cachedM.inlineHtml);
             textEl.innerHTML = cachedM.inlineHtml;
           } else {
-            textEl.removeAttribute('data-ag-raw-html');
-            textEl.innerHTML =
+            const fallbackHtml =
               '<span class="ag-ctx-pending-dot ag-dot-idle"></span><span>' +
-              (pane.cid ? '读取中...' : '就绪') +
+              (pane.cid && !cachedM ? '读取中...' : '就绪') +
               '</span>';
+            textEl.setAttribute('data-ag-raw-html', fallbackHtml);
+            textEl.innerHTML = fallbackHtml;
           }
         }
       }
@@ -2348,7 +2352,7 @@
 
     ensureTurnMetricsObserver();
     renderTurnMetrics();
-    applyPendingWaitVisuals();
+    applyPendingWaitVisuals(panes);
   }
 
   window.__ag_on_route_change = checkRouteAndMountMetrics;

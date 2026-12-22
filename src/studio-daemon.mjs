@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -30,6 +30,22 @@ import {
   listAllArtThemes,
   resolveArtTheme,
 } from './prism/art-scenes/catalog.mjs';
+import {
+  forgeThemePackage,
+  writeForgedThemeToDir,
+} from './prism/art-scenes/theme-forge.mjs';
+import {
+  decodeShareCode,
+  embedShareCodeInPng,
+  encodeShareCode,
+  extractShareCodeFromPng,
+  extractShareableRecipe,
+} from './prism/shared/share-codec.mjs';
+import { partChecksOf } from './core/health.mjs';
+import {
+  classifyHostAccessHealth,
+  evaluateRadarReport,
+} from './core/self-healing-radar.mjs';
 import { appRuntimeById, listRuntimeProfiles } from './core/app-runtime.mjs';
 import {
   COLOR_SCHEMES,
@@ -67,6 +83,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const STUDIO_DIST_HTML = join(__dirname, 'studio-ui', 'dist', 'index.html');
 const MAX_JSON_BYTES = 16 * 1024 * 1024;
 const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
+const MAX_FORGE_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_SHARE_PNG_BYTES = 16 * 1024 * 1024;
 const DEFAULT_STANDALONE_PORT = 17420;
 
 const PRELOAD_SHIM_JS = `(function() {
@@ -134,6 +152,68 @@ function isPlainObject(v) {
   return Boolean(v && typeof v === 'object' && !Array.isArray(v));
 }
 
+const SAFE_IMAGE_DATA_URI_RE = /^data:(image\/(?:png|jpeg|jpg|webp|bmp)|application\/octet-stream);base64,([A-Za-z0-9+/=\s]+)$/i;
+const RAW_BASE64_RE = /^[A-Za-z0-9+/=\s]+$/;
+
+function decodeDataUriToBuffer(rawInput, { maxBytes = MAX_FORGE_IMAGE_BYTES, pngOnly = false, fieldName = 'imageDataUri' } = {}) {
+  if (typeof rawInput !== 'string' || !rawInput.trim()) {
+    const err = new Error(`缺少有效的 ${fieldName}`);
+    err.statusCode = 400;
+    throw err;
+  }
+  const trimmed = rawInput.trim();
+  const maxBase64Chars = Math.ceil((maxBytes * 4) / 3) + 128;
+  let b64Body = '';
+  let mime = '';
+
+  if (trimmed.startsWith('data:')) {
+    const m = SAFE_IMAGE_DATA_URI_RE.exec(trimmed);
+    if (!m) {
+      const err = new Error(`${fieldName} 格式不受支持，仅允许 base64 编码的 PNG / JPEG / WebP / BMP 图片`);
+      err.statusCode = 400;
+      throw err;
+    }
+    mime = m[1].toLowerCase();
+    if (pngOnly && mime !== 'image/png' && mime !== 'application/octet-stream') {
+      const err = new Error(`${fieldName} 必须为 PNG 图片（image/png）`);
+      err.statusCode = 400;
+      throw err;
+    }
+    b64Body = m[2].replace(/\s+/g, '');
+  } else {
+    const compact = trimmed.replace(/\s+/g, '');
+    if (!RAW_BASE64_RE.test(compact)) {
+      const err = new Error(`${fieldName} 不是合法的 Base64 数据`);
+      err.statusCode = 400;
+      throw err;
+    }
+    b64Body = compact;
+  }
+
+  if (b64Body.length === 0) {
+    const err = new Error(`${fieldName} 内容为空`);
+    err.statusCode = 400;
+    throw err;
+  }
+  if (b64Body.length > maxBase64Chars) {
+    const err = new Error(`${fieldName} 超过 ${Math.round(maxBytes / (1024 * 1024))} MB 安全上限`);
+    err.statusCode = 413;
+    throw err;
+  }
+  const buf = Buffer.from(b64Body, 'base64');
+  if (!buf || buf.length === 0) {
+    const err = new Error(`${fieldName} Base64 解码结果为空`);
+    err.statusCode = 400;
+    throw err;
+  }
+  if (buf.length > maxBytes) {
+    const err = new Error(`${fieldName} 解码后体积 (${buf.length} B) 超过 ${Math.round(maxBytes / (1024 * 1024))} MB 安全上限`);
+    err.statusCode = 413;
+    throw err;
+  }
+  return buf;
+}
+
 function withRhineSkinModeLinkage(patch) {
   if (!isPlainObject(patch) || typeof patch.skinMode !== 'string') return patch;
   const next = { ...patch };
@@ -170,12 +250,51 @@ function withRhineSkinModeLinkage(patch) {
   return changed ? next : patch;
 }
 
+function readGitControlFile(filePath) {
+  const st = statSync(filePath);
+  if (!st.isFile() || st.size > 8192) return '';
+  return readFileSync(filePath, 'utf8').trimEnd();
+}
+
+export function readWorkspaceGitBranch(uri) {
+  if (!uri || typeof uri !== 'string' || uri.length > 4096) return null;
+  try {
+    const url = new URL(uri);
+    if (url.protocol !== 'file:' || url.hostname) return null;
+    const wsPath = resolve(fileURLToPath(url));
+    if (wsPath.startsWith('\\\\') || !statSync(wsPath).isDirectory()) return null;
+    for (let dir = wsPath; ; dir = dirname(dir)) {
+      let gitDir = join(dir, '.git');
+      const marker = statSync(gitDir, { throwIfNoEntry: false });
+      if (!marker) {
+        if (dirname(dir) === dir) return null;
+        continue;
+      }
+      if (marker.isFile()) {
+        const pointer = /^gitdir: (.+)$/.exec(readGitControlFile(gitDir));
+        if (!pointer) return null;
+        gitDir = resolve(dir, pointer[1]);
+        if (gitDir.startsWith('\\\\')) return null;
+      } else if (!marker.isDirectory()) {
+        return null;
+      }
+      const head = readGitControlFile(join(gitDir, 'HEAD'));
+      const branch = /^ref: refs\/heads\/([^\s]+)$/.exec(head)?.[1];
+      if (!branch && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(head)) return null;
+      const worktree = Boolean(statSync(join(gitDir, 'commondir'), { throwIfNoEntry: false })?.isFile());
+      return { path: wsPath, ref: branch || head, detached: !branch, worktree };
+    }
+  } catch {
+    return null;
+  }
+}
+
 function isTrustedOrigin(rawOrigin) {
   if (typeof rawOrigin !== 'string') return false;
   const origin = rawOrigin.trim();
   if (!origin || /[\r\n]/.test(origin)) return false;
   if (origin === 'null') return true;
-  if (/^(?:file|vscode-webview|obsidian|app):\/\/[^\s]*$/i.test(origin)) return true;
+  if (/^(?:file|vscode-file|vscode-webview|obsidian|app):\/\/[^\s]*$/i.test(origin)) return true;
   try {
     const u = new URL(origin);
     if (u.protocol !== 'http:') return false;
@@ -521,13 +640,15 @@ export async function startStudioDaemon(opts = {}) {
   }
 
   // 4. Boot Prism media & wallpaper engine on preserved mediaDir
+  const effectiveSkipStartupScan = opts.skipStartupScan ?? (opts.autoScan === false);
+  const effectiveDisableDeferredScan = opts.disableDeferredScan ?? (opts.autoScan === false);
   engine = await createWallpaperPrismEngine({
     dataDir: mediaDir,
     mediaPort: opts.mediaPort ?? 0,
     steamRoot: opts.steamRoot,
     includeDefaultPictures: opts.includeDefaultPictures,
-    skipStartupScan: opts.skipStartupScan,
-    disableDeferredScan: opts.disableDeferredScan,
+    skipStartupScan: effectiveSkipStartupScan,
+    disableDeferredScan: effectiveDisableDeferredScan,
   });
 
   // 5. Load or initialize v5 modular multi-app store
@@ -694,8 +815,8 @@ export async function startStudioDaemon(opts = {}) {
         stageFallback: t.stageFallback,
         accentDot: t.accentDot,
         accentDotDark: t.accentDotDark,
-        palette: t.palette,
         builtin: Boolean(t.builtin),
+        lazyHook: Boolean(t.lazyHook),
         hasLiveShader: Boolean(t.hasLiveShader),
       })),
       errors,
@@ -802,8 +923,258 @@ export async function startStudioDaemon(opts = {}) {
         }
       }
 
-      if (method === 'GET' && pathname === '/api/state') {
+      if (method === 'GET' && (pathname === '/api/state' || pathname === '/api/v5/state')) {
         replyJson(200, await buildFullState());
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/apps') {
+        replyJson(200, { ok: true, apps: guardian.listAppsFast() });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/apps/radar') {
+        const filterAppId = String(u.searchParams.get('appId') || '').trim();
+        if (filterAppId && !knownAppIds.has(filterAppId)) {
+          replyJson(404, { ok: false, error: `Unknown app adapter: ${filterAppId}` });
+          return;
+        }
+        let dshStatus = null;
+        try {
+          dshStatus = await dshChannel.status(appRuntimeById('dsh'));
+        } catch {}
+        const allRows = guardian.listAppsFast();
+        const targetRows = filterAppId ? allRows.filter((r) => r.id === filterAppId) : allRows;
+        const radarApps = targetRows.map((row) => {
+          const profile = appRuntimeById(row.id);
+          const nativePlugin = row.id === 'dsh' && Boolean(dshStatus && dshStatus.installed && dshStatus.enabled);
+          const cdpReachable = Boolean(row.debugPort > 0 || row.attached);
+          const accessHealth = classifyHostAccessHealth({
+            appId: row.id,
+            nativePlugin,
+            running: Boolean(row.running),
+            cdpReachable,
+            shortcutPatched: Boolean(row.shortcutPatched),
+            coexistYield: Boolean(row.coexistYield),
+            coexistOwner: row.pluginConflicts?.[0]?.id || '',
+          });
+          const liveReport = guardian.getRadarReport(row.id);
+          const radarReport = liveReport
+            ? { ...liveReport, liveSampled: true }
+            : {
+                ...evaluateRadarReport({
+                  appId: row.id,
+                  partStates: {},
+                  checks: partChecksOf(profile.partsMap),
+                  geometricHealed: [],
+                  elapsedMs: 0,
+                }),
+                liveSampled: false,
+              };
+          return {
+            id: row.id,
+            name: row.name,
+            installed: Boolean(row.installed),
+            running: Boolean(row.running),
+            attached: Boolean(row.attached),
+            debugPort: Number(row.debugPort) || 0,
+            nativePlugin,
+            shortcutPatched: Boolean(row.shortcutPatched),
+            coexistYield: Boolean(row.coexistYield),
+            accessHealth,
+            radarReport,
+          };
+        });
+        const summary = {
+          total: radarApps.length,
+          connected: radarApps.filter((a) => a.accessHealth.code === 'connected').length,
+          nativeReady: radarApps.filter((a) => a.accessHealth.code === 'native-ready').length,
+          coexistYield: radarApps.filter((a) => a.accessHealth.code === 'coexist-yield').length,
+          needsShortcutFix: radarApps.filter((a) => a.accessHealth.canAutoFixShortcut).length,
+          liveSampled: radarApps.filter((a) => a.radarReport?.liveSampled).length,
+          healthyRadar: radarApps.filter((a) => a.radarReport?.status === 'healthy').length,
+          healedRadar: radarApps.filter((a) => a.radarReport?.status === 'healed').length,
+          degradedRadar: radarApps.filter((a) => a.radarReport?.status === 'degraded').length,
+        };
+        replyJson(200, {
+          ok: true,
+          generatedAt: new Date().toISOString(),
+          apps: radarApps,
+          summary,
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/themes/forge') {
+        const body = await readJsonBody(req);
+        if (!isPlainObject(body)) {
+          replyJson(400, { ok: false, error: 'Request body must be a JSON object' });
+          return;
+        }
+        const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+        const title = typeof body.title === 'string' ? body.title.trim() : '';
+        const id = typeof body.id === 'string' ? body.id.trim() : '';
+        let imageBuffer = null;
+        if (body.imageDataUri !== undefined && body.imageDataUri !== null && String(body.imageDataUri).trim() !== '') {
+          imageBuffer = decodeDataUriToBuffer(String(body.imageDataUri), {
+            maxBytes: MAX_FORGE_IMAGE_BYTES,
+            pngOnly: false,
+            fieldName: 'imageDataUri',
+          });
+        }
+        const forged = forgeThemePackage({ prompt, imageBuffer, title, id });
+        if (!forged.ok) {
+          replyJson(400, { ok: false, error: forged.error || '画境主题包合成失败' });
+          return;
+        }
+        const userThemesDir = join(v5Dir, 'themes');
+        const written = writeForgedThemeToDir(userThemesDir, forged);
+        if (!written.ok) {
+          replyJson(400, { ok: false, error: written.error || '画境主题包落盘校验失败' });
+          return;
+        }
+        replyJson(200, {
+          ok: true,
+          id: written.id,
+          dir: written.dir,
+          theme: written.theme,
+          moodFamily: forged.moodFamily,
+          palette: forged.palette,
+          suggestedConfig: forged.suggestedConfig,
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/share/encode') {
+        const body = await readJsonBody(req);
+        if (!isPlainObject(body)) {
+          replyJson(400, { ok: false, error: 'Request body must be a JSON object' });
+          return;
+        }
+        let targetConfig = v5Store.global;
+        if (isPlainObject(body.config)) {
+          targetConfig = body.config;
+        } else if (typeof body.appId === 'string' && body.appId.trim()) {
+          const aid = body.appId.trim();
+          if (!knownAppIds.has(aid)) {
+            replyJson(404, { ok: false, error: `Unknown app adapter: ${aid}` });
+            return;
+          }
+          targetConfig = resolveAppEffectiveConfig(v5Store, aid);
+        }
+        const meta = isPlainObject(body.meta) ? body.meta : {};
+        const recipe = extractShareableRecipe(targetConfig, meta);
+        const code = encodeShareCode(targetConfig, meta);
+        replyJson(200, {
+          ok: true,
+          code,
+          shareCode: code,
+          recipe,
+          meta,
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/share/decode') {
+        const body = await readJsonBody(req);
+        if (!isPlainObject(body)) {
+          replyJson(400, { ok: false, error: 'Request body must be a JSON object' });
+          return;
+        }
+        const rawCode = typeof body.code === 'string'
+          ? body.code
+          : (typeof body.shareCode === 'string' ? body.shareCode : '');
+        const decoded = decodeShareCode(rawCode);
+        if (!decoded.ok) {
+          replyJson(400, { ok: false, error: decoded.error || '分享口令无效' });
+          return;
+        }
+        replyJson(200, {
+          ok: true,
+          code: decoded.code,
+          shareCode: decoded.code,
+          recipe: decoded.recipe,
+          meta: decoded.meta,
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/share/png-embed') {
+        const body = await readJsonBody(req);
+        if (!isPlainObject(body)) {
+          replyJson(400, { ok: false, error: 'Request body must be a JSON object' });
+          return;
+        }
+        const pngBuf = decodeDataUriToBuffer(body.pngDataUri, {
+          maxBytes: MAX_SHARE_PNG_BYTES,
+          pngOnly: true,
+          fieldName: 'pngDataUri',
+        });
+        let resolvedCode = typeof body.shareCode === 'string' && body.shareCode.trim()
+          ? body.shareCode.trim()
+          : (typeof body.code === 'string' && body.code.trim() ? body.code.trim() : '');
+        if (resolvedCode) {
+          const check = decodeShareCode(resolvedCode);
+          if (!check.ok) {
+            replyJson(400, { ok: false, error: check.error || '传入的分享口令无效' });
+            return;
+          }
+          resolvedCode = check.code;
+        } else {
+          let targetConfig = v5Store.global;
+          if (isPlainObject(body.config)) {
+            targetConfig = body.config;
+          } else if (typeof body.appId === 'string' && body.appId.trim()) {
+            const aid = body.appId.trim();
+            if (!knownAppIds.has(aid)) {
+              replyJson(404, { ok: false, error: `Unknown app adapter: ${aid}` });
+              return;
+            }
+            targetConfig = resolveAppEffectiveConfig(v5Store, aid);
+          }
+          resolvedCode = encodeShareCode(targetConfig, isPlainObject(body.meta) ? body.meta : {});
+        }
+        let embedded;
+        try {
+          embedded = embedShareCodeInPng(new Uint8Array(pngBuf.buffer, pngBuf.byteOffset, pngBuf.byteLength), resolvedCode);
+        } catch (err) {
+          replyJson(400, { ok: false, error: err?.message || 'PNG 隐写写入失败' });
+          return;
+        }
+        const outUri = `data:image/png;base64,${Buffer.from(embedded.buffer, embedded.byteOffset, embedded.byteLength).toString('base64')}`;
+        replyJson(200, {
+          ok: true,
+          shareCode: resolvedCode,
+          code: resolvedCode,
+          pngDataUri: outUri,
+          byteLength: embedded.byteLength,
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/share/png-extract') {
+        const body = await readJsonBody(req);
+        if (!isPlainObject(body)) {
+          replyJson(400, { ok: false, error: 'Request body must be a JSON object' });
+          return;
+        }
+        const pngBuf = decodeDataUriToBuffer(body.pngDataUri, {
+          maxBytes: MAX_SHARE_PNG_BYTES,
+          pngOnly: true,
+          fieldName: 'pngDataUri',
+        });
+        const extracted = extractShareCodeFromPng(new Uint8Array(pngBuf.buffer, pngBuf.byteOffset, pngBuf.byteLength));
+        if (!extracted.ok) {
+          replyJson(400, { ok: false, error: extracted.error || '未能从 PNG 图片中解析出梦境换肤配方' });
+          return;
+        }
+        replyJson(200, {
+          ok: true,
+          shareCode: extracted.shareCode,
+          code: extracted.shareCode,
+          recipe: extracted.recipe,
+          meta: extracted.meta,
+        });
         return;
       }
 
@@ -943,11 +1314,22 @@ export async function startStudioDaemon(opts = {}) {
       }
 
       if (method === 'GET' && pathname === '/api/mirror/active-payload') {
+        const wsUri = u.searchParams.get('uri') || '';
         replyJson(200, {
           ok: true,
           version: VERSION,
           payload: engine.getActivePayload(),
           v5Store,
+          ...(wsUri ? { git: readWorkspaceGitBranch(wsUri) } : {}),
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/git-branch') {
+        const wsUri = u.searchParams.get('uri') || '';
+        replyJson(200, {
+          ok: true,
+          git: readWorkspaceGitBranch(wsUri),
         });
         return;
       }
@@ -1421,7 +1803,7 @@ export async function startStudioDaemon(opts = {}) {
           const savedEntry = await enqueueStoreWrite(() => applySingleAppConfigInPlace(appId, patch));
           const effective = resolveAppEffectiveConfig(v5Store, appId);
           if (cachedLibItems.length === 0) {
-            await syncCachedLibItems({ refresh: !opts.skipStartupScan });
+            await syncCachedLibItems({ refresh: !effectiveSkipStartupScan });
           } else {
             await syncCachedLibItems({ refresh: false });
           }
@@ -1462,7 +1844,7 @@ export async function startStudioDaemon(opts = {}) {
             return;
           }
           if (cachedLibItems.length === 0) {
-            await syncCachedLibItems({ refresh: !opts.skipStartupScan });
+            await syncCachedLibItems({ refresh: !effectiveSkipStartupScan });
           }
           try {
             const result = await guardian.applyApp(appId, {
@@ -1528,18 +1910,21 @@ export async function startStudioDaemon(opts = {}) {
         if (action === 'shortcuts' && method === 'GET') {
           const profile = appRuntimeById(appId);
           const info = await inspectAppShortcuts({ app: profile, dataDir: mediaDir });
+          guardian.setShortcutPatched(appId, Boolean(info?.patchedCount > 0 || info?.enabled));
           replyJson(200, { ok: true, ...info });
           return;
         }
         if (action === 'shortcuts/enable' && method === 'POST') {
           const profile = appRuntimeById(appId);
           const info = await enableAppShortcutAutoLoad({ app: profile, dataDir: mediaDir });
+          if (info && info.ok !== false) guardian.setShortcutPatched(appId, true);
           replyJson(200, info);
           return;
         }
         if (action === 'shortcuts/disable' && method === 'POST') {
           const profile = appRuntimeById(appId);
           const info = await disableAppShortcutAutoLoad({ app: profile, dataDir: mediaDir });
+          if (info && info.ok !== false) guardian.setShortcutPatched(appId, false);
           replyJson(200, info);
           return;
         }

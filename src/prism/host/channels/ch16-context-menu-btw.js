@@ -1,26 +1,37 @@
-// Obsidian Prism — /btw Side Chat & Curated Context Menu (context-menu-btw.js)
+// Obsidian Prism v1.1.0-beta.6 — /btw Side Chat (2.41.1+ Tab Scope) & Four-Zone Curated Context Menu (ch16-context-menu-btw.js)
 (function (root) {
   'use strict';
   const G = root || (typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : null);
   if (!G) return;
 
   const NS = 'http:/' + '/www.w3.org/2000/svg';
-  const NO_TR_S = 'translate=no,data-no-translate=true,data-ag-localization-skip=true,data-agy-no-translate=true,data-antigravity-zh-skip=1,data-ag-no-i18n=1,data-ag-owned=1';
+  const STYLE_ID = 'ag-prism-ctx-menu-css';
+  const NO_TR_S = 'translate=no,data-no-translate=true,data-ag-localization-skip=true,data-agy-no-translate=true,data-antigravity-zh-skip=1,data-ag-no-i18n=1,data-agi18n-ignore=true,data-ag-owned=1';
   const CMDS = new Set(['/compact', '/learn', '/grill-me', '/plan']);
-  const CONV = '[data-testid="conversation-view"]';
+  const CONV = '[data-testid="conversation-view"],[data-testid="autoscroll-viewport"],[data-testid="subagent-tab-conversation"]';
+  const SIDE_QUESTION_SCOPE = '[data-testid="side-question-panel"],[data-testid="side-question-conversation"],[data-testid="side-question-tab-conversation"],[data-testid="side-question-tab-content"],[data-testid="side-question-tab-composer"]';
+  const FLOATING_MAIN = '[data-testid="aux-pane-floating-composer"],.agy-floating-composer-pill';
   const BOX = '[data-testid="agent-input-box"]';
   const CE = '[contenteditable="true"]';
   const SA = '[data-side-panel-focus-scope="true"]';
   const SB = '[data-testid="side-question-panel"]';
-  const SIDE = SA + ',' + SB;
-  const SIDE_IN = SA + ' ' + CE + ',' + SB + ' ' + CE;
+  const SIDE = SA + ',[data-side-panel-body],' + SIDE_QUESTION_SCOPE + ',[data-testid="subagent-tab-conversation"],[data-testid="subagent-tab-content"],[data-testid="subagent-tab-composer"]';
+  const SIDE_IN = '[data-testid="side-question-tab-composer"] [data-lexical-editor="true"],[data-testid="side-question-tab-composer"] ' + CE + ',' + SB + ' [data-lexical-editor="true"],' + SB + ' ' + CE + ',' + SB + ' textarea,' + SA + ' ' + CE;
+  const COMP_CE = BOX + ' [contenteditable],' + BOX + ' textarea,#antigravity\\.agentSidePanelInputBox [contenteditable],.surface-composer-card [contenteditable],[data-testid="subagent-tab-composer"] [contenteditable],[data-testid="side-question-tab-composer"] [contenteditable],[data-testid="side-question-panel"] [contenteditable],[data-testid="subagent-tab-composer"] textarea';
+  const COMP_BOX = BOX + ',#antigravity\\.agentSidePanelInputBox,.surface-composer-card,[data-testid="subagent-tab-composer"],[data-testid="side-question-tab-composer"]';
+  const SIDEBAR_BOX = '[data-testid="conversation-list-sidebar"],[data-testid="sidebar"],.ag-prism-partitions-root,aside[data-testid*="sidebar"]';
+  const AUX_STRIP = '[data-side-panel-strip]';
+  const AUX_TAB = '[role="tab"],[data-tab-id],.agy-aux-tab,[data-ag-vtabs-tab="1"]';
+  const FILE_SEL = '[data-testid="entity-pill"],.ag-prism-thought-file-pill,.inline-pill[data-uri],.inline-pill[data-path],[data-omni-file],[data-omni-path],a[href^="file:"],a[href^="vscode-file:"],a[href^="antigravity-ide://file"],a[data-uri],[data-testid="attached-context-pill"],[data-testid="user-message-document-chip"],[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],[data-testid="artifact-row"]';
+  const YIELD_TARGET_SEL = '[data-ag-prism-ctx-menu="1"],.ag-cs-ctx-menu,.ag-cs-diff-ctx-menu,.ag-omni-menu,.ag-prism-share-backdrop,.ag-pe-root,[data-ag-prism-pe-owned="1"],.ces-ag-effort-row,[data-ces-panel-shell="1"],.ces-set,#ag-prism-settings-sec,#ag-cs-settings-sec,[data-ag-ext-plugin="1"],[role="dialog"],[role="menu"],.agy-overlay,[data-ag-zh-widget],.ag-zh-widget,#ag-zh-panel,[data-testid="host-i18n-widget"],iframe,webview,[data-ag-vtabs-hole="1"],[data-browser-hole]:not([data-browser-hole="false"])';
   const EDIT = BOX + ',' + CE + ',input,textarea,select,[role="textbox"],.monaco-editor,.cm-editor';
-  const EXCL = EDIT + ',a[href],button,[role="button"],aside,[data-testid="conversation-row-sidebar"],[data-testid="diff-line-count"],[data-ag-diff-chip="1"],' + SIDE + ',[role="dialog"],[role="menu"],.ag-cs-ctx-menu,.ag-cs-diff-ctx-menu,.ag-omni-menu,#ag-prism-settings-sec,#ag-cs-settings-sec,.ces-set,.agy-overlay,[data-ag-zh-widget],.ag-zh-widget,#ag-zh-panel,[data-testid="host-i18n-widget"],img,video,audio,canvas,iframe,.agy-selection-pill';
+  const EXCL_INLINE = 'a[href^="http://"],a[href^="https://"],button,[role="button"],[data-testid="conversation-row-sidebar"],[data-testid="diff-line-count"],[data-ag-diff-chip="1"],img,video,audio,canvas,.agy-selection-pill';
   const SLASH = '[id^="typeahead-item-"][role="option"],[role="listbox"] [role="option"],[data-testid="slash-command-menu"] [role="option"]';
   const SEND = '[data-testid="input-send-button"],[data-testid="send-button"],' + BOX + ' button[type="submit"]';
+  const BTW_NATIVE_BTN = '[data-testid="selection-btw-button"]:not([data-testid="model-selector-trigger"]),' + BOX + ' button[aria-label*="/btw" i]:not([data-testid="model-selector-trigger"])';
   const PO_ID = 'ag-prism-overlay-portal';
 
-  // [copy, btw, plan, compact, learn, grill-me]
+  // [copy, btw, plan, compact, learn, grill-me, paste, cut, selectAll, clear, closeTab, path]
   const ICONS = [
     'M5 5h8v9H5zM3 11V3h8',
     'M2 3h12v8H6l-3 3v-3H2zM10 3v8',
@@ -28,25 +39,51 @@
     'M3 8h10M8 2v4L6 4m2 2 2-2M8 14v-4l-2 2m2-2 2 2',
     'M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z',
     'M2 3h8v6H5l-2 2V9H2zM10 6h4v6h-1v2l-2-2H7v-1',
+    'M5 3h6v2H5zM4 4H3v10h10V4h-1',
+    'M4 4l8 8M12 4l-8 8M3.5 12.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12.5 12.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
+    'M3 3h10v10H3zM6 8h4M8 6v4',
+    'M4 5h8M6 5V3.5h4V5M5 5l.7 8.5h4.6L11 5',
+    'M4 4l8 8M12 4l-8 8',
+    'M3 4.5h4l1.5 1.5H13v6.5H3z',
   ];
 
-  // 8 语种：[copy, copied, btwPlain, btwSel, planSel, compact, learn, grill, draftBusy, noConv, noComposer, hintSuffix]
+  // [0:copy, 1:copied, 2:btwPlain, 3:btwSel, 4:planSel, 5:compact, 6:learn, 7:grill, 8:draftBusy, 9:noConv, 10:noComposer, 11:hintSuffix, 12:paste, 13:cut, 14:selectAll, 15:clearComposer, 16:copyPath, 17:closeTab, 18:closeOthers, 19:emptyClip]
   const I18N = {
-    'zh-CN': '复制|已复制|打开侧边会话|侧边追问选区|基于选区规划|压缩上下文|沉淀经验规则|对齐访谈|主框有草稿，请先发送或清空|请先打开会话|未找到主框|右键：原生菜单',
-    'zh-TW': '複製|已複製|開啟側邊會話|側邊追問選區|依選區規劃|壓縮上下文|沉澱經驗規則|對齊訪談|主框有草稿，請先送出或清空|請先開啟會話|找不到主框|右鍵：原生選單',
-    en: 'Copy|Copied|Open side chat|Ask /btw on selection|Plan selection|Compact context|Capture learnings|Grill-me alignment|Draft in composer; send or clear first|Open a conversation first|Composer not found|Right-click: native',
-    ja: 'コピー|コピー済|サイド会話を開く|選択をサイド質問|選択から計画|コンテキスト圧縮|学び・ルール保存|対話アライメント|下書きあり。先に送信か消去を|先に会話を開いてください|入力欄が見つかりません|右クリック：標準',
-    ko: '복사|복사됨|사이드 채팅 열기|선택 영역 /btw 질문|선택 영역 계획|컨텍스트 압축|학습 규칙 저장|인터뷰 정렬|입력창에 초안이 있습니다. 먼저 전송하거나 비우세요|먼저 대화를 여세요|입력창을 찾을 수 없습니다|우클릭: 기본 메뉴',
-    es: 'Copiar|Copiado|Abrir chat lateral|Preguntar /btw sobre selección|Planificar selección|Compactar contexto|Guardar aprendizajes|Alineación grill-me|Hay un borrador; envía o limpia primero|Abre una conversación primero|No se encontró el editor|Clic derecho: menú nativo',
-    fr: 'Copier|Copié|Ouvrir le chat latéral|Demander /btw sur la sélection|Planifier la sélection|Compacter le contexte|Enregistrer les acquis|Alignement grill-me|Brouillon en cours ; envoyez ou effacez d’abord|Ouvrez d’abord une conversation|Zone de saisie introuvable|Clic droit : menu natif',
-    de: 'Kopieren|Kopiert|Seitenchat öffnen|/btw zur Auswahl fragen|Auswahl planen|Kontext komprimieren|Erkenntnisse speichern|Grill-me-Abgleich|Entwurf vorhanden; zuerst senden oder leeren|Bitte zuerst ein Gespräch öffnen|Eingabefeld nicht gefunden|Rechtsklick: Nativ',
-    tr: 'Kopyala|Kopyalandı|Yan sohbeti aç|Seçim için /btw sor|Seçimi planla|Bağlamı sıkıştır|Öğrenimleri kaydet|Grill-me hizalaması|Taslak var; önce gönderin veya temizleyin|Önce bir sohbet açın|Giriş kutusu bulunamadı|Sağ tık: yerel',
+    'zh-CN': '复制|已复制|打开侧边会话|侧边追问选区|基于选区规划|压缩上下文|沉淀经验规则|对齐访谈|主框有草稿，请先发送或清空|请先打开会话|未找到主框|右键：原生菜单|粘贴|剪切|全选|清空输入框|复制文件路径|关闭标签页|关闭其他标签页|剪贴板为空',
+    'zh-TW': '複製|已複製|開啟側邊會話|側邊追問選區|依選區規劃|壓縮上下文|沉澱經驗規則|對齊訪談|主框有草稿，請先送出或清空|請先開啟會話|找不到主框|右鍵：原生選單|貼上|剪下|全選|清空輸入框|複製檔案路徑|關閉分頁|關閉其他分頁|剪貼簿為空',
+    en: 'Copy|Copied|Open side chat|Ask /btw on selection|Plan selection|Compact context|Capture learnings|Grill-me alignment|Draft in composer; send or clear first|Open a conversation first|Composer not found|Right-click: native|Paste|Cut|Select all|Clear composer|Copy file path|Close tab|Close other tabs|Clipboard is empty',
+    ja: 'コピー|コピー済|サイド会話を開く|選択をサイド質問|選択から計画|コンテキスト圧縮|学び・ルール保存|対話アライメント|下書きあり。先に送信か消去を|先に会話を開いてください|入力欄が見つかりません|右クリック：標準|貼り付け|切り取り|すべて選択|入力欄をクリア|ファイルパスをコピー|タブを閉じる|他のタブを閉じる|クリップボードが空です',
+    ko: '복사|복사됨|사이드 채팅 열기|선택 영역 /btw 질문|선택 영역 계획|컨텍스트 압축|학습 규칙 저장|인터뷰 정렬|입력창에 초안이 있습니다. 먼저 전송하거나 비우세요|먼저 대화를 여세요|입력창을 찾을 수 없습니다|우클릭: 기본 메뉴|붙여넣기|잘라내기|모두 선택|입력창 비우기|파일 경로 복사|탭 닫기|다른 탭 닫기|클립보드가 비어 있습니다',
+    es: 'Copiar|Copiado|Abrir chat lateral|Preguntar /btw sobre selección|Planificar selección|Compactar contexto|Guardar aprendizajes|Alineación grill-me|Hay un borrador; envía o limpia primero|Abre una conversación primero|No se encontró el editor|Clic derecho: menú nativo|Pegar|Cortar|Seleccionar todo|Vaciar editor|Copiar ruta|Cerrar pestaña|Cerrar otras pestañas|Portapapeles vacío',
+    fr: 'Copier|Copié|Ouvrir le chat latéral|Demander /btw sur la sélection|Planifier la sélection|Compacter le contexte|Enregistrer les acquis|Alignement grill-me|Brouillon en cours ; envoyez ou effacez d’abord|Ouvrez d’abord une conversation|Zone de saisie introuvable|Clic droit : menu natif|Coller|Couper|Tout sélectionner|Vider la saisie|Copier le chemin|Fermer l’onglet|Fermer les autres|Presse-papiers vide',
+    de: 'Kopieren|Kopiert|Seitenchat öffnen|/btw zur Auswahl fragen|Auswahl planen|Kontext komprimieren|Erkenntnisse speichern|Grill-me-Abgleich|Entwurf vorhanden; zuerst senden oder leeren|Bitte zuerst ein Gespräch öffnen|Eingabefeld nicht gefunden|Rechtsklick: Nativ|Einfügen|Ausschneiden|Alles auswählen|Eingabe leeren|Dateipfad kopieren|Tab schließen|Andere Tabs schließen|Zwischenablage leer',
+    tr: 'Kopyala|Kopyalandı|Yan sohbeti aç|Seçim için /btw sor|Seçimi planla|Bağlamı sıkıştır|Öğrenimleri kaydet|Grill-me hizalaması|Taslak var; önce gönderin veya temizleyin|Önce bir sohbet açın|Giriş kutusu bulunamadı|Sağ tık: yerel|Yapıştır|Kes|Tümünü seç|Girişi temizle|Dosya yolunu kopyala|Sekmeyi kapat|Diğer sekmeleri kapat|Pano boş',
   };
   for (const k in I18N) I18N[k] = I18N[k].split('|');
+
+  const CTX_CSS = [
+    '.ag-cs-ctx-menu{position:fixed;z-index:9995;min-width:214px;max-width:292px;padding:5px;border-radius:11px;pointer-events:auto;background:var(--ag-cs-menu-bg,rgba(16,18,24,.96));color:var(--foreground,#eef1f7);border:1px solid var(--ag-cs-border-1,rgba(218,228,255,.11));box-shadow:0 18px 44px -12px rgba(0,0,0,.66);font-size:12.5px;line-height:1.35;user-select:none}',
+    'html[data-prism-theme="light"] .ag-cs-ctx-menu,html[data-ag-cs-theme="light"] .ag-cs-ctx-menu{background:rgba(255,255,255,.97);color:#0f172a;border-color:rgba(15,23,42,.12);box-shadow:0 16px 38px -12px rgba(15,23,42,.22)}',
+    '.ag-cs-ctx-rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:2px}',
+    '.ag-cs-ctx-rail-btn{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;padding:5px 7px;border:0;border-radius:7px;background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:11.5px;cursor:pointer}',
+    'html[data-prism-theme="light"] .ag-cs-ctx-rail-btn,html[data-ag-cs-theme="light"] .ag-cs-ctx-rail-btn{background:rgba(15,23,42,.045)}',
+    '.ag-cs-ctx-rail-btn:hover{background:rgba(102,157,246,.16)}',
+    '.ag-cs-ctx-rail-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.ag-cs-ctx-item{display:flex;align-items:center;gap:8px;width:100%;padding:6px 9px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}',
+    '.ag-cs-ctx-item:is(:hover,[data-active="1"]):not(:disabled){background:rgba(102,157,246,.15)}',
+    '.ag-cs-ctx-item:disabled{opacity:.42;cursor:default}',
+    '.ag-cs-ctx-item > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.ag-cs-ctx-item > kbd{font-size:10.5px;opacity:.62;font-family:ui-monospace,Consolas,monospace}',
+    '.ag-cs-ctx-menu [role="separator"]{height:1px;margin:4px 3px;background:rgba(148,163,184,.16)}',
+    '.ag-cs-ctx-menu [data-ctx-quote="1"]{margin:2px 6px 5px;font-size:11px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.ag-cs-ctx-menu footer{margin:4px 7px 2px;font-size:10.5px;opacity:.52}',
+    '.ag-cs-ctx-toast{position:fixed;right:18px;bottom:22px;z-index:9998;padding:7px 12px;border-radius:8px;pointer-events:none;background:rgba(16,18,24,.94);color:#eef1f7;border:1px solid rgba(218,228,255,.12);font-size:12px;box-shadow:0 10px 26px rgba(0,0,0,.45)}',
+  ].join('\n');
 
   const safe = (f) => { try { return f(); } catch {} };
   const stop = (e) => { e?.preventDefault?.(); e?.stopPropagation?.(); };
   const isFld = (e) => /^(INPUT|TEXTAREA)$/i.test(e?.tagName || '');
+  const str = (v) => (typeof v === 'string' ? v.trim() : '');
   const rLang = (r) => {
     const s = String(r || '').trim().toLowerCase().replace(/_/g, '-');
     if (!s || s === 'auto') return 'en';
@@ -72,6 +109,243 @@
     return t.length > m ? t.slice(0, q ? m - 3 : m) + (q ? '...' : '') : t;
   };
   const toEl = (n) => (n?.nodeType === 1 || typeof n?.tagName === 'string' ? n : n?.parentElement || null);
+  const inSideNode = (el) => Boolean(el && !el.closest?.(FLOATING_MAIN) && el.closest?.(SIDE));
+  const inSideQuestionTab = (el) => Boolean(el && !el.closest?.(FLOATING_MAIN) && el.closest?.(SIDE_QUESTION_SCOPE));
+
+  // #49 (9cfd0b2): Decode percent-encoded Windows drive colons (file:///c%3A/...) & strip anchors/queries safely
+  function decodeLocalFileUri(rawUri, opts = {}) {
+    const input = str(rawUri);
+    if (!input || /^(?:\\\\|\/\/)/.test(input) || /(?:^|\/)static\/artifacts\//i.test(input) || /[?&]csrf=/i.test(input)) return '';
+    const stripAnchor = (s) => s.replace(/#(?:L?\d+(?::C?\d+)?(?:-L?\d+(?::C?\d+)?)?)$/i, '');
+    const platform = opts.platform || 'win32';
+    if (/^file:\/\//i.test(input)) {
+      const noAnchor = stripAnchor(input);
+      const qIdx = noAnchor.indexOf('?');
+      const noQuery = qIdx >= 0 ? noAnchor.slice(0, qIdx) : noAnchor;
+      let u;
+      try { u = new URL(noQuery.replace(/#/g, '%23')); } catch { return ''; }
+      if (u.protocol !== 'file:') return '';
+      const host = str(u.hostname).toLowerCase();
+      if (host && host !== 'localhost' && host !== '127.0.0.1' && host !== '[::1]' && host !== '::1') return '';
+      let p = u.pathname || '';
+      if (/^\/[a-zA-Z]%3[aA](?:\/|$)/.test(p)) {
+        p = p.replace(/^\/([a-zA-Z])%3[aA](\/|$)/, '/$1:$2');
+      }
+      try { p = decodeURIComponent(p); } catch { return ''; }
+      if (/[\x00-\x1f\x7f]/.test(p)) return '';
+      if (/^\/[a-zA-Z]:(?:\/|$)/.test(p)) {
+        return p.slice(1).replace(/\//g, '\\').replace(/^([a-z]):/, (_, d) => d.toUpperCase() + ':');
+      }
+      return platform === 'win32' ? p.replace(/\//g, '\\') : p;
+    }
+    if (/^\/[a-zA-Z]%3[aA](?:\/|$)/.test(input) || /^\/[a-zA-Z]:(?:\/|$)/.test(input)) {
+      let p = stripAnchor(input).replace(/^\/([a-zA-Z])%3[aA](\/|$)/, '/$1:$2');
+      try { p = decodeURIComponent(p); } catch {}
+      if (/[\x00-\x1f\x7f]/.test(p)) return '';
+      return p.slice(1).replace(/\//g, '\\').replace(/^([a-z]):/, (_, d) => d.toUpperCase() + ':');
+    }
+    if (/^[a-zA-Z]:[\\/]/.test(input)) {
+      const clean = stripAnchor(input).replace(/\//g, '\\');
+      return /[\x00-\x1f\x7f]/.test(clean) ? '' : clean.replace(/^([a-z]):/, (_, d) => d.toUpperCase() + ':');
+    }
+    if (input.startsWith('/') && !input.startsWith('//')) {
+      const clean = stripAnchor(input);
+      return /[\x00-\x1f\x7f]/.test(clean) ? '' : clean;
+    }
+    return '';
+  }
+
+  function readFileRef(el) {
+    if (!el || typeof el.getAttribute !== 'function') return '';
+    for (const a of ['data-omni-file', 'data-omni-path', 'data-ag-diff-uri', 'data-uri', 'data-file-path', 'data-path', 'data-href', 'href', 'title']) {
+      const v = str(el.getAttribute(a));
+      if (!v) continue;
+      const decoded = decodeLocalFileUri(v);
+      if (decoded) return decoded;
+      if (a === 'data-omni-file' || a === 'data-omni-path') return v;
+    }
+    return '';
+  }
+
+  function isYieldNode(node, doc) {
+    if (!node || typeof node.closest !== 'function') return false;
+    const tag = String(node.tagName || '').toLowerCase();
+    if (tag === 'iframe' || tag === 'webview' || tag === 'object' || tag === 'embed') return true;
+    if (node.matches?.(YIELD_TARGET_SEL) || node.closest(YIELD_TARGET_SEL)) return true;
+    for (let cur = node; cur; cur = cur.parentElement || cur.parentNode) {
+      if (typeof cur.getAttribute === 'function' && str(cur.getAttribute('data-testid')).startsWith('prism-prompt-enhancer-')) return true;
+    }
+    if (doc && node.ownerDocument && node.ownerDocument !== doc) return true;
+    const bodyHole = doc?.body?.getAttribute?.('data-has-browser-hole') === 'true';
+    if (bodyHole && node.closest('[data-side-panel-body],[data-side-panel-focus-scope="true"]') && !node.closest(AUX_STRIP)) return true;
+    return false;
+  }
+
+  function isYieldTarget(target, doc, composedPath) {
+    if (isYieldNode(target, doc)) return true;
+    if (Array.isArray(composedPath)) {
+      for (let i = 0; i < composedPath.length; i++) {
+        const n = composedPath[i];
+        if (n && n !== target && (n.nodeType === 1 || typeof n.tagName === 'string') && isYieldNode(n, doc)) return true;
+      }
+    }
+    return false;
+  }
+
+  function findLexCmd(lex, name) {
+    if (!lex || !lex._commands || typeof lex._commands.keys !== 'function') return null;
+    for (const k of lex._commands.keys()) { if (k && k.type === name) return k; }
+    return null;
+  }
+
+  function setFieldVal(win, ed, nv, pos) {
+    const pr = ed.tagName === 'TEXTAREA' ? win?.HTMLTextAreaElement?.prototype : win?.HTMLInputElement?.prototype;
+    const desc = pr ? Object.getOwnPropertyDescriptor(pr, 'value') : null;
+    if (desc && typeof desc.set === 'function') desc.set.call(ed, nv); else ed.value = nv;
+    safe(() => { if (typeof ed.setSelectionRange === 'function' && typeof pos === 'number') ed.setSelectionRange(pos, pos); });
+    const Ev = win?.InputEvent || win?.Event || (typeof Event === 'function' ? Event : null);
+    if (Ev && typeof ed.dispatchEvent === 'function') ed.dispatchEvent(new Ev('input', { bubbles: true, data: nv }));
+  }
+
+  function dispatchLexPaste(win, ed, fillFn) {
+    const DT = win?.DataTransfer || (typeof DataTransfer === 'function' ? DataTransfer : null);
+    const CEv = win?.ClipboardEvent || (typeof ClipboardEvent === 'function' ? ClipboardEvent : null);
+    if (!DT || !CEv || !ed?.dispatchEvent) return false;
+    const dt = new DT();
+    fillFn(dt);
+    const ev = new CEv('paste', { bubbles: true, cancelable: true, clipboardData: dt });
+    if (!ev.clipboardData) safe(() => Object.defineProperty(ev, 'clipboardData', { value: dt, configurable: true }));
+    ed.dispatchEvent(ev);
+    return Boolean(ev.defaultPrevented || ed.getAttribute?.('data-lexical-editor') === 'true');
+  }
+
+  function pastePlainIntoComposer(editor, text, env = {}, savedRange = null) {
+    if (!editor) return false;
+    const doc = env.doc || editor.ownerDocument || G.document || null;
+    const win = env.win || doc?.defaultView || G;
+    const s = String(text ?? '');
+    safe(() => editor.focus?.({ preventScroll: true }));
+    if (isFld(editor)) {
+      const a = typeof editor.selectionStart === 'number' ? editor.selectionStart : String(editor.value || '').length;
+      const b = typeof editor.selectionEnd === 'number' ? editor.selectionEnd : a;
+      if (typeof editor.setRangeText === 'function') {
+        editor.setRangeText(s, a, b, 'end');
+        const Ev = win?.InputEvent || win?.Event || (typeof Event === 'function' ? Event : null);
+        if (Ev && typeof editor.dispatchEvent === 'function') editor.dispatchEvent(new Ev('input', { bubbles: true, data: s }));
+      } else {
+        const cur = String(editor.value || '');
+        setFieldVal(win, editor, cur.slice(0, a) + s + cur.slice(b), a + s.length);
+      }
+      return true;
+    }
+    const sel = doc?.getSelection?.() || win?.getSelection?.();
+    if (savedRange && sel?.removeAllRanges && sel?.addRange) {
+      safe(() => { if (!editor.contains || editor.contains(savedRange.startContainer)) { sel.removeAllRanges(); sel.addRange(savedRange); } });
+    }
+    const lex = editor.__lexicalEditor;
+    const insCmd = findLexCmd(lex, 'CONTROLLED_TEXT_INSERTION_COMMAND');
+    if (lex && typeof lex.dispatchCommand === 'function' && insCmd && lex.dispatchCommand(insCmd, s)) return true;
+    if (dispatchLexPaste(win, editor, (dt) => dt.setData?.('text/plain', s))) return true;
+    if (safe(() => doc?.execCommand?.('insertText', false, s)) === true) return true;
+    editor.textContent = String(editor.textContent || '') + s;
+    const Ev = win?.InputEvent || win?.Event || (typeof Event === 'function' ? Event : null);
+    if (Ev && typeof editor.dispatchEvent === 'function') editor.dispatchEvent(new Ev('input', { bubbles: true, data: s }));
+    return true;
+  }
+
+  function clearComposerEditor(editor, env = {}) {
+    if (!editor) return false;
+    const doc = env.doc || editor.ownerDocument || G.document || null;
+    const win = env.win || doc?.defaultView || G;
+    safe(() => editor.focus?.({ preventScroll: true }));
+    if (isFld(editor)) {
+      setFieldVal(win, editor, '', 0);
+      return true;
+    }
+    const lex = editor.__lexicalEditor;
+    const selCmd = findLexCmd(lex, 'SELECT_ALL_COMMAND');
+    const insCmd = findLexCmd(lex, 'CONTROLLED_TEXT_INSERTION_COMMAND');
+    if (lex && typeof lex.dispatchCommand === 'function' && selCmd && insCmd && lex.dispatchCommand(selCmd, null) && lex.dispatchCommand(insCmd, '')) {
+      return true;
+    }
+    if (safe(() => {
+      if (typeof doc?.execCommand === 'function') {
+        if (doc.createRange && win?.getSelection) {
+          const r = doc.createRange(); r.selectNodeContents?.(editor);
+          const sel = win.getSelection(); sel?.removeAllRanges?.(); sel?.addRange?.(r);
+        }
+        return doc.execCommand('delete');
+      }
+      return false;
+    })) return true;
+    editor.textContent = '';
+    const Ev = win?.InputEvent || win?.Event || (typeof Event === 'function' ? Event : null);
+    if (Ev && typeof editor.dispatchEvent === 'function') editor.dispatchEvent(new Ev('input', { bubbles: true, data: '' }));
+    return true;
+  }
+
+  function detectContextZone(target, selection, env = {}) {
+    const doc = env.doc || target?.ownerDocument || G.document || null;
+    const win = env.win || doc?.defaultView || G;
+    if (!target || typeof target.closest !== 'function' || isYieldTarget(target, doc, env.composedPath)) return null;
+    if (target.closest(SIDEBAR_BOX)) return null;
+
+    let selectedText = '';
+    if (typeof selection === 'string') selectedText = clip(selection);
+    else if (selection && typeof selection.toString === 'function' && selection.isCollapsed !== true) selectedText = clip(selection.toString());
+    if (!selectedText && isFld(target) && typeof target.selectionStart === 'number') {
+      selectedText = clip(String(target.value || '').slice(target.selectionStart, target.selectionEnd || 0));
+    }
+
+    const ce = target.closest(COMP_CE) || (target.matches?.(COMP_BOX) ? target.querySelector?.('[contenteditable], textarea') : null);
+    if (ce) {
+      const rawVal = isFld(ce) ? (ce.value ?? '') : (ce.textContent ?? '');
+      const hasText = Boolean(String(rawVal).replace(/\u200B/g, '').trim());
+      return {
+        zone: 'composer',
+        kind: 'composer',
+        target,
+        editor: ce,
+        selectedText,
+        hasSelection: Boolean(selectedText),
+        hasText,
+        savedRange: env.savedRange || null,
+      };
+    }
+
+    const strip = target.closest(AUX_STRIP);
+    if (strip) {
+      const tab = target.closest(AUX_TAB);
+      if (!tab) return null;
+      return {
+        zone: 'aux',
+        kind: 'aux-tab',
+        target,
+        stripEl: strip,
+        tabEl: tab,
+        filePath: readFileRef(tab),
+        selectedText,
+      };
+    }
+
+    if (target.isContentEditable === true || target.closest(EDIT)) return null;
+    const fileEl = target.closest(FILE_SEL);
+    const fileUri = fileEl ? readFileRef(fileEl) : '';
+    const inSq = inSideQuestionTab(target);
+    const inConv = Boolean(target.closest(CONV) || inSq);
+    if (!inConv) return null;
+    if (!fileUri && target.closest(EXCL_INLINE)) return null;
+    if (target.closest('.ag-cs-inline-diff-box') && !selectedText) return null;
+
+    return {
+      zone: 'conversation',
+      kind: fileUri ? 'file-chip' : (selectedText ? 'selection' : 'plain'),
+      target,
+      fileUri,
+      selectedText,
+      allowBtw: !inSq,
+    };
+  }
 
   function createContextMenuController(env = {}) {
     const doc = env.doc || G.document || null;
@@ -94,6 +368,7 @@
     let bound = false;
     let openBound = false;
     let slashBusy = false;
+    let styleEl = null;
     const autoLang = (fb = 'en') => {
       const attr = de?.getAttribute?.('data-ag-cs-lang');
       return rLang((attr && attr !== 'auto' ? attr : '') || de?.lang || nav?.language || fb);
@@ -104,6 +379,7 @@
     let toastEl = null;
     let toastTid = null;
     let curSel = '';
+    let activeZone = 'conversation';
     let items = [];
     let activeIdx = -1;
     let lastPos = null;
@@ -112,7 +388,7 @@
 
     const P = () => I18N[lang] || I18N.en;
     const fail = (reason, ex) => ({ ok: false, reason, ...ex });
-    const inSide = (el) => !!el?.closest?.(SIDE);
+    const inSide = (el) => inSideNode(el);
     const defer = (fn, ms) => {
       let c;
       const isRaf = ms < 0 && reqRaf;
@@ -128,6 +404,17 @@
     });
 
     const mk = (t, txt) => { const n = doc.createElement(t); if (txt != null) n.textContent = txt; return n; };
+    const ensureStyle = () => {
+      if (!doc?.createElement) return null;
+      let st = doc.getElementById?.(STYLE_ID);
+      if (!st) {
+        st = noTr(mk('style', CTX_CSS));
+        st.id = STYLE_ID;
+        (doc.head || de || doc.body)?.appendChild?.(st);
+      }
+      styleEl = st;
+      return st;
+    };
     const getPortal = () => {
       const b = doc?.body;
       if (!b) return null;
@@ -156,14 +443,13 @@
       toastTid = defer(() => { toastTid = null; if (toastEl === el) { safe(() => el.remove()); toastEl = null; } }, toastMs);
     };
 
-    // 两阶段 Fiber 探测：Phase 1 沿 .return 向上直达根节点 O(depth)，Phase 2 从根向下 BFS 兜底
     const findStore = () => safe(() => {
       if (!doc) return null;
       const pick = (f) => [f?.memoizedProps?.value?.store, f?.pendingProps?.value?.store, f?.memoizedProps?.store].find((s) => s?.dispatch && s?.getState);
       const seen = new WeakSet();
       const q = [];
       const add = (x) => { if (x && typeof x === 'object' && !seen.has(x)) { seen.add(x); q.push(x); } };
-      for (const r of [qs(CONV), doc.getElementById?.('root'), doc.body?.firstElementChild, doc.body]) {
+      for (const r of [qs('[data-testid="conversation-view"]'), doc.getElementById?.('root'), doc.body?.firstElementChild, doc.body]) {
         if (!r) continue;
         for (const k of Object.keys(r)) {
           if (!k.startsWith('__reactFiber$') && !k.startsWith('__reactContainer$')) continue;
@@ -189,17 +475,21 @@
       return null;
     }) || null;
 
-    const getCascadeId = () => {
+    const getCascadeId = (targetEl = null) => {
+      const a = targetEl?.closest?.('[data-cascade-id]') || qs('[data-testid="conversation-view"] [data-cascade-id],[data-testid="conversation-view"][data-cascade-id]');
+      const ac = str(a?.getAttribute?.('data-cascade-id') || a?.dataset?.cascadeId);
+      if (ac) return ac;
       const m = String((env.loc || win?.location || G.location)?.pathname || '').match(/\/c\/([^/?#]+)/);
       if (m?.[1]) return safe(() => decodeURIComponent(m[1])) || m[1];
       const row = qs('[data-testid="conversation-row-sidebar"][data-selected="true"]');
-      return String(row?.getAttribute?.('data-cascade-id') || row?.dataset?.cascadeId || '').trim();
+      return str(row?.getAttribute?.('data-cascade-id') || row?.dataset?.cascadeId);
     };
 
     const edTxt = (ed) => String(isFld(ed) ? (ed.value ?? '') : (ed.textContent ?? '')).replace(/\u200B/g, '').trim();
 
     const findEmptyComposer = (ex) => {
       const ed = [
+        qs(FLOATING_MAIN + ' ' + CE + ',' + FLOATING_MAIN + ' textarea'),
         qs(BOX + ' ' + CE + ',' + BOX + ' textarea'),
         qs(CE, doc?.getElementById?.('antigravity.agentSidePanelInputBox')),
         safe(() => qs('#antigravity\\.agentSidePanelInputBox ' + CE)),
@@ -223,37 +513,22 @@
 
     const insertText = (ed, text) => {
       if (!ed || !text) return;
-      safe(() => ed.focus?.());
-      let emit = 0;
-      if (isFld(ed)) {
-        const v = String(ed.value || '') + text, p = W['HTML' + (/^I/i.test(ed.tagName) ? 'Input' : 'TextArea') + 'Element']?.prototype;
-        if (!safe(() => (Object.getOwnPropertyDescriptor(p, 'value').set.call(ed, v), 1))) ed.value = v;
-        emit = 1;
-      } else {
-        safe(() => {
-          const s = getSel();
-          if (s?.removeAllRanges && doc?.createRange) {
-            const r = doc.createRange(); r.selectNodeContents(ed); r.collapse(false); s.removeAllRanges(); s.addRange(r);
-          }
-        });
-        if (safe(() => doc?.execCommand?.('insertText', false, text)) !== true) {
-          ed.textContent = String(ed.textContent || '') + text;
-          emit = 1;
-        }
-      }
-      if (emit) fireEvt(ed, 'InputEvent', 'input', { bubbles: true, inputType: 'insertText', data: text });
+      pastePlainIntoComposer(ed, text, { doc, win });
     };
 
-    const triggerBtw = (selectedText = '') => {
+    const triggerBtw = (selectedText = '', targetEl = null) => {
       if (destroyed) return fail('destroyed');
+      if (targetEl && inSideQuestionTab(targetEl)) return fail('inside-side-question');
       const text = clip(selectedText);
       const store = findStore();
+      // 2.41.1+ guard: NEVER match model-selector-trigger whose tooltip/aria-label says "Applies to /btw..."
       const tryBtn = () => {
-        const b = text && qs('[data-testid="selection-btw-button"]');
-        return b?.click && safe(() => (b.click(), 1)) ? { ok: true, mode: 'native-button', quoted: true } : null;
+        const b = text && qs(BTW_NATIVE_BTN);
+        if (!b || b.getAttribute?.('data-testid') === 'model-selector-trigger' || b.closest?.('[data-testid="model-selector-trigger"]')) return null;
+        return b.click && safe(() => (b.click(), 1)) ? { ok: true, mode: 'native-button', quoted: true } : null;
       };
       if (store) {
-        const cascadeId = getCascadeId();
+        const cascadeId = getCascadeId(targetEl);
         if (!cascadeId) return tryBtn() || (showToast(P()[9], 'warn'), fail('no-cascade-id', { mode: 'no-conversation' }));
         const ps = { kind: 'cascadeId', cascadeId };
         const pl = { panelScope: ps, content: { type: 'sideQuestionView', sideQuestionView: {} }, tabId: 'side_question__draft' };
@@ -298,7 +573,6 @@
         const quote = norm === '/compact' ? '' : clip(selectedText, 1200, 1);
         insertText(ed, norm);
 
-        // 最多 10 轮短探测原生斜杠菜单（兼容 v2.34 typeahead-item-* 无前导 / 的 label 与旧版 listbox，命中即停）
         const bare = norm.slice(1);
         const re = new RegExp('(?:^|\\s)/?' + bare.replace('-', '\\-') + '(?:\\s|$)', 'i');
         let opt = null, pickEl = null;
@@ -372,6 +646,42 @@
       return false;
     };
 
+    const pasteIntoEditor = async (ed, savedRange) => {
+      if (!ed) return false;
+      const cb = nav?.clipboard;
+      if (typeof cb?.read === 'function') {
+        try {
+          const cItems = await cb.read();
+          for (const item of cItems || []) {
+            const imgTp = (item?.types || []).find((tp) => String(tp).startsWith('image/'));
+            if (imgTp && typeof item.getType === 'function') {
+              const blob = await item.getType(imgTp);
+              if (blob) {
+                const ext = (imgTp.split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '') || 'png';
+                const FileCtor = win?.File || (typeof File === 'function' ? File : null);
+                const file = FileCtor ? new FileCtor([blob], 'paste.' + ext, { type: imgTp }) : blob;
+                if (dispatchLexPaste(win, ed, (dt) => dt.items?.add?.(file))) return true;
+              }
+            }
+          }
+          for (const item of cItems || []) {
+            if (item?.types?.includes?.('text/plain') && typeof item.getType === 'function') {
+              const tb = await item.getType('text/plain');
+              const s = typeof tb?.text === 'function' ? await tb.text() : '';
+              if (s) return pastePlainIntoComposer(ed, s, { doc, win }, savedRange);
+            }
+          }
+        } catch {}
+      }
+      let txt = '';
+      try { txt = String((await cb?.readText?.()) || ''); } catch {}
+      if (txt) return pastePlainIntoComposer(ed, txt, { doc, win }, savedRange);
+      showToast(P()[19], 'warn');
+      return false;
+    };
+
+    const closeTabButtonOf = (tabEl) => tabEl?.querySelector?.('button,[role="button"],[aria-label*="close" i],[aria-label*="关闭"],[data-testid*="close"]') || null;
+
     const setActive = (idx) => {
       if (!items.length) { activeIdx = -1; return; }
       activeIdx = ((idx % items.length) + items.length) % items.length;
@@ -381,25 +691,13 @@
       });
     };
 
-    const runAction = (id) => {
-      const sel = curSel;
-      close();
-      const r = safe(() => (id === 'copy' ? copySelection(sel) : id === 'btw' ? triggerBtw(sel) : triggerSlashCommand('/' + id, id === 'compact' ? '' : sel)));
-      if (typeof r?.catch === 'function') r.catch(() => {});
-      return r;
-    };
-
-    const onOtherCtxOpen = (ev) => {
-      safe(() => {
-        if (ev?.detail?.source !== 'btw') close();
-      });
-    };
+    const onOtherCtxOpen = (ev) => safe(() => { if (ev?.detail?.source !== 'btw') close(); });
     const emitCtxOpen = () => {
       safe(() => W.__agPrismInlineDiff?.closeMenuIfOpen?.());
       safe(() => {
         if (!win?.dispatchEvent) return;
-        const CE = typeof W.CustomEvent === 'function' ? W.CustomEvent : typeof CustomEvent === 'function' ? CustomEvent : null;
-        win.dispatchEvent(CE ? new CE('ag-prism:ctx-open', { detail: { source: 'btw' } }) : { type: 'ag-prism:ctx-open', detail: { source: 'btw' } });
+        const CEv = typeof W.CustomEvent === 'function' ? W.CustomEvent : typeof CustomEvent === 'function' ? CustomEvent : null;
+        win.dispatchEvent(CEv ? new CEv('ag-prism:ctx-open', { detail: { source: 'btw' } }) : { type: 'ag-prism:ctx-open', detail: { source: 'btw' } });
       });
     };
 
@@ -429,45 +727,132 @@
     const openAt = (x, y, opts = {}) => {
       if (destroyed || !doc?.body) return null;
       close();
+      ensureStyle();
       emitCtxOpen();
       if (opts.lang) lang = opts.lang === 'auto' ? autoLang('en') : rLang(opts.lang);
       const s = getSel();
       const autoSel = !s || s.isCollapsed === true || toEl(s.anchorNode)?.closest?.(EDIT) ? '' : clip(s.toString?.());
-      const sel = opts.selectedText !== undefined ? clip(opts.selectedText) : autoSel;
+      const ctx = opts.ctx || null;
+      const sel = opts.selectedText !== undefined ? clip(opts.selectedText) : (ctx?.selectedText !== undefined ? clip(ctx.selectedText) : autoSel);
       const hasSel = !!sel;
       const p = P();
       curSel = sel;
       rawPos = [x, y];
+      activeZone = ctx?.zone || 'conversation';
+
       const mkS = (t) => (doc.createElementNS ? doc.createElementNS(NS, t) : mk(t));
-      const el = sa(noTr(mk('div')), { class: 'ag-cs-ctx-menu', role: 'menu', tabindex: '-1', 'data-ag-cs-ctx-mode': hasSel ? 'selection' : 'plain', 'data-ag-cs-ctx-lang': lang });
+      const mkIcon = (ii) => {
+        const svg = sa(mkS('svg'), { width: '14', height: '14', viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+        svg.appendChild(sa(mkS('path'), { d: ICONS[ii] || ICONS[0] }));
+        return svg;
+      };
+
+      const el = sa(noTr(mk('div')), {
+        class: 'ag-cs-ctx-menu',
+        role: 'menu',
+        tabindex: '-1',
+        'data-ag-prism-ctx-menu': '1',
+        'data-ag-cs-ctx-zone': activeZone,
+        'data-ag-cs-ctx-mode': hasSel ? 'selection' : 'plain',
+        'data-ag-cs-ctx-lang': lang,
+      });
       el.addEventListener('mousedown', (e) => e.preventDefault?.());
 
-      if (hasSel) {
-        const f = sel.replace(/\s+/g, ' ');
-        el.appendChild(sa(mk('p', '“' + (f.length > 46 ? f.slice(0, 45) + '…' : f) + '”'), { 'data-ctx-quote': '1' }));
+      const railActions = [];
+      const rowActions = [];
+
+      if (activeZone === 'composer' && ctx?.editor) {
+        const ed = ctx.editor;
+        railActions.push({ id: 'pastePlain', label: p[12], icon: 6, run: () => pasteIntoEditor(ed, ctx.savedRange) });
+        if (ctx.hasSelection) {
+          railActions.push({ id: 'copy', label: p[0], icon: 0, run: () => copySelection(sel) });
+          railActions.push({
+            id: 'cutSelection', label: p[13], icon: 7,
+            run: async () => { await copySelection(sel); pastePlainIntoComposer(ed, '', { doc, win }, ctx.savedRange); },
+          });
+        }
+        if (ctx.hasText) {
+          rowActions.push({
+            id: 'selectAll', label: p[14], icon: 8,
+            run: () => {
+              safe(() => ed.focus?.());
+              if (isFld(ed)) safe(() => ed.select?.());
+              else if (doc.createRange && win?.getSelection) {
+                const r = doc.createRange(); r.selectNodeContents?.(ed);
+                const gs = win.getSelection(); gs?.removeAllRanges?.(); gs?.addRange?.(r);
+              }
+            },
+          });
+        }
+        rowActions.push({ id: 'clearComposer', label: p[15], icon: 9, disabled: !ctx.hasText, run: () => clearComposerEditor(ed, { doc, win }) });
+      } else if (activeZone === 'aux' && ctx?.tabEl) {
+        if (ctx.filePath) {
+          rowActions.push({ id: 'copyFilePath', label: p[16], icon: 11, run: () => copySelection(ctx.filePath) });
+        }
+        rowActions.push({ id: 'closeTab', label: p[17], icon: 10, run: () => closeTabButtonOf(ctx.tabEl)?.click?.() });
+        const allTabs = [...(ctx.stripEl?.querySelectorAll?.(AUX_TAB) || [])];
+        if (allTabs.length > 1) {
+          rowActions.push({
+            id: 'closeOtherTabs', label: p[18], icon: 10,
+            run: () => allTabs.forEach((tb) => { if (tb !== ctx.tabEl) closeTabButtonOf(tb)?.click?.(); }),
+          });
+        }
+      } else {
+        if (hasSel) {
+          const f = sel.replace(/\s+/g, ' ');
+          el.appendChild(sa(mk('p', '“' + (f.length > 46 ? f.slice(0, 45) + '…' : f) + '”'), { 'data-ctx-quote': '1' }));
+          rowActions.push({ id: 'copy', label: p[0], icon: 0, run: () => copySelection(sel) });
+        }
+        if (ctx?.fileUri) {
+          rowActions.push({ id: 'copyFilePath', label: p[16], icon: 11, run: () => copySelection(ctx.fileUri) });
+        }
+        if (rowActions.length) rowActions.push(null);
+        if (ctx?.allowBtw !== false) {
+          rowActions.push({ id: 'btw', label: p[hasSel ? 3 : 2], icon: 1, kbd: '/btw', primary: true, run: () => triggerBtw(sel, ctx?.target) });
+        }
+        if (hasSel) {
+          rowActions.push({ id: 'plan', label: p[4], icon: 2, kbd: '/plan', run: () => triggerSlashCommand('/plan', sel) });
+        }
+        if (ctx?.allowBtw !== false) {
+          rowActions.push(null);
+          rowActions.push({ id: 'compact', label: p[5], icon: 3, kbd: '/compact', run: () => triggerSlashCommand('/compact', '') });
+          rowActions.push({ id: 'learn', label: p[6], icon: 4, kbd: '/learn', run: () => triggerSlashCommand('/learn', sel) });
+          rowActions.push({ id: 'grill-me', label: p[7], icon: 5, kbd: '/grill-me', run: () => triggerSlashCommand('/grill-me', sel) });
+        }
       }
 
-      const spec = [
-        ...(hasSel ? [['copy', 0, 0], 0] : []),
-        ['btw', hasSel ? 3 : 2, 1],
-        ...(hasSel ? [['plan', 4, 2]] : []),
-        0, ['compact', 5, 3], ['learn', 6, 4], ['grill-me', 7, 5],
-      ];
+      if (railActions.length) {
+        const rail = sa(mk('div'), { class: 'ag-cs-ctx-rail', role: 'group', 'data-count': String(railActions.length) });
+        for (const q of railActions) {
+          const qb = sa(mk('button'), { class: 'ag-cs-ctx-rail-btn', role: 'menuitem', 'data-ctx-action': q.id, type: 'button', title: q.label, 'aria-label': q.label });
+          qb.appendChild(mkIcon(q.icon));
+          qb.appendChild(sa(mk('span', q.label), { class: 'ag-cs-ctx-rail-lbl' }));
+          qb.addEventListener('click', (e) => { stop(e); close(); const r = safe(q.run); if (typeof r?.catch === 'function') r.catch(() => {}); });
+          rail.appendChild(qb);
+        }
+        el.appendChild(rail);
+        if (rowActions.length) el.appendChild(sa(mk('div'), { role: 'separator' }));
+      }
+
       items = [];
-      for (const row of spec) {
+      for (const row of rowActions) {
         if (!row) { el.appendChild(sa(mk('div'), { role: 'separator' })); continue; }
-        const [id, li, ii] = row;
-        const btn = sa(mk('button'), { role: 'menuitem', 'data-ctx-action': id, type: 'button' });
+        const btn = sa(mk('button'), { role: 'menuitem', 'data-ctx-action': row.id, type: 'button' });
+        if (row.disabled) btn.disabled = true;
         const idx = items.length;
-        btn.className = id === 'btw' ? 'ag-cs-ctx-item is-primary' : 'ag-cs-ctx-item';
-        const svg = sa(mkS('svg'), { width: '14', height: '14', viewBox: '0 0 16 16', 'aria-hidden': 'true' });
-        svg.appendChild(sa(mkS('path'), { d: ICONS[ii] }));
-        btn.appendChild(svg);
-        btn.appendChild(mk('span', p[li]));
-        if (id !== 'copy') btn.appendChild(mk('kbd', '/' + id));
-        btn.onmouseenter = () => setActive(idx);
-        btn.addEventListener('click', (e) => { stop(e); runAction(id); });
-        items.push({ id, el: btn });
+        btn.className = row.primary ? 'ag-cs-ctx-item is-primary' : 'ag-cs-ctx-item';
+        btn.appendChild(mkIcon(row.icon));
+        btn.appendChild(mk('span', row.label));
+        if (row.kbd) btn.appendChild(mk('kbd', row.kbd));
+        btn.onmouseenter = () => { if (!row.disabled) setActive(idx); };
+        btn.addEventListener('click', (e) => {
+          stop(e);
+          if (row.disabled) return;
+          close();
+          const r = safe(row.run);
+          if (typeof r?.catch === 'function') r.catch(() => {});
+        });
+        items.push({ id: row.id, el: btn, disabled: !!row.disabled, run: row.run });
         el.appendChild(btn);
       }
       el.appendChild(mk('footer', 'Shift+' + p[11]));
@@ -488,18 +873,27 @@
       return el;
     };
 
+    const captureRange = (s, el) => safe(() => {
+      const r = s?.rangeCount > 0 ? s.getRangeAt(0) : null;
+      return r && (!el || !el.contains || el.contains(r.startContainer)) ? (r.cloneRange?.() || r) : null;
+    }) || null;
+
     const onCtx = (ev) => {
       try {
         if (destroyed || !enabled || !ev || ev.shiftKey === true || ev.defaultPrevented) return;
         const el = toEl(ev.target);
-        if (!el || el.isContentEditable === true || !el.closest?.(CONV) || el.closest?.(EXCL)) return;
-        if (el.closest?.('.ag-cs-inline-diff-box')) {
-          const s = getSel();
-          const selTxt = !s || s.isCollapsed === true ? '' : clip(s.toString?.());
-          if (!selTxt) return;
-        }
+        if (!el) return;
+        const s = getSel();
+        const savedRange = captureRange(s, el);
+        const ctx = detectContextZone(el, s, {
+          doc,
+          win,
+          savedRange,
+          composedPath: safe(() => ev.composedPath?.()) || null,
+        });
+        if (!ctx) return;
         stop(ev);
-        openAt(ev.clientX, ev.clientY);
+        openAt(ev.clientX, ev.clientY, { ctx, selectedText: ctx.selectedText });
       } catch {}
     };
     const onOutside = (ev) => { safe(() => { const t = ev?.target; if (menuEl && !(t && (menuEl.contains?.(t) || toEl(t)?.closest?.('.ag-cs-ctx-menu') === menuEl))) close(); }); };
@@ -511,7 +905,13 @@
         const navMap = { Home: 0, End: items.length - 1, ArrowDown: activeIdx < 0 ? 0 : activeIdx + 1, ArrowUp: activeIdx < 0 ? items.length - 1 : activeIdx - 1 };
         if (k === 'Escape') { stop(ev); close(); }
         else if (k in navMap) { ev.preventDefault?.(); setActive(navMap[k]); }
-        else if ((k === 'Enter' || k === ' ') && items[activeIdx]) { stop(ev); runAction(items[activeIdx].id); }
+        else if ((k === 'Enter' || k === ' ') && items[activeIdx] && !items[activeIdx].disabled) {
+          stop(ev);
+          const fn = items[activeIdx].run;
+          close();
+          const r = safe(fn);
+          if (typeof r?.catch === 'function') r.catch(() => {});
+        }
       });
     };
 
@@ -522,7 +922,7 @@
     };
 
     const isOpen = () => !!(menuEl && menuEl.isConnected !== false);
-    const getState = () => ({ enabled, destroyed, open: isOpen(), lang, motionLevel, selectedText: curSel, position: lastPos ? { ...lastPos } : null, actions: items.map((it) => it.id), activeIndex: activeIdx, listenerBound: bound });
+    const getState = () => ({ enabled, destroyed, open: isOpen(), zone: activeZone, lang, motionLevel, selectedText: curSel, position: lastPos ? { ...lastPos } : null, actions: items.map((it) => it.id), activeIndex: activeIdx, listenerBound: bound });
 
     const sync = (opts = {}) => {
       if (destroyed) return getState();
@@ -532,7 +932,7 @@
         if (opts.lang) lang = opts.lang === 'auto' ? autoLang('en') : rLang(opts.lang);
         if (opts.motionLevel) motionLevel = String(opts.motionLevel);
       }
-      if (enabled) { toggleCtx(true); if (menuEl && rawPos && lang !== prev) openAt(rawPos[0], rawPos[1], { selectedText: curSel }); }
+      if (enabled) { ensureStyle(); toggleCtx(true); if (menuEl && rawPos && lang !== prev) openAt(rawPos[0], rawPos[1], { selectedText: curSel }); }
       else { close(); toggleCtx(false); }
       return getState();
     };
@@ -543,16 +943,23 @@
       close(); clearToast(); toggleCtx(false);
       clean.forEach((f) => safe(f)); clean.clear();
       qa('.ag-cs-ctx-menu,.ag-cs-ctx-toast').forEach((n) => safe(() => n.remove()));
+      safe(() => styleEl?.remove?.()); styleEl = null;
       const pr = doc?.getElementById?.(PO_ID) || qs('#' + PO_ID);
       if (pr && !(pr.children && pr.children.length)) safe(() => pr.remove());
     };
 
-    if (doc && enabled) toggleCtx(true);
+    if (doc && enabled) { ensureStyle(); toggleCtx(true); }
     return { sync, destroy, isOpen, getState, openAt, close, triggerBtw, triggerSlashCommand };
   }
 
   safe(() => G.__agPrismContextMenu?.destroy?.());
-  const api = { createContextMenuController };
+  const api = {
+    createContextMenuController,
+    detectContextZone,
+    decodeLocalFileUri,
+    pastePlainIntoComposer,
+    clearComposerEditor,
+  };
   G.__agPrismContextMenu = api;
   if (G.window && G.window !== G) G.window.__agPrismContextMenu = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -617,11 +1024,12 @@
     var mod = root.__agPrismContextMenu;
     if (mod && typeof mod.createContextMenuController === 'function') {
       try {
+        var rawLang = String((cfg && ((cfg.global && cfg.global.language) || cfg.language)) || 'zh-CN');
         ctl = mod.createContextMenuController({
           win: root,
           doc: document,
           enabled: true,
-          lang: String((cfg && cfg.language) || 'zh-CN').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en',
+          lang: rawLang,
           motionLevel: String((cfg && cfg.motionTier) || 'ultra'),
         });
       } catch (_) {
@@ -637,10 +1045,21 @@
     btnEl.style.cssText = 'position:fixed;display:none;z-index:2147482600;padding:4px 10px;border-radius:999px;font-size:12px;cursor:pointer;';
     btnEl.addEventListener('click', function () {
       var sel = root.getSelection ? String(root.getSelection() || '') : '';
-      if (sel.trim()) injectBtwPrompt(sel);
+      if (sel.trim()) {
+        if (ctl && typeof ctl.triggerBtw === 'function') {
+          var res = ctl.triggerBtw(sel);
+          if (res && res.ok) { hideBtn(); return; }
+        }
+        injectBtwPrompt(sel);
+      }
     });
     (document.body || document.documentElement).appendChild(btnEl);
-    selHandler = function () {
+    selHandler = function (ev) {
+      var target = ev && ev.target;
+      if (target && typeof target.closest === 'function' && !target.closest('[data-testid="aux-pane-floating-composer"],.agy-floating-composer-pill') && target.closest('[data-testid="side-question-panel"],[data-testid="side-question-tab-conversation"],[data-testid="side-question-tab-content"],[data-testid="side-question-tab-composer"]')) {
+        hideBtn();
+        return;
+      }
       var sel = root.getSelection ? root.getSelection() : null;
       var text = sel ? String(sel).trim() : '';
       if (!text || text.length < 2 || !sel.rangeCount) { hideBtn(); return; }
@@ -662,6 +1081,12 @@
     if (btnEl && btnEl.parentNode) btnEl.parentNode.removeChild(btnEl);
     btnEl = null;
   }
-  root[NS] = { id: 'ch16-context-menu-btw', mount: mount, destroy: destroy, injectBtwPrompt: injectBtwPrompt, getController: function () { return ctl; } };
+  root[NS] = {
+    id: 'ch16-context-menu-btw',
+    mount: mount,
+    destroy: destroy,
+    injectBtwPrompt: injectBtwPrompt,
+    getController: function () { return ctl; },
+  };
   if (root.__PRISM_CONFIG__) mount(root.__PRISM_CONFIG__);
 })(typeof window !== 'undefined' ? window : globalThis);

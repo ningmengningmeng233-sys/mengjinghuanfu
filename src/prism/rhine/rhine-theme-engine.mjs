@@ -1,12 +1,12 @@
 // DreamSkin Prism v5 — Rhine Lab (莱茵生命) Theme, Archival Canvas, Dual Boot Splash & Resume FX Engine
-// Zero external dependencies, zero third-party MP3/JPG assets (pure procedural SVG + Web Audio synth),
-// zero localStorage/cookie/network access (safe across all 13 desktop hosts + DSH NEXT + Studio preview).
+// Zero external dependencies, zero third-party audio/image assets (pure procedural SVG + Web Audio synth),
+// zero web-storage/network access (safe across all 13 desktop hosts + DSH NEXT + Studio preview).
 //
 // Attribution:
 //   - Inspired by & adapted from antigravity-rhine-theme (MIT, soulunamoonyue),
 //     dsh-startup-screen (MIT, 沈宏宏), and dsh-rhine-splash (MIT, ArtemisFowl / Respawn-ID).
 
-export const RHINE_RUNTIME_VERSION = '5.0.2';
+export const RHINE_RUNTIME_VERSION = '5.1.0';
 
 export const RHINE_ACCENTS = Object.freeze({
   rhine: Object.freeze({ id: 'rhine', nameZh: '莱茵橙', light: '#e46f24', dark: '#f0893e' }),
@@ -17,7 +17,7 @@ export const RHINE_ACCENTS = Object.freeze({
 
 export const RHINE_ACCENT_IDS = Object.freeze(['rhine', 'life', 'ocean', 'crimson', 'custom']);
 export const RHINE_BASES = Object.freeze(['warm', 'neutral', 'official']);
-export const RHINE_CHAT_BACKGROUNDS = Object.freeze(['grid', 'diagonal', 'horizon', 'plain', 'random', 'off']);
+export const RHINE_CHAT_BACKGROUNDS = Object.freeze(['grid', 'diagonal', 'horizon', 'lone-trail', 'prism', 'plain', 'random', 'off']);
 export const RHINE_SPLASH_STYLES = Object.freeze(['rhine', 'access']);
 export const RHINE_EXITS = Object.freeze(['random', 'doors', 'decode', 'glitch', 'iris']);
 export const RHINE_RESUME_EFFECTS = Object.freeze(['off', 'scan', 'iris', 'glitch', 'rhine', 'random']);
@@ -28,6 +28,7 @@ export const DEFAULT_RHINE_CONFIG = Object.freeze({
   accentColor: '#e46f24',
   base: 'warm',
   uiDetails: true,
+  clickReticle: true,
   chatBackground: 'grid',
   splashEnabled: false,
   splashStyle: 'rhine',
@@ -70,6 +71,7 @@ export function sanitizeRhineConfig(raw = {}, base = DEFAULT_RHINE_CONFIG) {
     accentColor: HEX_RE.test(rawColor) ? rawColor : d.accentColor,
     base: oneOf(m.base, RHINE_BASES, d.base),
     uiDetails: m.uiDetails !== undefined ? Boolean(m.uiDetails) : d.uiDetails,
+    clickReticle: m.clickReticle !== undefined ? Boolean(m.clickReticle) : d.clickReticle,
     chatBackground: oneOf(m.chatBackground, RHINE_CHAT_BACKGROUNDS, d.chatBackground),
     splashEnabled: m.splashEnabled !== undefined ? Boolean(m.splashEnabled) : d.splashEnabled,
     splashStyle: oneOf(m.splashStyle, RHINE_SPLASH_STYLES, d.splashStyle),
@@ -529,12 +531,75 @@ html[data-ds-rhine="1"][data-ds-rhine-calibrating="1"] #ds-rhine-watermark i {
   -webkit-mask-image: linear-gradient(108deg, transparent 18%, #000 58%);
   mask-image: linear-gradient(108deg, transparent 18%, #000 58%);
 }
-.ds-rhine-canvas .rc-diag-svg, .ds-rhine-canvas .rc-horizon-svg {
+.ds-rhine-canvas .rc-diag-svg,
+.ds-rhine-canvas .rc-horizon-svg,
+.ds-rhine-canvas .rc-lonetrail-svg,
+.ds-rhine-canvas .rc-prism-svg {
   position: absolute; inset: 0; width: 100%; height: 100%;
+}
+.ds-rhine-canvas .rc-lt-glow {
+  inset: 0;
+  background:
+    radial-gradient(640px 320px at 68% 24%, color-mix(in srgb, var(--rc-accent) 9%, transparent) 0%, color-mix(in srgb, #3fbfd0 5%, transparent) 48%, transparent 76%),
+    radial-gradient(420px 180px at 32% 84%, color-mix(in srgb, var(--rc-fg, #181715) 5%, transparent) 0%, transparent 72%);
+}
+.ds-rhine-canvas .rc-prism-wash {
+  inset: 0;
+  background:
+    radial-gradient(500px 240px at 58% 46%, color-mix(in srgb, var(--rc-accent) 8.5%, transparent) 0%, color-mix(in srgb, #3fbfd0 4.5%, transparent) 44%, transparent 74%);
 }
 .ds-rhine-canvas .rc-panel-tag {
   position: absolute; top: 24px; right: 28px;
   font: 600 8.5px/1 var(--ds-rl-mono); letter-spacing: 0.2em; color: var(--rc-ink-strong);
+}
+
+/* === Tactical Click Reticle Micro-Pulse (340ms pure CSS/SVG, zero residue) === */
+.ds-rhine-click-reticle {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+  margin-top: -18px;
+  z-index: 2147482500;
+  pointer-events: none;
+  user-select: none;
+  contain: layout style size;
+  color: color-mix(in srgb, var(--foreground, #eceae4) 64%, transparent);
+  will-change: transform, opacity;
+  animation: ds-rl-click-reticle 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.ds-rhine-click-reticle.is-light {
+  color: color-mix(in srgb, var(--foreground, #181715) 56%, transparent);
+}
+.ds-rhine-click-reticle.is-inline {
+  position: absolute;
+}
+.ds-rhine-click-reticle svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@keyframes ds-rl-click-reticle {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(var(--rl-cx, 0px), var(--rl-cy, 0px), 0) scale(0.44) rotate(-14deg);
+  }
+  52% {
+    opacity: 0.74;
+    transform: translate3d(var(--rl-cx, 0px), var(--rl-cy, 0px), 0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--rl-cx, 0px), var(--rl-cy, 0px), 0) scale(1.24) rotate(0deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-rhine-click-reticle {
+    display: none !important;
+    animation: none !important;
+  }
 }
 
 /* === Window Resume Effects (scan / iris / glitch) === */
@@ -1160,6 +1225,19 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
   var activeCalibGhost = null;
   var activeCalibTimer = 0;
   var lastCalibSig = '';
+  var reticleBound = false;
+  var activeReticleEls = [];
+  var activeReticleTimers = [];
+  var canvasResizeObserver = null;
+  var canvasReadyRaf = 0;
+  var lastCanvasHadSize = false;
+
+  var CLICK_RETICLE_SVG =
+    '<svg viewBox="0 0 36 36" fill="none" aria-hidden="true">' +
+      '<polygon points="18,4.2 29.95,11.1 29.95,24.9 18,31.8 6.05,24.9 6.05,11.1" stroke="var(--ds-rl-accent, #e46f24)" stroke-width="1.2" opacity="0.88"/>' +
+      '<path d="M18 1v4.4M18 30.6V35M1 18h4.4M30.6 18H35" stroke="currentColor" stroke-width="1.05" stroke-linecap="square"/>' +
+      '<rect x="17" y="17" width="2" height="2" fill="var(--ds-rl-accent, #e46f24)"/>' +
+    '</svg>';
 
   function resolveSoundVolume(cfg) {
     if (!cfg || !cfg.sound) return 0;
@@ -1237,6 +1315,206 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
       var oldSp = document.getElementById('ds-rhine-splash');
       if (oldSp && oldSp.parentNode) oldSp.parentNode.removeChild(oldSp);
     } catch (_) {}
+  }
+
+  function shouldEnableClickReticle(cfg, opts) {
+    if (!cfg || !cfg.enabled || cfg.clickReticle === false) return false;
+    if (opts && opts.bindReticle === false) return false;
+    if (isInstantMotion(cfg, opts)) return false;
+    return true;
+  }
+
+  function clearAllClickReticles() {
+    while (activeReticleTimers.length) {
+      var tid = activeReticleTimers.pop();
+      if (tid) clearTimeout(tid);
+    }
+    while (activeReticleEls.length) {
+      var el = activeReticleEls.pop();
+      try { if (el && el.parentNode) el.parentNode.removeChild(el); } catch (_) {}
+    }
+    try {
+      var stray = document.querySelectorAll('.ds-rhine-click-reticle');
+      for (var i = 0; i < stray.length; i++) {
+        if (stray[i] && stray[i].parentNode) stray[i].parentNode.removeChild(stray[i]);
+      }
+    } catch (_) {}
+  }
+
+  function unbindClickReticle() {
+    if (reticleBound) {
+      try { document.removeEventListener('pointerdown', onHostPointerDown, true); } catch (_) {}
+      reticleBound = false;
+    }
+    clearAllClickReticles();
+  }
+
+  function spawnClickReticle(clientX, clientY, cfg, opts) {
+    var activeCfg = cfg || lastHostCfg;
+    var activeOpts = opts || lastHostOpts || {};
+    if (!shouldEnableClickReticle(activeCfg, activeOpts)) return null;
+    var doc = document;
+    if (doc.hidden) return null;
+    var x = Number(clientX);
+    var y = Number(clientY);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    var container = (activeOpts && activeOpts.container) || doc.body;
+    if (!container) return null;
+    var isInline = Boolean(activeOpts && activeOpts.container && activeOpts.container !== doc.body);
+    if (isInline && typeof container.getBoundingClientRect === 'function') {
+      var rect = container.getBoundingClientRect();
+      if (rect) {
+        x = x - (rect.left || 0);
+        y = y - (rect.top || 0);
+      }
+    }
+    while (activeReticleEls.length >= 6) {
+      var oldest = activeReticleEls.shift();
+      try { if (oldest && oldest.parentNode) oldest.parentNode.removeChild(oldest); } catch (_) {}
+    }
+    var html = doc.documentElement;
+    var isLight = html
+      ? (html.getAttribute('data-ds-rhine-mode') === 'light' || html.getAttribute('data-prism-theme') === 'light')
+      : false;
+    var accent = resolveAccent(activeCfg, !isLight);
+    var node = doc.createElement('div');
+    node.className = 'ds-rhine-click-reticle ' + (isLight ? 'is-light' : 'is-dark') + (isInline ? ' is-inline' : '');
+    node.setAttribute('aria-hidden', 'true');
+    node.setAttribute('data-ag-owned', '1');
+    node.style.setProperty('--rl-cx', Math.round(x) + 'px');
+    node.style.setProperty('--rl-cy', Math.round(y) + 'px');
+    node.style.setProperty('--ds-rl-accent', accent);
+    node.innerHTML = CLICK_RETICLE_SVG;
+    container.appendChild(node);
+    activeReticleEls.push(node);
+
+    var removeSelf = function () {
+      var idx = activeReticleEls.indexOf(node);
+      if (idx >= 0) activeReticleEls.splice(idx, 1);
+      try { if (node.parentNode) node.parentNode.removeChild(node); } catch (_) {}
+    };
+    var tid = setTimeout(function () {
+      var tIdx = activeReticleTimers.indexOf(tid);
+      if (tIdx >= 0) activeReticleTimers.splice(tIdx, 1);
+      removeSelf();
+    }, 340);
+    activeReticleTimers.push(tid);
+    if (typeof node.addEventListener === 'function') {
+      node.addEventListener('animationend', removeSelf, { once: true });
+    }
+    return node;
+  }
+
+  function onHostPointerDown(ev) {
+    if (!ev || (typeof ev.button === 'number' && ev.button !== 0)) return;
+    if (!shouldEnableClickReticle(lastHostCfg, lastHostOpts)) {
+      unbindClickReticle();
+      return;
+    }
+    if (document.getElementById('ds-rhine-splash')) return;
+    spawnClickReticle(ev.clientX, ev.clientY, lastHostCfg, lastHostOpts);
+  }
+
+  function syncClickReticleBinding(cfg, opts) {
+    if (!shouldEnableClickReticle(cfg, opts)) {
+      unbindClickReticle();
+      return;
+    }
+    if (!reticleBound) {
+      document.addEventListener('pointerdown', onHostPointerDown, true);
+      reticleBound = true;
+    }
+  }
+
+  function readCanvasHasSize(cv) {
+    if (!cv) return false;
+    var w = Number(cv.clientWidth || 0);
+    var h = Number(cv.clientHeight || 0);
+    if (w > 0 && h > 0) return true;
+    if (typeof cv.getBoundingClientRect === 'function') {
+      var r = cv.getBoundingClientRect();
+      if (r && r.width > 0 && r.height > 0) return true;
+    }
+    var de = document.documentElement;
+    if (de && Number(de.clientWidth || 0) > 0 && Number(de.clientHeight || 0) > 0 && cv.offsetParent !== null) {
+      return true;
+    }
+    return false;
+  }
+
+  function disconnectCanvasReadyMonitors() {
+    if (canvasReadyRaf && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(canvasReadyRaf); } catch (_) {}
+    }
+    canvasReadyRaf = 0;
+    if (canvasResizeObserver) {
+      try { canvasResizeObserver.disconnect(); } catch (_) {}
+      canvasResizeObserver = null;
+    }
+    lastCanvasHadSize = false;
+  }
+
+  function repopulateCanvasIfNeeded(cv, forceRepaint) {
+    if (!cv || !lastHostCfg || !lastHostCfg.enabled || lastHostCfg.chatBackground === 'off') return false;
+    var html = document.documentElement;
+    var dark = lastHostOpts && lastHostOpts.isDark !== undefined
+      ? Boolean(lastHostOpts.isDark)
+      : (!html || html.getAttribute('data-prism-theme') !== 'light');
+    cv.style.setProperty('--ds-rl-accent', resolveAccent(lastHostCfg, dark));
+    var hasSizeNow = readCanvasHasSize(cv);
+    var emptyMarkup = !cv.innerHTML || cv.innerHTML.trim() === '';
+    if (forceRepaint || emptyMarkup || (!lastCanvasHadSize && hasSizeNow)) {
+      cv.className = 'ds-rhine-canvas ' + (dark ? 'is-dark' : 'is-light');
+      cv.innerHTML = buildCanvasInnerHtml(lastHostCfg, (lastHostOpts && lastHostOpts.appName) || 'ANTIGRAVITY');
+      lastCanvasHadSize = hasSizeNow;
+      return true;
+    }
+    lastCanvasHadSize = hasSizeNow;
+    return false;
+  }
+
+  function bindCanvasReadyMonitors(cv) {
+    if (!cv || !lastHostCfg || !lastHostCfg.enabled || lastHostCfg.chatBackground === 'off') {
+      disconnectCanvasReadyMonitors();
+      return;
+    }
+    lastCanvasHadSize = readCanvasHasSize(cv);
+    if (canvasReadyRaf && typeof cancelAnimationFrame === 'function') {
+      try { cancelAnimationFrame(canvasReadyRaf); } catch (_) {}
+      canvasReadyRaf = 0;
+    }
+    var instantNow = isInstantMotion(lastHostCfg, lastHostOpts);
+    if (!instantNow && (!lastCanvasHadSize || !cv.innerHTML) && typeof requestAnimationFrame === 'function') {
+      canvasReadyRaf = requestAnimationFrame(function () {
+        canvasReadyRaf = 0;
+        var liveCv = document.getElementById('ds-rhine-canvas');
+        if (liveCv) repopulateCanvasIfNeeded(liveCv, false);
+      });
+    }
+    if (typeof ResizeObserver === 'function' && !canvasResizeObserver) {
+      try {
+        canvasResizeObserver = new ResizeObserver(function (entries) {
+          var liveCv = document.getElementById('ds-rhine-canvas');
+          if (!liveCv) return;
+          var gainedSize = false;
+          if (entries && entries.length) {
+            for (var i = 0; i < entries.length; i++) {
+              var cr = entries[i] && entries[i].contentRect;
+              if (cr && cr.width > 0 && cr.height > 0) { gainedSize = true; break; }
+            }
+          }
+          if (gainedSize || readCanvasHasSize(liveCv)) {
+            repopulateCanvasIfNeeded(liveCv, !lastCanvasHadSize);
+          }
+        });
+        canvasResizeObserver.observe(cv);
+        if (document.documentElement && document.documentElement !== cv) {
+          canvasResizeObserver.observe(document.documentElement);
+        }
+      } catch (_) {
+        canvasResizeObserver = null;
+      }
+    }
   }
 
   function onHostVisibilityChange() {
@@ -1362,7 +1640,7 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
     var mode = cfg.chatBackground || 'grid';
     if (mode === 'off') return '';
     if (mode === 'random') {
-      var opts = ['grid', 'diagonal', 'horizon', 'plain'];
+      var opts = ['grid', 'diagonal', 'horizon', 'lone-trail', 'prism', 'plain'];
       mode = opts[Math.floor(Math.random() * opts.length)];
     }
     var code = escHtml(cfg.rhineCode || 'RL-DS/5.0');
@@ -1429,6 +1707,76 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
           '<line x1="140" y1="840" x2="1520" y2="840" stroke="var(--rc-ink-faint)" stroke-width="1"/>' +
         '</svg>' +
         '<div class="rc-panel-tag">PANEL 07 · HORIZON // AZ 248.4°</div>' +
+        '<div class="rc-wordmark">' + word + '</div>';
+    }
+    if (mode === 'lone-trail') {
+      var ticks = '';
+      for (var deg = 120; deg <= 250; deg += 10) {
+        var rad = (deg * Math.PI) / 180;
+        var isMaj = (deg % 30) === 0;
+        var rIn = isMaj ? 196 : 202;
+        var rOut = 210;
+        var tx0 = (1080 + rIn * Math.cos(rad)).toFixed(1);
+        var ty0 = (224 + rIn * Math.sin(rad)).toFixed(1);
+        var tx1 = (1080 + rOut * Math.cos(rad)).toFixed(1);
+        var ty1 = (224 + rOut * Math.sin(rad)).toFixed(1);
+        ticks += '<line x1="' + tx0 + '" y1="' + ty0 + '" x2="' + tx1 + '" y2="' + ty1 + '" stroke="' + (isMaj ? 'var(--rc-accent)' : 'var(--rc-ink-strong)') + '" stroke-width="' + (isMaj ? '1.2' : '0.8') + '" opacity="' + (isMaj ? '0.82' : '0.52') + '"/>';
+      }
+      return baseFrame +
+        '<i class="rc-lt-glow"></i>' +
+        '<svg class="rc-lonetrail-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" fill="none">' +
+          '<path d="M 160 790 A 980 620 0 0 1 1480 176" stroke="var(--rc-ink)" stroke-width="0.9"/>' +
+          '<path d="M 76 648 A 1180 760 0 0 1 1420 76" stroke="var(--rc-ink-faint)" stroke-width="0.85" stroke-dasharray="6 5"/>' +
+          '<path d="M 332 864 A 840 520 0 0 1 1544 308" stroke="var(--rc-ink-faint)" stroke-width="0.85"/>' +
+          '<line x1="1080" y1="224" x2="220" y2="694" stroke="var(--rc-ink-faint)" stroke-width="0.8" stroke-dasharray="3 6"/>' +
+          '<line x1="1080" y1="224" x2="540" y2="860" stroke="var(--rc-ink-faint)" stroke-width="0.8"/>' +
+          '<line x1="1080" y1="224" x2="1080" y2="860" stroke="var(--rc-ink-faint)" stroke-width="0.8" stroke-dasharray="4 4"/>' +
+          '<circle cx="1080" cy="224" r="118" stroke="var(--rc-ink)" stroke-width="0.9"/>' +
+          '<circle cx="1080" cy="224" r="210" stroke="var(--rc-ink-strong)" stroke-width="0.9" stroke-dasharray="5 4" opacity="0.65"/>' +
+          '<circle cx="1080" cy="224" r="324" stroke="var(--rc-ink)" stroke-width="0.85" opacity="0.6"/>' +
+          '<circle cx="1080" cy="224" r="452" stroke="var(--rc-ink-faint)" stroke-width="0.85" stroke-dasharray="2 7"/>' +
+          '<path d="M 656 382 A 452 452 0 0 1 1396 546" stroke="var(--rc-accent)" stroke-width="1.35" opacity="0.82"/>' +
+          '<path d="M 776 342 A 324 324 0 0 1 1296 465" stroke="#3fbfd0" stroke-width="0.95" stroke-dasharray="7 4" opacity="0.48"/>' +
+          ticks +
+          '<circle cx="1080" cy="224" r="4.5" fill="var(--rc-accent)" opacity="0.88"/>' +
+          '<circle cx="656" cy="382" r="3.5" stroke="var(--rc-accent)" stroke-width="1.2"/>' +
+          '<rect x="928" y="646" width="6" height="6" fill="var(--rc-accent)" opacity="0.84"/>' +
+          '<line x1="180" y1="772" x2="1480" y2="772" stroke="var(--rc-ink)" stroke-width="0.85"/>' +
+        '</svg>' +
+        '<div class="rc-panel-tag">LONE TRAIL // ORBITAL TELEMETRY · INCL 23.4° · ' + code + '</div>' +
+        '<div class="rc-wordmark">' + word + '</div>';
+    }
+    if (mode === 'prism') {
+      var benchTicks = '';
+      for (var bx = 220; bx <= 1460; bx += 20) {
+        var bMaj = ((bx - 220) % 80) === 0;
+        var bh = bMaj ? 12 : 6;
+        benchTicks += '<line x1="' + bx + '" y1="748" x2="' + bx + '" y2="' + (748 - bh) + '" stroke="' + (bMaj ? 'var(--rc-ink-strong)' : 'var(--rc-ink)') + '" stroke-width="' + (bMaj ? '1' : '0.75') + '" opacity="' + (bMaj ? '0.72' : '0.45') + '"/>';
+      }
+      return baseFrame +
+        '<i class="rc-prism-wash"></i>' +
+        '<svg class="rc-prism-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" fill="none">' +
+          '<line x1="160" y1="470" x2="1500" y2="470" stroke="var(--rc-ink-faint)" stroke-width="0.9" stroke-dasharray="8 6"/>' +
+          '<line x1="860" y1="180" x2="860" y2="748" stroke="var(--rc-ink-faint)" stroke-width="0.85" stroke-dasharray="3 5"/>' +
+          '<circle cx="860" cy="462" r="172" stroke="var(--rc-ink)" stroke-width="0.85" stroke-dasharray="4 4" opacity="0.58"/>' +
+          '<circle cx="860" cy="462" r="228" stroke="var(--rc-ink-faint)" stroke-width="0.75"/>' +
+          '<polygon points="860,294 714,548 1006,548" stroke="var(--rc-ink-strong)" stroke-width="1.35" opacity="0.82"/>' +
+          '<polygon points="860,316 734,536 986,536" stroke="var(--rc-ink-faint)" stroke-width="0.85"/>' +
+          '<line x1="180" y1="566" x2="783" y2="428" stroke="var(--rc-ink-strong)" stroke-width="1.3" opacity="0.78"/>' +
+          '<line x1="364" y1="504" x2="364" y2="544" stroke="var(--rc-accent)" stroke-width="1.2" opacity="0.75"/>' +
+          '<line x1="783" y1="428" x2="932" y2="420" stroke="var(--rc-accent)" stroke-width="1.15" opacity="0.72"/>' +
+          '<line x1="783" y1="428" x2="942" y2="439" stroke="#3fbfd0" stroke-width="0.95" opacity="0.55"/>' +
+          '<line x1="783" y1="428" x2="953" y2="458" stroke="var(--rc-ink-strong)" stroke-width="0.95" opacity="0.6"/>' +
+          '<line x1="932" y1="420" x2="1490" y2="334" stroke="var(--rc-accent)" stroke-width="1.45" opacity="0.88"/>' +
+          '<line x1="942" y1="439" x2="1490" y2="418" stroke="#3fbfd0" stroke-width="1.1" opacity="0.56"/>' +
+          '<line x1="953" y1="458" x2="1490" y2="506" stroke="var(--rc-ink-strong)" stroke-width="1.05" opacity="0.64"/>' +
+          '<line x1="1360" y1="290" x2="1360" y2="560" stroke="var(--rc-ink)" stroke-width="0.9" stroke-dasharray="3 3"/>' +
+          '<rect x="1357" y="351" width="6" height="6" fill="var(--rc-accent)" opacity="0.88"/>' +
+          '<circle cx="783" cy="428" r="3.5" fill="var(--rc-accent)" opacity="0.9"/>' +
+          '<line x1="200" y1="748" x2="1480" y2="748" stroke="var(--rc-ink)" stroke-width="0.9"/>' +
+          benchTicks +
+        '</svg>' +
+        '<div class="rc-panel-tag">PANEL 08 · OPTICAL DISPERSION // PRISM BENCH · ' + code + '</div>' +
         '<div class="rc-wordmark">' + word + '</div>';
     }
     return baseFrame + '<div class="rc-wordmark">' + word + '</div>';
@@ -2085,6 +2433,8 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
     clearActiveSplash();
     clearActiveResume();
     clearActiveCalibration();
+    unbindClickReticle();
+    disconnectCanvasReadyMonitors();
     closeAllAudio();
     lastHostCfg = null;
     lastHostOpts = null;
@@ -2135,6 +2485,7 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
     if (instantNow) {
       clearActiveCalibration();
       clearActiveResume();
+      unbindClickReticle();
       closeAllAudio();
       if (typeof activeSplashFreeze === 'function') {
         try { activeSplashFreeze(); } catch (_) {}
@@ -2171,6 +2522,7 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
       accentColor: cfg.accentColor || '',
       base: cfg.base || 'warm',
       uiDetails: cfg.uiDetails !== false,
+      clickReticle: cfg.clickReticle !== false,
       chatBackground: cfg.chatBackground || 'grid',
       rhineCode: cfg.rhineCode || 'RL-DS/5.0',
       rhineTitle: cfg.rhineTitle || '',
@@ -2186,6 +2538,7 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
       doc.addEventListener('visibilitychange', onHostVisibilityChange);
       visBound = true;
     }
+    syncClickReticleBinding(cfg, opts);
     if (EMBEDDED_RHINE_CSS && !doc.getElementById(RHINE_STYLE_ID)) {
       var stEl = doc.createElement('style');
       stEl.id = RHINE_STYLE_ID;
@@ -2193,9 +2546,10 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
       (doc.head || html).appendChild(stEl);
     }
 
+    var existingCv = doc.getElementById('ds-rhine-canvas');
     var missingDom = Boolean(
       doc.body && opts.mountCanvas !== false && (
-        (cfg.chatBackground !== 'off' && !doc.getElementById('ds-rhine-canvas')) ||
+        (cfg.chatBackground !== 'off' && (!existingCv || !existingCv.innerHTML)) ||
         (cfg.uiDetails !== false && !doc.getElementById('ds-rhine-watermark'))
       )
     );
@@ -2242,6 +2596,7 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
       if (doc.body && opts.mountCanvas !== false) {
         var cv = doc.getElementById('ds-rhine-canvas');
         if (cfg.chatBackground === 'off') {
+          disconnectCanvasReadyMonitors();
           html.removeAttribute('data-ds-rhine-canvas');
           if (cv) cv.remove();
         } else {
@@ -2257,7 +2612,9 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
             }
           }
           cv.className = 'ds-rhine-canvas ' + (dark ? 'is-dark' : 'is-light') + (shouldCalibrate ? ' is-calibrating' : '');
+          cv.style.setProperty('--ds-rl-accent', resolveAccent(cfg, dark));
           cv.innerHTML = buildCanvasInnerHtml(cfg, opts.appName || 'ANTIGRAVITY');
+          bindCanvasReadyMonitors(cv);
         }
         if (shouldCalibrate) {
           activeCalibTimer = setTimeout(clearActiveCalibration, 225);
@@ -2280,8 +2637,11 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
           if (oldWm) oldWm.remove();
         }
       } else {
+        disconnectCanvasReadyMonitors();
         html.removeAttribute('data-ds-rhine-canvas');
       }
+    } else if (existingCv && cfg.chatBackground !== 'off') {
+      bindCanvasReadyMonitors(existingCv);
     }
 
     if (doc.body && opts.mountCanvas !== false && cfg.splashEnabled && opts.allowBootSplash !== false && !window.__PRISM_RHINE_SPLASH_PLAYED__) {
@@ -2294,11 +2654,22 @@ export function buildRhineBrowserRuntimeIife({ embedCss = false } = {}) {
     version: RUNTIME_VERSION,
     applyHostTheme: applyHostTheme,
     renderPreviewStageOverlay: renderPreviewStageOverlay,
+    spawnClickReticle: spawnClickReticle,
     playSplash: playSplash,
     playResume: playResume,
+    getDebugState: function () {
+      return {
+        visBound: visBound,
+        reticleBound: reticleBound,
+        activeReticleCount: activeReticleEls.length,
+        canvasResizeObserved: Boolean(canvasResizeObserver),
+        lastCanvasHadSize: lastCanvasHadSize,
+      };
+    },
     closeActivePreview: function () {
       clearActiveSplash();
       clearActiveResume();
+      clearAllClickReticles();
     },
     destroy: teardownAllRhineResources
   };

@@ -103,13 +103,13 @@ function dedupeTargets(rawList) {
   return out;
 }
 
-export function resolveDeployTargets({ env = process.env, home = homedir(), targetDirs } = {}) {
+export function resolveDeployTargets({ env = process.env, home = homedir(), platform = process.platform, targetDirs } = {}) {
   if (Array.isArray(targetDirs) && targetDirs.length > 0) {
     return dedupeTargets(targetDirs);
   }
   const e = env || {};
   if (e.DREAMSKIN_DEPLOY_PLUGIN_DIRS && String(e.DREAMSKIN_DEPLOY_PLUGIN_DIRS).trim()) {
-    const splitRe = process.platform === 'win32' ? /[;\r\n]+/ : /[;\r\n:]+/;
+    const splitRe = platform === 'win32' ? /[;\r\n]+/ : /[;\r\n:]+/;
     const parsed = String(e.DREAMSKIN_DEPLOY_PLUGIN_DIRS)
       .split(splitRe)
       .map((s) => s.trim())
@@ -122,9 +122,14 @@ export function resolveDeployTargets({ env = process.env, home = homedir(), targ
 
   const h = home || homedir();
   const list = [join(h, '.gemini', 'config', 'plugins', 'dreamskin-prism')];
-  if (process.platform === 'win32') {
+  let agyLabGemini = '';
+  if (platform === 'win32') {
     const appData = (e.APPDATA && String(e.APPDATA).trim()) || join(h, 'AppData', 'Roaming');
-    const agyLabGemini = join(appData, 'AGY Lab', 'gemini');
+    agyLabGemini = join(appData, 'AGY Lab', 'gemini');
+  } else if (platform === 'darwin') {
+    agyLabGemini = join(h, 'Library', 'Application Support', 'AGY Lab', 'gemini');
+  }
+  if (agyLabGemini) {
     const agyLabCfg = join(agyLabGemini, 'config');
     const agyLabPlugin = join(agyLabCfg, 'plugins', 'dreamskin-prism');
     if (existsSync(agyLabPlugin) || existsSync(agyLabCfg) || existsSync(agyLabGemini)) {

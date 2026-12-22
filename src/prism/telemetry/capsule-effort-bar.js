@@ -23,17 +23,33 @@
         if (mod) return mod;
       } catch (_) {}
     }
+    var fallbackHelium = { id: 'helium', family: 'gemini', stops: ['#182942', '#2d4d73', '#4d78a6', '#82acd6'], accent: '#8cbce6', accentLow: '#6e94b5', accentMax: '#b8dcf7', back: [54, 88, 128], core: [142, 192, 236], glow: [232, 244, 255], sec: [242, 206, 222], speedMul: 1.28 };
+    var fallbackCodex = { id: 'codex', family: 'codex', stops: ['#243447', '#355070', '#4a7099', '#6b94bf'], accent: '#6b94bf', accentLow: '#7d93ad', accentMax: '#94bce6', back: [42, 68, 98], core: [107, 148, 191], glow: [204, 228, 250], sec: [120, 162, 206], speedMul: 1.0 };
+    var fallbackClassify = function (name) {
+      var raw = String(name || '').replace(/^Orchestrator\s*→\s*/i, '').trim();
+      if (/\bhelium\b/i.test(raw)) return { family: 'gemini', element: 'helium' };
+      if (/claude/i.test(raw)) return { family: 'claude', element: 'opus' };
+      if (/gemini|\b(?:neon|argon|hydrogen|carbon|flash)\b/i.test(raw)) return { family: 'gemini', element: 'flash' };
+      return { family: 'codex', element: 'codex' };
+    };
     return {
-      GEMINI_PALETTES: {},
+      GEMINI_PALETTES: { helium: fallbackHelium },
       CLAUDE_PALETTES: {},
-      CODEX_PALETTE: { id: 'codex', family: 'codex', stops: ['#243447', '#355070', '#4a7099', '#6b94bf'], accent: '#6b94bf', accentLow: '#7d93ad', accentMax: '#94bce6', back: [42, 68, 98], core: [107, 148, 191], glow: [204, 228, 250], sec: [120, 162, 206], speedMul: 1.0 },
+      CODEX_PALETTE: fallbackCodex,
       clamp01: function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; },
       easeOutCubic: function (t) { return 1 - Math.pow(1 - t, 3); },
       easeInOutCubic: function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; },
-      classifyModel: function () { return 'codex'; },
-      resolveThemeFamily: function () { return 'codex'; },
-      resolvePalette: function () { return { id: 'codex', family: 'codex', stops: ['#243447', '#355070', '#4a7099', '#6b94bf'], accent: '#6b94bf', accentLow: '#7d93ad', accentMax: '#94bce6', back: [42, 68, 98], core: [107, 148, 191], glow: [204, 228, 250], sec: [120, 162, 206], speedMul: 1.0 }; },
-      dotColorFor: function () { return '#6b94bf'; },
+      classifyModel: fallbackClassify,
+      resolveThemeFamily: function (baseName, themePref) {
+        if (themePref === 'gemini' || themePref === 'claude' || themePref === 'codex') return themePref;
+        return fallbackClassify(baseName).family;
+      },
+      resolvePalette: function (baseName) {
+        return /\bhelium\b/i.test(String(baseName || '')) ? fallbackHelium : fallbackCodex;
+      },
+      dotColorFor: function (baseName) {
+        return /\bhelium\b/i.test(String(baseName || '')) ? '#8cbce6' : '#6b94bf';
+      },
       resolveExecPalette: function () { return null; },
       resolveOrchestratorEngine: function () { return { kind: 'classic', style: 'nebula', shape: 'pill' }; },
       speedForElement: function () { return 0.6; },

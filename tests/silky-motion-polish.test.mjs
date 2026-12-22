@@ -273,15 +273,19 @@ test('Studio UI silky motion: tab indicator instant mount & damped glide (deskto
 
       const xSamples = [];
       const tStart = performance.now();
-      while (performance.now() - tStart < 750) {
-        await new Promise((r) => setTimeout(r, 24));
+      while (performance.now() - tStart < 1500) {
+        await new Promise((r) => requestAnimationFrame(r));
         const cur = document.getElementById('ds-tab-indicator');
         if (!cur) continue;
         xSamples.push(Number(cur.getBoundingClientRect().left.toFixed(2)));
         const running = typeof cur.getAnimations === 'function' ? cur.getAnimations().length : 0;
-        if (running === 0 && xSamples.length >= 4 && performance.now() - tStart > 280) {
+        if (running === 0 && xSamples.length >= 4 && performance.now() - tStart > 240) {
           break;
         }
+      }
+      const settleEl = document.getElementById('ds-tab-indicator');
+      if (settleEl && typeof settleEl.getAnimations === 'function') {
+        await Promise.all(settleEl.getAnimations().map((a) => a.finished.catch(() => {})));
       }
 
       const endInd = document.getElementById('ds-tab-indicator').getBoundingClientRect();
@@ -589,12 +593,23 @@ test('Studio UI silky motion: 6 skinModes + polarity ghosts, 2x-rAF theme freeze
     async function measureActivePressScale(selector) {
       const loc = page.locator(selector).first();
       await loc.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(200);
       const box = await loc.boundingBox();
       assert.ok(box && box.width > 4 && box.height > 4, `target ${selector} must have visible bounding box`);
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
-      await page.waitForTimeout(180);
-      const tf = await loc.evaluate((el) => getComputedStyle(el).transform);
+      const tf = await loc.evaluate(async (el) => {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (typeof el.getAnimations === 'function') {
+          await Promise.all(
+            el.getAnimations()
+              .filter((a) => a.transitionProperty === 'transform')
+              .map((a) => a.finished.catch(() => {})),
+          );
+        }
+        await new Promise((r) => requestAnimationFrame(r));
+        return getComputedStyle(el).transform;
+      });
       // Move pointer away before mouseup so clicking does not trigger unwanted navigation
       await page.mouse.move(2, 2);
       await page.mouse.up();

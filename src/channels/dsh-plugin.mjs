@@ -24,6 +24,7 @@ export const PLUGIN_FILES = [
   'lib/optical-bundle.js',
   'lib/rhine-runtime.js',
   'lib/art-scene-bundle.js',
+  'lib/ch27-context-autopilot.js',
   'README.md',
 ];
 const SWITCH_FILE = 'plugin-channel.json';
@@ -36,27 +37,41 @@ const EMPTY_MICRO_FALLBACK = '/* dsh-plugin-dreamskin: micro-interactions idle (
 const LOOPBACK_URL_RE = /^(?:data:|blob:|https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/)/i;
 const SENSITIVE_PAYLOAD_KEY_RE = /^(?:cookie|cookies|token|auth|authorization|session|credentials|password|secret)$/i;
 
-export function resolveDshDataDir({ env = process.env, home = homedir() } = {}) {
-  const local = (env && env.LOCALAPPDATA && String(env.LOCALAPPDATA).trim())
-    || join(home || homedir(), 'AppData', 'Local');
-  return join(local, 'DreamSkin', 'dsh');
+export function resolveDshDataDir({ env = process.env, home = homedir(), platform = process.platform } = {}) {
+  const e = env || {};
+  const h = home || homedir();
+  if (e.LOCALAPPDATA && String(e.LOCALAPPDATA).trim()) {
+    return join(String(e.LOCALAPPDATA).trim(), 'DreamSkin', 'dsh');
+  }
+  if (platform === 'darwin') {
+    return join(h, 'Library', 'Application Support', 'DreamSkin', 'dsh');
+  }
+  return join(join(h, 'AppData', 'Local'), 'DreamSkin', 'dsh');
 }
 
 // 自动探测 DSH NEXT 插件包目录：
 // 1) DREAMSKIN_DSH_PLUGINS_DIR 环境变量覆盖
 // 2) DSH_HOME 环境变量下的 plugin-packages
-// 3) %APPDATA%\DSH NEXT\home\desktop-next-last-home.json 记录的 home/plugin-packages
-// 4) 回退 %USERPROFILE%\.dsh\plugin-packages（当 ~/.dsh 存在时）
-export function resolveDefaultDshPluginsDir({ env = process.env, home = homedir() } = {}) {
+// 3) Windows: %APPDATA%\DSH NEXT\home\desktop-next-last-home.json；
+//    macOS: ~/Library/Application Support/DSH NEXT/home/desktop-next-last-home.json 及 plugin-packages
+// 4) 回退 ~/.dsh/plugin-packages（当 ~/.dsh 存在时）
+export function resolveDefaultDshPluginsDir({ env = process.env, home = homedir(), platform = process.platform } = {}) {
   const e = env || {};
+  const h = home || homedir();
   if (e.DREAMSKIN_DSH_PLUGINS_DIR && String(e.DREAMSKIN_DSH_PLUGINS_DIR).trim()) {
     return String(e.DREAMSKIN_DSH_PLUGINS_DIR).trim();
   }
   if (e.DSH_HOME && String(e.DSH_HOME).trim()) {
     return join(String(e.DSH_HOME).trim(), 'plugin-packages');
   }
-  if (e.APPDATA) {
-    const lastHomeFile = join(e.APPDATA, 'DSH NEXT', 'home', 'desktop-next-last-home.json');
+  const appSupportCandidates = [];
+  if (platform === 'darwin') {
+    appSupportCandidates.push(join(h, 'Library', 'Application Support', 'DSH NEXT'));
+  } else if (e.APPDATA) {
+    appSupportCandidates.push(join(e.APPDATA, 'DSH NEXT'));
+  }
+  for (const base of appSupportCandidates) {
+    const lastHomeFile = join(base, 'home', 'desktop-next-last-home.json');
     try {
       if (existsSync(lastHomeFile)) {
         const parsed = JSON.parse(readFileSync(lastHomeFile, 'utf8'));
@@ -65,9 +80,13 @@ export function resolveDefaultDshPluginsDir({ env = process.env, home = homedir(
         }
       }
     } catch {}
+    if (platform === 'darwin') {
+      const macPkgDir = join(base, 'plugin-packages');
+      if (existsSync(macPkgDir)) return macPkgDir;
+    }
   }
-  if (home) {
-    const dshRoot = join(home, '.dsh');
+  if (h) {
+    const dshRoot = join(h, '.dsh');
     if (existsSync(dshRoot)) return join(dshRoot, 'plugin-packages');
   }
   return '';
@@ -133,7 +152,7 @@ export function sanitizeDshPayload(rawPayload) {
 
   if (clean.activeItem && typeof clean.activeItem === 'object') {
     const item = { ...clean.activeItem };
-    for (const k of ['mediaUrl', 'thumbUrl', 'webUrl', 'sceneVideoUrl', 'sceneLiveUrl', 'audioUrl', 'slidesUrl']) {
+    for (const k of ['mediaUrl', 'thumbUrl', 'webUrl', 'sceneVideoUrl', 'sceneImageUrl', 'sceneLiveUrl', 'videoStageUrl', 'mseFmp4Url', 'audioUrl', 'slidesUrl']) {
       if (k in item) item[k] = sanitizeSafeLocalUrl(item[k]);
     }
     clean.activeItem = item;
