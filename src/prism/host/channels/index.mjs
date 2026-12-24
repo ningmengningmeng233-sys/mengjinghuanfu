@@ -31,6 +31,7 @@ export const HOST_CHANNEL_MANIFEST = Object.freeze([
 
 export const V5_EXPERT_CHANNEL_MANIFEST = Object.freeze([
   { id: 'ch27-context-autopilot', file: 'ch27-context-autopilot.js', nestedGroup: 'autopilot', nestedFlag: 'enabled' },
+  { id: 'ch28-hakimi-suite', file: 'ch28-hakimi-suite.js', nestedGroup: 'hakimi', nestedFlag: 'enabled', defaultOff: true },
 ]);
 
 export const ALL_HOST_CHANNELS = Object.freeze([

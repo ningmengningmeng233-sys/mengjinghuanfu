@@ -4,10 +4,10 @@
 import { spawn } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { isIP } from 'node:net';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { VERSION } from './core/version.mjs';
@@ -52,8 +52,11 @@ import {
   COLOR_SCHEME_IDS,
   COMPANION_POSITIONS,
   COMPANION_STYLES,
+  DEFAULT_HAKIMI,
   DEFAULT_V5_STORE,
   EXCLUDED_HOST_FEATURES,
+  HAKIMI_MATERIAL_IDS,
+  HAKIMI_SPLASH_MODES,
   SKIN_MODES,
   SKIN_MODE_DEFS,
   applyAppEntryPatch,
@@ -62,10 +65,22 @@ import {
   resolveAppEffectiveConfig,
   resolveSkinComposition,
   sanitizeConfig,
+  sanitizeHakimiConfig,
   sanitizeV5Store,
   SCENE_PRESETS,
   SCENE_PRESET_IDS,
 } from './prism/shared/schema.mjs';
+import {
+  downloadHakimiPack106,
+  downloadHakimiWallpaper,
+  getHakimiDownloadProgress,
+  getHakimiGalleryStatus,
+  getHakimiPack106Status,
+  loadHakimiGalleryCatalog,
+  resolveHakimiAssetFile,
+  revealLocalPathInFileManager,
+} from './prism/hakimi/gallery-and-pack-manager.mjs';
+import { getHakimiLunarStatus } from './prism/hakimi/lunar-festival-engine.mjs';
 import { createDshPluginChannel, resolveDshDataDir } from './channels/dsh-plugin.mjs';
 import { createWallpaperPrismEngine, resolveDefaultPrismDataDir } from './prism/engine/index.mjs';
 import {
@@ -81,6 +96,21 @@ import { fetchTheme, listGallery } from './store/gallery.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STUDIO_DIST_HTML = join(__dirname, 'studio-ui', 'dist', 'index.html');
+const HAKIMI_SPLASH_JS_PATH = join(__dirname, 'prism', 'hakimi', 'splash-choreography.js');
+let cachedHakimiSplashJs = null;
+
+const HAKIMI_ASSET_FOLDERS = new Set(['plates', 'sounds', 'gallery', 'sheets']);
+const HAKIMI_ASSET_MIME_MAP = Object.freeze({
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.wav': 'audio/wav',
+  '.mp4': 'video/mp4',
+  '.json': 'application/json; charset=utf-8',
+});
+const HAKIMI_GALLERY_ID_RE = /^[a-z0-9_-]{1,48}$/;
+const HAKIMI_SPLASH_CYCLE = Object.freeze(['full', 'fast', 'off']);
 const MAX_JSON_BYTES = 16 * 1024 * 1024;
 const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
 const MAX_FORGE_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -743,6 +773,7 @@ export async function startStudioDaemon(opts = {}) {
   });
 
   const pluginRoot = opts.pluginRoot || resolve(__dirname, '..');
+  const hakimiStorageDir = join(v5Dir, 'hakimi');
   const i18nOverrideFile = join(v5Dir, 'i18n.override.json');
   const knownAppIds = new Set(listRuntimeProfiles().map((p) => p.id));
 
@@ -1580,6 +1611,413 @@ export async function startStudioDaemon(opts = {}) {
           } catch {}
         }
         replyJson(200, { ok: true, themesDir: userThemesDir });
+        return;
+      }
+
+      // ── Hakimi Edition 2.0 routes (kept decoupled from /api/state to stay < 80KB) ──
+      if (method === 'GET' && pathname.startsWith('/api/hakimi/assets/')) {
+        const rawRest = pathname.slice('/api/hakimi/assets/'.length);
+        let decodedRest = '';
+        try {
+          decodedRest = decodeURIComponent(rawRest);
+        } catch {
+          replyJson(400, { ok: false, error: '非法资源路径编码' });
+          return;
+        }
+        const slashIdx = decodedRest.indexOf('/');
+        if (slashIdx <= 0) {
+          replyJson(400, { ok: false, error: '缺少资源目录或文件名' });
+          return;
+        }
+        const folder = decodedRest.slice(0, slashIdx);
+        const relpath = decodedRest.slice(slashIdx + 1);
+        if (!HAKIMI_ASSET_FOLDERS.has(folder) || !relpath || relpath.includes('..') || relpath.includes('\\') || relpath.includes('\0')) {
+          replyJson(400, { ok: false, error: '非法哈基米资源路径' });
+          return;
+        }
+        const validRel =
+          folder === 'plates' ? /^[a-z0-9_-]+\.png$/.test(relpath)
+            : folder === 'sounds' ? /^[a-z0-9_-]+\.wav$/.test(relpath)
+              : folder === 'sheets' ? /^[a-z0-9_-]+\.(?:webp|png|json)$/.test(relpath)
+                : /^[a-z0-9_-]{1,48}\/(?:preview\.jpg|bg\.jpg|bg\.mp4)$/.test(relpath);
+        if (!validRel) {
+          replyJson(400, { ok: false, error: '非法哈基米资源文件名' });
+          return;
+        }
+        const assetFile = resolveHakimiAssetFile({ folder, file: relpath, storageDir: hakimiStorageDir });
+        if (!assetFile || !existsSync(assetFile)) {
+          replyJson(404, { ok: false, error: '哈基米资源文件不存在' });
+          return;
+        }
+        const ext = extname(assetFile).toLowerCase();
+        const contentType = HAKIMI_ASSET_MIME_MAP[ext] || 'application/octet-stream';
+        const st = statSync(assetFile);
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Length': st.size,
+          'Cache-Control': 'public, max-age=300',
+          ...corsHeaders,
+        });
+        const stream = createReadStream(assetFile);
+        stream.on('error', () => {
+          if (!res.writableEnded) res.end();
+        });
+        stream.pipe(res);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/hakimi/splash.js') {
+        if (cachedHakimiSplashJs === null) {
+          if (!existsSync(HAKIMI_SPLASH_JS_PATH)) {
+            res.writeHead(404, { 'Content-Type': 'application/javascript; charset=utf-8', ...corsHeaders });
+            res.end('/* hakimi splash choreography not found */');
+            return;
+          }
+          cachedHakimiSplashJs = readFileSync(HAKIMI_SPLASH_JS_PATH, 'utf8');
+        }
+        res.writeHead(200, {
+          'Content-Type': 'application/javascript; charset=utf-8',
+          'Cache-Control': 'public, max-age=300',
+          ...corsHeaders,
+        });
+        res.end(cachedHakimiSplashJs);
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/hakimi/gallery') {
+        replyJson(200, {
+          ok: true,
+          ...getHakimiGalleryStatus({ storageDir: hakimiStorageDir }),
+          progress: getHakimiDownloadProgress(),
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/hakimi/gallery/download') {
+        const body = await readJsonBody(req);
+        if (!isPlainObject(body)) {
+          replyJson(400, { ok: false, error: '请求体必须为 JSON 对象' });
+          return;
+        }
+        const cleanId = typeof body.id === 'string' ? body.id.trim() : '';
+        if (!cleanId || !HAKIMI_GALLERY_ID_RE.test(cleanId)) {
+          replyJson(400, { ok: false, error: '缺少或非法的哈基米壁纸 ID' });
+          return;
+        }
+        const scope = body.scope === undefined ? 'full' : String(body.scope).trim();
+        if (scope !== 'full' && scope !== 'image' && scope !== 'video') {
+          replyJson(400, { ok: false, error: '非法的下载范围 scope，仅允许 full / image / video' });
+          return;
+        }
+        const catalog = loadHakimiGalleryCatalog();
+        if (!catalog.wallpapers.some((w) => w.id === cleanId)) {
+          replyJson(400, { ok: false, error: `画廊中不存在壁纸 ID：${cleanId}` });
+          return;
+        }
+        try {
+          const result = await downloadHakimiWallpaper({ id: cleanId, scope, storageDir: hakimiStorageDir });
+          replyJson(200, {
+            ok: true,
+            result,
+            gallery: getHakimiGalleryStatus({ storageDir: hakimiStorageDir }),
+          });
+        } catch (err) {
+          const msg = String(err?.message || err || '');
+          const isBadReq = /^(?:invalid-wallpaper-id|unknown-wallpaper-id)/.test(msg);
+          replyJson(isBadReq ? 400 : 502, {
+            ok: false,
+            error: `哈基米壁纸下载失败：${msg || '网络异常'}`,
+            progress: getHakimiDownloadProgress(),
+          });
+        }
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/hakimi/gallery/activate') {
+        const body = await readJsonBody(req);
+        if (!isPlainObject(body)) {
+          replyJson(400, { ok: false, error: '请求体必须为 JSON 对象' });
+          return;
+        }
+        const cleanId = typeof body.id === 'string' ? body.id.trim() : '';
+        if (!cleanId || !HAKIMI_GALLERY_ID_RE.test(cleanId)) {
+          replyJson(400, { ok: false, error: '缺少或非法的哈基米壁纸 ID' });
+          return;
+        }
+        const variant = body.variant === undefined ? 'auto' : String(body.variant).trim();
+        if (variant !== 'auto' && variant !== 'video' && variant !== 'image') {
+          replyJson(400, { ok: false, error: '非法的壁纸变体 variant，仅允许 auto / video / image' });
+          return;
+        }
+        const rawAppId = body.appId !== undefined && body.appId !== null ? String(body.appId).trim() : '';
+        if (rawAppId && !knownAppIds.has(rawAppId)) {
+          replyJson(404, { ok: false, error: `Unknown app adapter: ${rawAppId}` });
+          return;
+        }
+        const galleryStatus = getHakimiGalleryStatus({ storageDir: hakimiStorageDir });
+        const galleryEntry = galleryStatus.wallpapers.find((w) => w.id === cleanId);
+        if (!galleryEntry) {
+          replyJson(400, { ok: false, error: `画廊中不存在壁纸 ID：${cleanId}` });
+          return;
+        }
+
+        let activatedWallpaperId = null;
+        const useVideo = variant !== 'image' && galleryEntry.videoPath && existsSync(galleryEntry.videoPath);
+        const useImage = !useVideo && galleryEntry.imagePath && existsSync(galleryEntry.imagePath);
+        if (useVideo || useImage) {
+          const mediaSrc = useVideo ? galleryEntry.videoPath : galleryEntry.imagePath;
+          const mediaFile = useVideo ? 'bg.mp4' : 'bg.jpg';
+          const mediaType = useVideo ? 'video' : 'image';
+          const folderName = `hakimi_${cleanId}`;
+          const destDir = join(mediaDir, 'uploads', folderName);
+          mkdirSync(destDir, { recursive: true });
+          copyFileSync(mediaSrc, join(destDir, mediaFile));
+          let hasPreview = false;
+          const previewSrc = galleryEntry.previewPath && existsSync(galleryEntry.previewPath)
+            ? galleryEntry.previewPath
+            : (galleryEntry.imagePath && existsSync(galleryEntry.imagePath) ? galleryEntry.imagePath : null);
+          if (previewSrc) {
+            try {
+              copyFileSync(previewSrc, join(destDir, 'preview.jpg'));
+              hasPreview = true;
+            } catch {}
+          }
+          writeJsonAtomic(join(destDir, 'project.json'), {
+            title: galleryEntry.title || galleryEntry.name || galleryEntry.names?.['zh-CN'] || galleryEntry.names?.en || `Hakimi ${cleanId}`,
+            description: galleryEntry.description || galleryEntry.subtitle || galleryEntry.descs?.['zh-CN'] || galleryEntry.descs?.en || '',
+            type: mediaType,
+            file: mediaFile,
+            ...(hasPreview ? { preview: 'preview.jpg' } : {}),
+            tags: ['Hakimi', 'DreamSkin'],
+            dreamskinHakimiGalleryId: cleanId,
+          });
+          await syncCachedLibItems({ refresh: true });
+          activatedWallpaperId = folderName;
+        }
+
+        if (rawAppId) {
+          let nextHakimi = null;
+          const savedEntry = await enqueueStoreWrite(() => {
+            const curEff = resolveAppEffectiveConfig(v5Store, rawAppId);
+            nextHakimi = sanitizeHakimiConfig(
+              { enabled: true, activeGalleryId: cleanId, activeGalleryVariant: variant },
+              curEff.hakimi || DEFAULT_HAKIMI,
+            );
+            const patch = {
+              hakimi: nextHakimi,
+              ...(activatedWallpaperId ? { activeWallpaperId: activatedWallpaperId } : {}),
+            };
+            return applySingleAppConfigInPlace(rawAppId, patch);
+          });
+          replyJson(200, {
+            ok: true,
+            id: cleanId,
+            variant,
+            appId: rawAppId,
+            activatedWallpaperId,
+            hakimi: nextHakimi,
+            entry: savedEntry,
+          });
+          return;
+        }
+
+        let applyErr = null;
+        await enqueueStoreWrite(async () => {
+          commitV5Store((draft) => {
+            const nextHakimi = sanitizeHakimiConfig(
+              { enabled: true, activeGalleryId: cleanId, activeGalleryVariant: variant },
+              draft.global?.hakimi || DEFAULT_HAKIMI,
+            );
+            const patch = {
+              hakimi: nextHakimi,
+              ...(activatedWallpaperId ? { activeWallpaperId: activatedWallpaperId } : {}),
+            };
+            return {
+              ...draft,
+              global: sanitizeConfig(patch, draft.global),
+            };
+          });
+          try {
+            await engine.updateConfig(v5Store.global);
+          } catch (err) {
+            applyErr = err;
+          }
+        });
+        if (applyErr) {
+          replyJson(200, {
+            ok: false,
+            saved: true,
+            applyFailed: true,
+            error: applyErr?.message || String(applyErr) || '应用失败',
+            id: cleanId,
+            variant,
+            activatedWallpaperId,
+            hakimi: v5Store.global.hakimi,
+          });
+          return;
+        }
+        replyJson(200, {
+          ok: true,
+          id: cleanId,
+          variant,
+          appId: null,
+          activatedWallpaperId,
+          hakimi: v5Store.global.hakimi,
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/hakimi/pack106') {
+        replyJson(200, {
+          ok: true,
+          ...getHakimiPack106Status({ storageDir: hakimiStorageDir }),
+          progress: getHakimiDownloadProgress(),
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/hakimi/pack106/download') {
+        const body = await readJsonBody(req);
+        if (!isPlainObject(body)) {
+          replyJson(400, { ok: false, error: '请求体必须为 JSON 对象' });
+          return;
+        }
+        try {
+          const result = await downloadHakimiPack106({ storageDir: hakimiStorageDir });
+          replyJson(200, {
+            ok: true,
+            result,
+            ...getHakimiPack106Status({ storageDir: hakimiStorageDir }),
+            progress: getHakimiDownloadProgress(),
+          });
+        } catch (err) {
+          replyJson(502, {
+            ok: false,
+            error: `106 动作扩展包下载失败：${err?.message || String(err) || '网络异常'}`,
+            progress: getHakimiDownloadProgress(),
+          });
+        }
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/hakimi/lunar-status') {
+        const locale = u.searchParams.get('locale') || v5Store.global?.hakimi?.petLocale || 'zh-CN';
+        const rawQuota = u.searchParams.get('quotaPct');
+        const quotaPct = rawQuota !== null && rawQuota !== '' && Number.isFinite(Number(rawQuota))
+          ? Number(rawQuota)
+          : 100;
+        replyJson(200, { ok: true, ...getHakimiLunarStatus({ locale, quotaPct }) });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/hakimi/reveal-in-explorer') {
+        const body = await readJsonBody(req);
+        if (!isPlainObject(body)) {
+          replyJson(400, { ok: false, error: '请求体必须为 JSON 对象' });
+          return;
+        }
+        const action = body.action === undefined ? 'reveal' : String(body.action).trim();
+        if (action !== 'reveal' && action !== 'open' && action !== 'check') {
+          replyJson(400, { ok: false, error: '非法的 action 参数，仅允许 reveal / open / check' });
+          return;
+        }
+        const rawTarget = typeof body.path === 'string'
+          ? body.path
+          : (typeof body.filePath === 'string' ? body.filePath : '');
+        if (!rawTarget || !rawTarget.trim()) {
+          replyJson(400, { ok: false, error: '缺少有效的本地路径 path' });
+          return;
+        }
+        const dryRun = Boolean((opts.noOpenExplorer || process.env.DREAMSKIN_NO_OPEN) && action !== 'check');
+        const result = await revealLocalPathInFileManager({ targetPath: rawTarget, action, dryRun });
+        if (!result.ok) {
+          const status = result.error === 'invalid_path' ? 400 : (result.error === 'not_found' ? 404 : 500);
+          replyJson(status, result);
+          return;
+        }
+        replyJson(200, result);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/hakimi/quick-action') {
+        const body = await readJsonBody(req);
+        if (!isPlainObject(body)) {
+          replyJson(400, { ok: false, error: '请求体必须为 JSON 对象' });
+          return;
+        }
+        const action = typeof body.action === 'string' ? body.action.trim() : '';
+        const allowedActions = new Set(['material', 'blur', 'dim', 'splash', 'splash-off', 'sound-on', 'sound-off']);
+        if (!allowedActions.has(action)) {
+          replyJson(400, { ok: false, error: `未知的哈基米快捷操作：${action || '(空)'}` });
+          return;
+        }
+        const rawAppId = body.appId !== undefined && body.appId !== null ? String(body.appId).trim() : '';
+        if (rawAppId && !knownAppIds.has(rawAppId)) {
+          replyJson(404, { ok: false, error: `Unknown app adapter: ${rawAppId}` });
+          return;
+        }
+
+        const computeNextHakimi = (curRaw) => {
+          const cur = sanitizeHakimiConfig(curRaw || DEFAULT_HAKIMI, DEFAULT_HAKIMI);
+          let delta = {};
+          if (action === 'material') {
+            const idx = HAKIMI_MATERIAL_IDS.indexOf(cur.material);
+            const nextMat = HAKIMI_MATERIAL_IDS[(idx + 1) % HAKIMI_MATERIAL_IDS.length];
+            delta = { enabled: true, material: nextMat };
+          } else if (action === 'blur') {
+            delta = { bgBlurLevel: (cur.bgBlurLevel + 1) % 4 };
+          } else if (action === 'dim') {
+            delta = { bgDimLevel: (cur.bgDimLevel + 1) % 4 };
+          } else if (action === 'splash') {
+            const idx = HAKIMI_SPLASH_CYCLE.indexOf(cur.splashMode);
+            const nextSplash = idx >= 0
+              ? HAKIMI_SPLASH_CYCLE[(idx + 1) % HAKIMI_SPLASH_CYCLE.length]
+              : HAKIMI_SPLASH_MODES[HAKIMI_SPLASH_MODES.length - 1];
+            delta = { splashMode: nextSplash };
+          } else if (action === 'splash-off') {
+            delta = { splashMode: 'off' };
+          } else if (action === 'sound-on') {
+            delta = { petSound: true };
+          } else if (action === 'sound-off') {
+            delta = { petSound: false };
+          }
+          return sanitizeHakimiConfig(delta, cur);
+        };
+
+        let nextHakimi = null;
+        let applyErr = null;
+        await enqueueStoreWrite(async () => {
+          if (rawAppId) {
+            const curEff = resolveAppEffectiveConfig(v5Store, rawAppId);
+            nextHakimi = computeNextHakimi(curEff.hakimi);
+            applySingleAppConfigInPlace(rawAppId, { hakimi: nextHakimi });
+            return;
+          }
+          commitV5Store((draft) => {
+            nextHakimi = computeNextHakimi(draft.global?.hakimi);
+            return {
+              ...draft,
+              global: sanitizeConfig({ hakimi: nextHakimi }, draft.global),
+            };
+          });
+          try {
+            await engine.updateConfig(v5Store.global);
+          } catch (err) {
+            applyErr = err;
+          }
+        });
+        if (applyErr) {
+          replyJson(200, {
+            ok: false,
+            saved: true,
+            applyFailed: true,
+            action,
+            hakimi: nextHakimi,
+            error: applyErr?.message || String(applyErr) || '应用失败',
+          });
+          return;
+        }
+        replyJson(200, { ok: true, action, hakimi: nextHakimi });
         return;
       }
 

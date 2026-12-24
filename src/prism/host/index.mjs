@@ -8,6 +8,7 @@ import {
   DEFAULT_AUTOPILOT,
   DEFAULT_CODE_HARMONY,
   DEFAULT_CONFIG,
+  DEFAULT_HAKIMI,
   DEFAULT_LIQUID_GLASS,
   DEFAULT_V5_GLOBAL_EXT,
   PRISM_DOM,
@@ -20,6 +21,7 @@ import {
   sanitizeAutopilotConfig,
   sanitizeCodeHarmonyConfig,
   sanitizeConfig,
+  sanitizeHakimiConfig,
 } from '../shared/schema.mjs';
 import {
   ART_BUNDLE_DIST_PATH,
@@ -39,6 +41,7 @@ import {
   buildHarmonizedCodePalette,
 } from '../../theme/apca-harmonizer.mjs';
 import { buildAutopilotCss } from '../autopilot/context-autopilot.mjs';
+import { buildHakimiMaterialsCss } from '../hakimi/hakimi-materials-css.mjs';
 import { buildGeometricSelfHealCss } from '../../core/self-healing-radar.mjs';
 import {
   buildRhineBrowserRuntimeIife,
@@ -335,6 +338,7 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
     v5: {
       liquidGlass: extractLiquidGlassConfig(effective),
       autopilot: autopilotConfig,
+      hakimi: sanitizeHakimiConfig(effective.hakimi || DEFAULT_HAKIMI, DEFAULT_HAKIMI),
       codeHarmony: codeHarmonySummary,
       optics: {
         scrimCurve: effective.scrimCurve || DEFAULT_V5_GLOBAL_EXT.scrimCurve || 'bezier-13stop',
@@ -445,6 +449,9 @@ export function buildV5SupplementalCss(config = DEFAULT_CONFIG, isDark = true) {
   }
   if (autopilotCfg.enabled !== false) {
     parts.push(buildAutopilotCss(autopilotCfg, isDark));
+  }
+  if (cfg.hakimi && cfg.hakimi.enabled === true) {
+    parts.push(buildHakimiMaterialsCss(cfg.hakimi, { assetBaseUrl: '/api/hakimi/assets' }));
   }
   parts.push(buildGeometricSelfHealCss());
   return parts.join('\n\n');

@@ -993,6 +993,7 @@
       rhine: c.rhine && typeof c.rhine === 'object' ? c.rhine : null,
       artScene: c.artScene && typeof c.artScene === 'object' ? c.artScene : null,
       autopilot: c.autopilot && typeof c.autopilot === 'object' ? c.autopilot : null,
+      hakimi: c.hakimi && typeof c.hakimi === 'object' ? c.hakimi : null,
       codeHarmony: c.codeHarmony && typeof c.codeHarmony === 'object' ? c.codeHarmony : null,
       microInteractions: c.microInteractions && typeof c.microInteractions === 'object' ? c.microInteractions : null,
       modules: c.modules && typeof c.modules === 'object' ? c.modules : null,
@@ -4073,6 +4074,11 @@
     var mergedAutopilot = rawAutopilot
       ? Object.assign({}, prevPc.autopilot && typeof prevPc.autopilot === 'object' ? prevPc.autopilot : {}, rawAutopilot)
       : (prevPc.autopilot && typeof prevPc.autopilot === 'object' ? Object.assign({}, prevPc.autopilot) : { enabled: true });
+    var rawHakimi = (rawCfg && rawCfg.hakimi && typeof rawCfg.hakimi === 'object')
+      ? rawCfg.hakimi
+      : ((p && p.v5 && p.v5.hakimi && typeof p.v5.hakimi === 'object')
+        ? p.v5.hakimi
+        : (state.cfg && state.cfg.hakimi && typeof state.cfg.hakimi === 'object' ? state.cfg.hakimi : null));
     var nextPc = Object.assign({}, prevPc, {
       appId: resolvedAppId,
       skinEnabled: Boolean(state.skinEnabled),
@@ -4083,6 +4089,7 @@
       modules: Object.assign({}, effMods),
       workbench: mergedWb,
       autopilot: mergedAutopilot,
+      hakimi: rawHakimi ? Object.assign({}, rawHakimi) : null,
       language: state.cfg.language || prevPc.language || 'zh',
     });
     if (typeof rawCfg.convAura === 'boolean' || typeof state.cfg.convAura === 'boolean') {
@@ -4120,10 +4127,32 @@
           }
           continue;
         }
+        if (cKey === '__PRISM_CH28_HAKIMI_SUITE__') {
+          continue;
+        }
         if (typeof ch.destroy === 'function') ch.destroy();
         if (typeof ch.mount === 'function') {
           var ok = ch.mount(nextPc);
           if (ok === false && typeof ch.destroy === 'function') ch.destroy();
+        }
+      } catch (_) {}
+    }
+    if (W.__dsHakimiSuite) {
+      try {
+        if (state.skinEnabled && rawHakimi && rawHakimi.enabled === true) {
+          if (typeof W.__dsHakimiSuite.update === 'function') {
+            W.__dsHakimiSuite.update({
+              hakimi: rawHakimi,
+              skinEnabled: true,
+              motionTier: state.cfg.motionTier,
+              themeMode: state.effectiveTheme || state.cfg.themeMode || 'dark',
+              contextStats: p && p.contextStats ? p.contextStats : (nextPc && nextPc.contextStats ? nextPc.contextStats : null),
+              quotaSnapshot: p && p.quotaSnapshot ? p.quotaSnapshot : (nextPc && nextPc.quotaSnapshot ? nextPc.quotaSnapshot : null),
+              apiBase: '',
+            });
+          }
+        } else if (typeof W.__dsHakimiSuite.destroy === 'function') {
+          W.__dsHakimiSuite.destroy();
         }
       } catch (_) {}
     }
@@ -4195,6 +4224,12 @@
     }
     if (W.__dreamSkinMicro && typeof W.__dreamSkinMicro.teardown === 'function') {
       try { W.__dreamSkinMicro.teardown(); } catch (_) {}
+    }
+    if (W.__dsHakimiSuite && typeof W.__dsHakimiSuite.destroy === 'function') {
+      try { W.__dsHakimiSuite.destroy(); } catch (_) {}
+    }
+    if (W.__dsHakimiSplash && typeof W.__dsHakimiSplash.dispose === 'function') {
+      try { W.__dsHakimiSplash.dispose(); } catch (_) {}
     }
     removePixelCompanion();
     if (W.__PRISM_CONFIG__ && typeof W.__PRISM_CONFIG__ === 'object') {
@@ -4438,6 +4473,9 @@
         } else if (k === 'autopilot' && pObj.autopilot && typeof pObj.autopilot === 'object') {
           var baseAp = cur.autopilot && typeof cur.autopilot === 'object' ? cur.autopilot : {};
           merged.autopilot = Object.assign({}, baseAp, pObj.autopilot);
+        } else if (k === 'hakimi' && pObj.hakimi && typeof pObj.hakimi === 'object') {
+          var baseHk = cur.hakimi && typeof cur.hakimi === 'object' ? cur.hakimi : {};
+          merged.hakimi = Object.assign({}, baseHk, pObj.hakimi);
         } else if (k === 'codeHarmony' && pObj.codeHarmony && typeof pObj.codeHarmony === 'object') {
           var baseCh = cur.codeHarmony && typeof cur.codeHarmony === 'object' ? cur.codeHarmony : {};
           merged.codeHarmony = Object.assign({}, baseCh, pObj.codeHarmony);
@@ -4566,6 +4604,16 @@
     cleanups = [];
     teardownSkinDomOnly();
     destroyHostChannels();
+    try {
+      if (W.__dsHakimiSuite && typeof W.__dsHakimiSuite.destroy === 'function') {
+        W.__dsHakimiSuite.destroy();
+      }
+    } catch (_) {}
+    try {
+      if (W.__dsHakimiSplash && typeof W.__dsHakimiSplash.dispose === 'function') {
+        W.__dsHakimiSplash.dispose();
+      }
+    } catch (_) {}
     try {
       if (W.__PRISM_REFRACTION_CTRL__ && typeof W.__PRISM_REFRACTION_CTRL__.destroy === 'function') {
         W.__PRISM_REFRACTION_CTRL__.destroy();

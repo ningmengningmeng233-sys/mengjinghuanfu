@@ -59,6 +59,19 @@ https://github.com/Spanless/AgyTheme
   - **实时延迟瀑布流（TTFT vs 生成耗时 / 缓存命中率 / 75% 上下文预警）**：在 `src/analytics/usage-aggregator.mjs` 与 Studio 用量大屏原生实现零依赖延迟瀑布流分析面板。
 - **公有领域素材与嵌入字体子集声明**：`vangogh v1.0.0` 流场包基于公有领域（Public Domain）梵高画作衍生；`washi`（宣墨）内置行书诗列字体子集来源于开源字体 **Zhi Mang Xing（芝麻星体）**，遵循 **SIL Open Font License 1.1**，随着色器离线内联，零外部网络加载。
 
+## 14. hillarybeasley8876-dot/antigravity-hakimi-theme（Edition 2.0 / v11.32，已获原作者授权直接使用）
+https://github.com/hillarybeasley8876-dot/antigravity-hakimi-theme
+- 致谢与全量模块化吸收（经原作者明确授权，并按本仓红线脱敏移除浏览器存储读写与硬编码外联）：
+  - **双层按需壁纸画廊与自适应转码器**：内置「星海回眸」与「碎镜星穹 60fps」轻量预览图与元数据，4K 动态 / 2K 静态壁纸包走 Releases 按需下载落盘至用户本机目录，配合 `src/prism/hakimi/wallpaper-transcoder.mjs`（零依赖 MP4 头解析 + `ffmpeg` / WinRT / AVFoundation 三路回退 + LRU 缓存）。
+  - **四套高定磨砂玻璃质感与 7 张微纹理贴图**：`晶曜（Crystal）`、`丝绒（Velvet）`、`极光（Aurora）`、`星昼浅瓷（Daylight）` 及 `plates/*.png`、4 档模糊降采样（半/四分之一分辨率 GPU 填充率优化）与 4 档亮度调节，同时扩展 2 套全新一键整套预设（`碎镜星穹 · 晶曜` 与 `星昼浅瓷 · 白昼`）。
+  - **递归 BSP 晶体断层开屏动画**：`src/prism/hakimi/splash-choreography.js`（纯 2D Canvas 零外部视频依赖，支持完整 / 极速 / 关闭三模式与减动效停帧）。
+  - **宿主互动套件（`ch28-hakimi-suite.js`）**：侧边栏 60fps 断裂晶簇几何交互、聊天框顶沿积雪吹散融化、输入框「趴猫」与悬停 5 枚快捷光环球（材质 / 模糊 / 面板 / 亮度 / 开屏）、上下文监控与一键 `/compact`、文件胶囊右键直达资源管理器/访达、星光晶体思考强度滑块及简/繁/EN/日/한 五语词条。
+  - **哈基米互动桌宠与 106 动作按需包上游 MIT 致谢**：
+    - `Chenxuan-Xie/antigravity-gemini-pet`（MIT）：106 动作扩展包架构与零依赖 `Intl` 中国农历节日引擎；
+    - `oliverpan0755/antigravity-pet`（MIT）：核心静帧/眨眼/待机精灵与 7 个互动 `.wav` 音效（`alert`/`bonk`/`hiss`/`land`/`nom`/`nya`/`palm`）；
+    - `PC2005-cloud/dsh-pet`（MIT）：106 动作分类与三餐/额度联动触发理念。
+    - 101 MB 的 106 动作扩展雪碧图包默认不打包进主仓，支持用户在面板中按需下载热解锁。
+
 ---
 
 ## 其他延续保留的上游致谢与数据声明

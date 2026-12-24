@@ -57,6 +57,7 @@ import {
   ART_SCENE_APPEARANCE_SYNC_KEYS,
   AUTOPILOT_APPEARANCE_SYNC_KEYS,
   CODE_HARMONY_APPEARANCE_SYNC_KEYS,
+  HAKIMI_APPEARANCE_SYNC_KEYS,
   NESTED_CONFIG_GROUPS,
   RHINE_APPEARANCE_SYNC_KEYS,
   applyAppEntryPatch,
@@ -91,6 +92,7 @@ export {
   DEFAULT_RHINE_CONFIG,
   DEFAULT_SKIN_MODULES,
   EXCLUDED_HOST_FEATURES,
+  HAKIMI_APPEARANCE_SYNC_KEYS,
   MASCOT_PRESETS,
   MODE_PRESET_MODULES,
   MODULE_KEYS,
@@ -1131,6 +1133,93 @@ export const FACTORY_PRESETS = Object.freeze([
       grainAlpha: 0.024,
     }),
   }),
+  Object.freeze({
+    id: 'factory-hakimi-shattered-prism',
+    name: '碎镜星穹 · 晶曜',
+    nameEn: 'Shattered Prism · Crystal',
+    description: '哈基米 2.0 晶曜磨砂质感 × 碎镜星穹 60fps 动态画廊 × 断裂晶簇与趴猫四光球',
+    descriptionEn: 'Hakimi Edition 2.0 Crystal glass with Shattered Prism gallery, fractured crystals, and peek cat orbs',
+    builtin: true,
+    patch: Object.freeze({
+      skinMode: 'wallpaper',
+      themeMode: 'dark',
+      preset: 'crystal',
+      layoutMode: 'islands',
+      islandGap: 8,
+      workspacePad: 8,
+      cornerStyle: 'balanced',
+      colorScheme: 'prism-default',
+      accentMode: 'dynamic',
+      glassSurfaces: true,
+      glassOpacity: 0.66,
+      glassBlur: 14,
+      glassFidelity: 92,
+      chatGlassFidelity: 90,
+      codeReadabilityMode: 'translucent',
+      scrimOpacity: 0.22,
+      mediaBlur: 0,
+      vignette: true,
+      grainAlpha: 0.02,
+      hakimi: Object.freeze({
+        enabled: true,
+        material: 'crystal',
+        bgBlurLevel: 1,
+        bgDimLevel: 1,
+        splashMode: 'fast',
+        sidebarCrystal: true,
+        composerSnow: true,
+        peekCat: true,
+        contextCompactBar: true,
+        fileRevealMenu: true,
+        activeGalleryId: 'shattered_prism',
+        activeGalleryVariant: 'auto',
+      }),
+    }),
+  }),
+  Object.freeze({
+    id: 'factory-hakimi-daylight',
+    name: '星昼浅瓷 · 白昼',
+    nameEn: 'Starlight Daylight',
+    description: '哈基米 2.0 星昼浅色瓷感磨砂 × 柔和日间护眼 × 断裂晶簇与趴猫快捷光球',
+    descriptionEn: 'Hakimi Edition 2.0 Daylight porcelain frosted glass tuned for crisp daytime readability',
+    builtin: true,
+    patch: Object.freeze({
+      skinMode: 'wallpaper',
+      themeMode: 'light',
+      preset: 'islands',
+      layoutMode: 'islands',
+      islandGap: 8,
+      workspacePad: 8,
+      cornerStyle: 'soft',
+      colorScheme: 'prism-default',
+      accentMode: 'palette',
+      glassSurfaces: true,
+      glassOpacity: 0.80,
+      glassBlur: 18,
+      glassFidelity: 96,
+      chatGlassFidelity: 95,
+      codeReadabilityMode: 'frosted',
+      contrastFloor: true,
+      scrimOpacity: 0.14,
+      mediaBlur: 0,
+      vignette: false,
+      grainAlpha: 0,
+      hakimi: Object.freeze({
+        enabled: true,
+        material: 'daylight',
+        bgBlurLevel: 2,
+        bgDimLevel: 0,
+        splashMode: 'off',
+        sidebarCrystal: true,
+        composerSnow: false,
+        peekCat: true,
+        contextCompactBar: true,
+        fileRevealMenu: true,
+        activeGalleryId: 'default',
+        activeGalleryVariant: 'auto',
+      }),
+    }),
+  }),
 ]);
 
 /** Canonical default configuration for agy-wallpaper-prism. */
@@ -1290,6 +1379,59 @@ export const DEFAULT_MICRO_SLOTS = Object.freeze({
   overlayFx: 'rb-warm-tooltip',
   inputFx: 'rb-prompt-bar',
 });
+
+export const HAKIMI_MATERIAL_IDS = Object.freeze(['crystal', 'velvet', 'aurora', 'daylight']);
+export const HAKIMI_SPLASH_MODES = Object.freeze(['off', 'fast', 'full']);
+export const HAKIMI_LOCALES = Object.freeze(['zh-CN', 'zh-TW', 'en', 'ja', 'ko']);
+export const HAKIMI_GALLERY_VARIANTS = Object.freeze(['auto', 'video', 'image']);
+
+export const DEFAULT_HAKIMI = Object.freeze({
+  enabled: false,
+  material: 'crystal',
+  bgBlurLevel: 1,
+  bgDimLevel: 1,
+  splashMode: 'off',
+  sidebarCrystal: true,
+  composerSnow: true,
+  peekCat: true,
+  petSound: true,
+  petLocale: 'zh-CN',
+  contextCompactBar: true,
+  fileRevealMenu: true,
+  starlightEffort: false,
+  activeGalleryId: 'default',
+  activeGalleryVariant: 'auto',
+});
+
+export function sanitizeHakimiConfig(raw = {}, base = DEFAULT_HAKIMI) {
+  const b = base && typeof base === 'object' ? base : DEFAULT_HAKIMI;
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const d = DEFAULT_HAKIMI;
+  const clampInt = (v, min, max, fallback) => {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  };
+  const galleryIdRaw = String(r.activeGalleryId ?? b.activeGalleryId ?? d.activeGalleryId).trim();
+  const safeGalleryId = /^[a-z0-9_-]{1,48}$/i.test(galleryIdRaw) ? galleryIdRaw : d.activeGalleryId;
+  return {
+    enabled: bool(r.enabled ?? b.enabled, d.enabled),
+    material: oneOf(r.material ?? b.material, HAKIMI_MATERIAL_IDS, d.material),
+    bgBlurLevel: clampInt(r.bgBlurLevel ?? b.bgBlurLevel, 0, 3, d.bgBlurLevel),
+    bgDimLevel: clampInt(r.bgDimLevel ?? b.bgDimLevel, 0, 3, d.bgDimLevel),
+    splashMode: oneOf(r.splashMode ?? b.splashMode, HAKIMI_SPLASH_MODES, d.splashMode),
+    sidebarCrystal: bool(r.sidebarCrystal ?? b.sidebarCrystal, d.sidebarCrystal),
+    composerSnow: bool(r.composerSnow ?? b.composerSnow, d.composerSnow),
+    peekCat: bool(r.peekCat ?? b.peekCat, d.peekCat),
+    petSound: bool(r.petSound ?? b.petSound, d.petSound),
+    petLocale: oneOf(r.petLocale ?? b.petLocale, HAKIMI_LOCALES, d.petLocale),
+    contextCompactBar: bool(r.contextCompactBar ?? b.contextCompactBar, d.contextCompactBar),
+    fileRevealMenu: bool(r.fileRevealMenu ?? b.fileRevealMenu, d.fileRevealMenu),
+    starlightEffort: bool(r.starlightEffort ?? b.starlightEffort, d.starlightEffort),
+    activeGalleryId: safeGalleryId,
+    activeGalleryVariant: oneOf(r.activeGalleryVariant ?? b.activeGalleryVariant, HAKIMI_GALLERY_VARIANTS, d.activeGalleryVariant),
+  };
+}
 
 export const DEFAULT_V5_GLOBAL_EXT = Object.freeze({
   skinMode: 'hybrid',
@@ -1512,6 +1654,7 @@ export const DEFAULT_V5_GLOBAL_EXT = Object.freeze({
   artScene: DEFAULT_ART_SCENE,
   autopilot: DEFAULT_AUTOPILOT,
   codeHarmony: DEFAULT_CODE_HARMONY,
+  hakimi: DEFAULT_HAKIMI,
 });
 
 /** Keys reset by each non-destructive 3-tier reset scope (preserves library/uploads/userProps/favorites/hiddenIds). */
@@ -2347,6 +2490,7 @@ function sanitizeV5Extensions(merged = {}, base = {}, ctx = {}) {
     artScene: sanitizeArtSceneConfig(merged.artScene, base.artScene),
     autopilot: sanitizeAutopilotConfig(merged.autopilot, base.autopilot || DEFAULT_AUTOPILOT),
     codeHarmony: sanitizeCodeHarmonyConfig(merged.codeHarmony, base.codeHarmony || DEFAULT_CODE_HARMONY),
+    hakimi: sanitizeHakimiConfig(merged.hakimi, base.hakimi || DEFAULT_HAKIMI),
   };
   return out;
 }

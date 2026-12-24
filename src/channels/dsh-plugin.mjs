@@ -25,6 +25,8 @@ export const PLUGIN_FILES = [
   'lib/rhine-runtime.js',
   'lib/art-scene-bundle.js',
   'lib/ch27-context-autopilot.js',
+  'lib/ch28-hakimi-suite.js',
+  'lib/hakimi-splash.js',
   'README.md',
 ];
 const SWITCH_FILE = 'plugin-channel.json';

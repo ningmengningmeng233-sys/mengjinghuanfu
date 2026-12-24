@@ -1,8 +1,8 @@
 {
   "schema": "dreamskin-prism-manifest/v5",
   "version": "5.0.0",
-  "generatedAt": "2026-12-22T18:56:05.639Z",
-  "fileCount": 243,
+  "generatedAt": "2026-12-24T07:28:22.159Z",
+  "fileCount": 273,
   "files": [
     {
       "path": "plugin.json",
@@ -21,13 +21,13 @@
     },
     {
       "path": "README.md",
-      "size": 8605,
-      "sha256": "888a33b98f2f90640aa31881635a8b170146d56bca20048530c00c797c9ab023"
+      "size": 9571,
+      "sha256": "cc882556095578ce7424dfd5008f13b664664ddd054c749996a2119cbf4b5939"
     },
     {
       "path": "THIRD-PARTY-NOTICES.md",
-      "size": 14326,
-      "sha256": "f849ea699bda724dd3700c951a170965b4aa8145a542097c76030f8183e0dfb6"
+      "size": 16567,
+      "sha256": "c4a4166274b974527b34fb5a8d7c19dd8e289597e7321fb53b2a5ae6d5791890"
     },
     {
       "path": "assets/logo.svg",
@@ -325,14 +325,24 @@
       "sha256": "84172ab5ee42b4fef77e763d7e597e97eb0878f7d969d9289f51a175e4b701f9"
     },
     {
+      "path": "src/channels/dsh-plugin/lib/ch28-hakimi-suite.js",
+      "size": 122461,
+      "sha256": "b0877b1d9961196fa8ccf74301072a1509a06c64e25ab0645d631de825ec7f27"
+    },
+    {
       "path": "src/channels/dsh-plugin/lib/client.js",
-      "size": 68449,
-      "sha256": "bde33c65dcbfdea6d5d161cdbba65f7e477f0aacb3225a10c5f44d3c47cad721"
+      "size": 74062,
+      "sha256": "afab2ca0037368230dafecdc20953010d079256ce59542008d0f447a03c96754"
+    },
+    {
+      "path": "src/channels/dsh-plugin/lib/hakimi-splash.js",
+      "size": 210529,
+      "sha256": "ec461d33d501bb2a583677e350fba88cc4d368313375d55aa23b76edf271ba42"
     },
     {
       "path": "src/channels/dsh-plugin/lib/main.js",
-      "size": 15823,
-      "sha256": "9cf787c0e3a02e582f36724aa4b1035e0cfd8fcd2f0341b92c706c86259c38a3"
+      "size": 18013,
+      "sha256": "119833b19798dbd148b90132f05800c4666a685ff9b55c67ff2d49b2671720b2"
     },
     {
       "path": "src/channels/dsh-plugin/lib/optical-bundle.js",
@@ -356,8 +366,8 @@
     },
     {
       "path": "src/channels/dsh-plugin.mjs",
-      "size": 15342,
-      "sha256": "d823863a1357544e6d01d51305c823fa1fdf788fec865a69ac6d282ff93bfac2"
+      "size": 15398,
+      "sha256": "64221fcc0cf23e0e67e811fabe56cb3e43d6ea029440d7c7dfc899c1707718a2"
     },
     {
       "path": "src/channels/exe.mjs",
@@ -765,6 +775,141 @@
       "sha256": "2413f68de0cc9ae41f49f75b5c5684df80652000cacc049aa6e4b04650c66e2a"
     },
     {
+      "path": "src/prism/hakimi/assets/gallery/catalog.json",
+      "size": 3373,
+      "sha256": "46eeea0bcdf976ef038007bf6e2e18b927758dc0fa5b9f08d2be1dbdcc711f46"
+    },
+    {
+      "path": "src/prism/hakimi/assets/gallery/default/preview.jpg",
+      "size": 34677,
+      "sha256": "a5e3f2aac108790bd314828e01a982901ae97dfff7a9e95ca2e8fe1a0795cd47"
+    },
+    {
+      "path": "src/prism/hakimi/assets/gallery/shattered_prism/preview.jpg",
+      "size": 58752,
+      "sha256": "7f90d4aac6606fa9dd58909c531380b8c6903dc30ddfa92e79d2d03c6c8a0244"
+    },
+    {
+      "path": "src/prism/hakimi/assets/plates/bubble-plate.png",
+      "size": 33255,
+      "sha256": "0119bcb3190730ed6cf9cf5ce4896399a6fbfded7a68966a0932223685395779"
+    },
+    {
+      "path": "src/prism/hakimi/assets/plates/card-plate.png",
+      "size": 115430,
+      "sha256": "a099a1751147c0bb2fe5e753e74c77e52af6f2ac4b43c5d2cbdc0e2ec28fe61e"
+    },
+    {
+      "path": "src/prism/hakimi/assets/plates/composer-plate.png",
+      "size": 57441,
+      "sha256": "1ce9ee23a113cc75af0e11c24df0e80cb47bacb58086cc10beb379dfca3a3ce9"
+    },
+    {
+      "path": "src/prism/hakimi/assets/plates/grain-tile.png",
+      "size": 14434,
+      "sha256": "6fe45dae884cf7d611b6c23a402bdf13bb2ae2136ca9e67f9572a840eb637235"
+    },
+    {
+      "path": "src/prism/hakimi/assets/plates/panel-plate.png",
+      "size": 105250,
+      "sha256": "0920ecad5b695c38047a852df293a92f3ca444245bd98440cc0549079c263ef4"
+    },
+    {
+      "path": "src/prism/hakimi/assets/plates/sidebar-plate.png",
+      "size": 217565,
+      "sha256": "80f74124c2ddf81d2c6746ffb11076a627f91e2bf1e3350f98e2f99fa99222b7"
+    },
+    {
+      "path": "src/prism/hakimi/assets/plates/silk-weave-tile.png",
+      "size": 2070,
+      "sha256": "43f564d79496548833fa6529948303cbb257b1d33e70638d19ac1287ced3a857"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sheets/drowsy.png",
+      "size": 150552,
+      "sha256": "3f45b28696e687695125b0de44dcebf3ef8cc1607e05b851224a06a20e07c76e"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sheets/idle_0.webp",
+      "size": 1164120,
+      "sha256": "c7775831b4fd4d2185642e25422efc1382ed330f7dfef2057475e0415f8e3842"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sheets/manifest.json",
+      "size": 27039,
+      "sha256": "4043aa8073e33367bd1b2fb4f0e9b955299dc28a449898e636714298064df0cb"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sheets/rest.png",
+      "size": 152580,
+      "sha256": "e86dbabd057cb2b547d93317f2f1d10e6215c93b9290015a89853a3cd2cbf9be"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sheets/sleep.png",
+      "size": 150395,
+      "sha256": "86c43288331cf85e674c197e54f82d9a806b2b82718ec4dbf7656739857ac121"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sounds/alert.wav",
+      "size": 42380,
+      "sha256": "76a5198a492431d88e273d1367a3e5971db4947d20355491da2d33eeff52de1b"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sounds/bonk.wav",
+      "size": 21212,
+      "sha256": "7b2a3e153e4f9fbd3ead2669c51b7327d92da05f0ec41b1f061233b8a9120642"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sounds/hiss.wav",
+      "size": 30032,
+      "sha256": "42a95bba6aa51ac7bbb4affeecb1fde16e1f1eb327898257cfd6004690d48d65"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sounds/land.wav",
+      "size": 12392,
+      "sha256": "fb2becea6777b83df022750d2f09dad70cac0c21fee4e43a10339893068cb930"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sounds/nom.wav",
+      "size": 22976,
+      "sha256": "406d71c6122f1904198e83b8b63eac61c6c8945a5abf0999a4d53ba66716c289"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sounds/nya.wav",
+      "size": 24740,
+      "sha256": "2a9e5daf551f288bd4db9df5470c768c2f2515203c93623a45e02ac2ddaee8b9"
+    },
+    {
+      "path": "src/prism/hakimi/assets/sounds/palm.wav",
+      "size": 54728,
+      "sha256": "ec3acd2c41e9f6de8ac07236d58f04466609fd5ee8044674d93e4301fef0d79f"
+    },
+    {
+      "path": "src/prism/hakimi/gallery-and-pack-manager.mjs",
+      "size": 23639,
+      "sha256": "114f426d294a5fa9249f597db01c44fadd31aaf8a4f8b41b3696a3e88978dd66"
+    },
+    {
+      "path": "src/prism/hakimi/hakimi-materials-css.mjs",
+      "size": 16555,
+      "sha256": "36562c5f8a3ac84e400d525ac5b91add7d85165f3342c2d5130339ae5937048c"
+    },
+    {
+      "path": "src/prism/hakimi/lunar-festival-engine.mjs",
+      "size": 22117,
+      "sha256": "939fe4b4538c14101a5869e818c685b500138d3646fa0b3ad8a35ffcf049559d"
+    },
+    {
+      "path": "src/prism/hakimi/splash-choreography.js",
+      "size": 210529,
+      "sha256": "ec461d33d501bb2a583677e350fba88cc4d368313375d55aa23b76edf271ba42"
+    },
+    {
+      "path": "src/prism/hakimi/wallpaper-transcoder.mjs",
+      "size": 21521,
+      "sha256": "8b11f05149c7f4bbec8c0de5fa752119f09e9151fe5a8c59678b3cadc63dfdc5"
+    },
+    {
       "path": "src/prism/host/channels/ch11-suggester.js",
       "size": 89704,
       "sha256": "85b70a70c677fc7b4ecf37f030f5e6c3d4df4d49d9c4fedcac8e02ce1dc7a98e"
@@ -830,6 +975,11 @@
       "sha256": "84172ab5ee42b4fef77e763d7e597e97eb0878f7d969d9289f51a175e4b701f9"
     },
     {
+      "path": "src/prism/host/channels/ch28-hakimi-suite.js",
+      "size": 122461,
+      "sha256": "b0877b1d9961196fa8ccf74301072a1509a06c64e25ab0645d631de825ec7f27"
+    },
+    {
       "path": "src/prism/host/channels/ch3-sidebar-studio.js",
       "size": 1947,
       "sha256": "04824f08598713c487d5e2ea0d8bfb8ff25611a6ed50165f547aa5078be10df3"
@@ -851,8 +1001,8 @@
     },
     {
       "path": "src/prism/host/channels/index.mjs",
-      "size": 4189,
-      "sha256": "aaa05a2e6e1907dfb5fe0201b9f7f7361c29b1086e167d6156d588446fca7aae"
+      "size": 4314,
+      "sha256": "1455caac69632ef14df0120cce49b95c7e6ae305eb677c8ade73a0af2157d4f8"
     },
     {
       "path": "src/prism/host/channels/stream-choreography.js",
@@ -861,8 +1011,8 @@
     },
     {
       "path": "src/prism/host/index.mjs",
-      "size": 39955,
-      "sha256": "9441a3bd6ee682cd05b69c6b6ae514c7378531f217dae2246b73fa8ec0f4e7dc"
+      "size": 40318,
+      "sha256": "3bd384ee55ddfc1fc8a5b12f56c24852aa6bcf10ec36555e041ec23b47411e44"
     },
     {
       "path": "src/prism/host/panel-inject.js",
@@ -876,8 +1026,8 @@
     },
     {
       "path": "src/prism/host/wallpaper-inject.js",
-      "size": 194399,
-      "sha256": "475cf4c13125ad457293b9493bfe4862614afd90e000b14618b6e9c358452572"
+      "size": 196696,
+      "sha256": "ef06399af7a29872e1093623c1434969851954fd2c643fbf49f1debc07cf4698"
     },
     {
       "path": "src/prism/launch/launch-panel.js",
@@ -1021,8 +1171,8 @@
     },
     {
       "path": "src/prism/shared/config-patch.mjs",
-      "size": 13368,
-      "sha256": "58a797a6cbd2d5e1728660ebd101b59a610d60409ed82f6dba37573e321f474e"
+      "size": 14126,
+      "sha256": "5564c247a488fc2af981cf254fd656943f2ce3d4caf385495692e813bf5f4a0c"
     },
     {
       "path": "src/prism/shared/i18n.mjs",
@@ -1031,8 +1181,8 @@
     },
     {
       "path": "src/prism/shared/schema.mjs",
-      "size": 93707,
-      "sha256": "1bad94e023c54427d083c59c9b42f4c947939fb56db56d06b0972770b455d132"
+      "size": 99193,
+      "sha256": "acd8dd5fadbf33dd032c99a2b632b08c1f9ae81694b6ec3a9477be17a734834f"
     },
     {
       "path": "src/prism/shared/share-codec.mjs",
@@ -1116,18 +1266,18 @@
     },
     {
       "path": "src/studio-daemon.mjs",
-      "size": 83459,
-      "sha256": "c2810701b62c5432d869a531cb2c4b9f770f0417d3837200b996bbfa7d29d814"
+      "size": 101538,
+      "sha256": "14ee217406ba78cdb7262dd287a719a80fc746b153aefebc8a38ace02f4c1ac4"
     },
     {
       "path": "src/studio-ui/app.mjs",
-      "size": 426468,
-      "sha256": "c32dc2ae4f966151d7e5fedd73e00640c8e48fc6c4fc2a8c9fa2232ad3bedcff"
+      "size": 456522,
+      "sha256": "f155338921eb0edfbafb186e939e74cc59e070bb9591f3bd06fb103873a9faba"
     },
     {
       "path": "src/studio-ui/dist/index.html",
-      "size": 1345929,
-      "sha256": "677cc93bb2004ae51e4e6212e4e6094118b2fc408e963eec1755bf29f130f192"
+      "size": 1382272,
+      "sha256": "ecb5cb7cb58f42443be0467bb7ba00340224c38be2f07c3558e1a8c7ac6ff780"
     },
     {
       "path": "src/studio-ui/icon-128.png",
@@ -1136,8 +1286,8 @@
     },
     {
       "path": "src/studio-ui/styles.css",
-      "size": 167349,
-      "sha256": "852d1c30f3e00c57b8f99cc9c87f09bb823d451149e25258adbbaf2ed367ffda"
+      "size": 172888,
+      "sha256": "4e288a4269d30d8f6c128969177b4f0fed4f04edba7a67097546fc1321c41cd6"
     },
     {
       "path": "src/studio-ui/template.html",

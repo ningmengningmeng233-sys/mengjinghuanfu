@@ -3061,8 +3061,12 @@ html.ds-scrolling .ds-micro-grid {
   display: flex;
   flex-direction: column;
 }
-.ds-quiet-drawers > .ds-modules-details {
+.ds-quiet-drawers > .ds-hakimi-details {
   border-top: none;
+  padding: 4px 0;
+}
+.ds-quiet-drawers > .ds-modules-details {
+  border-top: 1px solid var(--border);
   padding: 4px 0;
 }
 .ds-quiet-drawers > details.prism-adv-drawer {
@@ -3103,6 +3107,7 @@ html.ds-scrolling .ds-micro-grid {
   }
 }
 
+.ds-hakimi-details > summary,
 .ds-modules-details > summary, details.prism-adv-drawer > summary {
   display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer;
   min-height: 36px; font-size: 12.5px; font-weight: 500; color: var(--fg-2);
@@ -3110,21 +3115,26 @@ html.ds-scrolling .ds-micro-grid {
   transition: color 140ms ease;
 }
 @media (hover: hover) {
+  .ds-hakimi-details > summary:hover,
   .ds-modules-details > summary:hover, details.prism-adv-drawer > summary:hover {
     color: var(--fg);
   }
 }
+.ds-hakimi-details > summary::-webkit-details-marker,
 .ds-modules-details > summary::-webkit-details-marker { display: none; }
+.ds-hakimi-details .ds-line-icon,
 .ds-modules-details .ds-line-icon, .prism-adv-drawer summary .ds-line-icon {
   margin-left: auto;
   color: var(--fg-muted);
 }
+.ds-hakimi-details > summary .ds-line-icon,
 .ds-modules-details > summary .ds-line-icon,
 details.prism-adv-drawer > summary .ds-line-icon {
   transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 details[open]:not([data-drawer-closing="1"]) > summary .ds-line-icon { transform: rotate(180deg); }
 details[open][data-drawer-closing="1"] > summary .ds-line-icon { transform: rotate(0deg); }
+.ds-hakimi-details .ds-muted,
 .ds-modules-details .ds-muted, .prism-adv-drawer summary .ds-muted { font-weight: 400; font-size: 11.5px; }
 .ds-drawer-clip { min-width: 0; }
 .ds-drawer-inner { display: flex; flex-direction: column; min-width: 0; }
@@ -6179,7 +6189,271 @@ html[data-prism-theme="light"] .ds-share-backdrop {
   }
 }
 
+/* --- 6. Factory Presets Strip & Hakimi Edition 2.0 Drawer --- */
+.ds-factory-preset-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.ds-factory-preset-label {
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ds-factory-preset-list {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ds-hakimi-details .ds-hakimi-body {
+  padding: 12px 0 14px;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+.ds-hakimi-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.ds-hakimi-locale-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ds-hakimi-locale-select {
+  min-width: 84px;
+  max-width: 128px;
+  height: 28px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.ds-hakimi-progress-bar {
+  padding: 8px 10px;
+  border-radius: var(--r-ctl, 8px);
+  border: 1px solid var(--border-hi);
+  background: var(--bg-panel);
+  color: var(--fg-2);
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.ds-hakimi-sub-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ds-hakimi-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.ds-hakimi-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.ds-hakimi-gal-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  overflow: hidden;
+  min-width: 0;
+  transition: border-color 140ms ease;
+}
+.ds-hakimi-gal-card.active {
+  border-color: var(--accent);
+}
+.ds-hakimi-gal-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--bg-deep);
+  overflow: hidden;
+}
+.ds-hakimi-gal-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ds-hakimi-gal-status,
+.ds-hakimi-gal-active {
+  position: absolute;
+  top: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgba(12, 12, 14, 0.78);
+  color: #f4f4f6;
+  white-space: nowrap;
+}
+.ds-hakimi-gal-status {
+  right: 6px;
+}
+.ds-hakimi-gal-status.is-ready {
+  color: #6ee7b7;
+}
+.ds-hakimi-gal-active {
+  left: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.ds-hakimi-gal-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px 10px;
+  min-width: 0;
+}
+.ds-hakimi-gal-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ds-hakimi-gal-spec {
+  font-size: 11px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ds-hakimi-gal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.ds-hakimi-gal-actions .ds-btn {
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+.ds-hakimi-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.ds-hakimi-row-label {
+  font-size: 11.5px;
+  color: var(--fg-muted);
+  min-width: 52px;
+  flex-shrink: 0;
+}
+.ds-hakimi-splash-ctl {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.ds-hakimi-switch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+  min-width: 0;
+}
+.ds-hakimi-sw-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  min-width: 0;
+}
+.ds-hakimi-sw-label {
+  font-size: 11.5px;
+  color: var(--fg-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+.ds-hakimi-pack-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  min-width: 0;
+}
+.ds-hakimi-pack-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 170px;
+}
+.ds-hakimi-pack-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.ds-hakimi-pack-badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--bg-hover);
+  color: var(--fg-2);
+}
+.ds-hakimi-pack-badge.is-ready {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.ds-hakimi-lunar-line {
+  font-size: 11.5px;
+  color: var(--fg-muted);
+  line-height: 1.45;
+  word-break: break-word;
+}
+@media (max-width: 540px) {
+  .ds-hakimi-gallery-grid,
+  .ds-hakimi-switch-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .ds-hakimi-details > summary .ds-line-icon,
+  .ds-hakimi-gal-card,
   .ds-stage-autopilot-veil,
   .ds-icon-chevron-btn,
   .ds-icon-chevron-btn .ds-line-icon,
@@ -6188,6 +6462,8 @@ html[data-prism-theme="light"] .ds-share-backdrop {
     transition: none !important;
   }
 }
+html[data-ds-motion-off="1"] .ds-hakimi-details > summary .ds-line-icon,
+html[data-ds-motion-off="1"] .ds-hakimi-gal-card,
 html[data-ds-motion-off="1"] .ds-stage-autopilot-veil,
 html[data-ds-motion-off="1"] .ds-icon-chevron-btn,
 html[data-ds-motion-off="1"] .ds-icon-chevron-btn .ds-line-icon,
@@ -7947,6 +8223,7 @@ const NESTED_CONFIG_GROUPS = Object.freeze([
   'artScene',
   'autopilot',
   'codeHarmony',
+  'hakimi',
   'workbench',
   'telemetry',
   'effortAndPicker',
@@ -8002,6 +8279,18 @@ const CODE_HARMONY_APPEARANCE_SYNC_KEYS = Object.freeze([
   'minCommentLc',
   'terminalHarmony',
   'cvdSafeDiff',
+]);
+const HAKIMI_APPEARANCE_SYNC_KEYS = Object.freeze([
+  'enabled',
+  'material',
+  'bgBlurLevel',
+  'bgDimLevel',
+  'sidebarCrystal',
+  'composerSnow',
+  'peekCat',
+  'petLocale',
+  'activeGalleryId',
+  'activeGalleryVariant',
 ]);
 const APPEARANCE_SYNC_FIELDS = Object.freeze([
   'skinMode',
@@ -8260,6 +8549,18 @@ function buildAppearanceSyncPatch(sourceEff = {}, opts = {}) {
       if (sourceEff.codeHarmony[chk] !== undefined) chSnap[chk] = cloneJsonSafe(sourceEff.codeHarmony[chk]);
     }
     snap.codeHarmony = chSnap;
+  }
+  if (isPlainObject(sourceEff.hakimi)) {
+    const hkSnap = {};
+    for (const hkk of HAKIMI_APPEARANCE_SYNC_KEYS) {
+      if (sourceEff.hakimi[hkk] !== undefined) hkSnap[hkk] = cloneJsonSafe(sourceEff.hakimi[hkk]);
+    }
+    if (opts.includeHakimiBoot) {
+      for (const bk of ['splashMode', 'petSound', 'contextCompactBar', 'fileRevealMenu', 'starlightEffort']) {
+        if (sourceEff.hakimi[bk] !== undefined) hkSnap[bk] = cloneJsonSafe(sourceEff.hakimi[bk]);
+      }
+    }
+    snap.hakimi = hkSnap;
   }
   return snap;
 }
@@ -16526,6 +16827,180 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
     veilOpacity: 0.78,
   };
 
+  var DEFAULT_HAKIMI_UI = {
+    enabled: false,
+    material: 'crystal',
+    bgBlurLevel: 1,
+    bgDimLevel: 1,
+    splashMode: 'off',
+    sidebarCrystal: true,
+    composerSnow: true,
+    peekCat: true,
+    petSound: true,
+    petLocale: 'zh-CN',
+    contextCompactBar: true,
+    fileRevealMenu: true,
+    starlightEffort: false,
+    activeGalleryId: 'default',
+    activeGalleryVariant: 'auto',
+  };
+
+  var HAKIMI_MATERIAL_OPTIONS = [
+    { id: 'crystal', name: '晶曜' },
+    { id: 'velvet', name: '丝绒' },
+    { id: 'aurora', name: '极光' },
+    { id: 'daylight', name: '星昼浅瓷' },
+  ];
+
+  var HAKIMI_BLUR_OPTIONS = [
+    { id: 0, name: '0px' },
+    { id: 1, name: '6px' },
+    { id: 2, name: '14px' },
+    { id: 3, name: '24px' },
+  ];
+
+  var HAKIMI_DIM_OPTIONS = [
+    { id: 0, name: '通透' },
+    { id: 1, name: '标准' },
+    { id: 2, name: '沉静' },
+    { id: 3, name: '深邃' },
+  ];
+
+  var HAKIMI_SPLASH_OPTIONS = [
+    { id: 'off', name: '关闭' },
+    { id: 'fast', name: '极速 2.6s' },
+    { id: 'full', name: '完整 5s' },
+  ];
+
+  var HAKIMI_LOCALE_OPTIONS = [
+    { id: 'zh-CN', name: '简中' },
+    { id: 'zh-TW', name: '繁中' },
+    { id: 'en', name: 'EN' },
+    { id: 'ja', name: '日本語' },
+    { id: 'ko', name: '한국어' },
+  ];
+
+  var HAKIMI_FEATURE_SWITCHES = [
+    { key: 'sidebarCrystal', name: '侧边栏断裂晶簇' },
+    { key: 'composerSnow', name: '聊天框顶沿积雪' },
+    { key: 'peekCat', name: '输入框趴猫与快捷光球' },
+    { key: 'petSound', name: '趴猫互动音效' },
+    { key: 'contextCompactBar', name: '上下文监控与一键 /compact' },
+    { key: 'fileRevealMenu', name: '文件胶囊右键定位' },
+    { key: 'starlightEffort', name: '星光晶体思考滑块' },
+  ];
+
+  var HAKIMI_GALLERY_FALLBACK = [
+    {
+      id: 'default',
+      names: { 'zh-CN': '星海回眸' },
+      videoSpecs: '4K · 24fps',
+      imageSpecs: '2K 静态',
+      videoSizeMB: 29,
+      imageSizeKB: 729,
+      hasImage: false,
+      hasVideo: false,
+    },
+    {
+      id: 'shattered_prism',
+      names: { 'zh-CN': '碎镜星穹 · 60fps' },
+      videoSpecs: '4K · 60fps',
+      imageSpecs: '2K 静态',
+      videoSizeMB: 36,
+      imageSizeKB: 865,
+      hasImage: false,
+      hasVideo: false,
+    },
+  ];
+
+  var HAKIMI_PRESET_FALLBACK = [
+    {
+      id: 'factory-hakimi-shattered-prism',
+      name: '碎镜星穹 · 晶曜',
+      description: '哈基米 2.0 晶曜磨砂质感 × 碎镜星穹 60fps 动态画廊 × 断裂晶簇与趴猫四光球',
+      builtin: true,
+      patch: {
+        skinMode: 'wallpaper',
+        themeMode: 'dark',
+        preset: 'crystal',
+        layoutMode: 'islands',
+        islandGap: 8,
+        workspacePad: 8,
+        cornerStyle: 'balanced',
+        colorScheme: 'prism-default',
+        accentMode: 'dynamic',
+        glassSurfaces: true,
+        glassOpacity: 0.66,
+        glassBlur: 14,
+        glassFidelity: 92,
+        chatGlassFidelity: 90,
+        codeReadabilityMode: 'translucent',
+        scrimOpacity: 0.22,
+        mediaBlur: 0,
+        vignette: true,
+        grainAlpha: 0.02,
+        hakimi: {
+          enabled: true,
+          material: 'crystal',
+          bgBlurLevel: 1,
+          bgDimLevel: 1,
+          splashMode: 'fast',
+          sidebarCrystal: true,
+          composerSnow: true,
+          peekCat: true,
+          contextCompactBar: true,
+          fileRevealMenu: true,
+          activeGalleryId: 'shattered_prism',
+          activeGalleryVariant: 'auto',
+        },
+      },
+    },
+    {
+      id: 'factory-hakimi-daylight',
+      name: '星昼浅瓷 · 白昼',
+      description: '哈基米 2.0 星昼浅色瓷感磨砂 × 柔和日间护眼 × 断裂晶簇与趴猫快捷光球',
+      builtin: true,
+      patch: {
+        skinMode: 'wallpaper',
+        themeMode: 'light',
+        preset: 'islands',
+        layoutMode: 'islands',
+        islandGap: 8,
+        workspacePad: 8,
+        cornerStyle: 'soft',
+        colorScheme: 'prism-default',
+        accentMode: 'palette',
+        glassSurfaces: true,
+        glassOpacity: 0.80,
+        glassBlur: 18,
+        glassFidelity: 96,
+        chatGlassFidelity: 95,
+        codeReadabilityMode: 'frosted',
+        contrastFloor: true,
+        scrimOpacity: 0.14,
+        mediaBlur: 0,
+        vignette: false,
+        grainAlpha: 0,
+        hakimi: {
+          enabled: true,
+          material: 'daylight',
+          bgBlurLevel: 2,
+          bgDimLevel: 0,
+          splashMode: 'off',
+          sidebarCrystal: true,
+          composerSnow: false,
+          peekCat: true,
+          contextCompactBar: true,
+          fileRevealMenu: true,
+          activeGalleryId: 'default',
+          activeGalleryVariant: 'auto',
+        },
+      },
+    },
+  ];
+
+  var HAKIMI_SPLASH_LOAD_PROMISE = null;
+
   var BUILTIN_ART_THEMES_UI = [
     {
       id: 'washi',
@@ -17166,6 +17641,7 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
     apps: [],
     v5Store: { version: 5, global: {}, apps: {}, presets: [] },
     v4Store: { version: 4, global: {}, apps: {} },
+    presets: [],
     items: [],
     dynamicThemes: BUILTIN_DYN,
     artThemes: BUILTIN_ART_THEMES_UI.slice(),
@@ -17185,6 +17661,16 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
     advOpen: false,
     v5DrawerOpen: false,
     modulesOpen: false,
+    hakimiOpen: null,
+    hakimiDataLoaded: false,
+    hakimiDataLoading: false,
+    hakimiGallery: null,
+    hakimiPack106: null,
+    hakimiLunar: null,
+    hakimiLunarLocale: '',
+    hakimiBusyAction: '',
+    hakimiProgressText: '',
+    hakimiSplashLoading: false,
     showHelp: false,
     showUninstalled: false,
     showTakeoverSteps: false,
@@ -18681,6 +19167,7 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
       state.apps = Array.isArray(data.apps) ? data.apps : [];
       state.v5Store = data.v5Store || state.v5Store;
       state.v4Store = data.v4Store || state.v4Store;
+      state.presets = Array.isArray(data.presets) ? data.presets : state.presets;
       state.items = Array.isArray(data.items) ? data.items : [];
       if (Array.isArray(data.excludedHostFeatures)) state.excludedHostFeatures = data.excludedHostFeatures;
       if (Array.isArray(data.dynamicThemes) && data.dynamicThemes.length && !BUILTIN_DYN.length) {
@@ -18728,6 +19215,9 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
         loadDshPluginStatus();
         loadFonts();
         loadAppsRadar(true);
+        if (isHakimiDrawerOpen(currentConfig())) {
+          setTimeout(function () { ensureHakimiDataLoaded(false); }, 0);
+        }
       }
       if (!HAS_RENDERED_ONCE && !document.hidden && typeof window.requestAnimationFrame === 'function') {
         return new Promise(function (resolve) {
@@ -18903,6 +19393,307 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
     return '<div class="ds-mode-grid" role="group" aria-label="外观模式">' + cardsHtml + '</div>';
   }
 
+  function getEffectiveHakimi(cfg) {
+    var raw = (cfg && cfg.hakimi && typeof cfg.hakimi === 'object') ? cfg.hakimi : {};
+    return Object.assign({}, DEFAULT_HAKIMI_UI, raw);
+  }
+
+  function isHakimiDrawerOpen(cfg) {
+    if (state.hakimiOpen !== null) return Boolean(state.hakimiOpen);
+    return Boolean(getEffectiveHakimi(cfg).enabled);
+  }
+
+  function hakimiMaterialName(id) {
+    for (var i = 0; i < HAKIMI_MATERIAL_OPTIONS.length; i += 1) {
+      if (HAKIMI_MATERIAL_OPTIONS[i].id === id) return HAKIMI_MATERIAL_OPTIONS[i].name;
+    }
+    return '晶曜';
+  }
+
+  function stripDecorEmojis(str) {
+    return String(str == null ? '' : str)
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  function clonePresetPatchSafe(patch) {
+    if (!patch || typeof patch !== 'object') return {};
+    try {
+      return JSON.parse(JSON.stringify(patch));
+    } catch (_) {
+      return Object.assign({}, patch);
+    }
+  }
+
+  function getAvailableFactoryPresets() {
+    var list = Array.isArray(state.presets) && state.presets.length ? state.presets.slice() : [];
+    HAKIMI_PRESET_FALLBACK.forEach(function (fb) {
+      if (!list.some(function (p) { return p && p.id === fb.id; })) {
+        list.push(fb);
+      }
+    });
+    return list;
+  }
+
+  function isFactoryPresetActive(preset, cfg) {
+    if (!preset || !preset.patch || !cfg) return false;
+    var p = preset.patch;
+    if (p.hakimi && p.hakimi.enabled) {
+      var hk = getEffectiveHakimi(cfg);
+      return Boolean(
+        hk.enabled &&
+        hk.material === p.hakimi.material &&
+        (!p.hakimi.activeGalleryId || hk.activeGalleryId === p.hakimi.activeGalleryId)
+      );
+    }
+    if (getEffectiveHakimi(cfg).enabled) return false;
+    return Boolean(
+      p.colorScheme &&
+      cfg.colorScheme === p.colorScheme &&
+      (!p.preset || cfg.preset === p.preset)
+    );
+  }
+
+  function refreshHakimiPanelInPlace() {
+    if (state.activeTab !== 'home') return;
+    var cfg = currentConfig();
+    var inner = document.getElementById('ds-hakimi-drawer-inner');
+    var badge = document.getElementById('ds-hakimi-summary-status');
+    if (badge) {
+      var hk = getEffectiveHakimi(cfg);
+      badge.textContent = hk.enabled ? ('已启用 · ' + hakimiMaterialName(hk.material)) : '未启用';
+    }
+    if (!inner) return;
+    inner.innerHTML = renderHakimiBodyHtml(cfg);
+    bindHakimiPanelEvents(inner);
+    syncAllSegIndicators(inner, null, false);
+  }
+
+  function ensureHakimiDataLoaded(force, localeOverride) {
+    if (!force && (state.hakimiDataLoaded || state.hakimiDataLoading)) return Promise.resolve();
+    var cfg = currentConfig();
+    var hk = getEffectiveHakimi(cfg);
+    var locale = localeOverride || hk.petLocale || 'zh-CN';
+    state.hakimiDataLoading = true;
+    var galleryReq = apiJson('/api/hakimi/gallery').catch(function () { return null; });
+    var packReq = apiJson('/api/hakimi/pack106').catch(function () { return null; });
+    var lunarReq = apiJson('/api/hakimi/lunar-status?locale=' + encodeURIComponent(locale)).catch(function () { return null; });
+    return Promise.all([galleryReq, packReq, lunarReq]).then(function (results) {
+      state.hakimiDataLoading = false;
+      state.hakimiDataLoaded = true;
+      if (results[0] && results[0].ok !== false) state.hakimiGallery = results[0];
+      if (results[1] && results[1].ok !== false) state.hakimiPack106 = results[1];
+      if (results[2] && results[2].ok !== false) {
+        state.hakimiLunar = results[2];
+        state.hakimiLunarLocale = locale;
+      }
+      refreshHakimiPanelInPlace();
+    }).catch(function () {
+      state.hakimiDataLoading = false;
+    });
+  }
+
+  function refreshHakimiLunarForLocale(locale) {
+    var loc = locale || 'zh-CN';
+    apiJson('/api/hakimi/lunar-status?locale=' + encodeURIComponent(loc)).then(function (res) {
+      if (res && res.ok !== false) {
+        state.hakimiLunar = res;
+        state.hakimiLunarLocale = loc;
+        refreshHakimiPanelInPlace();
+      }
+    }).catch(function () {});
+  }
+
+  function loadAndPlayHakimiSplash(cfg) {
+    var hk = getEffectiveHakimi(cfg || currentConfig());
+    var playMode = hk.splashMode === 'off' ? 'fast' : hk.splashMode;
+    var triggerPlay = function () {
+      if (!window.__dsHakimiSplash || typeof window.__dsHakimiSplash.play !== 'function') {
+        showToast('晶体开屏脚本未就绪');
+        return;
+      }
+      try {
+        window.__dsHakimiSplash.play({
+          mode: playMode,
+          assetBaseUrl: '/api/hakimi/assets',
+        });
+      } catch (err) {
+        showToast((err && err.message) || '试播晶体开屏失败');
+      }
+    };
+    if (window.__dsHakimiSplash && typeof window.__dsHakimiSplash.play === 'function') {
+      triggerPlay();
+      return;
+    }
+    if (!HAKIMI_SPLASH_LOAD_PROMISE) {
+      state.hakimiSplashLoading = true;
+      refreshHakimiPanelInPlace();
+      HAKIMI_SPLASH_LOAD_PROMISE = new Promise(function (resolve, reject) {
+        var sc = document.createElement('script');
+        sc.src = '/api/hakimi/splash.js';
+        sc.async = true;
+        sc.onload = function () { resolve(); };
+        sc.onerror = function () { reject(new Error('加载 /api/hakimi/splash.js 失败')); };
+        document.head.appendChild(sc);
+      }).finally(function () {
+        state.hakimiSplashLoading = false;
+        if (!window.__dsHakimiSplash) HAKIMI_SPLASH_LOAD_PROMISE = null;
+        refreshHakimiPanelInPlace();
+      });
+    }
+    HAKIMI_SPLASH_LOAD_PROMISE.then(triggerPlay).catch(function (err) {
+      showToast((err && err.message) || '加载晶体开屏脚本失败');
+    });
+  }
+
+  function formatHakimiLunarSummary(lunarData) {
+    if (!lunarData || !lunarData.festival) return '时节感知：展开后按需加载';
+    var fest = lunarData.festival;
+    var name = stripDecorEmojis(fest.localizedName || fest.label || '');
+    var parts = [];
+    if (name) parts.push((fest.isFestival ? '当前节日：' : '当前时节：') + name);
+    if (fest.lunar && fest.lunar.month && fest.lunar.day) {
+      parts.push('农历 ' + (fest.lunar.isLeap ? '闰' : '') + fest.lunar.month + '月' + fest.lunar.day + '日');
+    }
+    var greet = stripDecorEmojis(lunarData.greeting || '');
+    if (greet) parts.push(greet);
+    return parts.join(' · ') || '时节感知已就绪';
+  }
+
+  function renderHakimiBodyHtml(cfg) {
+    var hk = getEffectiveHakimi(cfg);
+    var galleryWallpapers = (state.hakimiGallery && Array.isArray(state.hakimiGallery.wallpapers) && state.hakimiGallery.wallpapers.length)
+      ? state.hakimiGallery.wallpapers
+      : HAKIMI_GALLERY_FALLBACK;
+    var loc = hk.petLocale || 'zh-CN';
+
+    var localeOptionsHtml = HAKIMI_LOCALE_OPTIONS.map(function (o) {
+      return '<option value="' + esc(o.id) + '"' + (loc === o.id ? ' selected' : '') + '>' + esc(o.name) + '</option>';
+    }).join('');
+
+    var galleryCardsHtml = galleryWallpapers.map(function (wp) {
+      var id = String(wp.id || 'default');
+      var title = (wp.names && (wp.names[loc] || wp.names['zh-CN'] || wp.names.en)) || wp.name || id;
+      var specText = (wp.videoSpecs ? String(wp.videoSpecs).replace(/\s*·\s*\d+s$/i, '') : '4K 动态') + ' / ' + (wp.imageSpecs ? '2K 静态' : '2K 静态');
+      var hasImg = Boolean(wp.hasImage);
+      var hasVid = Boolean(wp.hasVideo);
+      var statusLabel = (hasImg && hasVid) ? '4K+2K 就绪' : (hasVid ? '4K 就绪' : (hasImg ? '2K 就绪' : '未下载'));
+      var statusCls = (hasImg || hasVid) ? ' is-ready' : '';
+      var isAct = hk.activeGalleryId === id && hk.enabled;
+      var dl2kBusy = state.hakimiBusyAction === ('dl:' + id + ':image');
+      var dl4kBusy = state.hakimiBusyAction === ('dl:' + id + ':video');
+      var actBusy = state.hakimiBusyAction === ('act:' + id);
+      var anyBusy = Boolean(state.hakimiBusyAction);
+      return '<div class="ds-hakimi-gal-card' + (isAct ? ' active' : '') + '" data-hakimi-gal-id="' + esc(id) + '">' +
+        '<div class="ds-hakimi-gal-thumb">' +
+          '<img src="/api/hakimi/assets/gallery/' + encodeURIComponent(id) + '/preview.jpg" alt="' + esc(title) + '" loading="lazy" decoding="async" />' +
+          '<span class="ds-hakimi-gal-status' + statusCls + '">' + esc(statusLabel) + '</span>' +
+          (isAct ? '<span class="ds-hakimi-gal-active">使用中</span>' : '') +
+        '</div>' +
+        '<div class="ds-hakimi-gal-meta">' +
+          '<div class="ds-hakimi-gal-title" title="' + esc(title) + '">' + esc(title) + '</div>' +
+          '<div class="ds-hakimi-gal-spec">' + esc(specText) + '</div>' +
+          '<div class="ds-hakimi-gal-actions">' +
+            '<button type="button" class="ds-btn sm ghost" data-hakimi-dl="' + esc(id) + '" data-hakimi-scope="image"' + (anyBusy ? ' disabled' : '') + '>' + (dl2kBusy ? '下载中…' : (hasImg ? '重下 2K' : '下载 2K')) + '</button>' +
+            '<button type="button" class="ds-btn sm ghost" data-hakimi-dl="' + esc(id) + '" data-hakimi-scope="video"' + (anyBusy ? ' disabled' : '') + '>' + (dl4kBusy ? '下载中…' : (hasVid ? '重下 4K' : '下载 4K')) + '</button>' +
+            '<button type="button" class="ds-btn sm' + (isAct ? '' : ' primary') + '" data-hakimi-activate="' + esc(id) + '"' + (anyBusy ? ' disabled' : '') + '>' + (actBusy ? '启用中…' : (isAct ? '当前壁纸' : '启用此壁纸')) + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    var materialHtml = HAKIMI_MATERIAL_OPTIONS.map(function (m) {
+      var act = hk.material === m.id ? ' active' : '';
+      return '<button type="button" class="ds-chip' + act + '" data-hakimi-prop="material" data-hakimi-val="' + esc(m.id) + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(m.name) + '</button>';
+    }).join('');
+
+    var blurHtml = HAKIMI_BLUR_OPTIONS.map(function (b) {
+      var act = Number(hk.bgBlurLevel) === b.id ? ' active' : '';
+      return '<button type="button" class="ds-seg-btn' + act + '" data-hakimi-num="bgBlurLevel" data-hakimi-val="' + b.id + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(b.name) + '</button>';
+    }).join('');
+
+    var dimHtml = HAKIMI_DIM_OPTIONS.map(function (d) {
+      var act = Number(hk.bgDimLevel) === d.id ? ' active' : '';
+      return '<button type="button" class="ds-seg-btn' + act + '" data-hakimi-num="bgDimLevel" data-hakimi-val="' + d.id + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(d.name) + '</button>';
+    }).join('');
+
+    var splashHtml = HAKIMI_SPLASH_OPTIONS.map(function (s) {
+      var act = (hk.splashMode || 'off') === s.id ? ' active' : '';
+      return '<button type="button" class="ds-seg-btn' + act + '" data-hakimi-prop="splashMode" data-hakimi-val="' + esc(s.id) + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(s.name) + '</button>';
+    }).join('');
+
+    var switchesHtml = HAKIMI_FEATURE_SWITCHES.map(function (sw) {
+      var on = Boolean(hk[sw.key]);
+      return '<div class="ds-hakimi-sw-item">' +
+        '<span class="ds-hakimi-sw-label" title="' + esc(sw.name) + '">' + esc(sw.name) + '</span>' +
+        '<label class="ds-switch"><input type="checkbox" aria-label="' + esc(sw.name) + '" data-hakimi-check="' + esc(sw.key) + '"' + (on ? ' checked' : '') + ' /><span class="ds-switch-track"></span></label>' +
+      '</div>';
+    }).join('');
+
+    var p106 = state.hakimiPack106;
+    var installedCnt = p106 && Number.isFinite(Number(p106.installedCount)) ? Number(p106.installedCount) : 18;
+    var totalCnt = p106 && Number.isFinite(Number(p106.totalCatalogCount)) ? Number(p106.totalCatalogCount) : 106;
+    var packUnlocked = Boolean(p106 && p106.pack106Installed);
+    var packStatusText = state.hakimiDataLoading && !p106
+      ? '正在检测动作包状态…'
+      : (packUnlocked ? (totalCnt + ' 全量已解锁') : ('已装 ' + installedCnt + ' / ' + totalCnt));
+    var packBusy = state.hakimiBusyAction === 'pack106';
+    var lunarText = state.hakimiDataLoading && !state.hakimiLunar
+      ? '正在读取农历时节…'
+      : formatHakimiLunarSummary(state.hakimiLunar);
+    var progressHtml = state.hakimiProgressText
+      ? '<div class="ds-hakimi-progress-bar" role="status" aria-live="polite">' + esc(state.hakimiProgressText) + '</div>'
+      : '';
+
+    return '<div class="ds-hakimi-top-bar">' +
+        '<label class="ds-switch"><input type="checkbox" aria-label="启用哈基米主题 2.0" data-hakimi-check="enabled"' + (hk.enabled ? ' checked' : '') + ' /><span class="ds-switch-track"></span><span>启用哈基米 2.0</span></label>' +
+        '<div class="ds-hakimi-locale-wrap">' +
+          '<span class="ds-muted">交互语种</span>' +
+          '<select class="ds-select ds-hakimi-locale-select" aria-label="哈基米交互语种" data-hakimi-select="petLocale">' + localeOptionsHtml + '</select>' +
+        '</div>' +
+      '</div>' +
+      progressHtml +
+      '<div class="ds-hakimi-sub-block">' +
+        '<div class="ds-hakimi-sub-head"><span>双层按需壁纸画廊</span><span class="ds-muted">预览内置 · 2K/4K 按需拉取</span></div>' +
+        '<div class="ds-hakimi-gallery-grid">' + galleryCardsHtml + '</div>' +
+      '</div>' +
+      '<div class="ds-hakimi-sub-block">' +
+        '<div class="ds-hakimi-row"><span class="ds-hakimi-row-label">磨砂质感</span><div class="ds-chips">' + materialHtml + '</div></div>' +
+        '<div class="ds-hakimi-row"><span class="ds-hakimi-row-label">背景模糊</span><div class="ds-seg-pill sm" role="group" aria-label="哈基米背景模糊档位" data-seg-key="hakimi-blur">' + blurHtml + '</div></div>' +
+        '<div class="ds-hakimi-row"><span class="ds-hakimi-row-label">背景亮度</span><div class="ds-seg-pill sm" role="group" aria-label="哈基米背景亮度档位" data-seg-key="hakimi-dim">' + dimHtml + '</div></div>' +
+        '<div class="ds-hakimi-row"><span class="ds-hakimi-row-label">晶体开屏</span><div class="ds-hakimi-splash-ctl">' +
+          '<div class="ds-seg-pill sm" role="group" aria-label="哈基米晶体开屏模式" data-seg-key="hakimi-splash">' + splashHtml + '</div>' +
+          '<button type="button" class="ds-btn sm" data-action="hakimi-play-splash"' + (state.hakimiSplashLoading ? ' disabled' : '') + '>' + (state.hakimiSplashLoading ? '加载中…' : '试播晶体开屏') + '</button>' +
+        '</div></div>' +
+      '</div>' +
+      '<div class="ds-hakimi-sub-block">' +
+        '<div class="ds-hakimi-sub-head"><span>宿主互动与效率套件</span></div>' +
+        '<div class="ds-hakimi-switch-grid">' + switchesHtml + '</div>' +
+      '</div>' +
+      '<div class="ds-hakimi-pack-bar">' +
+        '<div class="ds-hakimi-pack-meta">' +
+          '<div class="ds-hakimi-pack-title"><span>106 动作扩展包</span><span class="ds-hakimi-pack-badge' + (packUnlocked ? ' is-ready' : '') + '">' + esc(packStatusText) + '</span></div>' +
+          '<div class="ds-hakimi-lunar-line">' + esc(lunarText) + '</div>' +
+        '</div>' +
+        '<button type="button" class="ds-btn sm' + (packUnlocked ? ' ghost' : ' primary') + '" data-action="hakimi-pack106-dl"' + (state.hakimiBusyAction ? ' disabled' : '') + '>' +
+          (packBusy ? '下载解压中…' : (packUnlocked ? '校验动作包' : '按需下载 106 动作包 (101 MB)')) +
+        '</button>' +
+      '</div>';
+  }
+
+  function renderHakimiPanel(app, cfg) {
+    var hk = getEffectiveHakimi(cfg);
+    var isOpen = isHakimiDrawerOpen(cfg);
+    var statusText = hk.enabled ? ('已启用 · ' + hakimiMaterialName(hk.material)) : '未启用';
+    return '<details class="ds-hakimi-details" id="ds-hakimi-drawer"' + (isOpen ? ' open' : '') + '>' +
+      '<summary><span>哈基米主题 · Edition 2.0</span><span class="ds-muted" id="ds-hakimi-summary-status">' + esc(statusText) + '</span>' + studioIcon('chevron') + '</summary>' +
+      '<div class="ds-drawer-clip"><div class="ds-drawer-inner ds-hakimi-body" id="ds-hakimi-drawer-inner">' +
+        renderHakimiBodyHtml(cfg) +
+      '</div></div>' +
+    '</details>';
+  }
+
   function renderHomeQuietBottom(app, cfg) {
     var comp = resolveUiComposition(cfg);
     var modsHtml = MODULE_LABELS.map(function (ml) {
@@ -18948,6 +19739,7 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
     return '<div class="ds-quiet-bottom">' +
       renderExpertQuietControls(cfg) +
       '<div class="ds-quiet-drawers">' +
+        renderHakimiPanel(app, cfg) +
         '<details class="ds-modules-details"' + (state.modulesOpen ? ' open' : '') + '>' +
           '<summary><span>功能模块</span><span class="ds-muted">' + enabledCount + ' / ' + MODULE_LABELS.length + '</span>' + studioIcon('chevron') + '</summary>' +
           '<div class="ds-drawer-clip"><div class="ds-drawer-inner"><div class="ds-modules-grid">' + modsHtml + '</div>' + petBarHtml + '</div></div>' +
@@ -20782,8 +21574,21 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
         '<span class="ds-scene-ico">' + studioIcon(sc.id) + '</span><span class="ds-scene-name">' + esc(sc.name) + '</span>' +
       '</button>';
     }).join('');
+    var factoryPresets = getAvailableFactoryPresets();
+    var factoryPresetsHtml = factoryPresets.length
+      ? '<div class="ds-factory-preset-strip">' +
+          '<span class="ds-muted ds-factory-preset-label">整套预设</span>' +
+          '<div class="ds-chips ds-factory-preset-list" role="group" aria-label="整套主题预设">' +
+            factoryPresets.map(function (p) {
+              var act = isFactoryPresetActive(p, cfg) ? ' active' : '';
+              return '<button type="button" class="ds-chip' + act + '" data-factory-preset="' + esc(p.id) + '" title="' + esc(p.description || p.name) + '" aria-pressed="' + (act ? 'true' : 'false') + '">' + esc(p.name) + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>'
+      : '';
     return '<div class="ds-section ds-preview-controls" id="ds-preview-controls"' + (hasWallpaperLayer ? '' : ' hidden') + '>' +
       '<div class="ds-scene-grid">' + scenesHtml + '</div>' +
+      factoryPresetsHtml +
       '<div class="ds-sliders-stack">' +
         '<div class="ds-slider-box"><div class="ds-slider-head"><span>玻璃通透度</span><span class="ds-slider-val" id="val-glass">' + clarityPct + '%</span></div><input class="ds-range" type="range" min="4" max="80" value="' + clarityPct + '" style="--pct:' + Math.round(((clarityPct - 4) / 76) * 100) + '%" data-slider="glassClarity" /></div>' +
         '<div class="ds-slider-box"><div class="ds-slider-head"><span>背景模糊</span><span class="ds-slider-val" id="val-blur">' + blurPx + 'px</span></div><input class="ds-range" type="range" min="0" max="24" value="' + blurPx + '" style="--pct:' + Math.round((blurPx / 24) * 100) + '%" data-slider="glassBlur" /></div>' +
@@ -22312,6 +23117,163 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
     el.addEventListener('input', commit);
   }
 
+  function bindHakimiPanelEvents(container) {
+    if (!container) return;
+    container.querySelectorAll('[data-hakimi-check]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        var key = cb.getAttribute('data-hakimi-check');
+        if (!key) return;
+        var hkPatch = {};
+        hkPatch[key] = Boolean(cb.checked);
+        if (key === 'enabled' && cb.checked) {
+          state.hakimiOpen = true;
+          ensureHakimiDataLoaded(false);
+        }
+        patchCurrentAppConfig({ hakimi: hkPatch }, true, { skipRender: true, coalesceMs: 50 });
+        var badge = document.getElementById('ds-hakimi-summary-status');
+        if (badge) {
+          var hkNow = getEffectiveHakimi(currentConfig());
+          badge.textContent = hkNow.enabled ? ('已启用 · ' + hakimiMaterialName(hkNow.material)) : '未启用';
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-hakimi-select]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var key = sel.getAttribute('data-hakimi-select');
+        if (!key) return;
+        var val = sel.value;
+        var hkPatch = {};
+        hkPatch[key] = val;
+        patchCurrentAppConfig({ hakimi: hkPatch }, true, { skipRender: true, coalesceMs: 50 });
+        if (key === 'petLocale') {
+          refreshHakimiLunarForLocale(val);
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-hakimi-prop]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var prop = btn.getAttribute('data-hakimi-prop');
+        var val = btn.getAttribute('data-hakimi-val');
+        if (!prop) return;
+        var hkPatch = {};
+        hkPatch[prop] = val;
+        patchCurrentAppConfig({ hakimi: hkPatch }, true, { skipRender: true, coalesceMs: 50 });
+        container.querySelectorAll('[data-hakimi-prop="' + prop + '"]').forEach(function (other) {
+          setBtnActiveState(other, other === btn);
+        });
+        if (prop === 'material') {
+          var badge = document.getElementById('ds-hakimi-summary-status');
+          if (badge) {
+            var hkNow = getEffectiveHakimi(currentConfig());
+            badge.textContent = hkNow.enabled ? ('已启用 · ' + hakimiMaterialName(val)) : '未启用';
+          }
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-hakimi-num]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var prop = btn.getAttribute('data-hakimi-num');
+        var numVal = Number(btn.getAttribute('data-hakimi-val'));
+        if (!prop || !Number.isFinite(numVal)) return;
+        var hkPatch = {};
+        hkPatch[prop] = numVal;
+        patchCurrentAppConfig({ hakimi: hkPatch }, true, { skipRender: true, coalesceMs: 50 });
+        container.querySelectorAll('[data-hakimi-num="' + prop + '"]').forEach(function (other) {
+          setBtnActiveState(other, other === btn);
+        });
+      });
+    });
+
+    container.querySelectorAll('[data-hakimi-dl]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.hakimiBusyAction) return;
+        var gid = btn.getAttribute('data-hakimi-dl');
+        var scope = btn.getAttribute('data-hakimi-scope') || 'image';
+        if (!gid) return;
+        var label = scope === 'video' ? '4K 动态壁纸' : '2K 静态壁纸';
+        state.hakimiBusyAction = 'dl:' + gid + ':' + scope;
+        state.hakimiProgressText = '正在按需下载 ' + label + '…';
+        refreshHakimiPanelInPlace();
+        apiJson('/api/hakimi/gallery/download', { method: 'POST', body: { id: gid, scope: scope } }).then(function (res) {
+          state.hakimiBusyAction = '';
+          state.hakimiProgressText = '';
+          if (res && res.gallery) state.hakimiGallery = Object.assign({ ok: true }, res.gallery);
+          showToast(label + ' 下载完成');
+          refreshHakimiPanelInPlace();
+        }).catch(function (err) {
+          state.hakimiBusyAction = '';
+          state.hakimiProgressText = '';
+          showToast((err && err.message) || (label + '下载失败'));
+          refreshHakimiPanelInPlace();
+        });
+      });
+    });
+
+    container.querySelectorAll('[data-hakimi-activate]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.hakimiBusyAction) return;
+        var gid = btn.getAttribute('data-hakimi-activate');
+        if (!gid) return;
+        state.hakimiBusyAction = 'act:' + gid;
+        state.hakimiProgressText = '正在启用壁纸并同步配置…';
+        refreshHakimiPanelInPlace();
+        apiJson('/api/hakimi/gallery/activate', {
+          method: 'POST',
+          body: { id: gid, variant: 'auto', appId: state.selectedAppId },
+        }).then(function (res) {
+          state.hakimiBusyAction = '';
+          state.hakimiProgressText = '';
+          if (res && res.ok === false) {
+            showToast(res.error || '启用壁纸失败');
+            refreshHakimiPanelInPlace();
+            return;
+          }
+          showToast('已启用哈基米壁纸');
+          return loadState().then(function () {
+            return applyAppNow(state.selectedAppId, { force: false });
+          });
+        }).catch(function (err) {
+          state.hakimiBusyAction = '';
+          state.hakimiProgressText = '';
+          showToast((err && err.message) || '启用壁纸失败');
+          refreshHakimiPanelInPlace();
+        });
+      });
+    });
+
+    var splashBtn = container.querySelector('[data-action="hakimi-play-splash"]');
+    if (splashBtn) {
+      splashBtn.addEventListener('click', function () {
+        loadAndPlayHakimiSplash(currentConfig());
+      });
+    }
+
+    var packBtn = container.querySelector('[data-action="hakimi-pack106-dl"]');
+    if (packBtn) {
+      packBtn.addEventListener('click', function () {
+        if (state.hakimiBusyAction) return;
+        state.hakimiBusyAction = 'pack106';
+        state.hakimiProgressText = '正在下载并解压 106 动作扩展包 (101 MB)，请稍候…';
+        refreshHakimiPanelInPlace();
+        apiJson('/api/hakimi/pack106/download', { method: 'POST', body: {} }).then(function (res) {
+          state.hakimiBusyAction = '';
+          state.hakimiProgressText = '';
+          if (res && res.ok !== false) state.hakimiPack106 = res;
+          showToast('106 动作扩展包已就绪');
+          refreshHakimiPanelInPlace();
+        }).catch(function (err) {
+          state.hakimiBusyAction = '';
+          state.hakimiProgressText = '';
+          showToast((err && err.message) || '106 动作扩展包下载失败');
+          refreshHakimiPanelInPlace();
+        });
+      });
+    }
+  }
+
   function bindEvents(root, mainOnly) {
     root.querySelectorAll('[data-tab], [data-skin-mode], [data-scene-preset], [data-scheme], [data-filter-preset], [data-studio-mode], [data-app-id], [data-rhine-prop]').forEach(function (btn) {
       btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
@@ -23152,6 +24114,16 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
       });
     }
 
+    var hakimiDrawer = root.querySelector('.ds-hakimi-details');
+    if (hakimiDrawer) {
+      bindAnimatedDetailsDrawer(hakimiDrawer, {
+        onBeforeExpand: function () { ensureHakimiDataLoaded(false); },
+        onSyncState: function (isOpen) { state.hakimiOpen = Boolean(isOpen); },
+      });
+      var hakimiInner = hakimiDrawer.querySelector('#ds-hakimi-drawer-inner');
+      if (hakimiInner) bindHakimiPanelEvents(hakimiInner);
+    }
+
     var modules = root.querySelector('.ds-modules-details');
     if (modules) {
       bindAnimatedDetailsDrawer(modules, {
@@ -23394,6 +24366,23 @@ function createNativeSpringInstance(id, container = null, opts = {}) {
           queueStageTransition({ enterMode: '' });
           patchCurrentAppConfig(card.patch, true);
         }
+      });
+    });
+
+    root.querySelectorAll('[data-factory-preset]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var pid = btn.getAttribute('data-factory-preset');
+        var list = getAvailableFactoryPresets();
+        var preset = list.find(function (p) { return p && p.id === pid; });
+        if (!preset || !preset.patch) return;
+        var patch = clonePresetPatchSafe(preset.patch);
+        queueStageTransition({ enterMode: patch.skinMode || '' });
+        if (patch.hakimi && patch.hakimi.enabled) {
+          state.hakimiOpen = true;
+          setTimeout(function () { ensureHakimiDataLoaded(false); }, 0);
+        }
+        patchCurrentAppConfig(patch, true);
+        showToast('已套用预设：' + (preset.name || pid));
       });
     });
 

@@ -27,11 +27,15 @@
         var ART_ENDPOINT = '/dsh-plugin-dreamskin/art-scene.js';
         var ART_HOOK_ENDPOINT = '/dsh-plugin-dreamskin/art-hook';
         var AUTOPILOT_ENDPOINT = '/dsh-plugin-dreamskin/autopilot.js';
+        var HAKIMI_ENDPOINT = '/dsh-plugin-dreamskin/hakimi.js';
+        var HAKIMI_SPLASH_ENDPOINT = '/dsh-plugin-dreamskin/hakimi-splash.js';
         var OPTICAL_SCRIPT_ID = 'dsh-dreamskin-optical-script';
         var MICRO_SCRIPT_ID = 'dsh-dreamskin-micro-script';
         var RHINE_SCRIPT_ID = 'dsh-dreamskin-rhine-script';
         var ART_SCRIPT_ID = 'dsh-dreamskin-art-script';
         var AUTOPILOT_SCRIPT_ID = 'dsh-dreamskin-autopilot-script';
+        var HAKIMI_SCRIPT_ID = 'dsh-dreamskin-hakimi-script';
+        var HAKIMI_SPLASH_SCRIPT_ID = 'ds-hakimi-splash-script';
         var STYLE_IDS = {
           parts: 'dream-skin-2-dsh',
           vars: 'dream-skin-2-dsh-vars',
@@ -78,6 +82,9 @@
         var autopilotLoading = false;
         var autopilotPendingApply = null;
         var autopilotDesired = false;
+        var hakimiLoading = false;
+        var hakimiPendingApply = null;
+        var hakimiDesired = false;
         var artHookFetchAbort = null;
         var cachedArtHookSig = '';
         var cachedArtHookThemeId = '';
@@ -442,6 +449,113 @@
             applyNow();
           } else {
             ensureAutopilotRuntimeLoaded(applyNow, activeGen);
+          }
+        }
+
+        function isHakimiStateEnabled(st) {
+          if (!st || !st.active) return false;
+          var p = st.payload || {};
+          var h = (p.v5 && p.v5.hakimi && typeof p.v5.hakimi === 'object')
+            ? p.v5.hakimi
+            : (p.config && p.config.hakimi && typeof p.config.hakimi === 'object' ? p.config.hakimi : null);
+          return Boolean(h && h.enabled === true);
+        }
+
+        function ensureHakimiRuntimeLoaded(onReady, gen) {
+          var loadGen = typeof gen === 'number' ? gen : mountGen;
+          if (disposed || loadGen !== mountGen || !hakimiDesired) {
+            hakimiPendingApply = null;
+            return;
+          }
+          if (window.__dsHakimiSuite && typeof window.__dsHakimiSuite.update === 'function') {
+            hakimiPendingApply = null;
+            if (onReady) onReady();
+            return;
+          }
+          hakimiPendingApply = onReady || null;
+          if (hakimiLoading) return;
+          hakimiLoading = true;
+          removeScriptTag(HAKIMI_SCRIPT_ID);
+          var sc = document.createElement('script');
+          sc.id = HAKIMI_SCRIPT_ID;
+          sc.src = HAKIMI_ENDPOINT;
+          sc.async = true;
+          sc.onload = function () {
+            hakimiLoading = false;
+            var fn = hakimiPendingApply;
+            hakimiPendingApply = null;
+            if (disposed || loadGen !== mountGen || !lastState || !lastState.active || !hakimiDesired || !isHakimiStateEnabled(lastState)) {
+              try {
+                if (window.__dsHakimiSuite && typeof window.__dsHakimiSuite.destroy === 'function') {
+                  window.__dsHakimiSuite.destroy();
+                }
+              } catch (_) {}
+              try {
+                if (window.__dsHakimiSplash && typeof window.__dsHakimiSplash.dispose === 'function') {
+                  window.__dsHakimiSplash.dispose();
+                }
+              } catch (_) {}
+              removeScriptTag(HAKIMI_SCRIPT_ID);
+              removeScriptTag(HAKIMI_SPLASH_SCRIPT_ID);
+              return;
+            }
+            if (typeof fn === 'function') fn();
+          };
+          sc.onerror = function () {
+            hakimiLoading = false;
+            hakimiPendingApply = null;
+            removeScriptTag(HAKIMI_SCRIPT_ID);
+          };
+          (document.head || document.documentElement).appendChild(sc);
+        }
+
+        function syncHakimiRuntime(payload) {
+          var activeGen = mountGen;
+          var cfg = (payload && payload.config) || {};
+          var rawHakimi = (payload && payload.v5 && payload.v5.hakimi && typeof payload.v5.hakimi === 'object')
+            ? payload.v5.hakimi
+            : (cfg && cfg.hakimi && typeof cfg.hakimi === 'object' ? cfg.hakimi : null);
+          var hakimiOn = Boolean(rawHakimi && rawHakimi.enabled === true && !disposed);
+          hakimiDesired = hakimiOn;
+          if (!hakimiOn) {
+            hakimiPendingApply = null;
+            hakimiLoading = false;
+            removeScriptTag(HAKIMI_SCRIPT_ID);
+            removeScriptTag(HAKIMI_SPLASH_SCRIPT_ID);
+            try {
+              if (window.__dsHakimiSuite && typeof window.__dsHakimiSuite.destroy === 'function') {
+                window.__dsHakimiSuite.destroy();
+              }
+            } catch (_) {}
+            try {
+              if (window.__dsHakimiSplash && typeof window.__dsHakimiSplash.dispose === 'function') {
+                window.__dsHakimiSplash.dispose();
+              }
+            } catch (_) {}
+            return;
+          }
+          var hakimiPayload = {
+            hakimi: rawHakimi,
+            skinEnabled: true,
+            motionTier: cfg.motionTier || 'standard',
+            themeMode: cfg.themeMode || (payload && payload.themeMode) || 'auto',
+            contextStats: (payload && payload.contextStats) || (payload && payload.v5 && payload.v5.contextStats) || null,
+            quotaSnapshot: (payload && payload.quotaSnapshot) || (payload && payload.v5 && payload.v5.quotaSnapshot) || null,
+            apiBase: '',
+            splashScriptUrl: HAKIMI_SPLASH_ENDPOINT,
+          };
+          var applyNow = function () {
+            if (disposed || activeGen !== mountGen || !lastState || !lastState.active || !hakimiDesired || !isHakimiStateEnabled(lastState)) return;
+            try {
+              if (window.__dsHakimiSuite && typeof window.__dsHakimiSuite.update === 'function') {
+                window.__dsHakimiSuite.update(hakimiPayload);
+              }
+            } catch (_) {}
+          };
+          if (window.__dsHakimiSuite && typeof window.__dsHakimiSuite.update === 'function') {
+            applyNow();
+          } else {
+            ensureHakimiRuntimeLoaded(applyNow, activeGen);
           }
         }
 
@@ -1207,6 +1321,9 @@
           autopilotPendingApply = null;
           autopilotDesired = false;
           autopilotLoading = false;
+          hakimiPendingApply = null;
+          hakimiDesired = false;
+          hakimiLoading = false;
           opticalPendingApply = null;
           opticalDesired = false;
           opticalLoading = false;
@@ -1221,11 +1338,15 @@
           removeScriptTag(RHINE_SCRIPT_ID);
           removeScriptTag(ART_SCRIPT_ID);
           removeScriptTag(AUTOPILOT_SCRIPT_ID);
+          removeScriptTag(HAKIMI_SCRIPT_ID);
+          removeScriptTag(HAKIMI_SPLASH_SCRIPT_ID);
           removeScriptTag(OPTICAL_SCRIPT_ID);
           teardownMicroScript();
           try { if (window.__PRISM_RHINE_RUNTIME__ && window.__PRISM_RHINE_RUNTIME__.destroy) window.__PRISM_RHINE_RUNTIME__.destroy(); } catch (_) {}
           try { if (window.__PRISM_ART_RUNTIME__ && window.__PRISM_ART_RUNTIME__.destroyHostArt) window.__PRISM_ART_RUNTIME__.destroyHostArt(document); } catch (_) {}
           try { if (window.__PRISM_CH27_CONTEXT_AUTOPILOT__ && window.__PRISM_CH27_CONTEXT_AUTOPILOT__.destroy) window.__PRISM_CH27_CONTEXT_AUTOPILOT__.destroy(); } catch (_) {}
+          try { if (window.__dsHakimiSuite && window.__dsHakimiSuite.destroy) window.__dsHakimiSuite.destroy(); } catch (_) {}
+          try { if (window.__dsHakimiSplash && window.__dsHakimiSplash.dispose) window.__dsHakimiSplash.dispose(); } catch (_) {}
           try { if (window.__dreamSkinOptical && window.__dreamSkinOptical.teardown) window.__dreamSkinOptical.teardown(); } catch (_) {}
           clearRootAttrs();
         }
@@ -1329,6 +1450,7 @@
             : (mode === 'art-canvas');
           syncArtRuntime(payload, themeMode, artOn, artCfg, data);
           syncAutopilotRuntime(payload, themeMode);
+          syncHakimiRuntime(payload);
           syncMicroScript(payload, data.payloadMtimeMs || data.mtimeMs || 0);
           syncTimelineAndBubbles(payload);
           syncQuotaCapsuleDeference(payload);

@@ -14,6 +14,7 @@ export const NESTED_CONFIG_GROUPS = Object.freeze([
   'artScene',
   'autopilot',
   'codeHarmony',
+  'hakimi',
   'workbench',
   'telemetry',
   'effortAndPicker',
@@ -74,6 +75,19 @@ export const CODE_HARMONY_APPEARANCE_SYNC_KEYS = Object.freeze([
   'minCommentLc',
   'terminalHarmony',
   'cvdSafeDiff',
+]);
+
+export const HAKIMI_APPEARANCE_SYNC_KEYS = Object.freeze([
+  'enabled',
+  'material',
+  'bgBlurLevel',
+  'bgDimLevel',
+  'sidebarCrystal',
+  'composerSnow',
+  'peekCat',
+  'petLocale',
+  'activeGalleryId',
+  'activeGalleryVariant',
 ]);
 
 export const APPEARANCE_SYNC_FIELDS = Object.freeze([
@@ -334,6 +348,18 @@ export function buildAppearanceSyncPatch(sourceEff = {}, opts = {}) {
       if (sourceEff.codeHarmony[chk] !== undefined) chSnap[chk] = cloneJsonSafe(sourceEff.codeHarmony[chk]);
     }
     snap.codeHarmony = chSnap;
+  }
+  if (isPlainObject(sourceEff.hakimi)) {
+    const hkSnap = {};
+    for (const hkk of HAKIMI_APPEARANCE_SYNC_KEYS) {
+      if (sourceEff.hakimi[hkk] !== undefined) hkSnap[hkk] = cloneJsonSafe(sourceEff.hakimi[hkk]);
+    }
+    if (opts.includeHakimiBoot) {
+      for (const bk of ['splashMode', 'petSound', 'contextCompactBar', 'fileRevealMenu', 'starlightEffort']) {
+        if (sourceEff.hakimi[bk] !== undefined) hkSnap[bk] = cloneJsonSafe(sourceEff.hakimi[bk]);
+      }
+    }
+    snap.hakimi = hkSnap;
   }
   return snap;
 }

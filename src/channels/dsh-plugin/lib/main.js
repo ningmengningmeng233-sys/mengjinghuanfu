@@ -20,11 +20,15 @@ export const API_RHINE_PATH = '/dsh-plugin-dreamskin/rhine.js';
 export const API_ART_SCENE_PATH = '/dsh-plugin-dreamskin/art-scene.js';
 export const API_ART_HOOK_PATH = '/dsh-plugin-dreamskin/art-hook';
 export const API_AUTOPILOT_PATH = '/dsh-plugin-dreamskin/autopilot.js';
+export const API_HAKIMI_PATH = '/dsh-plugin-dreamskin/hakimi.js';
+export const API_HAKIMI_SPLASH_PATH = '/dsh-plugin-dreamskin/hakimi-splash.js';
 const LAZY_ART_HOOK_INLINE_LIMIT = 65536;
 const OPTICAL_BUNDLE_FILE = join(dirname(fileURLToPath(import.meta.url)), 'optical-bundle.js');
 const RHINE_RUNTIME_FILE = join(dirname(fileURLToPath(import.meta.url)), 'rhine-runtime.js');
 const ART_SCENE_BUNDLE_FILE = join(dirname(fileURLToPath(import.meta.url)), 'art-scene-bundle.js');
 const AUTOPILOT_RUNTIME_FILE = join(dirname(fileURLToPath(import.meta.url)), 'ch27-context-autopilot.js');
+const HAKIMI_SUITE_FILE = join(dirname(fileURLToPath(import.meta.url)), 'ch28-hakimi-suite.js');
+const HAKIMI_SPLASH_FILE = join(dirname(fileURLToPath(import.meta.url)), 'hakimi-splash.js');
 const EMPTY_MICRO_COMMENT = '/* dsh-plugin-dreamskin: micro-interactions idle */\n';
 
 function resolveLocalAppData(env = process.env, platform = process.platform, home = homedir()) {
@@ -83,6 +87,8 @@ let _opticalBundleCache = { mtimeMs: -1, src: '' };
 let _rhineRuntimeCache = { mtimeMs: -1, src: '' };
 let _artSceneBundleCache = { mtimeMs: -1, src: '' };
 let _autopilotRuntimeCache = { mtimeMs: -1, src: '' };
+let _hakimiSuiteCache = { mtimeMs: -1, src: '' };
+let _hakimiSplashCache = { mtimeMs: -1, src: '' };
 
 export function readPayloadMtimeMs(env = process.env) {
   const pFile = payloadFilePath(env);
@@ -203,6 +209,34 @@ function readAutopilotRuntimeCached() {
     }
     const src = readFileSync(AUTOPILOT_RUNTIME_FILE, 'utf8');
     _autopilotRuntimeCache = { mtimeMs: st.mtimeMs, src };
+    return src;
+  } catch {
+    return '';
+  }
+}
+
+function readHakimiSuiteCached() {
+  try {
+    const st = statSync(HAKIMI_SUITE_FILE);
+    if (_hakimiSuiteCache.mtimeMs === st.mtimeMs && _hakimiSuiteCache.src) {
+      return _hakimiSuiteCache.src;
+    }
+    const src = readFileSync(HAKIMI_SUITE_FILE, 'utf8');
+    _hakimiSuiteCache = { mtimeMs: st.mtimeMs, src };
+    return src;
+  } catch {
+    return '';
+  }
+}
+
+function readHakimiSplashCached() {
+  try {
+    const st = statSync(HAKIMI_SPLASH_FILE);
+    if (_hakimiSplashCache.mtimeMs === st.mtimeMs && _hakimiSplashCache.src) {
+      return _hakimiSplashCache.src;
+    }
+    const src = readFileSync(HAKIMI_SPLASH_FILE, 'utf8');
+    _hakimiSplashCache = { mtimeMs: st.mtimeMs, src };
     return src;
   } catch {
     return '';
@@ -387,6 +421,28 @@ export function apply(ctx, config = {}) {
           sendJs(response, src ? 200 : 404, src || '/* autopilot runtime unavailable */', 'no-cache');
         });
         if (typeof offAutopilot === 'function') disposers.push(offAutopilot);
+
+        const offHakimi = routeFn(API_HAKIMI_PATH, (request, response) => {
+          if (request && request.method && request.method !== 'GET') {
+            response.writeHead(405, { allow: 'GET' });
+            response.end();
+            return;
+          }
+          const src = readHakimiSuiteCached();
+          sendJs(response, src ? 200 : 404, src || '/* hakimi suite unavailable */', 'no-cache');
+        });
+        if (typeof offHakimi === 'function') disposers.push(offHakimi);
+
+        const offHakimiSplash = routeFn(API_HAKIMI_SPLASH_PATH, (request, response) => {
+          if (request && request.method && request.method !== 'GET') {
+            response.writeHead(405, { allow: 'GET' });
+            response.end();
+            return;
+          }
+          const src = readHakimiSplashCached();
+          sendJs(response, src ? 200 : 404, src || '/* hakimi splash unavailable */', 'no-cache');
+        });
+        if (typeof offHakimiSplash === 'function') disposers.push(offHakimiSplash);
       });
     }
   } catch {}

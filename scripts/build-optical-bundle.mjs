@@ -193,18 +193,40 @@ export function buildOpticalBundle({ syncUpstream = false } = {}) {
   if (/document\.cookie|localStorage|sessionStorage|\.credentials\.yaml/i.test(dshAutopilotBundle)) {
     throw new Error('dsh ch27-context-autopilot.js failed privacy audit: references forbidden storage/cookie API');
   }
+  const outDshHakimi = join(DSH_PLUGIN_LIB_DIR, 'ch28-hakimi-suite.js');
+  const outDshHakimiSplash = join(DSH_PLUGIN_LIB_DIR, 'hakimi-splash.js');
+  const ch28SourcePath = join(DEV_ROOT, 'src', 'prism', 'host', 'channels', 'ch28-hakimi-suite.js');
+  const hakimiSplashPath = join(DEV_ROOT, 'src', 'prism', 'hakimi', 'splash-choreography.js');
+  const dshHakimiBundle = readFileSync(ch28SourcePath, 'utf8');
+  const dshHakimiSplashBundle = readFileSync(hakimiSplashPath, 'utf8');
+  new vm.Script(dshHakimiBundle, { filename: 'dsh-ch28-hakimi-suite.js' });
+  new vm.Script(dshHakimiSplashBundle, { filename: 'dsh-hakimi-splash.js' });
+  for (const [label, srcText] of [['dsh ch28-hakimi-suite.js', dshHakimiBundle], ['dsh hakimi-splash.js', dshHakimiSplashBundle]]) {
+    if (/https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(srcText)) {
+      throw new Error(`${label} failed privacy audit: contains external URL`);
+    }
+    if (/document\.cookie|localStorage|sessionStorage|\.credentials\.yaml/i.test(srcText)) {
+      throw new Error(`${label} failed privacy audit: references forbidden storage/cookie API`);
+    }
+  }
   writeFileSync(outOptical, bundle, 'utf8');
   writeFileSync(outDsh, bundle, 'utf8');
   writeFileSync(outDshRhine, dshRhineBundle, 'utf8');
   writeFileSync(outDshAutopilot, dshAutopilotBundle, 'utf8');
+  writeFileSync(outDshHakimi, dshHakimiBundle, 'utf8');
+  writeFileSync(outDshHakimiSplash, dshHakimiSplashBundle, 'utf8');
   return {
     bytes: Buffer.byteLength(bundle, 'utf8'),
     rhineBytes: Buffer.byteLength(dshRhineBundle, 'utf8'),
     autopilotBytes: Buffer.byteLength(dshAutopilotBundle, 'utf8'),
+    hakimiBytes: Buffer.byteLength(dshHakimiBundle, 'utf8'),
+    hakimiSplashBytes: Buffer.byteLength(dshHakimiSplashBundle, 'utf8'),
     outOptical,
     outDsh,
     outDshRhine,
     outDshAutopilot,
+    outDshHakimi,
+    outDshHakimiSplash,
   };
 }
 
