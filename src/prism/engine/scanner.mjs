@@ -30,6 +30,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { readdir as readdirAsync, stat as statAsync } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import {
@@ -97,6 +98,25 @@ function safeLstat(p) {
 function isDirSafe(p) {
   const st = safeStat(p);
   return Boolean(st && st.isDirectory());
+}
+
+async function isDirAsync(p, timeoutMs = 400) {
+  if (!p) return false;
+  let timer = null;
+  try {
+    const st = await Promise.race([
+      statAsync(p),
+      new Promise((resolveTimeout) => {
+        timer = setTimeout(() => resolveTimeout(null), timeoutMs);
+        timer.unref?.();
+      }),
+    ]);
+    return Boolean(st && st.isDirectory());
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 function isFileSafe(p) {
@@ -184,12 +204,12 @@ function queryWindowsRegistrySteamPath(timeoutMs = 5000) {
         'reg.exe',
         ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'],
         { timeout: timeoutMs, windowsHide: true, env: cleanHostEnv() },
-        (err, stdout) => {
+        async (err, stdout) => {
           if (err || !stdout) return finish('');
           const match = /SteamPath\s+REG_SZ\s+(.+)/i.exec(String(stdout));
           if (!match) return finish('');
           const raw = match[1].trim().replace(/\//g, '\\');
-          finish(isDirSafe(raw) ? resolve(raw) : '');
+          finish((await isDirAsync(raw, 500)) ? resolve(raw) : '');
         },
       );
       child.on('error', () => finish(''));
@@ -199,37 +219,77 @@ function queryWindowsRegistrySteamPath(timeoutMs = 5000) {
   });
 }
 
-function collectCandidateSteamRootsSync() {
+function queryFixedDriveLettersAsync(timeoutMs = 2500) {
+  if (process.platform !== 'win32') return Promise.resolve([]);
+  return new Promise((resolveDone) => {
+    let settled = false;
+    const finish = (vals) => {
+      if (settled) return;
+      settled = true;
+      resolveDone(vals || []);
+    };
+    try {
+      const child = execFile(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          "[System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } | ForEach-Object { $_.Name.TrimEnd('\\') }",
+        ],
+        { timeout: timeoutMs, windowsHide: true, env: cleanHostEnv() },
+        (err, stdout) => {
+          if (err || !stdout) return finish(['C:', 'D:', 'E:', 'F:']);
+          const letters = String(stdout)
+            .split(/\r?\n/)
+            .map((s) => s.trim())
+            .filter((s) => /^[A-Za-z]:$/.test(s));
+          finish(letters.length ? letters : ['C:', 'D:', 'E:', 'F:']);
+        },
+      );
+      child.on('error', () => finish(['C:', 'D:', 'E:', 'F:']));
+    } catch {
+      finish(['C:', 'D:', 'E:', 'F:']);
+    }
+  });
+}
+
+async function collectCandidateSteamRootsAsync({ skipDriveScan = false } = {}) {
   const candidates = [];
-  const pushIfDir = (p) => {
-    if (p && isDirSafe(p)) candidates.push(resolve(p));
+  const pushIfDir = async (p) => {
+    if (p && (await isDirAsync(p, 400))) candidates.push(resolve(p));
   };
 
   if (process.platform === 'win32') {
-    pushIfDir('C:\\Program Files (x86)\\Steam');
-    pushIfDir('C:\\Program Files\\Steam');
-    for (let code = 67; code <= 90; code += 1) {
-      const letter = String.fromCharCode(code);
-      pushIfDir(`${letter}:\\Steam`);
-      pushIfDir(`${letter}:\\SteamLibrary`);
-      pushIfDir(`${letter}:\\Games\\Steam`);
-      pushIfDir(`${letter}:\\Program Files (x86)\\Steam`);
+    await Promise.all([
+      pushIfDir('C:\\Program Files (x86)\\Steam'),
+      pushIfDir('C:\\Program Files\\Steam'),
+    ]);
+    if (!skipDriveScan) {
+      const drives = await queryFixedDriveLettersAsync();
+      const probes = [];
+      for (const letter of drives) {
+        probes.push(`${letter}\\Steam`, `${letter}\\SteamLibrary`, `${letter}\\Games\\Steam`, `${letter}\\Program Files (x86)\\Steam`);
+      }
+      await Promise.all(probes.map((p) => pushIfDir(p)));
     }
   } else {
     const home = homedir();
-    pushIfDir(join(home, '.steam', 'steam'));
-    pushIfDir(join(home, '.local', 'share', 'Steam'));
-    pushIfDir(join(home, 'Library', 'Application Support', 'Steam'));
-    // WSL /mnt/<drive>
-    if (isDirSafe('/mnt')) {
+    await Promise.all([
+      pushIfDir(join(home, '.steam', 'steam')),
+      pushIfDir(join(home, '.local', 'share', 'Steam')),
+      pushIfDir(join(home, 'Library', 'Application Support', 'Steam')),
+    ]);
+    if (!skipDriveScan && (await isDirAsync('/mnt', 400))) {
       try {
-        for (const d of readdirSync('/mnt')) {
+        const entries = await readdirAsync('/mnt');
+        const probes = [];
+        for (const d of entries) {
           if (/^[a-z]$/i.test(d)) {
-            pushIfDir(`/mnt/${d}/Program Files (x86)/Steam`);
-            pushIfDir(`/mnt/${d}/Steam`);
-            pushIfDir(`/mnt/${d}/SteamLibrary`);
+            probes.push(`/mnt/${d}/Program Files (x86)/Steam`, `/mnt/${d}/Steam`, `/mnt/${d}/SteamLibrary`);
           }
         }
+        await Promise.all(probes.map((p) => pushIfDir(p)));
       } catch { /* ignore */ }
     }
   }
@@ -345,21 +405,29 @@ export async function discoverSteamWeEnvironment(opts = {}) {
   const run = async () => {
     const seedRoots = [];
     if (explicitOverride) {
-      if (isDirSafe(explicitOverride)) {
+      if (await isDirAsync(explicitOverride, 500)) {
         seedRoots.push(resolve(explicitOverride));
       }
     } else {
-      for (const c of collectCandidateSteamRootsSync()) {
-        seedRoots.push(c);
+      // 1. Async Windows Registry + default Program Files paths first (zero drive-letter sync stall!)
+      const [regRoot, defaultCandidates] = await Promise.all([
+        queryWindowsRegistrySteamPath(),
+        collectCandidateSteamRootsAsync({ skipDriveScan: true }),
+      ]);
+      if (regRoot) seedRoots.push(regRoot);
+      for (const c of defaultCandidates) {
+        if (!seedRoots.includes(c)) seedRoots.push(c);
       }
-      // Only spawn `reg.exe` on cold machines where standard drive candidates found nothing!
+
       const hasCandidateWe = seedRoots.some((r) =>
         isDirSafe(join(r, 'steamapps', 'common', 'wallpaper_engine'))
         || isDirSafe(join(r, 'steamapps', 'workshop', 'content', WE_APP_ID))
         || isFileSafe(join(r, 'steamapps', 'libraryfolders.vdf')));
+      // 2. Only enumerate Fixed local drives asynchronously if registry/default paths found nothing
       if (!hasCandidateWe) {
-        const regRoot = await queryWindowsRegistrySteamPath();
-        if (regRoot) seedRoots.unshift(regRoot);
+        for (const c of await collectCandidateSteamRootsAsync({ skipDriveScan: false })) {
+          if (!seedRoots.includes(c)) seedRoots.push(c);
+        }
       }
     }
 
@@ -1203,18 +1271,20 @@ export function createBuiltinAuroraItem() {
   };
 }
 
-async function processTasksInChunks(tasks, chunkSize = SCAN_CHUNK_SIZE) {
+async function processTasksInChunks(tasks, chunkSize = SCAN_CHUNK_SIZE, budgetMs = 14) {
   const results = [];
-  for (let i = 0; i < tasks.length; i += chunkSize) {
-    const slice = tasks.slice(i, i + chunkSize);
-    for (const taskFn of slice) {
-      try {
-        const item = taskFn();
-        if (item) results.push(item);
-      } catch { /* skip broken item */ }
-    }
-    if (i + chunkSize < tasks.length) {
-      await new Promise((r) => setImmediate(r));
+  let sliceStart = Date.now();
+  let inSlice = 0;
+  for (let i = 0; i < tasks.length; i += 1) {
+    try {
+      const item = tasks[i]();
+      if (item) results.push(item);
+    } catch { /* skip broken item */ }
+    inSlice += 1;
+    if (i + 1 < tasks.length && (inSlice >= Math.min(chunkSize, 6) || (Date.now() - sliceStart) >= budgetMs)) {
+      await new Promise((r) => setTimeout(r, 4));
+      sliceStart = Date.now();
+      inSlice = 0;
     }
   }
   return results;
@@ -1305,10 +1375,21 @@ export async function scanWallpaperLibrary({
   }
 
   // 2. Steam Workshop `431960`
+  let enumOps = 0;
+  let enumSliceStart = Date.now();
+  const maybeYieldEnum = async () => {
+    enumOps += 1;
+    if (enumOps >= 24 || (Date.now() - enumSliceStart) >= 12) {
+      await new Promise((r) => setTimeout(r, 2));
+      enumOps = 0;
+      enumSliceStart = Date.now();
+    }
+  };
   for (const wsRoot of discovery.workshopDirs) {
     let subdirs = [];
     try { subdirs = readdirSync(wsRoot); } catch { continue; }
     for (const sub of subdirs) {
+      await maybeYieldEnum();
       if (discovery.hiddenWorkshopIds.has(sub)) continue;
       const projDir = join(wsRoot, sub);
       const lst = safeLstat(projDir);
@@ -1335,6 +1416,7 @@ export async function scanWallpaperLibrary({
     let subdirs = [];
     try { subdirs = readdirSync(myRoot); } catch { continue; }
     for (const sub of subdirs) {
+      await maybeYieldEnum();
       const projDir = join(myRoot, sub);
       const lst = safeLstat(projDir);
       if (!lst || !lst.isDirectory() || lst.isSymbolicLink()) continue;
@@ -1358,6 +1440,7 @@ export async function scanWallpaperLibrary({
     let subdirs = [];
     try { subdirs = readdirSync(defRoot); } catch { continue; }
     for (const sub of subdirs) {
+      await maybeYieldEnum();
       const projDir = join(defRoot, sub);
       const lst = safeLstat(projDir);
       if (!lst || !lst.isDirectory() || lst.isSymbolicLink()) continue;

@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-dreamskin",
-  "version": "{{version}}",
-  "description": "DreamSkin Prism 三模式原生换肤插件（纯黑曜光学 / 纯梦境壁纸 / 自由混搭）——只读本机 DreamSkin 皮肤文件，零外网、零会话读取、免改 app.asar。",
+  "version": "5.0.0",
+  "description": "DreamSkin Prism v5.0 原生双半体换肤插件（6 起手模式含 WebGL2 实时画境 / 模块化微交互 / Liquid Glass 光学变量）——仅只读本机 %LOCALAPPDATA%/DreamSkin/dsh/，零外网、零会话与凭证读取、免改 app.asar。",
   "type": "module",
   "main": "./lib/main.js",
   "exports": {
@@ -14,8 +14,8 @@
   "dsh": {
     "id": "dsh-plugin-dreamskin",
     "name": "梦境换肤 Prism",
-    "version": "{{version}}",
-    "permissions": "仅只读本机 %LOCALAPPDATA%/DreamSkin/dsh/ 皮肤与模式配置；零外网请求、不读取对话与凭证",
+    "version": "5.0.0",
+    "permissions": "仅只读本机 %LOCALAPPDATA%/DreamSkin/dsh/ 皮肤、镜像快照与微交互片段；零外网请求、不读取对话与凭证",
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
@@ -24,5 +24,5 @@
       "immediately": true
     }
   },
-  "license": "MIT"
+  "license": "GPL-3.0-only"
 }

@@ -23,19 +23,26 @@ import {
 } from '../src/prism/host/index.mjs';
 import { BUILTIN_DYNAMIC_THEMES } from '../src/prism/dynamic-themes/index.mjs';
 import { dshPluginChannel } from '../src/channels/dsh-plugin.mjs';
+import { CATALOG_SUMMARY, MICRO_SLOT_NAMES } from '../src/prism/micro/catalog.mjs';
+import { compileDshMicroFragment } from '../src/prism/micro/dsh-micro-compiler.mjs';
 import {
   DEFAULT_V4_STORE,
+  DEFAULT_V5_STORE,
   resolveAppEffectiveConfig,
   resolveSkinComposition,
   sanitizeConfig,
   sanitizeV4Store,
+  sanitizeV5Store,
 } from '../src/prism/shared/schema.mjs';
 
 const PORT = Number(process.env.DSH_PREVIEW_PORT || 41739);
-const LOCAL_DATA = join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'DreamSkin', 'v4');
+const LOCAL_ROOT = join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'DreamSkin');
+const LOCAL_DATA = join(LOCAL_ROOT, 'v4');
+const LOCAL_V5_DATA = join(LOCAL_ROOT, 'v5');
 const UPLOADS_DIR = join(LOCAL_DATA, 'uploads');
 const APP_ICONS_DIR = join(LOCAL_DATA, 'app-icons');
 const V4_STORE_FILE = join(LOCAL_DATA, 'v4-store.json');
+const V5_STORE_FILE = join(LOCAL_V5_DATA, 'v5-store.json');
 
 const MIME_MAP = {
   '.png': 'image/png',
@@ -172,6 +179,12 @@ function detectInstalledClientVersions() {
 }
 
 function loadCurrentDshConfig() {
+  if (existsSync(V5_STORE_FILE)) {
+    try {
+      const store = sanitizeV5Store(JSON.parse(readFileSync(V5_STORE_FILE, 'utf8').replace(/^\uFEFF/, '')));
+      return { store, effective: resolveAppEffectiveConfig(store, 'dsh') };
+    } catch {}
+  }
   let store = sanitizeV4Store(DEFAULT_V4_STORE);
   try {
     if (existsSync(V4_STORE_FILE)) {
@@ -197,6 +210,9 @@ function compileAppPayload(appId, rawCfg, selectedWallpaper, origin) {
     extraCss: profile.extraCss,
     mode: 'full',
     composition,
+    colorScheme: cleanCfg.colorScheme,
+    rhine: cleanCfg.rhine,
+    isDark: cleanCfg.themeMode !== 'light',
   });
   const payload = buildClientSkinPayload(cleanCfg, selectedWallpaper, origin, {
     skinEnabled: true,
@@ -890,7 +906,7 @@ export function renderPreviewHtml() {
   body[data-view="conv"] #conv-turn-rail { display: flex; }
   .turn-dot {
     width: 4px; height: 14px; border-radius: 999px; border: 0; padding: 0; cursor: pointer;
-    background: rgba(148,163,184,0.34); transition: all 140ms ease;
+    background: rgba(148,163,184,0.34); transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
   }
   .turn-dot:hover, .turn-dot[data-active="1"] {
     background: var(--st-accent-2); height: 22px; box-shadow: 0 0 9px color-mix(in srgb, var(--st-accent-2) 70%, transparent);
@@ -1098,7 +1114,7 @@ export function renderPreviewHtml() {
   .studio-hab-btn {
     height: 23px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--op-kb);
     background: transparent; color: var(--dsw-alias-label-secondary, #9ea3b4);
-    font-size: 10.8px; cursor: pointer; transition: all 130ms ease;
+    font-size: 10.8px; cursor: pointer; transition: color 130ms ease, background-color 130ms ease, border-color 130ms ease;
   }
   .studio-hab-btn:hover { color: var(--dsw-alias-label-primary, #fff); background: rgba(128,136,156,0.10); }
   .studio-hab-btn[data-active="1"] {
@@ -1132,7 +1148,7 @@ export function renderPreviewHtml() {
   .cl-item {
     width: 100%; border: 1px solid transparent; border-radius: 9px; padding: 6px 8px;
     background: transparent; color: inherit; cursor: pointer; text-align: left;
-    display: flex; align-items: center; gap: 9px; transition: all 120ms ease;
+    display: flex; align-items: center; gap: 9px; transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
   .cl-item:hover { background: rgba(128,136,156,0.10); }
   .cl-item[data-active="1"] {
@@ -1429,7 +1445,7 @@ export function renderPreviewHtml() {
     display: flex; flex-direction: column; align-items: center; gap: 4px;
     padding: 8px 4px 7px; border-radius: 10px;
     border: 1px solid var(--op-kb); background: rgba(128,136,156,0.04);
-    color: inherit; cursor: pointer; transition: all 140ms ease; position: relative;
+    color: inherit; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease; position: relative;
   }
   .op-cast-card:hover { border-color: rgba(128,136,156,0.34); background: rgba(128,136,156,0.08); }
   .op-cast-card[data-active="1"] {
@@ -1795,11 +1811,13 @@ export function renderPreviewHtml() {
       <button class="op-close" id="btn-close-drawer" title="收起"><span data-icon-slot="x-close"></span></button>
     </div>
 
-    <!-- Top 3-Mode Switcher -->
+    <!-- Top 5-Mode Switcher (Unshackled v5.0) -->
     <div class="op-subtabs" id="dr-mode-seg" role="tablist">
       <button class="op-subtab-btn" data-mode="optical" aria-selected="true">纯黑曜光学</button>
       <button class="op-subtab-btn" data-mode="wallpaper" aria-selected="false">纯梦境壁纸</button>
       <button class="op-subtab-btn" data-mode="hybrid" aria-selected="false">自由混搭</button>
+      <button class="op-subtab-btn" data-mode="codex-minimal" aria-selected="false">Codex 极简</button>
+      <button class="op-subtab-btn" data-mode="rhine-lab" aria-selected="false">莱茵生命终端</button>
     </div>
 
     <!-- 4 Subtabs (Obsidian Prism Settings Style) -->
@@ -1941,6 +1959,14 @@ export function renderPreviewHtml() {
           <input class="op-slider" id="sl-glass-blur" type="range" min="0" max="32" value="14" />
         </div>
         <div class="op-row">
+          <div class="op-row-txt"><span class="op-row-t">Glisse 液态玻璃材质 & 折射</span><span class="op-row-d">89 款微交互（${CATALOG_SUMMARY.total} 项）+ --lg-* 实时调参</span></div>
+          <div class="op-seg" id="dr-lg-mat-seg">
+            <button data-lg-mat="classic-frost">经典磨砂</button>
+            <button data-lg-mat="liquid-glass">Liquid Glass</button>
+            <button data-lg-mat="clear-lens">Clear 透镜</button>
+          </div>
+        </div>
+        <div class="op-row">
           <div class="op-row-txt"><span class="op-row-t">护眼暗幕 <span id="val-scrim">16%</span></span><span class="op-row-d">压暗亮色壁纸保护阅读视力</span></div>
           <input class="op-slider" id="sl-scrim" type="range" min="0" max="65" value="16" />
         </div>
@@ -2049,14 +2075,13 @@ export function renderPreviewHtml() {
       };
 
       var ADAPTED_CLIENTS = [
-        { id: 'dsh', name: 'DSH NEXT', ver: '2.0.24-next', ws: 'dsh-workspace', channel: '原生双半体', model: 'DeepSeek-R1', sessions: [['DreamSkin Prism 三模式融合', 'DeepSeek-R1 · 刚刚'], ['DSH NEXT 原生双半体插件', 'dsh-plugin-dreamskin · 8 分钟前'], ['多端适配器自动发现', 'Velopack + MSIX · 1 小时前'], ['WebGL2 地平线与 300Hz 棱镜', 'Obsidian Prism Core · 今天']] },
-        { id: 'antigravity', name: 'Antigravity (反重力)', ver: '2.35.1', ws: 'agy-hub', channel: '原生 Sidecar', model: 'Gemini 4 Neon', sessions: [['反重力 2.35 原生星轨滑块与权限菜单', 'Gemini 4 Neon · 刚刚'], ['4.0 动态壁纸 + 液态玻璃全保留', 'Browser Hole 零黑屏 · 10 分钟前'], ['6 只活体像素桌宠与 17 套生态剧场', 'Claude Opus 5.5 · 今天']] },
+        { id: 'dsh', name: 'DSH NEXT', ver: '2.0.28-next', ws: 'dsh-workspace', channel: '原生双半体', model: 'DeepSeek-R1', sessions: [['DreamSkin Prism v5.0 全量融合', 'DeepSeek-R1 · 刚刚'], ['DSH NEXT 原生双半体 + active-micro.js', 'dsh-plugin-dreamskin · 8 分钟前'], ['89 款原生微交互 + Glisse Liquid Glass', 'Velopack + MSIX · 1 小时前'], ['WebGL2 地平线与 300Hz 棱镜', 'Obsidian Prism Core · 今天']] },
+        { id: 'antigravity', name: 'Antigravity (反重力)', ver: '2.40.0', ws: 'agy-hub', channel: '原生 Sidecar', model: 'Gemini 4 Neon', sessions: [['反重力 2.40 原生星轨滑块与权限菜单', 'Gemini 4 Neon · 刚刚'], ['4.0 动态壁纸 + 液态玻璃全保留', 'Browser Hole 零黑屏 · 10 分钟前'], ['6 只活体像素桌宠与 17 套生态剧场', 'Claude Opus 5.5 · 今天']] },
         { id: 'zcode', name: 'ZCode', ver: '4.0.0', ws: 'zcode-v4', channel: 'CDP 热注入', model: 'GLM-5 / Claude', sessions: [['ZCode 4.0.0 v4-composer 适配', 'GLM-5 · 刚刚'], ['timeline-message-layer 与气泡核验', 'ZCode 4.0 · 12 分钟前'], ['双宠顶边防裁切与侧栏丝滑轨', 'v4.0.0 · 今天']] },
         { id: 'cherry', name: 'Cherry Studio', ver: '2.1.6', ws: 'cherry-studio', channel: 'CDP 热注入', model: 'Claude 3.7 Sonnet', sessions: [['Cherry 2.1.6 / 2.2.3 双模式适配', 'Claude 3.7 Sonnet · 刚刚'], ['Agent 模式 agent-chat-main 适配', 'DeepSeek-R1 · 15 分钟前'], ['AntD 浮窗与浮动胶囊输入卡', 'Gemini 2.5 Pro · 今天']] },
-        { id: 'codex', name: 'Codex', ver: '26.1117.4957', ws: 'codex-desktop', channel: 'MSIX 通道', model: 'Codex o3', sessions: [['Codex 26.1117 composer-surface 适配', 'Codex o3 · 刚刚'], ['MSIX 侧栏 thread-selected 光条', 'o4-mini · 22 分钟前'], ['300Hz 棱镜追光与像素双宠', 'MSIX 适配 · 今天']] },
+        { id: 'codex', name: 'Codex', ver: '26.1201.5006.0', ws: 'codex-desktop', channel: 'MSIX 通道', model: 'Codex o3', sessions: [['Codex 26.1201 composer-surface 适配', 'Codex o3 · 刚刚'], ['MSIX 侧栏 thread-selected 光条', 'o4-mini · 22 分钟前'], ['300Hz 棱镜追光与像素双宠', 'MSIX 适配 · 今天']] },
         { id: 'opencode', name: 'OpenCode', ver: '1.18.33', ws: 'opencode-desk', channel: 'CDP 热注入', model: 'Claude Sonnet 4', sessions: [['OpenCode 1.18 / v2 桌面端适配', 'Claude Sonnet 4 · 刚刚'], ['session-followup-dock 追光输入栏', 'GPT-4.1 · 40 分钟前'], ['侧栏审查树与代码片段统一配色', 'OpenCode · 今天']] },
         { id: 'minimax-code', name: 'MiniMax Code', ver: '3.1.0', ws: 'minimax-code', channel: 'CDP 热注入', model: 'MiniMax-M1', sessions: [['MiniMax Code 3.1 message-input 适配', 'MiniMax-M1 · 刚刚'], ['compact-code-highlight 统一色调', 'MiniMax-M1 · 1 小时前'], ['黑曜光场与双宠协同', '3.1.0 · 今天']] },
-        { id: 'minimax-design', name: 'MiniMax Design', ver: '3.0.13', ws: 'minimax-design', channel: 'CDP 热注入', model: 'MiniMax-Design', sessions: [['设计画布 chat/canvas 双分栏适配', 'MiniMax-Design · 刚刚'], ['绯樱暮色 × 衬线排版预览', 'Rose Velvet · 今天']] },
         { id: 'workbuddy', name: 'WorkBuddy', ver: '5.5.6', ws: 'workbuddy', channel: 'CDP 热注入', model: 'DeepSeek-V3', sessions: [['WorkBuddy 5.5.6 conversation-shell 适配', 'DeepSeek-V3 · 刚刚'], ['conversation-input-area 棱镜卡', 'WorkBuddy 5.5.6 · 今天']] },
         { id: 'qoder', name: 'Qoder', ver: '0.3.3', ws: 'qoder-ide', channel: 'IDE 融合', model: 'Qwen3-Coder', sessions: [['Qoder IDE 聊天输入栏双宠', 'Qwen3-Coder · 刚刚'], ['Monaco 编辑器与终端护眼底色', 'Qoder IDE · 18 分钟前'], ['侧栏文件树丝滑光条', 'IDE 适配 · 今天']] },
         { id: 'vscode', name: 'VS Code', ver: '1.147.0', ws: 'vscode-chat', channel: 'IDE 融合', model: 'Copilot / Claude', sessions: [['Copilot Chat 交互输入栏适配', 'Claude 3.7 · 刚刚'], ['Monaco + xterm 护眼底色', 'VS Code 1.147 · 今天'], ['快捷命令面板液态玻璃', 'IDE 融合 · 今天']] },
@@ -2101,6 +2126,12 @@ export function renderPreviewHtml() {
         }
         document.body.setAttribute('data-font-style', studioState.fontStyle || 'modern');
         document.body.setAttribute('data-text-style', studioState.textStyle || 'stylized');
+        var lg = (cfg && cfg.appearance && cfg.appearance.liquidGlass) || { glassMaterial: 'liquid-glass', blur: 14, refraction: 'auto' };
+        document.documentElement.style.setProperty('--lg-blur', String(lg.blur ?? 14) + 'px');
+        document.documentElement.setAttribute('data-prism-refraction', (lg.refraction === 'off' || lg.glassMaterial === 'classic-frost') ? 'off' : 'on');
+        document.querySelectorAll('#dr-lg-mat-seg button').forEach(function (b) {
+          b.setAttribute('aria-pressed', b.getAttribute('data-lg-mat') === (lg.glassMaterial || 'liquid-glass') ? 'true' : 'false');
+        });
       }
 
       function renderMultiQuota() {
@@ -2397,6 +2428,8 @@ export function renderPreviewHtml() {
       function presetModulesForMode(mode) {
         if (mode === 'optical') return { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: true, rippleField: true, microMotion: true, pixelCompanion: true };
         if (mode === 'wallpaper') return { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false };
+        if (mode === 'codex-minimal') return { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: false, pixelCompanion: false };
+        if (mode === 'rhine-lab') return { wallpaperLayer: false, glassLayer: false, opticalPalette: true, opticalFacet: false, rippleField: false, microMotion: true, pixelCompanion: false };
         return { wallpaperLayer: true, glassLayer: true, opticalPalette: true, opticalFacet: true, rippleField: false, microMotion: true, pixelCompanion: true };
       }
       if (qs.get('mode')) {
@@ -2619,7 +2652,11 @@ export function renderPreviewHtml() {
       }
 
       function modeLabel(m) {
-        return m === 'optical' ? '纯黑曜光学' : m === 'wallpaper' ? '纯梦境壁纸' : '自由混搭';
+        if (m === 'optical') return '纯黑曜光学';
+        if (m === 'wallpaper') return '纯梦境壁纸';
+        if (m === 'codex-minimal') return 'Codex 极简昼夜纯净';
+        if (m === 'rhine-lab') return '莱茵生命终端';
+        return '自由混搭';
       }
 
       function syncHtmlThemeClass() {
@@ -2982,6 +3019,14 @@ export function renderPreviewHtml() {
       document.querySelectorAll('#dr-subtabs button').forEach(function (btn) {
         btn.onclick = function () { state.activeSubtab = btn.getAttribute('data-subtab'); renderDrawer(); };
       });
+      document.querySelectorAll('#dr-lg-mat-seg button').forEach(function (btn) {
+        btn.onclick = function () {
+          var mat = btn.getAttribute('data-lg-mat');
+          state.config.appearance = state.config.appearance || {};
+          state.config.appearance.liquidGlass = Object.assign({}, state.config.appearance.liquidGlass || {}, { glassMaterial: mat });
+          applyNow();
+        };
+      });
 
       // Module switches
       document.querySelectorAll('[data-mod-sw]').forEach(function (sw) {
@@ -3021,10 +3066,6 @@ export function renderPreviewHtml() {
       document.querySelectorAll('#dr-mascot-presets button').forEach(function (btn) {
         btn.onclick = function () {
           var mp = btn.getAttribute('data-mp');
-          if (state.config.skinMode === 'wallpaper' && mp !== 'off') {
-            toast('当前为纯梦境壁纸模式，切换到「纯黑曜光学」或「自由混搭」即可显示桌宠');
-            return;
-          }
           state.config.mascotSpec = mp;
           state.config.modules = Object.assign({}, (state.composition && state.composition.effectiveModules) || state.config.modules, { pixelCompanion: mp !== 'off' });
           applyNow();
@@ -3390,7 +3431,7 @@ export function renderPreviewHtml() {
           ],
         },
       };
-      var NO_EXEC_PERM_CLIENTS = { cherry: true, 'minimax-design': true };
+      var NO_EXEC_PERM_CLIENTS = { cherry: true };
       var activePermByClient = { antigravity: 'turbo', dsh: 'auto', codex: 'auto-edit' };
       var permPop = document.getElementById('ds-perm-pop');
       var permBtn = document.getElementById('btn-perm-mode');
@@ -3685,6 +3726,8 @@ export function renderPreviewHtml() {
           { title: '切换模式：纯黑曜光学', sub: 'WebGL2 棱镜地平线 + 300Hz 光带 + 双宠', run: function () { state.config.skinMode = 'optical'; state.config.modules = presetModulesForMode('optical'); state.config.glassSurfaces = false; applyNow(); } },
           { title: '切换模式：纯梦境壁纸', sub: '本机/动态壁纸 + 浮岛液态玻璃', run: function () { state.config.skinMode = 'wallpaper'; state.config.modules = presetModulesForMode('wallpaper'); state.config.glassSurfaces = true; applyNow(); } },
           { title: '切换模式：自由混搭', sub: '壁纸液态玻璃 + 300Hz 棱镜 + 像素双宠', run: function () { state.config.skinMode = 'hybrid'; state.config.modules = presetModulesForMode('hybrid'); state.config.glassSurfaces = true; applyNow(); } },
+          { title: '切换模式：Codex 极简昼夜纯净', sub: 'Codex 纯白/炭灰昼夜配色与原生几何', run: function () { state.config.skinMode = 'codex-minimal'; state.config.modules = presetModulesForMode('codex-minimal'); state.config.glassSurfaces = false; applyNow(); } },
+          { title: '切换模式：莱茵生命终端', sub: '暖白暖炭纸感、档案图纸与开屏动效', run: function () { state.config.skinMode = 'rhine-lab'; state.config.modules = presetModulesForMode('rhine-lab'); state.config.glassSurfaces = false; applyNow(); } },
           { title: '点亮 / 关闭小紫猫彩虹极光羽衣', sub: '原版隐藏彩蛋', run: function () { document.getElementById('btn-home-rainbow').click(); } },
           { title: '召唤四宠同台 (Clawd + 小紫猫 + 银白龙 + Deepy)', sub: '桌宠选角舞台', run: function () { state.config.mascotSpec = 'quad'; state.config.modules = Object.assign({}, state.config.modules, { pixelCompanion: true }); applyNow(); } },
           { title: '打开自适应上下文试管与多源配额浮窗', sub: 'DeepSeek / Claude / Gemini / Codex', run: function () { toggleTelPop(true); } },
@@ -3819,6 +3862,19 @@ export function startPreviewServer() {
         return;
       }
 
+      if (p === '/api/preview/micro.js') {
+        const { effective } = loadCurrentDshConfig();
+        res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(compileDshMicroFragment(effective));
+        return;
+      }
+
+      if (p === '/api/preview/micro-catalog') {
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(JSON.stringify({ ok: true, summary: CATALOG_SUMMARY, slotNames: MICRO_SLOT_NAMES }));
+        return;
+      }
+
       if (p === '/api/preview/bootstrap') {
         const wallpapers = scanLocalWallpapers();
         const { effective } = loadCurrentDshConfig();
@@ -3847,6 +3903,32 @@ export function startPreviewServer() {
           body.activeItem || null,
           origin,
         );
+        const overridePatch = {
+          skinEnabled: true,
+          skinMode: cleanCfg.skinMode,
+          modules: cleanCfg.modules,
+          colorScheme: cleanCfg.colorScheme,
+          themeMode: cleanCfg.themeMode,
+          mascotSpec: cleanCfg.mascotSpec,
+          prismaticCoat: cleanCfg.prismaticCoat,
+          rimTone: cleanCfg.rimTone,
+          cornerStyle: cleanCfg.cornerStyle,
+          motionTier: cleanCfg.motionTier,
+          ambientIntensity: cleanCfg.ambientIntensity,
+          vividness: cleanCfg.vividness,
+          fontStyle: cleanCfg.fontStyle,
+          textStyle: cleanCfg.textStyle,
+          habitatMode: cleanCfg.habitatMode,
+          codeFont: cleanCfg.codeFont,
+          codeLigatures: cleanCfg.codeLigatures,
+          sidebarCompact: cleanCfg.sidebarCompact,
+          glassSurfaces: cleanCfg.glassSurfaces,
+          glassOpacity: cleanCfg.glassOpacity,
+          glassBlur: cleanCfg.glassBlur,
+          scrimOpacity: cleanCfg.scrimOpacity,
+          layoutMode: cleanCfg.layoutMode,
+          ...(cleanCfg.rhine ? { rhine: cleanCfg.rhine } : {}),
+        };
         let store = sanitizeV4Store(DEFAULT_V4_STORE);
         if (existsSync(V4_STORE_FILE)) {
           try { store = sanitizeV4Store(JSON.parse(readFileSync(V4_STORE_FILE, 'utf8').replace(/^\uFEFF/, ''))); } catch {}
@@ -3857,34 +3939,29 @@ export function startPreviewServer() {
           inheritGlobal: false,
           overrides: {
             ...(prev.overrides || {}),
-            skinEnabled: true,
-            skinMode: cleanCfg.skinMode,
-            modules: cleanCfg.modules,
-            colorScheme: cleanCfg.colorScheme,
-            themeMode: cleanCfg.themeMode,
-            mascotSpec: cleanCfg.mascotSpec,
-            prismaticCoat: cleanCfg.prismaticCoat,
-            rimTone: cleanCfg.rimTone,
-            cornerStyle: cleanCfg.cornerStyle,
-            motionTier: cleanCfg.motionTier,
-            ambientIntensity: cleanCfg.ambientIntensity,
-            vividness: cleanCfg.vividness,
-            fontStyle: cleanCfg.fontStyle,
-            textStyle: cleanCfg.textStyle,
-            habitatMode: cleanCfg.habitatMode,
-            codeFont: cleanCfg.codeFont,
-            codeLigatures: cleanCfg.codeLigatures,
-            sidebarCompact: cleanCfg.sidebarCompact,
-            glassSurfaces: cleanCfg.glassSurfaces,
-            glassOpacity: cleanCfg.glassOpacity,
-            glassBlur: cleanCfg.glassBlur,
-            scrimOpacity: cleanCfg.scrimOpacity,
-            layoutMode: cleanCfg.layoutMode,
+            ...overridePatch,
           },
         };
         store = sanitizeV4Store(store);
         mkdirSync(LOCAL_DATA, { recursive: true });
         writeFileSync(V4_STORE_FILE, JSON.stringify(store, null, 2) + '\n', 'utf8');
+
+        let v5Store = sanitizeV5Store(DEFAULT_V5_STORE);
+        if (existsSync(V5_STORE_FILE)) {
+          try { v5Store = sanitizeV5Store(JSON.parse(readFileSync(V5_STORE_FILE, 'utf8').replace(/^\uFEFF/, ''))); } catch {}
+        }
+        const prevV5 = v5Store.apps[profile.id] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
+        v5Store.apps[profile.id] = {
+          skinEnabled: true,
+          inheritGlobal: false,
+          overrides: {
+            ...(prevV5.overrides || {}),
+            ...overridePatch,
+          },
+        };
+        v5Store = sanitizeV5Store(v5Store);
+        mkdirSync(LOCAL_V5_DATA, { recursive: true });
+        writeFileSync(V5_STORE_FILE, JSON.stringify(v5Store, null, 2) + '\n', 'utf8');
 
         if (profile.id === 'dsh') {
           const st = await dshPluginChannel.status(profile);
@@ -3933,7 +4010,12 @@ export function startPreviewServer() {
           glassBlur: cleanCfg.glassBlur,
           scrimOpacity: cleanCfg.scrimOpacity,
           layoutMode: cleanCfg.layoutMode,
+          ...(cleanCfg.rhine ? { rhine: cleanCfg.rhine } : {}),
         };
+        let v5Store = sanitizeV5Store(DEFAULT_V5_STORE);
+        if (existsSync(V5_STORE_FILE)) {
+          try { v5Store = sanitizeV5Store(JSON.parse(readFileSync(V5_STORE_FILE, 'utf8').replace(/^\uFEFF/, ''))); } catch {}
+        }
         const synced = [];
         for (const prof of listRuntimeProfiles()) {
           if (prof.id === 'antigravity') continue; // Peaceful coexistence with Obsidian Prism!
@@ -3943,11 +4025,20 @@ export function startPreviewServer() {
             inheritGlobal: false,
             overrides: { ...(prev.overrides || {}), ...snap },
           };
+          const prevV5 = v5Store.apps[prof.id] || { skinEnabled: true, inheritGlobal: false, overrides: {} };
+          v5Store.apps[prof.id] = {
+            skinEnabled: true,
+            inheritGlobal: false,
+            overrides: { ...(prevV5.overrides || {}), ...snap },
+          };
           synced.push(prof.id);
         }
         store = sanitizeV4Store(store);
         mkdirSync(LOCAL_DATA, { recursive: true });
         writeFileSync(V4_STORE_FILE, JSON.stringify(store, null, 2) + '\n', 'utf8');
+        v5Store = sanitizeV5Store(v5Store);
+        mkdirSync(LOCAL_V5_DATA, { recursive: true });
+        writeFileSync(V5_STORE_FILE, JSON.stringify(v5Store, null, 2) + '\n', 'utf8');
         // Hot-push DSH NEXT native plugin as well
         const { profile: dshProf, compiled: dshCompiled, payload: dshPayload } = compileAppPayload('dsh', cleanCfg, body.activeItem || null, origin);
         const st = await dshPluginChannel.status(dshProf);

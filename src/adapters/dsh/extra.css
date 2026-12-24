@@ -66,6 +66,20 @@ html[data-agy-prism-skin] {
   --dsw-alias-scrollbar-bg-l1: rgba(var(--prism-accent-rgb, 102, 157, 246), 0.28);
   --dsw-alias-scrollbar-hover-l1: rgba(var(--prism-accent-rgb, 102, 157, 246), 0.52);
   --dsw-focus-ring-color: rgba(var(--prism-accent-rgb, 102, 157, 246), 0.45);
+
+  /* v5.0 通用时间轴、单条气泡标色与 glisse Liquid Glass --lg-* 变量透传 */
+  --ds-bubble-bg: var(--prism-surface-card, #141418);
+  --ds-bubble-accent: var(--prism-accent, #669df6);
+  --ds-timeline-anchor: var(--prism-accent, #669df6);
+  --lg-glass: rgba(255, 255, 255, 0.18);
+  --lg-blur: var(--prism-blur-lg, 18px);
+  --lg-glass-bend: 0.45;
+  --lg-glass-depth: 0.35;
+  --lg-glass-dispersion: 0.35;
+  --lg-glass-zoom: 1;
+  --lg-rim-shine: 0.72;
+  --lg-corner-shape: squircle;
+  --lg-press-stretch: 1.018;
 }
 
 /* 2. 纯黑曜光学模式：Obsidian Prism 极细 hairline 与通透地平线光场 */
@@ -132,4 +146,69 @@ html[data-agy-prism-skin][data-ag-cs-style="1"] .dsh-quota-card [role="progressb
   border-radius: 999px !important;
   overflow: hidden !important;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.06) !important;
+}
+
+/* 6. v5.0 通用无侵入微交互特效层、单条气泡标色与右侧时间轴锚点 */
+html[data-agy-prism-skin] [data-ds-micro-overlay] {
+  pointer-events: none !important;
+}
+html[data-agy-prism-skin] [data-chat-flow-kind="user"][data-ds-bubble-color] > div,
+html[data-agy-prism-skin] [data-chat-flow-kind="user"][data-ds-bubble-color] [data-message-bubble] {
+  border-color: var(--ds-bubble-accent, rgba(var(--prism-accent-rgb, 102, 157, 246), 0.42)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px var(--ds-bubble-accent, rgba(102, 157, 246, 0.24)) !important;
+}
+html[data-agy-prism-skin] [data-ds-timeline-host] {
+  position: fixed;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 38;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+}
+html[data-agy-prism-skin] [data-ds-timeline-node] {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: var(--ds-timeline-dot, var(--ds-timeline-anchor, #669df6));
+  opacity: 0.72;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+html[data-agy-prism-skin] [data-ds-timeline-node]:hover {
+  transform: scale(1.35);
+  opacity: 1;
+}
+
+/* 7. glisse Liquid Glass 防重降级与三大无障碍媒体规则 */
+html[data-agy-prism-skin][data-prism-refraction="off"] :is([data-lg-surface], [data-composer-card], [data-slot="sidebar"], [role="menu"], [data-slot="popover"]),
+html[data-agy-prism-skin] [data-prism-refraction="off"] {
+  filter: none !important;
+  --lg-glass-bend: 0;
+  --lg-glass-dispersion: 0;
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-agy-prism-skin] :is([data-slot="sidebar"], [data-sidebar-right-panel], [data-composer-card], [role="menu"], [role="listbox"], [data-slot="popover"], [data-lg-surface]) {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    filter: none !important;
+    background-color: var(--prism-native-floor, #0e0e11) !important;
+  }
+}
+@media (prefers-contrast: more) {
+  html[data-agy-prism-skin] :is([data-slot="sidebar"], [data-composer-card], [data-chat-flow-kind="user"] > div, [role="menu"], [data-slot="popover"]) {
+    border-color: var(--prism-fg, #f2f2f5) !important;
+    --lg-rim-shine: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-agy-prism-skin] *,
+  html[data-agy-prism-skin] *::before,
+  html[data-agy-prism-skin] *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

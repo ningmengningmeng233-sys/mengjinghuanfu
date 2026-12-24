@@ -46,7 +46,7 @@ import { buildSkinLayers, layersLength, serializeSkinFile, parseSkinFile } from 
 import { listProcesses, debugPortOf, findExe, freePort, portAlive, launchWithPort, waitForMainTargets as waitTargets } from './core/app-process.mjs';
 import { partChecksOf, partsProbeExpr, evaluateHealth, degradeLayers, wallpaperPartsCss, bumpScrim } from './core/health.mjs';
 import { writeCompatRecord, compatRecordOf } from './store/compat.mjs';
-import { conflictToolsOf, pageStyleIdsExpr, detectForeignStyles, foreignStyleMessage } from './core/conflicts.mjs';
+import { conflictToolsOf, pageStyleIdsExpr, detectForeignStyles, detectInstalledPluginConflicts, foreignStyleMessage } from './core/conflicts.mjs';
 import { collectAppsStatus, effectiveSkinActive } from './core/apps-status.mjs';
 import { syncFanout, parseTargets } from './core/sync.mjs';
 import { listAdapters } from './core/adapters.mjs';
@@ -209,6 +209,13 @@ function choiceValues(o) {
 }
 
 async function apply(o) {
+  if (!process.argv.includes('--force') && CONFLICT_TOOLS.length) {
+    const installedHits = detectInstalledPluginConflicts({ app: APP });
+    if (installedHits.length) {
+      say('SUCCESS', `${APP.name} 已进入 coexist-yield 零注入避让模式：${installedHits[0].message}`);
+      return EXIT.OK;
+    }
+  }
   // 我的皮肤：自带参数和壁纸；命令行上另给的 --image / --set 优先。
   let mine = null;
   if (!o.palette && /^my-/.test(String(o.preset || ''))) { mine = getSkin(o.preset); if (!o.image && mine.image) o.image = mine.image; }
@@ -843,7 +850,8 @@ async function shortcutsDisable() {
   return info.ok ? EXIT.OK : EXIT.FAILED;
 }
 async function studioCmd(opts) {
-  const d = await startStudioDaemon({ port: opts.port || 0 });
+  const daemonOpts = opts.port ? { port: opts.port } : {};
+  const d = await startStudioDaemon(daemonOpts);
   process.stdout.write(JSON.stringify({ ok: true, role: d.role, port: d.port, url: d.url }) + '\n');
   if (d.role === 'reuse') return EXIT.OK;
   await new Promise(() => {});

@@ -9,11 +9,15 @@
       "%LOCALAPPDATA%\\Programs\\antigravity\\Antigravity.exe",
       "%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe",
       "%LOCALAPPDATA%\\Antigravity\\Antigravity.exe",
-      "%ProgramFiles%\\Antigravity\\Antigravity.exe"
+      "%ProgramFiles%\\Antigravity\\Antigravity.exe",
+      "%LOCALAPPDATA%\\Programs\\Antigravity Lab\\Antigravity Lab.exe",
+      "%LOCALAPPDATA%\\Antigravity Lab\\Antigravity Lab.exe",
+      "%ProgramFiles%\\Antigravity Lab\\Antigravity Lab.exe"
     ],
     "envExe": "DREAMSKIN_ANTIGRAVITY_EXE",
     "exeNames": [
-      "Antigravity.exe"
+      "Antigravity.exe",
+      "Antigravity Lab.exe"
     ],
     "mac": {
       "bundle": "Antigravity",
@@ -33,26 +37,26 @@
   },
   "probes": [
     [
-      ".agy-shell, #root",
+      ".agy-shell, .agy-inset-shell, #root, .monaco-workbench",
       "主界面"
     ],
     [
-      ".agy-sidebar, [class*=\"bg-sidebar\"], .part.sidebar",
+      "[data-testid=\"sidebar-split\"], [data-testid=\"conversation-list-sidebar\"], .agy-sidebar, [class*=\"bg-sidebar\"], .part.sidebar",
       "侧边栏"
     ],
     [
-      "[data-testid=\"conversation-view\"], .part.editor",
+      "[data-testid=\"main-content-body\"], [data-testid=\"conversation-view\"], [data-cascade-id], .part.editor",
       "工作区"
     ],
     [
-      "[data-testid=\"agent-input-box\"], .surface-composer-card",
+      "[data-testid=\"agent-input-box\"], [data-testid=\"composer-editor\"], .surface-composer-card, .agy-composer",
       "输入框"
     ]
   ],
   "process": {
     "gracefulCloseMs": 8000
   },
-  "readySelector": "#root, .monaco-workbench",
+  "readySelector": "#root, .agy-shell, .monaco-workbench",
   "restartNote": "开启原图标自动生效后，无需立刻重启，下次正常打开即自动加载皮肤",
   "schema": "dreamskin-adapter/1",
   "target": {
@@ -60,6 +64,10 @@
     "urlPattern": "^https?://(?:127\\.0\\.0\\.1|localhost):[0-9]+/"
   },
   "testedVersions": [
+    "2.40.0",
+    "2.39.0",
+    "2.38.0",
+    "2.37.0",
     "2.35.1",
     "2.34.0"
   ]

@@ -1,26 +1,110 @@
 // Host injection script loader & client skin payload builder for agy-wallpaper-prism.
 // Consumed by `sidecars/prism_studio/main.mjs`, `cdp-bridge.mjs`, and `test/verify-all.mjs`.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  DEFAULT_AUTOPILOT,
+  DEFAULT_CODE_HARMONY,
   DEFAULT_CONFIG,
+  DEFAULT_HAKIMI,
+  DEFAULT_LIQUID_GLASS,
+  DEFAULT_V5_GLOBAL_EXT,
   PRISM_DOM,
   resolveEffectiveConfig,
+  resolveExplicitArtSceneEnabled,
+  resolveExplicitRhineEnabled,
   resolveSchemeTokens,
   resolveSkinComposition,
+  sanitizeArtSceneConfig,
+  sanitizeAutopilotConfig,
+  sanitizeCodeHarmonyConfig,
   sanitizeConfig,
+  sanitizeHakimiConfig,
 } from '../shared/schema.mjs';
+import {
+  ART_BUNDLE_DIST_PATH,
+  buildArtSceneThemeCss,
+  resolveArtTheme,
+} from '../art-scenes/catalog.mjs';
+import {
+  buildAutoRefractionRuntimeScript,
+  buildLiquidGlassCss,
+  buildLiquidGlassSvgFilter,
+  buildLiquidGlassSvgMountScript,
+} from '../../theme/liquid-glass.mjs';
+import { buildOpticsTokensCss } from '../../theme/optics-tokens.mjs';
+import { buildFontRulesCss } from '../../theme/font-rules.mjs';
+import {
+  buildHarmonizedCodeCss,
+  buildHarmonizedCodePalette,
+} from '../../theme/apca-harmonizer.mjs';
+import { buildAutopilotCss } from '../autopilot/context-autopilot.mjs';
+import { buildHakimiMaterialsCss } from '../hakimi/hakimi-materials-css.mjs';
+import { buildGeometricSelfHealCss } from '../../core/self-healing-radar.mjs';
+import {
+  buildRhineBrowserRuntimeIife,
+  buildRhineThemeCss,
+  sanitizeRhineConfig,
+} from '../rhine/rhine-theme-engine.mjs';
+import { assembleHostChannelsScript, selectActiveChannels } from './channels/index.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SKIN_SCRIPT_PATH = join(__dirname, 'wallpaper-inject.js');
 const PANEL_SCRIPT_PATH = join(__dirname, 'panel-inject.js');
 const OPTICAL_BUNDLE_PATH = join(__dirname, '..', 'optical', 'optical-bundle.js');
 
+// M4 / M6 实际落地前端模块清单（严格使用 existsSync 按需探测，区分可直接拼入 IIFE 的浏览器 .js 与 ESM .mjs）
+const OPTIONAL_FEATURE_SCRIPTS = [
+  { id: 'm4-capsule-engine', path: join(__dirname, '..', 'telemetry', 'capsule-engine.mjs'), browserIife: false },
+  { id: 'm4-timeline', path: join(__dirname, '..', 'timeline', 'conversation-timeline.mjs'), browserIife: false },
+  { id: 'm4-launch-panel', path: join(__dirname, '..', 'launch', 'launch-panel.mjs'), browserIife: false },
+  { id: 'm4-activity-view', path: join(__dirname, '..', 'efficiency', 'activity-view.js'), browserIife: true },
+  { id: 'm4-ag-settings-ui', path: join(__dirname, '..', 'efficiency', 'ag-settings-ui.js'), browserIife: true },
+  { id: 'm4-deadlock-zoom-guards', path: join(__dirname, '..', 'efficiency', 'deadlock-zoom-guards.js'), browserIife: true },
+  { id: 'm4-i18n-engine', path: join(__dirname, '..', 'efficiency', 'i18n-engine.js'), browserIife: true },
+  { id: 'm4-codex-quota-ui', path: join(__dirname, '..', 'efficiency', 'codex-quota-ui.js'), browserIife: true },
+  { id: 'm4-codex-telemetry-ui', path: join(__dirname, '..', 'efficiency', 'codex-telemetry-ui.js'), browserIife: true },
+  { id: 'm4-capsule-motion-themes', path: join(__dirname, '..', 'telemetry', 'capsule-motion-themes.js'), browserIife: true },
+  { id: 'm4-capsule-effort-bar', path: join(__dirname, '..', 'telemetry', 'capsule-effort-bar.js'), browserIife: true },
+  { id: 'm4-capsule-model-picker', path: join(__dirname, '..', 'telemetry', 'capsule-model-picker.js'), browserIife: true },
+  { id: 'm4-launch-panel-iife', path: join(__dirname, '..', 'launch', 'launch-panel.js'), browserIife: true },
+  { id: 'm4-timeline-iife', path: join(__dirname, '..', 'timeline', 'conversation-timeline.js'), browserIife: true },
+  { id: 'm4-capsule-engine-iife', path: join(__dirname, '..', 'telemetry', 'capsule-engine.js'), browserIife: true },
+  { id: 'm6-micro-engine', path: join(__dirname, '..', 'micro', 'engine.mjs'), browserIife: false },
+  { id: 'm6-host-overlay', path: join(__dirname, '..', 'micro', 'host-overlay.mjs'), browserIife: false },
+  { id: 'm6-host-micro-runtime', path: join(__dirname, '..', 'micro', 'host-micro-runtime.js'), browserIife: true },
+  { id: 'm6-prism-dock', path: join(__dirname, 'prism-dock.js'), browserIife: true },
+];
+
+export function extractLiquidGlassConfig(cfg = {}) {
+  const src = cfg && typeof cfg === 'object' ? cfg : {};
+  if (src.appearance && typeof src.appearance === 'object' && src.appearance.liquidGlass) {
+    return src.appearance.liquidGlass;
+  }
+  if (src.liquidGlass && typeof src.liquidGlass === 'object') {
+    return src.liquidGlass;
+  }
+  return { ...DEFAULT_LIQUID_GLASS };
+}
+
 let cachedSkinScript = null;
 let cachedPanelScript = null;
 let cachedOpticalScript = null;
+let cachedArtSceneScript = null;
+
+/** Return the raw ES2020 IIFE source of the WebGL2 Art Scenes runtime & built-in hooks. */
+export function getHostArtSceneScript({ reload = false } = {}) {
+  if (!cachedArtSceneScript || reload) {
+    try {
+      cachedArtSceneScript = readFileSync(ART_BUNDLE_DIST_PATH, 'utf8');
+    } catch {
+      cachedArtSceneScript = '';
+    }
+  }
+  return cachedArtSceneScript;
+}
 
 /** Return the raw ES2020 IIFE source of the cross-platform Obsidian Prism optical & pixel-mascot bundle. */
 export function getHostOpticalScript({ reload = false } = {}) {
@@ -34,14 +118,77 @@ export function getHostOpticalScript({ reload = false } = {}) {
   return cachedOpticalScript;
 }
 
-/** Return the raw ES2020 IIFE source of `wallpaper-inject.js` (`window.__agyPrism`) bundled with Obsidian Optical Suite. */
-export function getHostSkinScript({ reload = false, includeOptical = true } = {}) {
+/** Return optional M4/M6 host scripts present on disk using strict existsSync guard. */
+export function getOptionalFeatureScripts({ browserOnly = false } = {}) {
+  const loaded = [];
+  for (const entry of OPTIONAL_FEATURE_SCRIPTS) {
+    if (browserOnly && !entry.browserIife) continue;
+    if (existsSync(entry.path)) {
+      try {
+        loaded.push({
+          id: entry.id,
+          path: entry.path,
+          browserIife: Boolean(entry.browserIife),
+          source: readFileSync(entry.path, 'utf8'),
+        });
+      } catch {}
+    }
+  }
+  return loaded;
+}
+
+/** Assemble M3 host channels script filtered by config flags & DSH guard. */
+export function getHostChannelsScript(config = DEFAULT_CONFIG, { reload = false } = {}) {
+  const clean = sanitizeConfig(config || {});
+  return assembleHostChannelsScript(clean, { reload });
+}
+
+/** Return the raw ES2020 IIFE source of `wallpaper-inject.js` (`window.__agyPrism`) bundled with Obsidian Optical Suite + M3 channels. */
+export function getHostSkinScript({
+  reload = false,
+  includeOptical = true,
+  includeArtScene = true,
+  includeChannels = true,
+  includeAutoRefraction = true,
+  includeObservability = true,
+  includeLiquidGlassSvg = true,
+  config = DEFAULT_CONFIG,
+} = {}) {
   if (!cachedSkinScript || reload) {
     cachedSkinScript = readFileSync(SKIN_SCRIPT_PATH, 'utf8');
   }
-  if (!includeOptical) return cachedSkinScript;
-  const opt = getHostOpticalScript({ reload });
-  return opt ? `${opt}\n;\n${cachedSkinScript}` : cachedSkinScript;
+  const cleanCfg = sanitizeConfig(config || {});
+  const lgCfg = extractLiquidGlassConfig(cleanCfg);
+  const chunks = [];
+  if (includeOptical) {
+    const opt = getHostOpticalScript({ reload });
+    if (opt) chunks.push(opt);
+  }
+  if (includeArtScene) {
+    const artJs = getHostArtSceneScript({ reload });
+    if (artJs) chunks.push(artJs);
+  }
+  if (includeAutoRefraction) {
+    chunks.push(buildAutoRefractionRuntimeScript());
+  }
+  if (includeLiquidGlassSvg) {
+    chunks.push(buildLiquidGlassSvgMountScript(lgCfg));
+  }
+  chunks.push(buildRhineBrowserRuntimeIife({ embedCss: true }));
+  chunks.push(cachedSkinScript);
+  if (includeChannels) {
+    const { script: chScript } = getHostChannelsScript(cleanCfg, { reload });
+    if (chScript) chunks.push(chScript);
+  }
+  if (includeObservability) {
+    for (const optMod of getOptionalFeatureScripts({ browserOnly: true })) {
+      // M4/M6 某些 .js 若内部包含 ES module import/export 语法，避免在普通 IIFE vm.Script 中产生 SyntaxError
+      if (!/^\s*(import|export)\s/m.test(optMod.source)) {
+        chunks.push(`/* [optional:${optMod.id}] */\n${optMod.source}`);
+      }
+    }
+  }
+  return chunks.join('\n;\n');
 }
 
 /** Return the raw ES2020 IIFE source of `panel-inject.js` (`window.__agyPrismPanel`). */
@@ -59,6 +206,46 @@ function resolveMediaUrl(rawUrl, mediaOrigin) {
   const origin = String(mediaOrigin || '').replace(/\/+$/, '');
   if (!origin) return u;
   return u.startsWith('/') ? `${origin}${u}` : `${origin}/${u}`;
+}
+
+function rgbTripletToHexHost(triplet, fallback = '#0e0e11') {
+  const m = /^(\d+)\s*,\s*(\d+)\s*,\s*(\d+)$/.exec(String(triplet || '').trim());
+  if (!m) return fallback;
+  const to2 = (v) => Math.max(0, Math.min(255, Number(v) || 0)).toString(16).padStart(2, '0');
+  return `#${to2(m[1])}${to2(m[2])}${to2(m[3])}`;
+}
+
+function buildPayloadCodeHarmonySummary(effective, tokensDark, tokensLight, isDark) {
+  const cfg = sanitizeCodeHarmonyConfig(effective?.codeHarmony || DEFAULT_CODE_HARMONY, DEFAULT_CODE_HARMONY);
+  if (cfg.enabled === false) {
+    return {
+      ...cfg,
+      enabled: false,
+      summary: null,
+    };
+  }
+  const tok = isDark ? tokensDark : tokensLight;
+  const bg = rgbTripletToHexHost(tok?.baseRgb, isDark ? '#0e0e11' : '#f4f7fb');
+  const accent = tok?.accent || (isDark ? '#669df6' : '#2563eb');
+  const palette = buildHarmonizedCodePalette({
+    bg,
+    accent,
+    dark: isDark,
+    strength: cfg.strength,
+    minCodeLc: cfg.minCodeLc,
+    minCommentLc: cfg.minCommentLc,
+    cvdSafeDiff: cfg.cvdSafeDiff,
+  });
+  return {
+    ...cfg,
+    enabled: true,
+    bg: palette.meta.bg,
+    accent: palette.meta.accent,
+    dark: palette.meta.dark,
+    lutAccelerator: palette.meta.lutAccelerator,
+    diagnostics: palette.meta.diagnostics,
+    syntax: palette.syntax,
+  };
 }
 
 /**
@@ -133,6 +320,12 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
           forceTakeover: Boolean(extra?.forceTakeover),
         });
 
+  const tokensDark = resolveSchemeTokens(effective, 'dark');
+  const tokensLight = resolveSchemeTokens(effective, 'light');
+  const payloadIsDark = resolveStaticIsDark(effective);
+  const codeHarmonySummary = buildPayloadCodeHarmonySummary(effective, tokensDark, tokensLight, payloadIsDark);
+  const autopilotConfig = sanitizeAutopilotConfig(effective.autopilot || DEFAULT_AUTOPILOT, DEFAULT_AUTOPILOT);
+
   return {
     version: PRISM_DOM.skinVersion,
     skinEnabled,
@@ -140,13 +333,155 @@ export function buildClientSkinPayload(config = DEFAULT_CONFIG, activeItem = nul
     composition,
     activeItem: normalizedItem,
     mediaOrigin: String(mediaOrigin || ''),
+    activeChannels: selectActiveChannels(effective).map((c) => c.id),
+    codeHarmony: codeHarmonySummary,
+    v5: {
+      liquidGlass: extractLiquidGlassConfig(effective),
+      autopilot: autopilotConfig,
+      hakimi: sanitizeHakimiConfig(effective.hakimi || DEFAULT_HAKIMI, DEFAULT_HAKIMI),
+      codeHarmony: codeHarmonySummary,
+      optics: {
+        scrimCurve: effective.scrimCurve || DEFAULT_V5_GLOBAL_EXT.scrimCurve || 'bezier-13stop',
+        blueNoiseGrain: (effective.blueNoiseGrain ?? DEFAULT_V5_GLOBAL_EXT.blueNoiseGrain) !== false,
+        apcaTargetLc: effective.apcaTargetLc ?? DEFAULT_V5_GLOBAL_EXT.apcaTargetLc ?? 85,
+        admireMode: Boolean(effective.admireMode ?? DEFAULT_V5_GLOBAL_EXT.admireMode),
+      },
+      fonts: {
+        fontsMode: effective.fontsMode || DEFAULT_V5_GLOBAL_EXT.fontsMode || 'default',
+        fontFamily: effective.fontFamily || DEFAULT_V5_GLOBAL_EXT.fontFamily || 'sourceHan',
+        customLatinFont: effective.customLatinFont || '',
+        customCjkFont: effective.customCjkFont || '',
+        uiFont: effective.uiFont || 'default',
+        uiFontCustom: effective.uiFontCustom || '',
+        chatFont: effective.chatFont || 'default',
+        chatFontCustom: effective.chatFontCustom || '',
+        codeFont: effective.codeFont || 'default',
+        codeFontCustom: effective.codeFontCustom || '',
+        terminalFont: effective.terminalFont || 'auto',
+        terminalFontCustom: effective.terminalFontCustom || '',
+        uiFontSize: effective.uiFontSize || 0,
+      },
+      workbench: effective.workbench || baseClean.workbench || { ...DEFAULT_V5_GLOBAL_EXT.workbench },
+      activityView: effective.activityView || baseClean.activityView || { ...DEFAULT_V5_GLOBAL_EXT.activityView },
+      rhine: sanitizeRhineConfig({
+        ...(effective.rhine || {}),
+        enabled: resolveExplicitRhineEnabled(
+          effective,
+          config && config.rhine && typeof config.rhine.enabled === 'boolean' ? config.rhine : effective.rhine,
+        ),
+      }),
+      ...(() => {
+        const artCfg = sanitizeArtSceneConfig({
+          ...(effective.artScene || {}),
+          enabled: resolveExplicitArtSceneEnabled(
+            effective,
+            config && config.artScene && typeof config.artScene.enabled === 'boolean' ? config.artScene : effective.artScene,
+          ),
+        });
+        const resolvedArtTheme = artCfg.enabled
+          ? resolveArtTheme(artCfg.themeId, String(extra?.userThemesDir || ''))
+          : null;
+        return {
+          artScene: artCfg,
+          artSceneCssLight: resolvedArtTheme ? buildArtSceneThemeCss(resolvedArtTheme, false, artCfg) : '',
+          artSceneCssDark: resolvedArtTheme ? buildArtSceneThemeCss(resolvedArtTheme, true, artCfg) : '',
+          artSceneHookSource: resolvedArtTheme && (resolvedArtTheme.lazyHook || !resolvedArtTheme.builtin) && resolvedArtTheme.hookSource ? resolvedArtTheme.hookSource : '',
+          artSceneMeta: resolvedArtTheme ? { id: resolvedArtTheme.id, name: resolvedArtTheme.name, lazyHook: Boolean(resolvedArtTheme.lazyHook), stageFallback: resolvedArtTheme.stageFallback } : null,
+        };
+      })(),
+    },
     ...(slides ? { slides } : {}),
     ...(adapterProfile ? { adapterProfile } : {}),
     tokensPreview: {
-      dark: resolveSchemeTokens(effective, 'dark'),
-      light: resolveSchemeTokens(effective, 'light'),
+      dark: tokensDark,
+      light: tokensLight,
     },
   };
+}
+
+export function buildV5SupplementalCss(config = DEFAULT_CONFIG, isDark = true) {
+  const cfg = sanitizeConfig(config || {});
+  const lgCfg = extractLiquidGlassConfig(cfg);
+  const tok = resolveSchemeTokens(cfg, isDark ? 'dark' : 'light');
+  const codeHarmonyCfg = sanitizeCodeHarmonyConfig(cfg.codeHarmony || DEFAULT_CODE_HARMONY, DEFAULT_CODE_HARMONY);
+  const autopilotCfg = sanitizeAutopilotConfig(cfg.autopilot || DEFAULT_AUTOPILOT, DEFAULT_AUTOPILOT);
+  const parts = [
+    buildOpticsTokensCss({
+      isDark,
+      scrimCurve: cfg.scrimCurve || 'bezier-13stop',
+      blueNoiseGrain: cfg.blueNoiseGrain !== false,
+      apcaTargetLc: cfg.apcaTargetLc ?? 85,
+      glassOpacity: cfg.glassOpacity ?? 0.72,
+      admireMode: Boolean(cfg.admireMode),
+    }),
+    buildLiquidGlassCss({
+      appearance: lgCfg,
+      isDark,
+    }),
+  ];
+  const fontCss = buildFontRulesCss(cfg);
+  if (fontCss) parts.push(fontCss);
+  if (resolveExplicitRhineEnabled(cfg, config && config.rhine)) {
+    parts.push(buildRhineThemeCss());
+  }
+  if (resolveExplicitArtSceneEnabled(cfg, config && config.artScene)) {
+    const artCfg = sanitizeArtSceneConfig(config?.artScene || cfg.artScene || {});
+    parts.push(buildArtSceneThemeCss(resolveArtTheme(artCfg.themeId), isDark, artCfg));
+  }
+  if (codeHarmonyCfg.enabled !== false) {
+    const bgHex = rgbTripletToHexHost(tok.baseRgb, isDark ? '#0e0e11' : '#f4f7fb');
+    const codePalette = buildHarmonizedCodePalette({
+      bg: bgHex,
+      accent: tok.accent || (isDark ? '#669df6' : '#2563eb'),
+      dark: isDark,
+      strength: codeHarmonyCfg.strength,
+      minCodeLc: codeHarmonyCfg.minCodeLc,
+      minCommentLc: codeHarmonyCfg.minCommentLc,
+      cvdSafeDiff: codeHarmonyCfg.cvdSafeDiff,
+    });
+    parts.push(
+      buildHarmonizedCodeCss(codePalette, {
+        selector: ':root',
+        includeTerminal: codeHarmonyCfg.terminalHarmony !== false,
+        includeMonaco: true,
+      }),
+    );
+  }
+  if (autopilotCfg.enabled !== false) {
+    parts.push(buildAutopilotCss(autopilotCfg, isDark));
+  }
+  if (cfg.hakimi && cfg.hakimi.enabled === true) {
+    parts.push(buildHakimiMaterialsCss(cfg.hakimi, { assetBaseUrl: '/api/hakimi/assets' }));
+  }
+  parts.push(buildGeometricSelfHealCss());
+  return parts.join('\n\n');
+}
+
+export function getLiquidGlassSvgMarkup(config = DEFAULT_CONFIG) {
+  const cfg = sanitizeConfig(config || {});
+  return buildLiquidGlassSvgFilter(extractLiquidGlassConfig(cfg));
+}
+
+const STATIC_EXPLICIT_LIGHT_SCHEMES = new Set([
+  'codex-pure-white',
+  'codex-light',
+  'daylight-crystal',
+  'warm-alabaster',
+  'rhine-warm',
+]);
+const STATIC_EXPLICIT_DARK_SCHEMES = new Set([
+  'codex-dark',
+  'rhine-dark',
+]);
+
+function resolveStaticIsDark(cfg = {}) {
+  const mode = String(cfg?.themeMode || 'auto').toLowerCase();
+  if (mode === 'light') return false;
+  if (mode === 'dark') return true;
+  const scheme = String(cfg?.colorScheme || '').toLowerCase();
+  if (STATIC_EXPLICIT_LIGHT_SCHEMES.has(scheme)) return false;
+  if (STATIC_EXPLICIT_DARK_SCHEMES.has(scheme)) return true;
+  return true;
 }
 
 function escapeCssUrl(rawUrl) {
@@ -180,7 +515,7 @@ function buildPolarityTokenVarsCss(cfg, tok, isLight) {
   const hairBorderA = ((isLight ? 0.1 : 0.08) * Math.max(0.35, bScale)).toFixed(3);
 
   return [
-    `  --prism-native-floor: ${isLight ? '#f8fafc' : '#070708'};`,
+    `  --prism-native-floor: rgb(${tok.baseRgb});`,
     `  --prism-fg: ${tok.fg};`,
     `  --prism-fg-2: ${tok.fg2};`,
     `  --prism-fg-muted: ${tok.fgMuted};`,
@@ -227,42 +562,89 @@ export function buildStaticCssSheet(payload = {}) {
       ? payload.composition
       : resolveSkinComposition(cfg, { hasWallpaper: Boolean(activeItem) });
   const effMods = comp.effectiveModules || {};
+  const skinMode = comp.skinMode || cfg.skinMode || 'optical';
   const useWallpaper = Boolean(effMods.wallpaperLayer);
   const useGlass = Boolean(effMods.glassLayer) && useWallpaper;
+  const staticIsDark = resolveStaticIsDark(cfg);
+  const rhineEnabled = resolveExplicitRhineEnabled(cfg, payload?.v5?.rhine || rawCfg?.rhine);
+  const artEnabled = resolveExplicitArtSceneEnabled(cfg, payload?.v5?.artScene || rawCfg?.artScene);
+  const isSpecializedNoWallMode =
+    skinMode === 'rhine-lab' || skinMode === 'art-canvas' || skinMode === 'codex-minimal';
   const effectiveCfgForTokens = useGlass
     ? cfg
-    : { ...cfg, glassSurfaces: false, glassOpacity: 0.96, glassBlur: 0 };
+    : skinMode === 'art-canvas' || artEnabled
+      ? { ...cfg, glassSurfaces: true, glassOpacity: 0.76, glassBlur: 0 }
+      : { ...cfg, glassSurfaces: false, glassOpacity: 0.96, glassBlur: 0 };
 
   const darkTok = payload?.tokensPreview?.dark || resolveSchemeTokens(effectiveCfgForTokens, 'dark');
   const lightTok = payload?.tokensPreview?.light || resolveSchemeTokens(effectiveCfgForTokens, 'light');
+  const darkVarsBlock = buildPolarityTokenVarsCss(effectiveCfgForTokens, darkTok, false);
+  const lightVarsBlock = buildPolarityTokenVarsCss(effectiveCfgForTokens, lightTok, true);
+  const defaultVarsBlock = staticIsDark ? darkVarsBlock : lightVarsBlock;
 
   if (!useWallpaper) {
     const radiusCard = cfg.cornerStyle === 'sharp' ? 6 : cfg.cornerStyle === 'soft' ? 14 : 10;
-    return `/* dreamskin-prism v4.1.0 static-css (mode=${comp.skinMode}) */
-:root, body.dark, html.dark body {
-${buildPolarityTokenVarsCss(effectiveCfgForTokens, darkTok, false)}
-}
-body.light, html.light body {
-${buildPolarityTokenVarsCss(effectiveCfgForTokens, lightTok, true)}
-}
-html, body {
+    const opticalGuard = 'html:not([data-prism-skin-mode="rhine-lab"]):not([data-prism-skin-mode="art-canvas"]):not([data-prism-skin-mode="codex-minimal"])';
+    const opticalSurfaceRules = isSpecializedNoWallMode
+      ? ''
+      : `${opticalGuard},
+${opticalGuard} body {
   background-color: var(--prism-native-floor, #0e0e11) !important;
   color: var(--prism-fg) !important;
 }
-:is([data-testid="sidebar-split"] > div:first-child, .agy-sidebar, [data-slot="sidebar"], .part.sidebar) {
+${opticalGuard} :is([data-testid="sidebar-split"] > div:first-child, .agy-sidebar, [data-slot="sidebar"], .part.sidebar) {
   background-color: var(--prism-surface-sidebar) !important;
   border-color: var(--prism-border-island) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), var(--prism-shadow-island) !important;
 }
-:is([data-testid="agent-input-box"], .surface-composer-card, .agy-composer, [data-composer-card]) {
+${opticalGuard} :is([data-testid="agent-input-box"], .surface-composer-card, .agy-composer, [data-composer-card]) {
   background-color: var(--prism-surface-composer) !important;
   border: 1px solid rgba(var(--prism-accent-rgb, 102, 157, 246), 0.24) !important;
   border-radius: ${radiusCard}px !important;
 }
-pre, .code-block, .md-code-block {
+${opticalGuard} :is(pre, .code-block, .md-code-block) {
   background-color: var(--prism-surface-code-block) !important;
   border: 1px solid var(--prism-border-card) !important;
+}`;
+    const artCssBlock = artEnabled
+      ? (() => {
+          const artCfg = payload?.v5?.artScene || cfg?.artScene || {};
+          const artTheme = resolveArtTheme(artCfg.themeId || 'washi');
+          const baseArt = buildArtSceneThemeCss(artTheme, staticIsDark, artCfg);
+          const escapedId = String(artTheme.id || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const re = new RegExp(`html\\[data-agy-prism-skin\\]\\[data-prism-art-scene="${escapedId}"\\]\\s*\\{([\\s\\S]*?)\\}`);
+          const lightMatch = buildArtSceneThemeCss(artTheme, false, artCfg).match(re);
+          const darkMatch = buildArtSceneThemeCss(artTheme, true, artCfg).match(re);
+          return [
+            baseArt,
+            darkMatch ? `html[data-agy-prism-skin][data-prism-theme="dark"][data-prism-art-scene="${artTheme.id}"] {${darkMatch[1]}}` : '',
+            lightMatch ? `html[data-agy-prism-skin][data-prism-theme="light"][data-prism-art-scene="${artTheme.id}"] {${lightMatch[1]}}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n');
+        })()
+      : '';
+    return `/* dreamskin-prism v4.1.0 static-css (mode=${skinMode}) */
+:root {
+${defaultVarsBlock}
 }
+html.dark,
+html:not([data-prism-theme]) body.dark {
+${darkVarsBlock}
+}
+html.light,
+html:not([data-prism-theme]) body.light {
+${lightVarsBlock}
+}
+html[data-prism-theme="dark"] {
+${darkVarsBlock}
+}
+html[data-prism-theme="light"] {
+${lightVarsBlock}
+}
+${opticalSurfaceRules}
+${rhineEnabled ? buildRhineThemeCss() : ''}
+${artCssBlock}
 `;
   }
 
@@ -293,14 +675,27 @@ pre, .code-block, .md-code-block {
     ':not(.settings-modal-backdrop *):not(.settings-modal-container *):not(.agy-dialog *):not([role="dialog"] *):not([role="alertdialog"] *):not([role="menu"] *):not([role="listbox"] *):not([data-radix-popper-content-wrapper] *):not(.agy-popover *):not(.quick-input-widget *)';
   const notHole = ':not([data-has-browser-hole="true"]):not([data-browser-hole])';
 
+  const wallDarkVars = `${buildPolarityTokenVarsCss(cfg, darkTok, false)}\n  --prism-static-wall: ${wallBgDark};`;
+  const wallLightVars = `${buildPolarityTokenVarsCss(cfg, lightTok, true)}\n  --prism-static-wall: ${wallBgLight};`;
+  const wallDefaultVars = staticIsDark ? wallDarkVars : wallLightVars;
+
   return `/* agy-wallpaper-prism v2.0.0 zero-JS static-css sheet */
-:root, body.dark, html.dark body {
-${buildPolarityTokenVarsCss(cfg, darkTok, false)}
-  --prism-static-wall: ${wallBgDark};
+:root {
+${wallDefaultVars}
 }
-body.light, html.light body {
-${buildPolarityTokenVarsCss(cfg, lightTok, true)}
-  --prism-static-wall: ${wallBgLight};
+html.dark,
+html:not([data-prism-theme]) body.dark {
+${wallDarkVars}
+}
+html.light,
+html:not([data-prism-theme]) body.light {
+${wallLightVars}
+}
+html[data-prism-theme="dark"] {
+${wallDarkVars}
+}
+html[data-prism-theme="light"] {
+${wallLightVars}
 }
 
 html:not([data-has-browser-hole="true"]):not(:has(> body[data-has-browser-hole="true"])) {
@@ -438,6 +833,8 @@ ${
   --color-background: var(--prism-surface-popover) !important;
   --content: var(--prism-surface-popover) !important;
 }
+
+${buildV5SupplementalCss(cfg, staticIsDark)}
 `;
 }
 

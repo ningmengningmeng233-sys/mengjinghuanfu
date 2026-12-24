@@ -4,6 +4,9 @@
 // - 额外层：各应用独有、无语义部件可归的修补（profile.extraCss）。
 // 落盘：active-skin.css 改存 JSON（format 字段标记），守护进程按层重注入；2.1 的纯 CSS 老文件按整份当部件层兼容读。
 import { buildVarsCss } from './cherry-skin-css.mjs';
+import { buildOpticsTokensCss } from './optics-tokens.mjs';
+import { buildLiquidGlassCss } from './liquid-glass.mjs';
+import { buildFontRulesCss } from './font-rules.mjs';
 
 export const SKIN_FILE_FORMAT = 'dreamskin-skin/1';
 
@@ -11,8 +14,31 @@ export function buildSkinLayers(app, palette, imageUri = '', values = {}) {
   if (!app || typeof app !== 'object') throw new Error('buildSkinLayers: app 不能为空');
   // 照片壁纸直接绘制规则的锚点由该应用 app.root 的 scopeBody 派生（Q-4 修复，见 buildVarsCss）。
   const wallScopeBody = (app.partsMap && app.partsMap['app.root'] && app.partsMap['app.root'].scopeBody) || '';
+  const baseVars = buildVarsCss(palette, imageUri, values, wallScopeBody);
+  const extraTokens = [];
+  if (values && values.v5Optics) {
+    extraTokens.push(
+      buildOpticsTokensCss({
+        isDark: palette ? palette.dark !== false : true,
+        ...(typeof values.v5Optics === 'object' ? values.v5Optics : {}),
+      }),
+    );
+  }
+  if (values && values.liquidGlass) {
+    extraTokens.push(
+      buildLiquidGlassCss({
+        appearance: values.liquidGlass,
+        isDark: palette ? palette.dark !== false : true,
+      }),
+    );
+  }
+  if (values && values.fonts) {
+    const fCss = buildFontRulesCss(values.fonts);
+    if (fCss) extraTokens.push(fCss);
+  }
+  const vars = extraTokens.length > 0 ? `${baseVars}\n\n${extraTokens.join('\n\n')}` : baseVars;
   return {
-    vars: buildVarsCss(palette, imageUri, values, wallScopeBody),
+    vars,
     parts: app.partsCss || '',
     extra: app.extraCss || '',
   };

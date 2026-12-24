@@ -6,6 +6,7 @@
  *   - 0DNANCY / agy-claude-style (MIT, optical foundation & mascot base)
  *   - LLYSH-HANNARI / antigravity-Codex-Claude-effort-slider (MIT, Antigravity reasoning effort slider)
  *   - wp3171216237 / dsh-TUI (MIT, Deepy whale pixel mascot reference)
+ *   - Lumidarin / agy-capsule (MIT, polymorphic input pet architecture; zero third-party art assets)
  * Privacy Contract: zero external URLs, zero cookies, zero host storage access.
  */
 
@@ -22,54 +23,49 @@ micro:{stiffness:440,damping:24,mass:.85},indicator:{stiffness:430,damping:32,ma
 const TIERS=new Set(['off','subtle','standard','ultra']);
 const CACHE=new Map(),ANIMS=new WeakMap(),ROOTS=new WeakMap(),CDS=new WeakMap(),TIMERS=new WeakMap(),EXCL_CACHE=new WeakMap();
 const HOST_SEL='button, a, [role="button"], summary, [data-icon-host]';
+const ICON_HOST_SEL='[data-anim-icon], '+HOST_SEL;
 const THOUGHT_CLS_RE=/\b(ag-prism-thought-raw-toggle|ag-prism-thought-overlay)\b/;
-const BEZ='cubic-bezier(0.22, 1.25, 0.36, 1)',clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-let exclEpoch=1;
+const BEZ='cubic-bezier(0.22, 1.25, 0.36, 1)',clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),isF=v=>typeof v==='function';
+const gA=(e,k)=>e&&e.getAttribute?e.getAttribute(k):null,hA=(e,k)=>Boolean(e&&e.hasAttribute&&e.hasAttribute(k));
+const nowMs=()=>typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
+let exclEpoch=1,rmFn=null,rmMql=null,linCssObj=null,linCssVal=true,NO_ICON_NEG=new WeakSet(),negBucket=-1;
 
-function invalidateExclusionCache(){exclEpoch=(exclEpoch+1)|0;}
+function invalidateExclusionCache(){exclEpoch=(exclEpoch+1)|0;NO_ICON_NEG=new WeakSet();negBucket=-1;}
+function syncNegCache(){const b=(nowMs()*(1/2000))|0;if(b!==negBucket){negBucket=b;NO_ICON_NEG=new WeakSet();}}
 
 // Isolate Thought Translator overlay & raw-toggle controls from micro-interaction spring wrapping (WeakMap cached for 300Hz pointerover)
 function isThoughtExcluded(el){
 if(!el||typeof el!=='object')return false;
-const bucket=((typeof performance!=='undefined'&&performance.now?performance.now():Date.now())*(1/48))|0;
-const tag=(exclEpoch<<20)^bucket;
-const hitC=EXCL_CACHE.get(el);
-const topP=el.parentElement||el.parentNode||null;
-const topCls=String((el.getAttribute&&el.getAttribute('class'))||el.className||'');
-const topIg=Boolean(el.hasAttribute&&el.hasAttribute('data-prism-ignore'));
+const tag=(exclEpoch<<20)^((nowMs()*(1/48))|0),hitC=EXCL_CACHE.get(el),topP=el.parentElement||el.parentNode||null;
+const topCls=String(gA(el,'class')||el.className||''),topIg=hA(el,'data-prism-ignore');
 if(hitC&&hitC.tag===tag&&hitC.p===topP&&hitC.cls===topCls&&hitC.ig===topIg)return hitC.v;
-const visited=[];
-let cur=el,res=false;
+const visited=[];let cur=el,res=false;
 while(cur&&typeof cur==='object'){
-const p=cur.parentElement||cur.parentNode||null;
-const cls=cur===el?topCls:String((cur.getAttribute&&cur.getAttribute('class'))||cur.className||'');
-const ig=cur===el?topIg:Boolean(cur.hasAttribute&&cur.hasAttribute('data-prism-ignore'));
+const p=cur.parentElement||cur.parentNode||null,cls=cur===el?topCls:String(gA(cur,'class')||cur.className||''),ig=cur===el?topIg:hA(cur,'data-prism-ignore');
 if(ig||THOUGHT_CLS_RE.test(cls)){res=true;visited.push({n:cur,p,cls,ig});break;}
 const c=EXCL_CACHE.get(cur);
 if(c&&c.tag===tag&&c.p===p&&c.cls===cls&&c.ig===ig){res=c.v;break;}
-visited.push({n:cur,p,cls,ig});
-cur=p;
+visited.push({n:cur,p,cls,ig});cur=p;
 }
-for(let i=0;i<visited.length;i++){
-const it=visited[i];
-EXCL_CACHE.set(it.n,{tag,p:it.p,cls:it.cls,ig:it.ig,v:res});
-}
+for(let i=0;i<visited.length;i++){const it=visited[i];EXCL_CACHE.set(it.n,{tag,p:it.p,cls:it.cls,ig:it.ig,v:res});}
 return res;
 }
 
 function prefersReducedMotion(ov){
 if(typeof ov==='boolean')return ov;
-try{return Boolean(globalThis.matchMedia&&globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(_){return false;}
+try{
+if(isF(globalThis.__agPrismReducedMotion))return Boolean(globalThis.__agPrismReducedMotion());
+const de=typeof document!=='undefined'&&document.documentElement;
+if(gA(de,'data-ag-cs-motion')==='off')return true;
+if(gA(de,'data-ag-cs-ignore-rm')==='1')return false;
+const mm=globalThis.matchMedia;if(!isF(mm))return false;if(mm!==rmFn){rmFn=mm;rmMql=mm('(prefers-reduced-motion: reduce)');}return Boolean(rmMql&&rmMql.matches);
+}catch(_){return false;}
 }
 
 function getMotionTier(ov){
 if(prefersReducedMotion(typeof ov==='boolean'?ov:undefined))return 'off';
 if(typeof ov==='string'&&TIERS.has(ov))return ov;
-try{
-const el=typeof document!=='undefined'&&document.documentElement;
-const raw=el&&el.getAttribute?el.getAttribute('data-ag-cs-motion')||'ultra':'ultra';
-return TIERS.has(raw)?raw:'ultra';
-}catch(_){return 'ultra';}
+try{const raw=gA(typeof document!=='undefined'&&document.documentElement,'data-ag-cs-motion')||'ultra';return TIERS.has(raw)?raw:'ultra';}catch(_){return 'ultra';}
 }
 
 function resolveTier(o){
@@ -78,7 +74,7 @@ return getMotionTier(o&&o.motionTier);
 }
 
 function hasLinearCss(){
-try{if(typeof CSS!=='undefined'&&CSS.supports)return CSS.supports('animation-timing-function','linear(0, 1)');}catch(_){}
+try{const c=globalThis.CSS;if(c&&c.supports){if(c!==linCssObj){linCssObj=c;linCssVal=Boolean(c.supports('animation-timing-function','linear(0, 1)'));}return linCssVal;}}catch(_){}
 return true;
 }
 
@@ -119,6 +115,220 @@ if(CACHE.size>=64)CACHE.delete(CACHE.keys().next().value);
 CACHE.set(key,res);return res;
 }
 
+// ── Native Zero-Dependency Frame-Stepping Spring & Scheduler Primitives (for M6 89 micro-interactions & 4x CPU budget) ──
+function stepSpring(state, dtMs = 16.667, opts = {}) {
+  const s = state && typeof state === 'object' ? state : {};
+  const target = Number.isFinite(Number(opts.to ?? s.target)) ? Number(opts.to ?? s.target) : 0;
+  let value = Number.isFinite(Number(s.value)) ? Number(s.value) : 0;
+  let velocity = Number.isFinite(Number(s.velocity)) ? Number(s.velocity) : 0;
+  const tier = resolveTier(opts);
+  if (tier === 'off') {
+    return { value: target, target, velocity: 0, done: true, substeps: 1 };
+  }
+  const preset = typeof opts === 'string' ? SPRING_PRESETS[opts] : opts && opts.preset ? SPRING_PRESETS[opts.preset] : null;
+  const k = clamp(+((opts.stiffness) ?? (preset && preset.stiffness) ?? 380), 20, 3000);
+  const c = clamp(+((opts.damping) ?? (preset && preset.damping) ?? 26), 1, 400);
+  const m = clamp(+((opts.mass) ?? (preset && preset.mass) ?? 1), 0.05, 20);
+  const restDelta = clamp(+(opts.restDelta ?? 0.01), 0.0001, 1);
+  const restSpeed = clamp(+(opts.restSpeed ?? 0.01), 0.0001, 2);
+
+  // Clamp dt at 100ms (supports 4x dt = 66.7ms cleanly without spiral-of-death) & substep at <= 8ms
+  const rawDtMs = Number.isFinite(Number(dtMs)) ? Math.max(0, Number(dtMs)) : 16.667;
+  const clampedMs = Math.min(100, rawDtMs);
+  if (clampedMs === 0) {
+    const doneNow = Math.abs(target - value) <= restDelta && Math.abs(velocity) <= restSpeed;
+    return { value: doneNow ? target : value, target, velocity: doneNow ? 0 : velocity, done: doneNow, substeps: 0 };
+  }
+  const substeps = Math.min(16, Math.max(1, Math.ceil(clampedMs / 8)));
+  const h = (clampedMs / 1000) / substeps;
+  for (let i = 0; i < substeps; i += 1) {
+    const force = -k * (value - target) - c * velocity;
+    const accel = force / m;
+    velocity += accel * h;
+    value += velocity * h;
+    if (!Number.isFinite(value) || !Number.isFinite(velocity)) {
+      return { value: target, target, velocity: 0, done: true, substeps: i + 1 };
+    }
+  }
+  const done = Math.abs(target - value) <= restDelta && Math.abs(velocity) <= restSpeed;
+  if (done) {
+    value = target;
+    velocity = 0;
+  }
+  return { value, target, velocity, done, substeps };
+}
+
+function createSpringStepper(opts = {}) {
+  const from = Number.isFinite(Number(opts.from)) ? Number(opts.from) : 0;
+  let to = Number.isFinite(Number(opts.to)) ? Number(opts.to) : from;
+  let state = {
+    value: from,
+    target: to,
+    velocity: Number.isFinite(Number(opts.velocity)) ? Number(opts.velocity) : 0,
+    done: from === to && !(opts.velocity),
+  };
+  let baseOpts = { ...opts };
+
+  return {
+    step(dtMs = 16.667, overrideOpts) {
+      const merged = overrideOpts ? { ...baseOpts, ...overrideOpts, to } : { ...baseOpts, to };
+      const next = stepSpring(state, dtMs, merged);
+      state = { value: next.value, target: next.target, velocity: next.velocity, done: next.done };
+      return state;
+    },
+    setTarget(nextTo, overrideOpts) {
+      to = Number.isFinite(Number(nextTo)) ? Number(nextTo) : to;
+      if (overrideOpts && typeof overrideOpts === 'object') baseOpts = { ...baseOpts, ...overrideOpts };
+      state.target = to;
+      state.done = false;
+      return state;
+    },
+    snap(nextVal = to) {
+      const v = Number.isFinite(Number(nextVal)) ? Number(nextVal) : to;
+      to = v;
+      state = { value: v, target: v, velocity: 0, done: true };
+      return state;
+    },
+    reset(nextFrom = from, nextTo = to) {
+      const f = Number.isFinite(Number(nextFrom)) ? Number(nextFrom) : 0;
+      to = Number.isFinite(Number(nextTo)) ? Number(nextTo) : f;
+      state = { value: f, target: to, velocity: 0, done: f === to };
+      return state;
+    },
+    snapshot() {
+      return { ...state };
+    },
+  };
+}
+
+function createScheduler(opts = {}) {
+  const isHiddenFn = isF(opts.isHidden) ? opts.isHidden : () => Boolean(typeof document !== 'undefined' && document.hidden);
+  const isStreamingFn = isF(opts.isStreaming) ? opts.isStreaming : () => Boolean(typeof document !== 'undefined' && document.documentElement?.getAttribute?.('data-ag-cs-streaming') === '1');
+  const isVisibleFn = isF(opts.isVisible) ? opts.isVisible : () => true;
+  const isReducedFn = isF(opts.isReducedMotion) ? opts.isReducedMotion : () => prefersReducedMotion(opts.reducedMotion);
+  const reqFrame = isF(opts.requestFrame)
+    ? opts.requestFrame
+    : (cb) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(() => cb(nowMs()), 16));
+  const cancelFrame = isF(opts.cancelFrame)
+    ? opts.cancelFrame
+    : (id) => { try { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id); else clearTimeout(id); } catch (_) {} };
+  const minGapMs = Math.max(0, Number(opts.minFrameGapMs ?? 16));
+  const maxDtMs = Math.max(16, Number(opts.maxDtMs ?? 100));
+  const maxActiveTasks = Math.max(1, Math.min(256, Number(opts.maxActiveTasks ?? 64)));
+
+  const tasks = new Set();
+  let rafId = 0;
+  let lastTickAt = 0;
+  let disposed = false;
+  let rafRequests = 0;
+  let skippedFrames = 0;
+
+  const isGated = () => Boolean(disposed || isHiddenFn() || isStreamingFn() || !isVisibleFn());
+
+  function cancelPending() {
+    if (rafId) {
+      cancelFrame(rafId);
+      rafId = 0;
+    }
+  }
+
+  function tick(ts) {
+    rafId = 0;
+    if (isGated() || tasks.size === 0) {
+      skippedFrames += 1;
+      return;
+    }
+    const now = typeof ts === 'number' && Number.isFinite(ts) ? ts : nowMs();
+    if (minGapMs > 0 && lastTickAt > 0 && now - lastTickAt < minGapMs - 1) {
+      schedule();
+      return;
+    }
+    const dt = lastTickAt > 0 ? Math.min(maxDtMs, Math.max(0, now - lastTickAt)) : 16.667;
+    lastTickAt = now;
+    const reduced = Boolean(isReducedFn());
+    for (const task of [...tasks]) {
+      let keep = false;
+      try {
+        keep = task.fn(dt, now, { reduced }) !== false;
+      } catch (_) {
+        keep = false;
+      }
+      if (!keep) tasks.delete(task);
+    }
+    if (tasks.size > 0 && !isGated() && !reduced) {
+      schedule();
+    }
+  }
+
+  function schedule() {
+    if (rafId || isGated() || tasks.size === 0) return false;
+    rafRequests += 1;
+    rafId = reqFrame(tick);
+    return true;
+  }
+
+  function start(fn) {
+    if (!isF(fn) || disposed) return { stop() {} };
+    if (tasks.size >= maxActiveTasks) {
+      const oldest = tasks.values().next().value;
+      if (oldest) tasks.delete(oldest);
+    }
+    const entry = { fn };
+    tasks.add(entry);
+    if (!isGated()) {
+      if (isReducedFn()) {
+        try { entry.fn(16.667, nowMs(), { reduced: true }); } catch (_) {}
+        tasks.delete(entry);
+      } else {
+        schedule();
+      }
+    }
+    return {
+      stop() {
+        tasks.delete(entry);
+        if (tasks.size === 0) cancelPending();
+      },
+    };
+  }
+
+  function wake() {
+    if (isGated() || tasks.size === 0) {
+      cancelPending();
+      return false;
+    }
+    if (isReducedFn()) {
+      for (const t of [...tasks]) {
+        try { t.fn(16.667, nowMs(), { reduced: true }); } catch (_) {}
+        tasks.delete(t);
+      }
+      return false;
+    }
+    return schedule();
+  }
+
+  function dispose() {
+    disposed = true;
+    cancelPending();
+    tasks.clear();
+  }
+
+  return {
+    start,
+    wake,
+    pause: cancelPending,
+    dispose,
+    getStats() {
+      return {
+        activeTasks: tasks.size,
+        rafRequests,
+        skippedFrames,
+        gated: isGated(),
+        disposed,
+      };
+    },
+  };
+}
+
 const noop=(durationMs=0,easing='linear')=>({animation:null,durationMs,easing,finished:Promise.resolve(),cancel(){}});
 
 function commitFinal(el,kf){
@@ -147,7 +357,7 @@ const durationMs=sub?120:Number.isFinite(opts.durationMs)?Math.max(16,Math.round
 const easing=sub?'ease-out':hasLinearCss()?solved.easing:BEZ;
 const useKf=sub&&Array.isArray(kf)&&kf.length>2?[kf[0],kf[kf.length-1]]:kf;
 const delay=Math.max(0,+opts.delay||0);
-if(typeof el.animate!=='function'){if(fill==='forwards'||fill==='both')commitFinal(el,useKf);return noop(durationMs,easing);}
+if(!isF(el.animate)){if(fill==='forwards'||fill==='both')commitFinal(el,useKf);return noop(durationMs,easing);}
 let anim=null;
 try{anim=el.animate(useKf,{duration:durationMs,delay,easing,fill});}
 catch(_){
@@ -174,23 +384,24 @@ const tier=resolveTier(opts),rawS=clamp(+(opts.delayStep??opts.stepMs??28),0,400
 const step=tier==='off'?0:tier==='subtle'?Math.min(rawS,16):rawS;
 const init=tier==='off'?0:Math.max(0,+(opts.initialDelay??0));
 const maxD=tier==='off'?0:tier==='subtle'?Math.min(rawM,96):rawM;
-return groupWrap(list.map((el,i)=>spring(el,typeof kf==='function'?kf(el,i,list.length):kf,{stiffness:360,damping:28,...opts,delay:Math.min(maxD,init+i*step),slot:opts.slot||'stagger'})));
+return groupWrap(list.map((el,i)=>spring(el,isF(kf)?kf(el,i,list.length):kf,{stiffness:360,damping:28,...opts,delay:Math.min(maxD,init+i*step),slot:opts.slot||'stagger'})));
 }
 
 function toRect(r){
 if(!r)return null;
-if(typeof r.getBoundingClientRect==='function')r=r.getBoundingClientRect();
+if(isF(r.getBoundingClientRect))r=r.getBoundingClientRect();
 return Number.isFinite(r.left)&&Number.isFinite(r.top)?{left:+r.left,top:+r.top,width:+r.width||0,height:+r.height||0}:null;
 }
 
 function glideIndicator(el,prevR,nextR,opts={}){
 if(!el)return noop();
 let tgt=el,fArg=prevR,tArg=nextR,ro=opts||{};
-if(toRect(nextR)===null&&prevR&&prevR!==el&&(typeof prevR.animate==='function'||prevR.tagName)){
+let next=toRect(nextR);
+if(next===null&&prevR&&prevR!==el&&(isF(prevR.animate)||prevR.tagName)){
 tgt=prevR;fArg=el;tArg=prevR;if(nextR&&typeof nextR==='object')ro=nextR;
 }
 if(resolveTier(ro)==='off')return noop(0,'step-end');
-const from=toRect(fArg),to=toRect(tArg||tgt);
+const from=toRect(fArg),to=next||toRect(tArg||tgt);
 if(!to||to.width<=0||to.height<=0)return noop();
 if(!from||from.width<=0||from.height<=0)return spring(tgt,[{opacity:0,transform:'scale(0.94)'},{opacity:1,transform:'scale(1)'}],{...SPRING_PRESETS.indicator,...ro,slot:'glide'});
 const dx=from.left-to.left,dy=from.top-to.top,sx=from.width/to.width,sy=from.height/to.height;
@@ -209,7 +420,7 @@ if(root.querySelectorAll)nodes.push(...Array.from(root.querySelectorAll(sel)));
 const tier=resolveTier(opts),rawS=clamp(+(opts.staggerMs??45),0,300),stepMs=tier==='subtle'?Math.min(rawS,20):rawS;
 return groupWrap(nodes.map((node,i)=>{
 let len=28;
-if(typeof node.getTotalLength==='function'){try{const m=node.getTotalLength();if(m>0)len=m;}catch(_){}}
+if(isF(node.getTotalLength)){try{const m=node.getTotalLength();if(m>0)len=m;}catch(_){}}
 else if(node.getAttribute&&node.getAttribute('data-path-length'))len=+node.getAttribute('data-path-length')||28;
 const dash=`${Math.ceil(len+1)}`;
 if(node.style){node.style.strokeDasharray=dash;node.style.strokeDashoffset=tier==='off'?'0':dash;if(tier==='off'&&opts.fadeIn!==false)node.style.opacity='1';}
@@ -221,18 +432,21 @@ fill:'forwards',commitOnFinish:true,reducedMotion:opts.reducedMotion,motionTier:
 }));
 }
 
-function findTarget(el){
+function findTarget(el,fromEv){
 if(!el||isThoughtExcluded(el))return null;
 let ic=el.getAttribute&&el.getAttribute('data-anim-icon')?el:null,host=ic?(el.closest&&el.closest(HOST_SEL))||el:null;
-if(!ic&&el.closest){ic=el.closest('[data-anim-icon]');if(ic)host=ic.closest(HOST_SEL)||ic;}
-if(!ic&&el.querySelector){ic=el.querySelector('[data-anim-icon]');if(ic)host=el;}
-if(!ic&&el.closest){const b=el.closest(HOST_SEL);if(b&&b.querySelector){ic=b.querySelector('[data-anim-icon]');if(ic)host=b;}}
+if(!ic&&el.closest){
+const hit=el.closest(ICON_HOST_SEL);
+if(hit){if(hit.getAttribute&&hit.getAttribute('data-anim-icon')){ic=hit;host=(hit.closest&&hit.closest(HOST_SEL))||hit;}else if(hit.querySelector){ic=hit.querySelector('[data-anim-icon]');if(ic)host=hit;}}
+}
+if(!ic&&!fromEv&&el.querySelector){ic=el.querySelector('[data-anim-icon]');if(ic)host=el;}
 if(!ic||isThoughtExcluded(host||ic))return null;
 const svg=ic.tagName&&ic.tagName.toLowerCase()==='svg'?ic:(ic.querySelector&&ic.querySelector('svg'))||ic;
 return {iconEl:ic,svgEl:svg,hostEl:host||ic,iconName:ic.getAttribute('data-anim-icon')||''};
 }
 
 function triggerIcon(el,state='trigger',opts={}){
+if(el&&typeof el==='object')NO_ICON_NEG.delete(el);
 const t=findTarget(el);if(!t)return noop();
 const {iconEl,svgEl,hostEl,iconName}=t,tier=resolveTier(opts);
 const reg=opts.iconRegistry||(typeof globalThis!=='undefined'&&globalThis.__agAnimatedIcons);
@@ -273,29 +487,25 @@ function isEditable(el){
 if(!el)return false;
 const tag=(el.tagName||'').toUpperCase();
 if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||el.isContentEditable)return true;
-const ce=el.getAttribute?el.getAttribute('contenteditable'):null;
-return ce===''||ce==='true'||ce==='plaintext-only'||Boolean(el.getAttribute&&el.getAttribute('role')==='textbox');
+const ce=gA(el,'contenteditable');
+return ce===''||ce==='true'||ce==='plaintext-only'||gA(el,'role')==='textbox';
 }
-const isDis=el=>!el||Boolean(el.disabled||(el.getAttribute&&(el.getAttribute('disabled')!==null||el.getAttribute('aria-disabled')==='true')));
+const isDis=el=>!el||Boolean(el.disabled||gA(el,'disabled')!==null||gA(el,'aria-disabled')==='true');
 
 function findPressBtn(target){
 if(!target||isThoughtExcluded(target))return null;
 let cur=target,hit=null;
 while(cur){
-if(isEditable(cur)||(cur.getAttribute&&cur.getAttribute('data-no-press-spring')!==null)||isThoughtExcluded(cur))return null;
+if(isEditable(cur)||gA(cur,'data-no-press-spring')!==null||isThoughtExcluded(cur))return null;
 if(!hit){
 const tag=(cur.tagName||'').toUpperCase();
-if(tag==='BUTTON'||(cur.getAttribute&&cur.getAttribute('role')==='button')){
+if(tag==='BUTTON'||gA(cur,'role')==='button'){
 if(isDis(cur))return null;
-const tid=(cur.getAttribute&&cur.getAttribute('data-testid'))||'',cls=String((cur.getAttribute&&cur.getAttribute('class'))||cur.className||'');
+const tid=gA(cur,'data-testid')||'',cls=String(gA(cur,'class')||cur.className||'');
+if(/^(?:model-selector-trigger|permissions-selector-trigger|input-send-button|send-button|input-cancel-button|stop-button|conversation-row-sidebar)$/.test(tid)||/\bag-pp2d-/.test(cls))return null;
 if(tid==='agent-input-box'||tid==='conversation-view'||/\b(surface-composer-card|monaco-editor|cm-editor|agy-home|ag-prism-thought-raw-toggle|ag-prism-thought-overlay)\b/.test(cls))return null;
-if(cur.querySelector){
-let ed=false;
-try{ed=Boolean(cur.querySelector('textarea')||cur.querySelector('[contenteditable="true"]')||cur.querySelector('[role="textbox"]'));}
-catch(_){try{ed=Boolean(cur.querySelector('textarea'));}catch(_e){}}
-if(ed)return null;
-}
-if(typeof cur.getBoundingClientRect==='function'){try{const b=cur.getBoundingClientRect();if(b&&(b.width>420||b.height>96))return null;}catch(_){}}
+if(cur.querySelector){let ed=false;try{ed=Boolean(cur.querySelector('textarea')||cur.querySelector('[contenteditable="true"]')||cur.querySelector('[role="textbox"]'));}catch(_){try{ed=Boolean(cur.querySelector('textarea'));}catch(_e){}}if(ed)return null;}
+if(isF(cur.getBoundingClientRect)){try{const b=cur.getBoundingClientRect();if(b&&(b.width>420||b.height>96))return null;}catch(_){}}
 hit=cur;
 }
 }
@@ -306,62 +516,62 @@ return hit;
 
 function bindMicroInteractions(root,opts={}){
 const r=root||(typeof document!=='undefined'?document:null);
-if(!r||typeof r.addEventListener!=='function')return {root:r,unbind(){},trigger:triggerIcon};
+if(!r||!isF(r.addEventListener))return {root:r,unbind(){},trigger:triggerIcon};
 if(ROOTS.has(r))return ROOTS.get(r);
 const cd=clamp(+(opts.cooldownMs??150),40,1000);
 const gate=h=>{const now=Date.now();if(now-(CDS.get(h)||0)<cd)return false;CDS.set(h,now);return true;};
 const onOver=e=>{
 if(!e)return;
 const tier=resolveTier(opts);if(tier==='off'||tier==='subtle')return;
-if(isThoughtExcluded(e.target))return;
-const t=findTarget(e.target);
-if(!t||isDis(t.hostEl)||(e.relatedTarget&&t.hostEl.contains&&t.hostEl.contains(e.relatedTarget)))return;
+const tg=e.target;if(!tg||typeof tg!=='object')return;
+syncNegCache();
+if(NO_ICON_NEG.has(tg)&&!gA(tg,'data-anim-icon'))return;
+if(isThoughtExcluded(tg))return;
+const t=findTarget(e.target,true);
+if(!t){NO_ICON_NEG.add(tg);return;}
+if(isDis(t.hostEl)||(e.relatedTarget&&t.hostEl.contains&&t.hostEl.contains(e.relatedTarget)))return;
 if(gate(t.hostEl))triggerIcon(t.hostEl,'hover',opts);
 };
 const onFocus=e=>{
 if(!e)return;
-const tier=resolveTier(opts);if(tier==='off'||tier==='subtle')return;
-if(isThoughtExcluded(e.target))return;
+const tier=resolveTier(opts);if(tier==='off'||tier==='subtle'||isThoughtExcluded(e.target))return;
 try{if(e.target.matches&&!e.target.matches(':focus-visible'))return;}catch(_){}
-const t=findTarget(e.target);if(t&&!isDis(t.hostEl)&&gate(t.hostEl))triggerIcon(t.hostEl,'hover',opts);
+const t=findTarget(e.target,true);if(t&&!isDis(t.hostEl)&&gate(t.hostEl))triggerIcon(t.hostEl,'hover',opts);
 };
 const onDown=e=>{
 if(!e||(typeof e.button==='number'&&e.button!==0)||isThoughtExcluded(e.target))return;
 const tier=resolveTier(opts);if(tier!=='standard'&&tier!=='ultra')return;
-const t=findTarget(e.target);
-if(t&&!isDis(t.hostEl)){
-spring(t.svgEl,[{transform:'scale(1)'},{transform:'scale(0.9)'},{transform:'scale(1)'}],{
-stiffness:520,damping:28,mass:.7,transformBox:'view-box',transformOrigin:'12px 12px',
-reducedMotion:opts.reducedMotion,motionTier:opts.motionTier,slot:'press',
-});
-}
 const btn=findPressBtn(e.target);
+const t=findTarget(e.target,true);
+if(t&&!isDis(t.hostEl))spring(t.svgEl,[{transform:'scale(1)'},{transform:'scale(0.9)'},{transform:'scale(1)'}],{stiffness:520,damping:28,mass:.7,transformBox:'view-box',transformOrigin:'12px 12px',reducedMotion:opts.reducedMotion,motionTier:opts.motionTier,slot:'press'});
 if(btn){
 const tf=btn.style&&btn.style.transform?String(btn.style.transform).trim():'';
 const kf=tf&&tf!=='none'&&!/^scale\([^)]+\)$/.test(tf)?[{scale:'1'},{scale:'0.965'},{scale:'1'}]:[{transform:'scale(1)'},{transform:'scale(0.965)'},{transform:'scale(1)'}];
 spring(btn,kf,{stiffness:520,damping:30,mass:.72,reducedMotion:opts.reducedMotion,motionTier:opts.motionTier,slot:'btn-press'});
 }
 };
-r.addEventListener('pointerover',onOver,{passive:true});
-r.addEventListener('focusin',onFocus,{passive:true});
-r.addEventListener('pointerdown',onDown,{passive:true});
-const binding={root:r,trigger:triggerIcon,unbind(){
-r.removeEventListener('pointerover',onOver);r.removeEventListener('focusin',onFocus);r.removeEventListener('pointerdown',onDown);ROOTS.delete(r);
-}};
+const PO={passive:true};
+r.addEventListener('pointerover',onOver,PO);r.addEventListener('focusin',onFocus,PO);r.addEventListener('pointerdown',onDown,PO);
+const binding={root:r,trigger:triggerIcon,unbind(){r.removeEventListener('pointerover',onOver);r.removeEventListener('focusin',onFocus);r.removeEventListener('pointerdown',onDown);ROOTS.delete(r);}};
 ROOTS.set(r,binding);return binding;
 }
 
-return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLinear,spring,stagger,glideIndicator,drawStroke,bindMicroInteractions,triggerIcon,isThoughtExcluded,invalidateExclusionCache});
+return Object.freeze({
+SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLinear,stepSpring,createSpringStepper,createScheduler,
+spring,stagger,glideIndicator,drawStroke,bindMicroInteractions,triggerIcon,isThoughtExcluded,invalidateExclusionCache
+});
 });
 ;
 
 /* ===== module: animated-icons.js ===== */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (root) root.__agAnimatedIcons = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
-})(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
   'use strict';
+
+  const SVG_NS = 'http:/' + '/www.w3.org/2000/svg';
 
   /** Google Brand Studio 官方高饱和四色色板（亮暗双适配、零渐变 ID 冲突） */
   const GOOGLE_COLORS = Object.freeze({
@@ -397,7 +607,7 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
     const tier = String(opts.tier || 'auto').toLowerCase();
     const mono = Boolean(opts.monochrome || tier === 'fixed');
     const cls = opts.className ? ` ${esc(opts.className)}` : '';
-    const xmlns = opts.xmlns ? ' xmlns="[upstream-ref]"' : '';
+    const xmlns = opts.xmlns ? ` xmlns="${SVG_NS}"` : '';
     const anim = opts.animIcon === false ? '' : ' data-anim-icon="google-spark-orbit"';
 
     const lock = tier === 'fixed'
@@ -444,9 +654,10 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
   const pt = (c, d, ex = '') => `<path class="ai-part-${c}" d="${d}"${ex}/>`;
   const gp = (c, inner) => `<g class="ai-part-${c}">${inner}</g>`;
 
-  /** 21 枚 lucide-animated & line-md 微动态 SVG 图标模板 */
+  /** 22 枚 lucide-animated & line-md 微动态 SVG 图标模板 */
   const TEMPLATES = Object.freeze({
     'panel-left': () => '<rect class="ai-part-frame" x="3" y="4" width="18" height="16" rx="3"/>' + pt('rail', 'M9.2 4v16'),
+    'panel-right': () => '<rect class="ai-part-frame" x="3" y="4" width="18" height="16" rx="3"/>' + pt('rail', 'M14.8 4v16'),
     'sparkles-pen': () =>
       pt('board', 'M11 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V13') +
       gp('pen', '<path d="M16.4 3.9a1.9 1.9 0 0 1 2.7 2.7L11.5 14.2l-3.4.8.8-3.4 7.5-7.7Z"/>') +
@@ -516,6 +727,13 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
       states: {
         collapse: [st('.ai-part-rail', '9.2px 12px', tx(-2.2))],
         expand: [st('.ai-part-rail', '9.2px 12px', tf('translateX(-2px)', 'translateX(2.2px)', 'translateX(0px)'))],
+      },
+    },
+    'panel-right': {
+      hover: [st('.ai-part-rail', '14.8px 12px', tx(-1.9))],
+      states: {
+        collapse: [st('.ai-part-rail', '14.8px 12px', tx(2.2))],
+        expand: [st('.ai-part-rail', '14.8px 12px', tf('translateX(2px)', 'translateX(-2.2px)', 'translateX(0px)'))],
       },
     },
     'sparkles-pen': {
@@ -617,589 +835,788 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
     );
   }
 
-  return Object.freeze({
+  const EXT_ZH_UI_SEL = '[data-agy-hans-ui],#agy-theme-switcher,#agy-theme-menu,#antigravity-quota-widget,#antigravity-translation-audit, #ag-usage-monitor-capsule, #ag-usage-monitor-portal, #ag-pulse-status-bar, [data-ag-pulse-bar="true"], [data-testid="agy-context-ring-trigger"], [data-testid="agy-speed-stats-trigger"], [data-testid="agy-context-popup"], [data-testid="agy-subagent-popover"], [data-testid="agy-stats-popup"]';
+  const A_IC = 'data-ag-cs-icon-injected';
+  const A_OS = 'data-ag-cs-orig-svg';
+  const A_OD = 'data-ag-cs-orig-disp';
+  const TID_ICON_MAP = { 'sidebar-search-button': 'search', 'conversation-filter-button': 'search', 'new-conversation-button': 'sparkles-pen', 'automations-button': 'zap-bolt', 'input-send-button': 'arrow-up-launch' };
+  const HOST_BTN_QUERY = 'button,[role="button"],a[data-testid="new-conversation-button"]';
+
+  function createHostIconController(deps = {}) {
+    const GT = root || (typeof globalThis !== 'undefined' ? globalThis : null);
+    const getDoc = () => deps.doc || (typeof document !== 'undefined' ? document : GT?.document || null);
+    const getWin = () => deps.win || (typeof window !== 'undefined' ? window : GT?.window || GT || null);
+    const getAi = () => (typeof deps.getAnimatedIcons === 'function' ? deps.getAnimatedIcons() : null) || GT?.__agAnimatedIcons || getWin()?.__agAnimatedIcons || api;
+    const isFn = (v) => typeof v === 'function';
+    const isS = (v) => typeof v === 'string';
+    const isA = Array.isArray;
+    const isF = Number.isFinite;
+    const lcw = (s) => String(s || '').toLowerCase();
+    const ga = (e, k) => e?.getAttribute?.(k);
+    const sa = (e, k, v = '') => e?.setAttribute?.(k, String(v));
+    const sas = (e, a) => { for (const [k, v] of a) sa(e, k, v); };
+    const ha = (e, k) => !!(e?.hasAttribute?.(k));
+    const ra = (e, k) => e?.removeAttribute?.(k);
+    const qs = (e, s) => e?.querySelector?.(s) || null;
+    const qa = (e, s) => e?.querySelectorAll?.(s) || [];
+    const cl = (e, s) => e?.closest?.(s) || null;
+    const qaE = (r, s, f) => { for (const e of qa(r, s)) f(e); };
+    const gp = (e, p) => e?.style?.getPropertyValue?.(p) || e?.style?.[p] || '';
+    const sp = (e, k, v, p) => e?.style?.setProperty?.(k, v, p);
+    const rp = (e, k) => e?.style?.removeProperty?.(k);
+    const clHas = (e, c) => !!(e?.classList?.contains?.(c));
+    const tidOf = (e) => String(ga(e, 'data-testid') || '');
+    const tagU = (e) => String(e?.tagName || '').toUpperCase();
+    const isElementLike = (n) => !!(n && (n.nodeType === 1 || (n.nodeType === undefined && isS(n.tagName))));
+    const isThoughtIsolatedNode = isFn(deps.isThoughtIsolatedNode) ? deps.isThoughtIsolatedNode : () => false;
+    const isMotionStandardOrUltra = isFn(deps.isMotionStandardOrUltra) ? deps.isMotionStandardOrUltra : () => false;
+    const ignDlgSel = deps.ignoredDialogSel || '#ag-cs-settings-sec,#ag-prism-periodic-picker-root,[role="dialog"]';
+    const oebSel = deps.effortBarSel || '[data-testid="orchestrator-effort-bar"]';
+    const ibSel = deps.inputBoxSel || '[data-testid="agent-input-box"],[data-composer-card]';
+    const ccSel = deps.composerCardSel || '.surface-composer-card,[data-composer-card]';
+    const iconPendSig = new WeakMap();
+    const iconSigMap = new WeakMap();
+
+    const findOriginalHostSvg = (btn) => {
+      if (!btn || !btn.querySelectorAll) return null;
+      for (const svg of qa(btn, 'svg')) {
+        if (clHas(svg, 'ag-anim-icon')) continue;
+        return svg;
+      }
+      return null;
+    };
+
+    const detectHostIconTarget = (btn) => {
+      if (!btn || clHas(btn, 'ag-prism-thought-raw-toggle') || cl(btn, '.ag-prism-thought-overlay')) return '';
+      const tid = lcw(tidOf(btn));
+      if (/^(?:model-selector-trigger|app-icon-new-conversation-button|input-cancel-button|stop-button|sidebar-add-project-button|toggle-overview-panel)$/.test(tid)) return '';
+      if (cl(btn, `${ignDlgSel},.ag-cs-home-panel,${oebSel},.ag-cs-crab,${EXT_ZH_UI_SEL}`)) return '';
+      if (qs(btn, '.ag-spark-orbit-svg,.ag-cs-thinking-spark')) return '';
+      if (ha(btn, 'data-ag-cs-filter-btn')) return 'search';
+      if (TID_ICON_MAP[tid]) return TID_ICON_MAP[tid];
+      if (tid === 'toggle-aux-sidebar') return 'panel-right';
+      if (!cl(btn, '[data-side-panel-body]') && /^(?:sidebar-toggle|toggle-sidebar)(?:-button)?$/.test(tid)) return 'panel-left';
+
+      const lc = (k) => lcw(ga(btn, k)).trim(), aria = lc('aria-label'), title = lc('title'), tip = lc('data-tooltip-id');
+      const origSvg = findOriginalHostSvg(btn), svgCls = lcw(ga(origSvg, 'class') || origSvg?.className);
+      const rawLbl = aria || title, okTxt = !/\blucide-/.test(svgCls) && rawLbl.length <= 32 && !/[:：\r\n]/.test(rawLbl) && !/[:：\r\n]/.test(tip);
+      const shortMeta = `${tid} ${rawLbl} ${tip}`, labelMeta = `${rawLbl} ${tip}`;
+
+      if (/\blucide-copy\b/.test(svgCls) || (okTxt && /\bcopy\b|复制|複製|コピー/.test(shortMeta))) return 'copy-check';
+      if (!cl(btn, '[data-side-panel-body]') && (/\blucide-panel-left\b/.test(svgCls) || (okTxt && /(?:toggle|open|close|show|hide)\s+(?:the\s+)?(?:side\s*panel|sidebar)|切换侧边栏|切換側邊欄|折叠侧边栏|展开侧边栏|サイドバー/.test(labelMeta)))) return 'panel-left';
+      const role = ga(btn, 'role');
+      if (tid === 'settings-button' || tid === 'open-settings-button' || /\blucide-settings\b/.test(svgCls) || (okTxt && (/^(?:open\s+)?settings$|^(?:打开)?设置$|^設定$/.test(rawLbl) || (!rawLbl && /^(?:open[-_\s]?)?settings(?:\b|[-_])/.test(tip))) && role !== 'menuitem' && role !== 'tab')) return 'settings-gear';
+      if (!cl(btn, '.agy-composer-footer') && cl(btn, `${ibSel},${ccSel}`) && !/\blucide-(?:x|trash|minus|circle-x)\b/.test(svgCls) && !/\b(?:remove|delete|close|clear|dismiss)\b|移除|删除|刪除|关闭|關閉/.test(shortMeta) && (/^(?:attachment|add-context|composer-plus|input-add)-button$/.test(tid) || /\blucide-plus\b/.test(svgCls) || (okTxt && /\battach|\badd\b|upload|context|附件|添加/.test(shortMeta)))) return 'plus-spin';
+      return '';
+    };
+
+    const applySingle = (btn, iconName, origSvg, size, eqSig) => {
+      const ai = getAi(), D = getDoc();
+      if (!btn || btn.isConnected === false || !origSvg?.parentNode || !ai || !isFn(ai.renderIcon) || ga(btn, A_IC) || qs(btn, '.ag-anim-icon')) return;
+      const htmlStr = ai.renderIcon(iconName, { size });
+      if (!htmlStr) return;
+
+      const prevDisp = gp(origSvg, 'display');
+      if (prevDisp) sa(origSvg, A_OD, prevDisp);
+      sas(origSvg, [['hidden', ''], [A_OS, '1']]); origSvg.hidden = true;
+      sp(origSvg, 'display', 'none', 'important');
+
+      let animSvg = isFn(deps.cloneCachedSvgElement) ? deps.cloneCachedSvgElement(`icon:${iconName}:${size}`, htmlStr) : null;
+      if (!animSvg) {
+        animSvg = D?.createElementNS?.(SVG_NS, 'svg') || D?.createElement?.('svg');
+        if (!animSvg) return;
+        animSvg.className = `ag-anim-icon ag-icon-${iconName}`;
+        sas(animSvg, [['data-anim-icon', iconName], ['width', size], ['height', size], ['viewBox', '0 0 24 24'], ['aria-hidden', 'true']]);
+        if (iconName === 'copy-check') sa(animSvg, 'data-icon-state', 'copy');
+      }
+      sa(animSvg, 'data-ag-owned', '1');
+      origSvg.parentNode.insertBefore(animSvg, origSvg);
+      sa(btn, A_IC, iconName);
+      const sig = eqSig || iconPendSig.get(btn);
+      iconPendSig.delete(btn);
+      if (sig) iconSigMap.set(btn, { s: sig, p: btn.parentElement, v: origSvg });
+    };
+
+    const restoreHostButtonIcon = (btn) => {
+      if (!btn) return;
+      qaE(btn, '.ag-anim-icon', (n) => n.remove());
+      qaE(btn, `[${A_OS}]`, (orig) => {
+        ra(orig, 'hidden'); orig.hidden = false;
+        const d = ga(orig, A_OD);
+        if (d) { sp(orig, 'display', d); ra(orig, A_OD); } else rp(orig, 'display');
+        ra(orig, A_OS);
+      });
+      ra(btn, A_IC);
+      iconPendSig.delete(btn);
+    };
+
+    const restoreAll = () => {
+      const D = getDoc();
+      if (D) qaE(D, `[${A_IC}]`, restoreHostButtonIcon);
+    };
+
+    const isHostButtonCandidate = (el) => {
+      if (!isElementLike(el)) return false;
+      const tag = tagU(el);
+      return tag === 'BUTTON' || ga(el, 'role') === 'button' || (tag === 'A' && tidOf(el) === 'new-conversation-button');
+    };
+
+    const hasAncestorInSet = (el, rootSet) => {
+      for (let c = el?.parentElement; c; c = c.parentElement) if (rootSet.has(c)) return true;
+      return false;
+    };
+
+    function sync(roots = null) {
+      const ai = getAi(), D = getDoc(), W = getWin();
+      if (!ai || !isFn(ai.renderIcon) || !isMotionStandardOrUltra()) { restoreAll(); return; }
+      if (!D) return;
+
+      let buttons;
+      if (isA(roots)) {
+        if (deps.perfStats) deps.perfStats.iconIncrementalRuns += 1;
+        const rootSet = roots.length > 1 ? new Set(roots) : null, set = new Set();
+        for (const r of roots) {
+          if (!r || r.isConnected === false || isThoughtIsolatedNode(r) || (rootSet && hasAncestorInSet(r, rootSet))) continue;
+          if (isHostButtonCandidate(r)) set.add(r);
+          for (const el of qa(r, HOST_BTN_QUERY)) if (!isThoughtIsolatedNode(el)) set.add(el);
+        }
+        if (!set.size) return;
+        buttons = set;
+      } else {
+        if (deps.perfStats) deps.perfStats.iconFullRuns += 1;
+        buttons = qa(D, HOST_BTN_QUERY);
+      }
+
+      const pending = [];
+      for (const btn of buttons) {
+        if (isThoughtIsolatedNode(btn)) continue;
+        const ex = ga(btn, A_IC), origSvg = findOriginalHostSvg(btn);
+        if (!ex && !origSvg) continue;
+        const rawSvgCls = origSvg ? (ga(origSvg, 'class') || (isS(origSvg.className) ? origSvg.className : origSvg.className?.baseVal) || '') : '-';
+        const bSig = `${tidOf(btn)}|${ga(btn, 'aria-label') || ''}|${ga(btn, 'title') || ''}|${ga(btn, 'data-tooltip-id') || ''}|${ga(btn, 'role') || ''}|${+ha(btn, 'data-ag-cs-filter-btn')}|${rawSvgCls}`;
+        const eqSig = '=' + bSig, hit = iconSigMap.get(btn), p = btn.parentElement, origOk = !origSvg || ha(origSvg, A_OS), hasAnim = !!(ex && qs(btn, '.ag-anim-icon'));
+        if (hit && hit.s === (ex ? eqSig : bSig) && hit.p === p && hit.v === origSvg && (!ex || (origOk && hasAnim))) continue;
+        const iconName = detectHostIconTarget(btn);
+        if (ex) {
+          if (ex !== iconName || !origOk) restoreHostButtonIcon(btn);
+          else if (hasAnim) { iconSigMap.set(btn, { s: eqSig, p, v: origSvg }); continue; }
+          else ra(btn, A_IC);
+        }
+        if (!iconName) { iconSigMap.set(btn, { s: bSig, p, v: origSvg }); continue; }
+        if (!origSvg?.parentNode) continue;
+        const rawSize = parseInt(ga(origSvg, 'width') || '15', 10), size = isF(rawSize) && rawSize >= 12 && rawSize <= 20 ? rawSize : 15;
+        pending.push({ btn, iconName, origSvg, size, eqSig });
+      }
+
+      const runIc = (it) => applySingle(it.btn, it.iconName, it.origSvg, it.size, it.eqSig);
+      if (pending.length <= 20 || !isFn(W?.requestAnimationFrame)) {
+        for (const it of pending) runIc(it);
+      } else {
+        const s = pending.length - 16;
+        for (let i = s; i < pending.length; i++) runIc(pending[i]);
+        const def = pending.slice(0, s);
+        for (const it of def) iconPendSig.set(it.btn, it.eqSig);
+        deps.enqueueDeferredIcons?.(def);
+      }
+    }
+
+    return { applySingle, restoreAll, sync, findOriginalHostSvg, detectHostIconTarget };
+  }
+
+  const api = Object.freeze({
     GOOGLE_COLORS,
     ICON_NAMES,
     ICON_ALIASES,
     ICON_SPECS,
+    EXT_ZH_UI_SEL,
     resolveIconName,
     renderGoogleSparkOrbitSvg,
     renderGoogleSparkOrbitDataUri,
     renderIcon,
+    createHostIconController,
   });
+  return api;
 });
 ;
 
 /* ===== module: prism-rim-canvas.js ===== */
-// Obsidian Prism — Zero-StyleRecalc 300Hz GPU Canvas Prism Rim & Orchestrator Rim Module (prism-rim-canvas.js)
+// Obsidian Prism — 300Hz GPU Canvas Prism Rim Module (prism-rim-canvas.js)
 (function (root) {
   'use strict';
-  const G = root || (typeof globalThis !== 'undefined' ? globalThis : window);
-  if (!G) return;
-
+  const G = root || (typeof globalThis < 'u' ? globalThis : window); if (!G) return;
+  const W = '255,255,255', rW = (a) => `rgba(${W},${a})`, W98 = rW('.98'), NP = '218,226,240', LB = '59,130,246', LV = '124,58,237', rz = (c) => `rgba(${c},0)`, W0 = rW(0), pNow = () => performance.now();
   const RIM_PALETTES = Object.fromEntries(
     (
-      'default|0=rgba(255,255,255,0.96)/.24=#4285F4/.5=#9B72CB/.74=#EA4335/.92=#FBBC04/1=rgba(251,188,4,0)|0=#2563EB/.32=#7C3AED/.64=#EA4335/.88=#D97706/1=rgba(217,119,6,0);' +
-      'warm|0=rgba(255,246,238,0.95)/.26=#F6BD60/.54=#F0A37E/.82=#D97757/1=rgba(217,119,87,0)|0=#9A3412/.34=#C25934/.68=#D97757/.9=#D97706/1=rgba(217,119,6,0);' +
-      'cobalt|0=rgba(240,249,255,0.96)/.26=#7CE2FF/.56=#4285F4/.86=#1B49B2/1=rgba(27,73,178,0)|0=#1D4ED8/.35=#2563EB/.7=#0284C7/.92=#38BDF8/1=rgba(56,189,248,0);' +
-      'iris|0=rgba(245,243,255,0.95)/.26=#DDD6FE/.56=#A58AF8/.86=#6D28D9/1=rgba(109,40,217,0)|0=#5B21B6/.36=#7C3AED/.7=#8B5CF6/.92=#A855F7/1=rgba(168,85,247,0);' +
-      'amber|0=rgba(255,251,235,0.95)/.26=#FDE68A/.56=#F2B84B/.86=#D97706/1=rgba(217,119,6,0)|0=#92400E/.36=#B45309/.7=#D97706/.92=#F59E0B/1=rgba(245,158,11,0);' +
-      'mono|0=rgba(248,250,252,0.92)/.28=#E2E8F0/.6=#94A3B8/.88=#64748B/1=rgba(100,116,139,0)|0=#1E293B/.36=#334155/.7=#64748B/.92=#94A3B8/1=rgba(148,163,184,0)'
-    )
-      .split(';')
-      .map((b) => {
-        const [k, d, l] = b.split('|');
-        const p = (x) => x.split('/').map((t) => { const [u, v] = t.split('='); return [+u, v]; });
-        return [k, { dark: p(d), light: p(l) }];
-      })
+      'default|0=rgba(255,255,255,.96)/.24=#4285F4/.5=#9B72CB/.74=#EA4335/.92=#FBBC04/1=rgba(251,188,4,0)|0=#0EA5E9/.24=#2563EB/.5=#7C3AED/.76=#E11D48/.92=#D97706/1=;' +
+      'warm|0=rgba(255,246,238,.95)/.26=#F6BD60/.54=#F0A37E/.82=#D97757/1=rgba(217,119,87,0)|0=#F59E0B/.26=#D97706/.56=#EA580C/.84=#C25934/1=;' +
+      'cobalt|0=rgba(240,249,255,.96)/.26=#7CE2FF/.56=#4285F4/.86=#1B49B2/1=rgba(27,73,178,0)|0=#0EA5E9/.26=#0284C7/.56=#2563EB/.86=#4F46E5/1=;' +
+      'iris|0=rgba(245,243,255,.95)/.26=#DDD6FE/.56=#A58AF8/.86=#6D28D9/1=rgba(109,40,217,0)|0=#8B5CF6/.26=#7C3AED/.56=#9333EA/.86=#DB2777/1=;' +
+      'amber|0=rgba(255,251,235,.95)/.26=#FDE68A/.56=#F2B84B/.86=#D97706/1=rgba(217,119,6,0)|0=#F59E0B/.26=#D97706/.56=#EA580C/.86=#B45309/1=;' +
+      'mono|0=rgba(248,250,252,.92)/.28=#E2E8F0/.6=#94A3B8/.88=#64748B/1=rgba(100,116,139,0)|0=#334155/.28=#475569/.6=#64748B/.88=#94A3B8/1='
+    ).split(';').map((b) => {
+      const [k, d, l] = b.split('|');
+      const p = (x) => { let q = ''; return x.split('/').map((t) => { const [u, v] = t.split('='); return [+u, v ? (q = v) : q + '00']; }); };
+      return [k, { dark: p(d), light: p(l) }];
+    })
   );
-
-  const isFn = (v) => typeof v === 'function';
-  const ga = (e, k) => e?.getAttribute?.(k);
-  const ra = (e, k) => e?.removeAttribute?.(k);
-  const dis = (e) => !e || e.isConnected === false;
+  const { min: mn, max: mx, ceil: cl, round: rn, abs: ab } = Math;
+  const isFn = (v) => typeof v === 'function', T = (f) => { try { return f(); } catch {} };
+  const ga = (e, k) => e?.getAttribute?.(k), ra = (e, k) => e?.removeAttribute?.(k);
+  const dis = (e) => !e || e.isConnected === false, gbr = (e) => e?.getBoundingClientRect?.();
   const addS = (g, a) => { for (let i = 0; i < a.length; i += 2) g.addColorStop(a[i], a[i + 1]); return g; };
-  const palS = (g, tk, dk) => { for (const [o, c] of (RIM_PALETTES[tk] || RIM_PALETTES.default)[dk ? 'dark' : 'light']) g.addColorStop(o, c); return g; };
-  const rg = (rgb, a) => `rgba(${rgb},${a.toFixed(4)})`;
-  const PB = 'data-ag-cs-prism-box', PM = 'data-ag-cs-prism-mirror', CV_A = 'data-ag-cs-prism-cv', CV_C = 'ag-cs-prism-rim-cv', CV_S = '.' + CV_C;
-
-  const parseAmbientScale = (raw) =>
-    G.__agPrismRipple?.parseAmbientScale
-      ? G.__agPrismRipple.parseAmbientScale(raw)
-      : raw == null || raw === ''
-      ? 1
-      : Math.max(0, Math.min(1, Number(raw) > 1 ? Number(raw) / 100 : Number.isFinite(Number(raw)) ? Number(raw) : 1));
-
+  const radG = (ctx, x, y, r, st) => addS(ctx.createRadialGradient(x, y, 0, x, y, r), st);
+  const palS = (g, tk, dk, ws) => { for (const [o, c] of (ws ? (dk ? ws : ws.slice(1).map((s, i) => [[0, .28, .58, .86, 1][i], s[1]])) : (RIM_PALETTES[tk] || RIM_PALETTES.default)[dk ? 'dark' : 'light'])) g.addColorStop(o, c); return g; };
+  const rg = (c, a) => `rgba(${c},${a.toFixed(4)})`;
+  const boxOf = (cx, cy, r, w, h) => [cx > r ? (cx - r) | 0 : 0, cy > r ? (cy - r) | 0 : 0, mn(w, cl(cx + r)), mn(h, cl(cy + r))];
+  const CS = 'data-ag-cs-', PB = CS + 'prism-box', PM = CS + 'prism-mirror', RF = CS + 'prism-reflect', CV_A = CS + 'prism-cv', CV_C = 'ag-cs-prism-rim-cv', CV_S = '.' + CV_C, WA = 'data-ag-prism-wallpaper';
+  const isP = (b) => ga(b, PB) === '1', CAP = { capture: true, passive: true };
+  const parseAmbientScale = (r) => G.__agPrismRipple?.parseAmbientScale ? G.__agPrismRipple.parseAmbientScale(r) : r == null || r === '' ? 1 : mx(0, mn(1, +r > 1 ? +r / 100 : Number.isFinite(+r) ? +r : 1));
   function createPrismRimCanvasController({
-    isDestroyed, isDarkTheme, motionReduced, getMinFrameGapMs, getAmbientIntensity, getAccentTone,
-    canMountRealCanvas, setAttrIfChanged, runGuardedMut, getActiveCrystalTrack, setCrystalPointerClient,
-    onPointerActivity, onComposerRimUpdate,
+    isDestroyed: dead, isDarkTheme: isDk, motionReduced: mRed, getMinFrameGapMs: gGap, getAmbientIntensity: gAmb, getAccentTone: gAcc,
+    canMountRealCanvas: canCv, setAttrIfChanged: sA, runGuardedMut: gM, getActiveCrystalTrack: gTrk, setCrystalPointerClient: sCrys,
+    onPointerActivity: onAct, onComposerRimUpdate: onComp,
   }) {
-    const lastPointerPos = { x: -9999, y: -9999 };
-    let prismRaf = 0, idleT = 0, lastPrismDrawAt = 0, prismBoxCacheDirty = true, prismBoxCacheAt = 0, lastPrismRectReadAt = 0;
-    let cachedPrismBoxes = [], cachedOrchEntry = null, prismBoxRo = null, stepPlanIo = null, compRimSig = '0';
-    const observedPrismSet = new Set(), trackedRimCanvases = new Set(), spObs = new Set(), spVis = new Map(), spOn = new Set();
-
-    const getDoc = () => (typeof document !== 'undefined' ? document : null);
+    const ptr = { x: -9999, y: -9999 };
+    let raf = 0, idleT = 0, drawAt = 0, pD = true, cacheAt = 0, rectAt = 0, brSig = '', wpPend = 0, dpx = -9999, dpy = -9999;
+    let pB = [], oE = null, boxRo = null, spIoI = null, cSig = '0', wpSpec = null, wpSig = '';
+    const obsSet = new Set(), layObsSet = new Set(), trkCvs = new Set(), spObs = new Set(), spVis = new Map(), spOn = new Set();
+    const getDoc = () => (typeof document < 'u' ? document : null);
+    const winOf = (d) => (typeof window < 'u' ? window : d?.defaultView);
+    const busOf = () => { const w = winOf(); return G.__agDomBus || G.__agPrismDomBus || w?.__agDomBus || w?.__agPrismDomBus || null; };
     const getHtml = () => getDoc()?.documentElement || null;
-    const unobs = (o, s, e) => { if (s.has(e)) { try { o?.unobserve?.(e); } catch {} s.delete(e); } };
-
-    const emitComposerRim = (v) => {
-      if (!isFn(onComposerRimUpdate)) return;
-      const on = Boolean(v && v.strength > 0.015);
-      const sig = on ? `1|${Math.round(v.localX / 6)}|${Math.round(v.strength * 12)}|${v.toneKey}|${v.dark ? 1 : 0}` : '0';
-      if (sig === compRimSig) return;
-      compRimSig = sig;
-      try { onComposerRimUpdate(on ? { active: true, localX: v.localX, strength: v.strength, toneKey: v.toneKey, dark: v.dark } : { active: false, localX: -9999, strength: 0, toneKey: 'default', dark: true }); } catch {}
+    const rstP = () => { dpx = dpy = -9999; }, rstD = (full) => { if (full) pD = true; rectAt = 0; rstP(); };
+    const qsa = (s) => getDoc()?.querySelectorAll?.(s) || [];
+    const clrOffs = (m) => { for (const f of m.values()) T(f); m.clear(); };
+    const edgeD = (x, y, w, h) => Math.hypot(x < 0 ? -x : x > w ? x - w : 0, y < 0 ? -y : y > h ? y - h : 0);
+    const addObs = (box, m, s, bus, ro, cb) => { if (bus?.observeSize) { if (!m.has(box)) T(() => m.set(box, bus.observeSize(box, cb))); } else if (ro && !s.has(box)) T(() => { ro.observe(box); s.add(box); }); };
+    const pruneObs = (m, s, ro, keep) => { dropMap(m, keep); if (ro) for (const o of [...s]) if (!keep(o)) { T(() => ro.unobserve?.(o)); s.delete(o); } };
+    const zClr = (cv) => T(() => { const c = cv.getContext?.('2d'); if (c && cv.width > 0 && cv.height > 0) c.clearRect(0, 0, cv.width, cv.height); });
+    const emitComp = (v) => {
+      if (!isFn(onComp)) return;
+      const on = !!(v && v.strength > 0.015), sig = on ? `1|${rn(v.localX / 24)}|${rn(v.strength * 6)}|${v.toneKey}|${v.dark ? 1 : 0}` : '0';
+      if (sig === cSig) return;
+      cSig = sig;
+      T(() => onComp(on ? { active: true, ...v } : { active: false, localX: -9999, strength: 0, toneKey: 'default', dark: true }));
     };
-
-    const readAmbientScale = () => parseAmbientScale(getAmbientIntensity ? getAmbientIntensity() : ga(getHtml(), 'data-ag-cs-ambient'));
-
-    const resolveRimToneKey = (dark) => {
-      const h = getHtml(), t = getAccentTone?.() || ga(h, 'data-ag-cs-accent') || 'follow';
-      if (t === 'mono' || t === 'cobalt' || t === 'iris' || t === 'amber') return t;
-      const p = ga(h, 'data-ag-cs-palette') || 'obsidian';
-      return p === 'warm' || p === 'claude' || (!dark && p === 'obsidian' && ga(h, 'data-ag-cs-light-preset') === 'alabaster') ? 'warm' : 'default';
-    };
-
-    const isRimMotionDisabled = () => {
-      if (motionReduced?.()) return true;
-      const m = ga(getHtml(), 'data-ag-cs-motion') || '';
-      return m === 'off' || m === 'subtle';
-    };
-
-    const isH = () => Boolean(getDoc()?.hidden);
-    const isWB = () => isH() || ga(getHtml(), 'data-ag-cs-win-blur') === '1';
-    const isDragSuspended = () => { const h = getHtml(); return ga(h, 'data-ag-cs-resizing') === '1' || ga(h, 'data-ag-cs-mascot-drag') === '1'; };
-    const clrIdle = () => { if (idleT) { isFn(G.clearTimeout) && clearTimeout(idleT); idleT = 0; } };
-    const zCv = (c) => { if (c && (c.width || c.height)) c.width = c.height = 0; };
-    const zEnt = (e, all) => { if (e && (all || e.wasCleared)) { e._s = ''; e._g = null; e._gk = ''; e.wasCleared = true; zCv(e.cv); } };
-
-    const shrinkRims = (all) => {
-      clrIdle();
-      if (!all && isDestroyed()) return;
-      for (const e of cachedPrismBoxes) zEnt(e, all);
-      zEnt(cachedOrchEntry, all);
-      if (all) {
-        emitComposerRim(null);
-        for (const c of trackedRimCanvases) zCv(c);
-        getDoc()?.querySelectorAll?.(CV_S)?.forEach?.(zCv);
+    const gh = (k) => ga(getHtml(), k), wpOn = () => gh(WA) === 'on' && gh(WA + '-hole') !== '1';
+    const okC = (a) => a && a.every((v) => /^(?:#[\da-f]{3,8}|rgba?\()/i.test(v));
+    const rdSp = (s) => s?.getPropertyValue ? [0,1,2,3].map((i) => (s.getPropertyValue('--ag-wp-glow-' + i) || s.getPropertyValue('--ag-wp-prism-' + i) || '').trim()) : 0;
+    const readWpSpec = (ev, noGcs) => {
+      const h = getHtml();
+      let next = null, sig = '';
+      if (h && wpOn() && ga(h, 'data-ag-wp-tint') === '1') {
+        const dt = ev?.detail;
+        let sp = dt && [0,1,2,3].map((i) => String(dt['glow' + i] || dt['sp' + i] || dt['prism' + i] || '').trim());
+        if (!okC(sp)) sp = rdSp(h.style);
+        if (!okC(sp)) {
+          if (noGcs) return -1;
+          const gcs = winOf()?.getComputedStyle || G.getComputedStyle;
+          if (isFn(gcs)) T(() => { sp = rdSp(gcs(h)); });
+        }
+        if (okC(sp)) {
+          const s3 = sp[3]; sig = sp.join('|');
+          next = [[0,W98],[.1,sp[0]],[.34,sp[1]],[.6,sp[2]],[.85,s3],[1,s3[0]==='#'&&s3.length===7?s3+'00':rz('0,0,0')]];
+        }
       }
+      if (sig === wpSig) return false;
+      wpSpec = next; wpSig = sig;
+      for (const e of pB) e._gc = null;
+      if (oE) oE._gc = null;
+      return true;
+    };
+    const alive = (fn) => (...a) => { if (!dead()) return fn(...a); };
+    const applyWp = (ch) => { if (ch) { rstD(1); if (canDraw()) schedRaf(); else clrAll(1); } };
+    const onWpVars = alive((ev) => {
+      const b = busOf(), r = readWpSpec(ev, !!(ev && b?.measure && (canDraw() || !hasLitRim())));
+      if (r === -1) { if (!wpPend) { wpPend = 1; b.measure('rim:wp', () => { wpPend = 0; if (!dead()) applyWp(readWpSpec()); }); } return; }
+      applyWp(r);
+    });
+    const readAmb = () => parseAmbientScale(gAmb ? gAmb() : gh(CS + 'ambient'));
+    const toneKeyOf = (dark) => {
+      const t = gAcc?.() || gh(CS + 'accent') || 'follow';
+      if (t === 'mono' || t === 'cobalt' || t === 'iris' || t === 'amber') return t;
+      const p = gh(CS + 'palette') || 'obsidian';
+      return p === 'warm' || p === 'claude' || (!dark && p === 'obsidian' && gh(CS + 'light-preset') === 'alabaster') ? 'warm' : 'default';
+    };
+    const rimOff = () => {
+      if (mRed?.()) return true;
+      const m = gh(CS + 'motion') || '', p = gh(CS + 'perf-mode') || '';
+      return m === 'off' || m === 'subtle' || p === 'performance' || p === 'eco';
+    };
+    const isH = () => !!(getDoc()?.hidden), isWB = () => isH() || gh(CS + 'win-blur') === '1', isRimOn = () => !rimOff() && readAmb() > 0.001;
+    const ptrIn = () => ptr.x >= -1000, hasLitRim = () => pB.some((e) => !e.cl) || !!(oE && !oE.cl);
+    const dragOff = () => gh(CS + 'resizing') === '1' || gh(CS + 'mascot-drag') === '1', canDraw = () => !isWB() && !dragOff() && isRimOn() && ptrIn();
+    const wake = () => { if (canDraw()) { drawAt = 0; schedRaf(); } };
+    const clrT = (id) => (id ? (isFn(G.clearTimeout) && clearTimeout(id), 0) : 0), clrIdle = () => { idleT = clrT(idleT); };
+    const zCv = (c) => { if (c) { if (c.width || c.height) c.width = c.height = 0; if (c.style) { c.style.display = 'none'; c.style.visibility = ''; c.style.opacity = ''; } } };
+    const zEnt = (e, all) => { if (e && (all || e.cl)) { e._s = ''; e._gc = null; e.cl = true; zCv(e.cv); } };
+    const rstBr = () => { for (const e of pB) e.br = -1; }, offRim = () => { clrRaf(); clrAll(1); }, hidRim = () => { clrRaf(); shrinkRims(1); };
+    const cGrad = (e, slot, key, build) => { const c = e._gc || (e._gc = Object.create(null)), h = c[slot]; return h && h.k === key ? h.g : (c[slot] = { k: key, g: build() }).g; };
+    const shrinkRims = (all) => {
+      clrIdle(); rstP();
+      if (!all && dead()) return;
+      for (const e of pB) zEnt(e, all);
+      zEnt(oE, all);
+      if (all) { emitComp(null); for (const c of trkCvs) zCv(c); qsa(CV_S).forEach?.(zCv); }
     };
     const armIdle = () => {
-      if (isDestroyed() || typeof setTimeout !== 'function') return;
-      const ok = (e) => e?.wasCleared && e.cv && (e.cv.width > 0 || e.cv.height > 0);
-      if (!ok(cachedOrchEntry) && !cachedPrismBoxes.some(ok)) return clrIdle();
-      if (!idleT) idleT = setTimeout(() => shrinkRims(0), 1800);
+      if (dead() || !isFn(G.setTimeout)) return;
+      const ok = (e) => e?.cl && e.cv && (e.cv.width > 0 || e.cv.height > 0);
+      if (!ok(oE) && !pB.some(ok)) return clrIdle();
+      if (!idleT) idleT = setTimeout(() => shrinkRims(0), 15000);
     };
-
-    const clearRimEntry = (e) => {
+    const clrEnt = (e) => {
+      const cv = e?.cv, st = cv?.style;
       if (!e) return;
       e._s = '';
-      if (e.ctx && e.cv && e.cv.width > 0 && e.cv.height > 0 && !e.wasCleared) {
-        try { e.ctx.clearRect(0, 0, e.cv.width, e.cv.height); } catch {}
-        e.wasCleared = true;
-      }
+      if (e.ctx && cv?.width > 0 && cv.height > 0 && !e.cl) T(() => e.ctx.clearRect(0, 0, cv.width, cv.height));
+      e.cl = true;
+      if (st && st.display !== 'none') st.display = 'none';
     };
-
-    const clearAllRimCanvases = (immediateShrink = false) => {
-      cachedPrismBoxes.forEach(clearRimEntry);
-      clearRimEntry(cachedOrchEntry);
-      emitComposerRim(null);
-      getDoc()?.querySelectorAll?.(CV_S)?.forEach?.((cv) => {
-        try { const ctx = cv.getContext?.('2d'); if (ctx && cv.width > 0 && cv.height > 0) ctx.clearRect(0, 0, cv.width, cv.height); } catch {}
-      });
-      if (immediateShrink) shrinkRims(1);
-      else armIdle();
+    const clrAll = (imm = false) => {
+      rstP(); pB.forEach(clrEnt); clrEnt(oE); emitComp(null);
+      (trkCvs.size ? trkCvs : qsa(CV_S)).forEach?.(zClr);
+      if (imm) shrinkRims(1); else armIdle();
     };
-
-    const removeSingleRimCanvas = (cv) => {
+    const rmCv = (cv) => {
       if (!cv) return;
-      trackedRimCanvases.delete(cv);
+      trkCvs.delete(cv);
       const host = cv.parentElement;
-      try { const ctx = cv.getContext?.('2d'); if (ctx && cv.width > 0 && cv.height > 0) ctx.clearRect(0, 0, cv.width, cv.height); } catch {}
-      zCv(cv);
-      cv.remove?.();
+      zClr(cv); zCv(cv); cv.remove?.();
       if (host?.hasAttribute?.(CV_A)) ra(host, CV_A);
     };
-
-    const pruneDetachedBoxes = (activeTrack) => {
-      const keepBox = (b) => !dis(b) && ga(b, PB) === '1';
-      if (cachedPrismBoxes.length) {
+    const dropMap = (m, keep, extra) => { for (const [k, off] of [...m]) if (!keep(k)) { T(off); m.delete(k); extra?.(k); } };
+    const getTrk = () => gTrk?.() || null;
+    const pruneDet = (trk) => {
+      const keepBox = (b) => !dis(b) && isP(b), keepTrk = (b) => !dis(b) && (isP(b) || b === trk);
+      if (pB.length) {
         let kept = null;
-        for (let i = 0; i < cachedPrismBoxes.length; i++) {
-          const e = cachedPrismBoxes[i];
+        for (let i = 0; i < pB.length; i++) {
+          const e = pB[i];
           if (e && keepBox(e.box)) { if (kept) kept.push(e); }
-          else {
-            if (!kept) kept = cachedPrismBoxes.slice(0, i);
-            if (e?.cv) removeSingleRimCanvas(e.cv);
-            if (e?.box) unobs(prismBoxRo, observedPrismSet, e.box);
-          }
+          else { if (!kept) kept = pB.slice(0, i); if (e?.cv) rmCv(e.cv); }
         }
-        if (kept) cachedPrismBoxes = kept;
+        if (kept) pB = kept;
       }
-      if (cachedOrchEntry && (dis(cachedOrchEntry.box) || (activeTrack && cachedOrchEntry.box !== activeTrack))) {
-        if (cachedOrchEntry.cv) removeSingleRimCanvas(cachedOrchEntry.cv);
-        if (cachedOrchEntry.box) unobs(prismBoxRo, observedPrismSet, cachedOrchEntry.box);
-        cachedOrchEntry = null;
-      }
-      for (const box of Array.from(observedPrismSet)) if (dis(box) || (ga(box, PB) !== '1' && box !== activeTrack)) unobs(prismBoxRo, observedPrismSet, box);
+      if (oE && (dis(oE.box) || (trk && oE.box !== trk))) { if (oE.cv) rmCv(oE.cv); oE = null; }
+      pruneObs(szOffs, obsSet, boxRo, keepTrk);
+      pruneObs(laySzOffs, layObsSet, boxRo, (c) => !dis(c));
     };
-
-    const pruneOrphanRimCanvases = (fullScan = true) => {
-      const activeTrack = getActiveCrystalTrack?.() || null;
-      pruneDetachedBoxes(activeTrack);
+    const prOrp = (fullScan = true) => {
+      const trk = getTrk();
+      pruneDet(trk);
       const d = getDoc();
       if (!d || !isFn(d.querySelectorAll)) return;
-      const keepHost = (h) => !dis(h) && (ga(h, PB) === '1' || (activeTrack && h === activeTrack));
-      if (!fullScan) {
-        for (const cv of Array.from(trackedRimCanvases)) if (dis(cv) || !keepHost(cv.parentElement)) removeSingleRimCanvas(cv);
-        return;
-      }
-      for (const cv of Array.from(trackedRimCanvases)) if (dis(cv)) trackedRimCanvases.delete(cv);
-      d.querySelectorAll(CV_S).forEach((cv) => { if (!keepHost(cv.parentElement)) removeSingleRimCanvas(cv); else trackedRimCanvases.add(cv); });
-      d.querySelectorAll(`[${CV_A}]`).forEach((h) => { if (!keepHost(h) || !h.querySelector?.(CV_S)) ra(h, CV_A); });
+      const keepHost = (h) => !dis(h) && (isP(h) || h === trk);
+      if (!fullScan) { for (const cv of [...trkCvs]) if (dis(cv) || !keepHost(cv.parentElement)) rmCv(cv); return; }
+      for (const cv of [...trkCvs]) if (dis(cv)) trkCvs.delete(cv);
+      qsa(CV_S).forEach((cv) => { if (!keepHost(cv.parentElement)) rmCv(cv); else trkCvs.add(cv); });
+      qsa(`[${CV_A}]`).forEach((h) => { if (!keepHost(h) || !h.querySelector?.(CV_S)) ra(h, CV_A); });
     };
 
-    const ensurePrismRimCanvas = (hostEl) => {
-      if (!hostEl || !canMountRealCanvas(hostEl)) return null;
+    const ensureCv = (h) => {
+      if (!h || !canCv(h)) return null;
       let cv = null;
-      for (let c = hostEl.firstElementChild; c; c = c.nextElementSibling) if (c.classList?.contains(CV_C)) { cv = c; break; }
+      for (let c = h.firstElementChild; c; c = c.nextElementSibling) if (c.classList?.contains(CV_C)) { cv = c; break; }
       if (!cv) {
-        cv = document.createElement('canvas');
-        cv.className = CV_C;
-        cv.width = cv.height = 0;
-        cv.setAttribute('aria-hidden', 'true');
-        cv.setAttribute('data-ag-no-i18n', '');
-        if (cv.style?.setProperty) for (const k of ['margin', 'padding', 'border']) cv.style.setProperty(k, '0', 'important');
-        hostEl.appendChild(cv);
+        cv = document.createElement('canvas'); cv.className = CV_C; cv.width = cv.height = 0;
+        cv.setAttribute('aria-hidden', 'true'); cv.setAttribute('data-ag-no-i18n', '');
+        const st = cv.style;
+        if (st?.setProperty) for (const p of 'position:absolute|inset:0|width:100%|height:100%|pointer-events:none|margin:0!|padding:0!|border:0!'.split('|')) { const [k, v] = p.split(':'); st.setProperty(k, v.replace('!', ''), v.endsWith('!') ? 'important' : ''); }
+        if (st) st.display = 'none';
+        h.appendChild(cv);
       }
-      trackedRimCanvases.add(cv);
+      trkCvs.add(cv);
       const ctx = isFn(cv.getContext) ? cv.getContext('2d') : null;
       if (!ctx || !isFn(ctx.createRadialGradient)) { cv.remove(); return null; }
-      setAttrIfChanged(hostEl, CV_A, '1');
-      return { cv, ctx };
+      sA(h, CV_A, '1'); return { cv, ctx };
     };
 
-    const strokeRoundedRectPath = (ctx, x, y, w, h, r) => {
-      ctx.beginPath();
-      if (isFn(ctx.roundRect)) { ctx.roundRect(x, y, w, h, r); return; }
-      const cr = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
-      ctx.moveTo(x + cr, y);
-      ctx.arcTo(x + w, y, x + w, y + h, cr);
-      ctx.arcTo(x + w, y + h, x, y + h, cr);
-      ctx.arcTo(x, y + h, x, y, cr);
-      ctx.arcTo(x, y, x + w, y, cr);
-      ctx.closePath();
-    };
+    const strokeRR = (c, x, y, w, h, r) => { c.beginPath(); if (isFn(c.roundRect)) { c.roundRect(x, y, w, h, r); return; } const cr = mx(0, mn(r, w * .5, h * .5)); c.moveTo(x + cr, y); c.arcTo(x + w, y, x + w, y + h, cr); c.arcTo(x + w, y + h, x, y + h, cr); c.arcTo(x, y + h, x, y, cr); c.arcTo(x, y, x + w, y, cr); c.closePath(); };
+    const traceGhost = (c, s) => { c.beginPath(); const p = [0, 0, 0, 13.8, 3.6, 10.5, 6.1, 15.6, 8, 14.7, 5.5, 9.6, 10.1, 9.6]; c.moveTo(0, 0); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i] * s, p[i + 1] * s); c.closePath(); };
 
-    const traceGhost = (ctx, s) => {
-      ctx.beginPath();
-      const pts = [0, 0, 0, 13.8, 3.6, 10.5, 6.1, 15.6, 8, 14.7, 5.5, 9.6, 10.1, 9.6];
-      ctx.moveTo(0, 0);
-      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i] * s, pts[i + 1] * s);
-      ctx.closePath();
-    };
-
-    const drawMirrorCursorReflection = (ctx, gx, gy, w, h, dpr, dark, effAlpha, rectW, rectH, localX, localY) => {
-      if ((rectW || 0) * (rectH || 0) > 120000) return;
-      const distOut = Math.hypot(localX < 0 ? -localX : localX > rectW ? localX - rectW : 0, localY < 0 ? -localY : localY > rectH ? localY - rectH : 0);
-      if (distOut > 42) return;
-      const a = effAlpha * Math.max(0, 1 - distOut / 42) * (dark ? 1 : 0.65);
+    const drawRefl = (e, ctx, gx, gy, w, h, dpr, dark, effA, rW, rH, lx, ly) => {
+      if ((rW || 0) * (rH || 0) > 120000) return;
+      const dO = edgeD(lx, ly, rW, rH);
+      if (dO > 42) return;
+      const a = effA * mx(0, 1 - dO / 42) * (dark ? 1 : .62);
       if (a <= 0.01) return;
-      const rx = gx + 3.2 * dpr, ry = gy + 4.2 * dpr;
-      ctx.fillStyle = addS(
-        ctx.createRadialGradient(rx + 2 * dpr, ry + 3 * dpr, 0, rx + 2 * dpr, ry + 3 * dpr, 26 * dpr),
-        dark ? [0, rg('248,252,255', 0.135 * a), 0.45, rg('216,232,252', 0.05 * a), 1, 'rgba(200,220,250,0)'] : [0, rg('37,99,235', 0.065 * a), 1, 'rgba(37,99,235,0)']
-      );
-      ctx.fillRect(0, 0, w, h);
-      const drawLayer = (ox, oy, s, x1, y1, st) => {
+      const rx = gx + 3.2 * dpr, ry = gy + 4.2 * dpr, gk = `${dpr}|${dark ? 1 : 0}`;
+      const cx = rx + 2 * dpr, cy = ry + 3 * dpr, rr = 26 * dpr;
+      const [x0, y0, x1, y1] = boxOf(cx, cy, rr, w, h);
+      ctx.save(); ctx.globalAlpha = (ctx.globalAlpha ?? 1) * a;
+      const iz = rz(LB);
+      if (x1 > x0 && y1 > y0) {
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.fillStyle = cGrad(e, 'rr', gk, () => radG(ctx, 0, 0, rr, dark ? [0, rg('248,252,255', .135), .45, rg('216,232,252', .05), 1, rz('200,220,250')] : [0, rg(LB, .08), .45, rg(LV, .038), 1, iz]));
+        ctx.fillRect(x0 - cx, y0 - cy, x1 - x0, y1 - y0);
+        ctx.restore();
+      }
+      const drawL = (slot, ox, oy, s, lx1, ly1, st) => {
         ctx.save(); ctx.translate(rx + ox * dpr, ry + oy * dpr); traceGhost(ctx, s);
-        ctx.fillStyle = addS(ctx.createLinearGradient(0, 0, x1 * s, y1 * s), st); ctx.fill(); ctx.restore();
+        ctx.fillStyle = cGrad(e, slot, gk, () => addS(ctx.createLinearGradient(0, 0, lx1 * s, ly1 * s), st)); ctx.fill(); ctx.restore();
       };
-      drawLayer(-0.55, -0.55, 1.18 * dpr, 8, 16, dark ? [0, rg('232,242,255', 0.055 * a), 0.55, rg('204,224,248', 0.024 * a), 1, 'rgba(180,205,238,0)'] : [0, rg('15,23,42', 0.032 * a), 1, 'rgba(15,23,42,0)']);
-      drawLayer(0, 0, 1.04 * dpr, 7, 15, dark ? [0, rg('252,254,255', 0.115 * a), 0.45, rg('222,235,252', 0.048 * a), 1, rg('190,210,240', 0.006 * a)] : [0, rg('15,23,42', 0.06 * a), 1, 'rgba(15,23,42,0.004)']);
+      drawL('rl1', -.55, -.55, 1.18 * dpr, 8, 16, dark ? [0, rg('232,242,255', .055), .55, rg('204,224,248', .024), 1, rz('180,205,238')] : [0, rg(LV, .06), .55, rg(LB, .028), 1, iz]);
+      drawL('rl2', 0, 0, 1.04 * dpr, 7, 15, dark ? [0, rg('252,254,255', .115), .45, rg('222,235,252', .048), 1, rg('190,210,240', .006)] : [0, rg('14,165,233', .10), .45, rg('37,99,235', .045), 1, iz]);
+      ctx.restore();
     };
 
-    const paintPrismRimCanvas = (entry, active, localX, localY, radius, dark, toneKey = 'default', ambientScale = 1) => {
-      if (isDragSuspended()) return true;
-      if (!entry || !entry.ctx || !entry.cv || !entry.rect) return false;
-      if (!active || ambientScale <= 0.001) { clearRimEntry(entry); return true; }
-      const isMirror = Boolean(entry.mirrorMode), isReflB = !isMirror && Boolean(entry.reflectBottomMode);
-      const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || G.devicePixelRatio || 1, 1.5);
-      const w = Math.max(4, Math.round((entry.rect.width + (entry.insetPad || 0)) * dpr));
-      const h = Math.max(4, Math.round((entry.rect.height + (entry.insetPad || 0)) * dpr));
-      const cssR = entry.borderRadius > 0 ? entry.borderRadius : 10;
-      const effA = Math.max(0, Math.min(1, ambientScale * (!isMirror && toneKey === 'mono' ? 0.58 : 1)));
-      const sig = `${w}|${h}|${radius}|${dark ? 1 : 0}|${isMirror ? 'm' : toneKey}|${isReflB ? 'b' : ''}|${effA.toFixed(3)}|${cssR}|${entry.insetPad || 0}`;
-      if (!entry.wasCleared && entry.cv.width === w && entry.cv.height === h && entry._s === sig && Math.abs(localX - entry._x) < 1.5 && Math.abs(localY - entry._y) < 1.5) return true;
-      if (entry.cv.width !== w || entry.cv.height !== h) { entry.cv.width = w; entry.cv.height = h; }
-      entry.wasCleared = false; entry._s = sig; entry._x = localX; entry._y = localY;
-      const ctx = entry.ctx;
+    const paintRim = (e, active, lx, ly, radius, dark, toneKey = 'default', amb = 1) => {
+      if (dragOff()) return true;
+      if (!e || !e.ctx || !e.cv || !e.rect) return false;
+      if (!active || amb <= 0.001) { clrEnt(e); return true; }
+      const isM = !!e.mm, isRB = !isM && !!e.rb, isRT = !isM && !!e.rt, ip = e.ip || 0, sbR = isRB && !ip, wpA = wpOn(), actWp = wpA ? wpSpec : null;
+      const effA = mx(0, mn(1, amb * (!isM && toneKey === 'mono' ? (actWp ? 0.96 : 0.58) : 1)));
+      if (!isRB && !isRT) {
+        const dEdge = edgeD(lx, ly, e.rect.width, e.rect.height);
+        const maxDrawR = isM ? mx(radius, dark ? 210 : 200) : (dark && actWp ? radius * 1.16 : radius);
+        if (dEdge >= maxDrawR) { clrEnt(e); return true; }
+      }
+      let aR = 0;
+      if (isRB || isRT) {
+        const ob = ly - e.rect.height, md = isRT ? -ly : ob, cd = isRT ? ob : -ly;
+        const att = md > 150 ? mx(0, 1 - (md - 150) / 190) : cd > 0 ? mx(0, 1 - cd / 80) : 1;
+        aR = effA * (dark ? (actWp ? .52 : .46) : .76) * (sbR ? .86 : 1) * att;
+        if (aR <= .004) { clrEnt(e); return true; }
+      }
+      const dprCap = busOf()?.getAdaptiveDprCap?.(1.5) || 1.5;
+      const dpr = mn(winOf()?.devicePixelRatio || G.devicePixelRatio || 1, dprCap);
+      const w = mx(4, rn((e.rect.width + ip) * dpr));
+      const h = mx(4, rn((e.rect.height + ip) * dpr));
+      const cssR = e.br >= 0 ? e.br : 10, dk = dark ? 1 : 0;
+      const wpFb = dark && !actWp && wpA;
+      const tkK = `${dk}|${toneKey}|${actWp ? wpSig : (wpFb ? 1 : '')}`;
+      const sig = `${w}|${h}|${radius}|${isM ? `${dk}|m|` : tkK}|${isRB ? 'b' : isRT ? 't' : ''}|${effA.toFixed(3)}|${cssR}|${ip}`;
+      const stC = e.cv.style, hCv = stC?.display === 'none' || stC?.visibility === 'hidden' || stC?.opacity === '0';
+      if (!e.cl && !hCv && e.cv.width === w && e.cv.height === h && e._s === sig && ab(lx - e._x) < 0.5 && ab(ly - e._y) < 0.5) return true;
+      if (hCv && stC) { if (stC.display === 'none') stC.display = ''; if (stC.visibility === 'hidden') stC.visibility = ''; if (stC.opacity === '0') stC.opacity = ''; }
+      if (e.cv.width !== w || e.cv.height !== h) { e.cv.width = w; e.cv.height = h; }
+      e.cl = false; e._s = sig; e._x = lx; e._y = ly;
+      const ctx = e.ctx;
       ctx.clearRect(0, 0, w, h);
-      const padOff = entry.insetPad ? entry.insetPad * 0.5 : 0;
-      const gx = (localX + padOff) * dpr, gy = (localY + padOff) * dpr, gr = radius * dpr;
-      const inset = (entry.insetPad ? 1 : 0.75) * dpr, rw = Math.max(2, w - inset * 2), rh = Math.max(2, h - inset * 2), rr = Math.min(rw * 0.5, rh * 0.5, cssR * dpr);
-      const prevA = ctx.globalAlpha;
+      const padOff = ip * 0.5, gx = (lx + padOff) * dpr, gy = (ly + padOff) * dpr, gr = radius * dpr;
+      const inset = (ip ? 1 : sbR ? 0.5 : 0.75) * dpr, rw = mx(2, w - inset * 2), rh = mx(2, h - inset * 2), rr = mn(rw * 0.5, rh * 0.5, mx(0, cssR - (sbR ? 0.5 : 0)) * dpr);
+      const prevA = ctx.globalAlpha, resA = () => { ctx.globalAlpha = prevA ?? 1; return true; };
+      const canS = isFn(ctx.save), canClip = canS && isFn(ctx.clip), canTr = canS && isFn(ctx.translate) && isFn(ctx.restore);
+      const clipBox = (x, y, cw, ch, cr, drawFn) => { ctx.save(); strokeRR(ctx, x, y, cw, ch, cr); ctx.clip(); drawFn(); ctx.restore(); };
+      const strokeRad = (slot, key, tx, ty, rad, lw, al, mk, ex) => {
+        const g = canTr ? cGrad(e, slot, key, () => mk(0, 0, rad)) : mk(tx, ty, rad), dx = canTr ? tx : 0, dy = canTr ? ty : 0;
+        if (canTr) { ctx.save(); ctx.translate(tx, ty); }
+        strokeRR(ctx, inset - dx, inset - dy, rw, rh, rr);
+        ctx.globalAlpha = al; ctx.lineWidth = lw; ctx.strokeStyle = g; ctx.stroke();
+        if (ex) ex();
+        if (canTr) ctx.restore();
+      };
 
-      if (isMirror) {
-        if (isFn(ctx.save) && isFn(ctx.clip) && isFn(ctx.fillRect)) {
-          ctx.save();
-          strokeRoundedRectPath(ctx, 0, 0, w, h, Math.min(w * 0.5, h * 0.5, cssR * dpr));
-          ctx.clip();
-          ctx.fillStyle = addS(
-            ctx.createRadialGradient(gx, gy, 0, gx, gy, 210 * dpr),
-            dark ? [0, rg('238,245,255', 0.068 * effA), 0.42, rg('206,224,250', 0.026 * effA), 0.8, rg('180,202,238', 0.006 * effA), 1, 'rgba(180,202,238,0)'] : [0, rg('37,99,235', 0.042 * effA), 0.5, rg('37,99,235', 0.014 * effA), 1, 'rgba(37,99,235,0)']
-          );
-          ctx.fillRect(0, 0, w, h);
-          if (isFn(ctx.translate) && isFn(ctx.createLinearGradient)) drawMirrorCursorReflection(ctx, gx, gy, w, h, dpr, dark, effA, entry.rect.width, entry.rect.height, localX, localY);
-          ctx.restore();
+      if (isM) {
+        if (canClip && isFn(ctx.fillRect)) {
+          clipBox(0, 0, w, h, mn(w * .5, h * .5, cssR * dpr), () => {
+            const mr = (dark ? 210 : 200) * dpr, [x0, y0, x1, y1] = boxOf(gx, gy, mr, w, h);
+            if (x1 > x0 && y1 > y0) {
+              const mF = dark
+                ? [0, rg('238,245,255', .068), .42, rg('206,224,250', .026), .8, rg('180,202,238', .006), 1, rz('180,202,238')]
+                : [0, rg(LB, .062), .46, rg(LV, .035), 1, rz(LB)];
+              if (canTr) {
+                ctx.save(); ctx.globalAlpha = (prevA ?? 1) * effA; ctx.translate(gx, gy);
+                ctx.fillStyle = cGrad(e, 'mf', `${mr}|${dk}`, () => radG(ctx, 0, 0, mr, mF));
+                ctx.fillRect(x0 - gx, y0 - gy, x1 - x0, y1 - y0); ctx.restore();
+              } else {
+                ctx.globalAlpha = (prevA ?? 1) * effA;
+                ctx.fillStyle = radG(ctx, gx, gy, mr, mF);
+                ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+                ctx.globalAlpha = prevA ?? 1;
+              }
+            }
+            if (isFn(ctx.translate) && isFn(ctx.createLinearGradient)) drawRefl(e, ctx, gx, gy, w, h, dpr, dark, effA, e.rect.width, e.rect.height, lx, ly);
+          });
         }
-        ctx.globalAlpha = effA;
-        strokeRoundedRectPath(ctx, inset, inset, rw, rh, rr);
-        ctx.lineWidth = 1.35 * dpr;
-        ctx.strokeStyle = addS(
-          ctx.createRadialGradient(gx, gy, 0, gx, gy, gr),
-          dark ? [0, 'rgba(255,255,255,0.95)', 0.24, 'rgba(232,240,252,0.56)', 0.54, 'rgba(186,202,228,0.18)', 0.85, 'rgba(148,168,198,0.03)', 1, 'rgba(148,168,198,0)'] : [0, 'rgba(30,64,175,0.52)', 0.42, 'rgba(59,130,246,0.2)', 1, 'rgba(59,130,246,0)']
-        );
-        ctx.stroke();
-        ctx.globalAlpha = prevA !== undefined ? prevA : 1;
-        return true;
+        const mSt = dark ? [0, rW('.95'), .24, 'rgba(232,240,252,0.56)', .54, 'rgba(186,202,228,.18)', .85, 'rgba(148,168,198,.03)', 1, rz('148,168,198')] : [0, '#0EA5E9', .26, '#2563EB', .56, '#7C3AED', .84, 'rgba(2,132,199,.38)', 1, '#0284C700'];
+        strokeRad('ms', `${gr}|${dk}`, gx, gy, gr, (dark ? 1.35 : 1.45) * dpr, dark ? effA : mn(.88, effA * .84), (x, y, rad) => radG(ctx, x, y, rad, mSt));
+        return resA();
       }
 
-      if (isReflB) {
-        const gyR = h + 16 * dpr, grR = Math.max(radius * 1.15, 220) * dpr, ob = localY - entry.rect.height;
-        const aR = effA * 0.46 * (ob > 150 ? Math.max(0, 1 - (ob - 150) / 190) : localY < 0 ? Math.max(0, 1 + localY / 80) : 1);
-        if (aR > 0.004) {
-          ctx.globalAlpha = aR;
-          strokeRoundedRectPath(ctx, inset, inset, rw, rh, rr);
-          ctx.lineWidth = 1.15 * dpr;
-          ctx.strokeStyle = palS(ctx.createRadialGradient(gx, gyR, 0, gx, gyR, grR), toneKey, dark);
-          ctx.stroke();
-          if (isFn(ctx.save) && isFn(ctx.clip)) {
-            ctx.save(); strokeRoundedRectPath(ctx, inset, inset, rw, rh, rr); ctx.clip();
-            const wh = Math.min(rh, 14 * dpr), wc = dark ? '255,255,255' : '59,130,246';
-            ctx.globalAlpha = 1;
-            ctx.fillStyle = addS(ctx.createRadialGradient(gx, h + 2 * dpr, 0, gx, h + 2 * dpr, Math.max(grR * 0.72, 160 * dpr)), [0, rg(wc, 0.032 * aR), 1, `rgba(${wc},0)`]);
-            ctx.fillRect(0, Math.max(0, h - wh), w, wh);
-            ctx.restore();
+      const mkPal = (x, y, rad) => wpFb ? radG(ctx, x, y, rad, [0, W98, .26, rg('218,226,240', .62), .6, rg('182,196,218', .38), 1, rz(NP)]) : palS(ctx.createRadialGradient(x, y, 0, x, y, rad), toneKey, dark, actWp);
+      if (isRB || isRT) {
+        const gyR = isRT ? -16 * dpr : h + 16 * dpr, grR = (dark ? mx(radius * 1.15, 220) : mx(radius * 1.1, 200)) * dpr;
+        if (aR > .004) {
+          strokeRad(isRT ? 'rt' : 'rb', `${grR}|${tkK}`, gx, gyR, grR, (dark ? (actWp ? 1.2 : 1.15) : sbR ? 1.25 : 1.4) * dpr, aR, mkPal);
+          if (canClip) {
+            clipBox(inset, inset, rw, rh, rr, () => {
+              const wh = mn(rh * (sbR ? .36 : 1), (isRT ? 16 : 14) * dpr), wr = mx(grR * (dark ? .72 : .76), (dark ? 160 : 150) * dpr), wy = isRT ? -2 * dpr : h + 2 * dpr;
+              const yTop = isRT ? inset : mx(0, h - wh), wa = (isRT ? (dark ? .085 : .09) : (dark ? .032 : .045)) * aR, wc = dark ? W : LB, w1 = `rgba(${wc},1)`, w0 = rz(wc);
+              if (canTr) {
+                ctx.globalAlpha = wa;
+                const sc = isRT && isFn(ctx.scale) && wr > 0 && wh > 0;
+                ctx.translate(gx, sc ? inset : wy);
+                if (sc) ctx.scale(1, wh / wr);
+                ctx.fillStyle = cGrad(e, isRT ? 'rwt' : 'rw', `${wr}|${dk}`, () => radG(ctx, 0, 0, wr, sc ? [0, w1, .55, `rgba(${wc},.32)`, 1, w0] : [0, w1, 1, w0]));
+                ctx.fillRect(-gx, sc ? 0 : yTop - wy, w, sc ? wr : wh);
+              } else {
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = radG(ctx, gx, wy, wr, [0, rg(wc, wa), 1, w0]);
+                ctx.fillRect(0, yTop, w, wh);
+              }
+            });
           }
-          if (isFn(ctx.createLinearGradient) && isFn(ctx.save)) {
+          if (canS && isFn(ctx.createLinearGradient)) {
+            const z0 = rz('0,0,0');
             ctx.save(); ctx.globalCompositeOperation = 'destination-in'; ctx.globalAlpha = 1;
-            ctx.fillStyle = addS(ctx.createLinearGradient(0, h, 0, 0), [0, 'rgba(0,0,0,1)', 0.22, 'rgba(0,0,0,0.68)', 0.48, 'rgba(0,0,0,0)', 1, 'rgba(0,0,0,0)']);
+            ctx.fillStyle = cGrad(e, isRT ? 'mkt' : 'mk', `${h}`, () =>
+              addS(ctx.createLinearGradient(0, isRT ? 0 : h, 0, isRT ? h : 0), [0, '#000', .14, 'rgba(0,0,0,.76)', .3, 'rgba(0,0,0,.32)', .44, 'rgba(0,0,0,.06)', .5, z0, 1, z0])
+            );
             ctx.fillRect(0, 0, w, h); ctx.restore();
           }
         }
-        ctx.globalAlpha = prevA !== undefined ? prevA : 1;
-        return true;
+        return resA();
       }
 
-      if (isFn(ctx.save) && isFn(ctx.translate) && isFn(ctx.restore)) {
-        const gKey = `${gr}|${dark ? 1 : 0}|${toneKey}`;
-        let grad = entry._gk === gKey ? entry._g : null;
-        if (!grad) { grad = palS(ctx.createRadialGradient(0, 0, 0, 0, 0, gr), toneKey, dark); entry._g = grad; entry._gk = gKey; }
-        ctx.save(); ctx.globalAlpha = effA; ctx.translate(gx, gy);
-        strokeRoundedRectPath(ctx, inset - gx, inset - gy, rw, rh, rr);
-        ctx.lineWidth = 1.45 * dpr; ctx.strokeStyle = grad; ctx.stroke(); ctx.restore();
-      } else {
-        ctx.globalAlpha = effA;
-        strokeRoundedRectPath(ctx, inset, inset, rw, rh, rr);
-        ctx.lineWidth = 1.45 * dpr; ctx.strokeStyle = palS(ctx.createRadialGradient(gx, gy, 0, gx, gy, gr), toneKey, dark); ctx.stroke();
-      }
-      ctx.globalAlpha = prevA !== undefined ? prevA : 1;
-      return true;
-    };
-
-    const ensurePrismBoxRo = () => {
-      if (prismBoxRo || typeof ResizeObserver !== 'function') return prismBoxRo;
-      prismBoxRo = new ResizeObserver(() => {
-        prismBoxCacheDirty = true;
-        if (!isDestroyed() && !isWB() && !isDragSuspended() && !isRimMotionDisabled() && readAmbientScale() > 0.001 && lastPointerPos.x >= -1000 && !prismRaf && isFn(G.requestAnimationFrame)) {
-          if (cachedPrismBoxes.some((e) => !e.wasCleared) || Boolean(cachedOrchEntry && !cachedOrchEntry.wasCleared)) { lastPrismDrawAt = 0; schedRaf(); }
+      const nmA = dark ? effA : mn(.92, effA * .86);
+      if (dark && actWp) {
+        const grW = gr * 1.16, crR = gr * .54, bgR = gr * .34;
+        if (canTr && canClip && isFn(ctx.fillRect)) {
+          clipBox(inset, inset, rw, rh, rr, () => {
+            ctx.translate(gx, gy);
+            ctx.globalAlpha = nmA;
+            ctx.fillStyle = cGrad(e, 'nmf', `${bgR}`, () => radG(ctx, 0, 0, bgR, [0, rW('.11'), .55, rW('.03'), 1, W0]));
+            ctx.fillRect(-bgR, -bgR, bgR * 2, bgR * 2);
+          });
         }
-      });
-      return prismBoxRo;
-    };
-
-    const readBoxBorderRadius = (el, fb) => {
-      if (!el || typeof getComputedStyle !== 'function') return fb;
-      try { const v = parseFloat(getComputedStyle(el).borderTopLeftRadius || ''); return Number.isFinite(v) && v >= 0 ? v : fb; } catch { return fb; }
-    };
-
-    const spOk = (e) => !dis(e) && !e.hidden && ga(e, 'aria-hidden') !== 'true' && ga(e, 'data-state') !== 'closed' && ga(e, 'aria-expanded') !== 'false' && e.style?.display !== 'none' && e.style?.visibility !== 'hidden' && !/(?:^|\s)(?:hidden|sr-only|grid-rows-\[0fr\]|h-0|max-h-0)(?:\s|$)/.test(e.className || '');
-    const inVp = (r) => !!(r && r.width >= 4 && r.height >= 4 && r.bottom > 0 && r.right > 0 && r.top < (G.innerHeight || 900) && r.left < (G.innerWidth || 1440));
-    const spIo = () => {
-      if (stepPlanIo || typeof IntersectionObserver !== 'function') return stepPlanIo;
-      try {
-        stepPlanIo = new IntersectionObserver((es) => {
-          if (isDestroyed()) return;
-          let ch = 0;
-          for (const en of es) {
-            const t = en?.target, br = en?.boundingClientRect;
-            if (!t) continue;
-            const on = en.isIntersecting && (!br || (br.width >= 4 && br.height >= 4)) ? 1 : 0;
-            if (spVis.get(t) !== on) { spVis.set(t, on); ch = 1; }
-          }
-          if (ch) { prismBoxCacheDirty = true; syncSp(0); }
+        const mkC = (x, y, r) => radG(ctx, x, y, r, [0, W98, .26, 'rgba(250,253,255,.88)', .58, rW('.30'), 1, W0]);
+        const st2 = (lw, a) => { ctx.lineWidth = lw * dpr; ctx.globalAlpha = a; ctx.stroke(); };
+        strokeRad('nm', `${grW}|${tkK}`, gx, gy, grW, 4.2 * dpr, mn(1, nmA * .42), mkPal, () => {
+          st2(1.85, mn(1, nmA * 1.05));
+          ctx.strokeStyle = canTr ? cGrad(e, 'nmc', `${crR}`, () => mkC(0, 0, crR)) : mkC(gx, gy, crR);
+          st2(1.15, nmA);
         });
-      } catch { stepPlanIo = null; }
-      return stepPlanIo;
+      } else strokeRad('nm', `${gr}|${tkK}`, gx, gy, gr, (dark ? 1.45 : 1.55) * dpr, nmA, mkPal);
+      return resA();
+    };
+
+    const isSk = (b, bs = busOf()) => !!bs?.isSkipped?.(b);
+    const szOffs = new Map(), laySzOffs = new Map(), visOffs = new Map();
+    const curBrSig = () => `${gh(CS + 'corners') || ''}|${gh(CS + 'theme') || ''}|${gh(CS + 'palette') || ''}|${gh('data-ag-prism-mode') || ''}`;
+    const onResize = alive((arg) => {
+      rstD(1);
+      const es = Array.isArray(arg) && arg.length ? arg : arg?.entry?.target ? [arg.entry] : null;
+      if (es) {
+        const ts = new Set(es.map((x) => x?.target).filter(Boolean));
+        if (ts.size) { for (const e of pB) if (ts.has(e.box)) e.br = -1; } else rstBr();
+      } else rstBr();
+      if (!raf && isFn(G.requestAnimationFrame) && (hasLitRim() || ptrIn())) wake();
+    });
+    const ensureRo = () => (busOf()?.observeSize || boxRo || !isFn(G.ResizeObserver) ? boxRo : (boxRo = new ResizeObserver(onResize)));
+    const readRad = (el, fb) => {
+      if (!el || !isFn(G.getComputedStyle)) return fb;
+      const v = T(() => parseFloat(getComputedStyle(el).borderTopLeftRadius || ''));
+      return Number.isFinite(v) && v >= 0 ? v : fb;
+    };
+    const spOk = (e) => !dis(e) && !isSk(e) && !e.hidden && ga(e, 'aria-hidden') !== 'true' && ga(e, 'data-state') !== 'closed' && ga(e, 'aria-expanded') !== 'false' && e.style?.display !== 'none' && e.style?.visibility !== 'hidden' && !/(?:^|\s)(?:hidden|sr-only|grid-rows-\[0fr\]|h-0|max-h-0)(?:\s|$)/.test(e.className || '');
+    const inVp = (r) => !!(r && r.width >= 4 && r.height >= 4 && r.bottom > 0 && r.right > 0 && r.top < (G.innerHeight || 900) && r.left < (G.innerWidth || 1440));
+    const isVis = (on, br) => on && (!br || (br.width >= 4 && br.height >= 4)) ? 1 : 0;
+    const spIo = () => {
+      if (busOf()?.observeVisibility || spIoI || !isFn(G.IntersectionObserver)) return spIoI;
+      spIoI = T(() => new IntersectionObserver((es) => {
+        if (dead()) return;
+        let ch = 0;
+        for (const en of es) { const t = en?.target; if (!t) continue; const on = isVis(en.isIntersecting, en.boundingClientRect); if (spVis.get(t) !== on) { spVis.set(t, on); ch = 1; } }
+        if (ch) { pD = true; syncSp(0); }
+      })) || null;
+      return spIoI;
     };
     const scanSp = (rd) => {
-      const ps = Array.from(getDoc()?.querySelectorAll?.('[data-testid="step-plan"]') || []), des = new Set(), rcs = new Map();
-      if (!isRimMotionDisabled() && readAmbientScale() > 0.001 && !isWB()) {
+      const ps = Array.from(qsa('[data-testid="step-plan"]')), des = new Set(), rcs = new Map(), bus = busOf();
+      if (isRimOn() && !isWB()) {
         for (let i = ps.length - 1; i >= 0 && des.size < 2; i--) {
           const e = ps[i];
           if (!spOk(e) || (spVis.has(e) && !spVis.get(e))) continue;
-          if (rd && e.getBoundingClientRect) {
-            const r = e.getBoundingClientRect();
-            if (!inVp(r)) continue;
-            rcs.set(e, r); des.add(e);
-          } else if (spVis.get(e) || (!rd && spOn.has(e))) des.add(e);
+          if (rd && !isSk(e, bus)) { const r = gbr(e); if (!inVp(r)) continue; rcs.set(e, r); des.add(e); }
+          else if (spVis.get(e) || (!rd && spOn.has(e))) des.add(e);
         }
       }
       return { ps, des, rcs };
     };
     const applySp = (ps, des) => {
-      const io = ps.length ? spIo() : stepPlanIo, pSet = new Set(ps);
-      if (io) {
-        for (const p of ps) if (!spObs.has(p)) { try { io.observe(p); spObs.add(p); } catch {} }
-        for (const o of Array.from(spObs)) if (!pSet.has(o) || dis(o)) { unobs(io, spObs, o); spVis.delete(o); }
-      }
-      for (const s of Array.from(spOn)) if (!des.has(s)) {
-        spOn.delete(s);
-        try { ra(s, PB); ra(s, PM); s.style?.removeProperty?.('--ag-px'); s.style?.removeProperty?.('--ag-py'); } catch {}
-      }
-      for (const s of des) {
-        setAttrIfChanged(s, PB, '1');
-        setAttrIfChanged(s, PM, '1');
-        spOn.add(s);
-      }
-    };
-    const syncSp = (rd) => {
-      if (isDestroyed()) return;
-      const { ps, des } = scanSp(rd);
-      if (!ps.length && !spOn.size && !spObs.size) return;
-      runGuardedMut(() => { applySp(ps, des); pruneOrphanRimCanvases(false); });
-    };
-
-    const refreshPrismBoxRectCache = (now, allowReadRect) => {
-      const sp = scanSp(allowReadRect), ro = ensurePrismBoxRo(), prevMap = new Map(), nextObserved = new Set(), next = [], bSet = new Set(), boxList = [];
-      for (const e of cachedPrismBoxes) prevMap.set(e.box, e);
-      for (const b of document.querySelectorAll(`[${PB}="1"]`) || []) if ((!spOn.has(b) || sp.des.has(b)) && !bSet.has(b)) { bSet.add(b); boxList.push(b); }
-      for (const s of sp.des) if (!bSet.has(s)) { bSet.add(s); boxList.push(s); }
-      const trackEl = getActiveCrystalTrack ? getActiveCrystalTrack() : null;
-      let nextOrch = null;
-      const preMeasured = boxList.map((box) => {
-        const prev = prevMap.get(box);
-        return { box, prev, borderRadius: prev && prev.borderRadius >= 0 ? prev.borderRadius : readBoxBorderRadius(box, 10), rect: sp.rcs.get(box) || (allowReadRect && box.getBoundingClientRect ? box.getBoundingClientRect() : null) };
-      });
-      const orchRect = trackEl && allowReadRect && trackEl.getBoundingClientRect ? trackEl.getBoundingClientRect() : null;
-      const mkEntry = (box, rect, prev, insetPad, borderRadius, mirrorMode = false, reflectBottomMode = false) => {
-        nextObserved.add(box);
-        if (ro && !observedPrismSet.has(box)) { try { ro.observe(box); observedPrismSet.add(box); } catch {} }
-        const reusePrev = Boolean(prev?.cv?.isConnected), rim = reusePrev ? prev : ensurePrismRimCanvas(box);
-        return {
-          box, rect, cv: rim ? rim.cv : null, ctx: rim ? rim.ctx : null, insetPad, mirrorMode, reflectBottomMode, borderRadius,
-          wasCleared: prev ? prev.wasCleared : false, _s: prev?._s || '', _x: prev?._x ?? -9999, _y: prev?._y ?? -9999,
-          _g: reusePrev ? (prev._g || null) : null, _gk: reusePrev ? (prev._gk || '') : '', pxStr: prev ? prev.pxStr : '', pyStr: prev ? prev.pyStr : '',
-        };
-      };
-      runGuardedMut(() => {
-        if (sp.ps.length || spOn.size || spObs.size) applySp(sp.ps, sp.des);
-        for (const { box, prev, borderRadius, rect } of preMeasured) {
-          const isHp = Boolean(box.classList?.contains?.('ag-cs-home-panel'));
-          if (isHp && ga(box, PM) !== '1') setAttrIfChanged(box, PM, '1');
-          const mirrorMode = ga(box, PM) === '1' || isHp, reflectBottomMode = !mirrorMode && ga(box, 'data-ag-cs-prism-reflect') === 'bottom';
-          const pad = mirrorMode || isHp || ga(box, 'data-testid') === 'step-plan' ? 0 : 2;
-          next.push(mkEntry(box, rect, prev, pad, borderRadius, mirrorMode, reflectBottomMode));
+      const bus = busOf(), pSet = new Set(ps), keepP = (o) => pSet.has(o) && !dis(o);
+      if (bus?.observeVisibility) {
+        for (const p of ps) if (!visOffs.has(p)) visOffs.set(p, bus.observeVisibility(p, (st) => {
+          if (dead()) return;
+          const on = isVis(st.visible, st?.detail?.boundingClientRect);
+          if (spVis.get(p) !== on) { spVis.set(p, on); pD = true; syncSp(0); }
+        }));
+        dropMap(visOffs, keepP, (o) => spVis.delete(o));
+      } else {
+        const io = ps.length ? spIo() : spIoI;
+        if (io) {
+          for (const p of ps) if (!spObs.has(p)) T(() => { io.observe(p); spObs.add(p); });
+          for (const o of [...spObs]) if (!keepP(o)) { T(() => io.unobserve?.(o)); spObs.delete(o); spVis.delete(o); }
         }
-        if (trackEl) nextOrch = mkEntry(trackEl, orchRect, cachedOrchEntry?.box === trackEl ? cachedOrchEntry : null, 0, 999, false, false);
-        if (ro) for (const oldEl of Array.from(observedPrismSet)) if (!nextObserved.has(oldEl)) unobs(ro, observedPrismSet, oldEl);
-        pruneOrphanRimCanvases();
-      });
-      cachedPrismBoxes = next; cachedOrchEntry = nextOrch; prismBoxCacheDirty = false; prismBoxCacheAt = now;
+      }
+      for (const s of [...spOn]) if (!des.has(s)) { spOn.delete(s); T(() => { ra(s, PB); ra(s, PM); s.style?.removeProperty?.('--ag-px'); s.style?.removeProperty?.('--ag-py'); }); }
+      for (const s of des) { sA(s, PB, '1'); sA(s, PM, '1'); spOn.add(s); }
     };
+    const syncSp = (rd) => { if (dead()) return; const { ps, des } = scanSp(rd); if (ps.length || spOn.size || spObs.size || visOffs.size) gM(() => { applySp(ps, des); prOrp(0); }); };
 
-    const flushPrismPointer = (rafNow) => {
-      prismRaf = 0;
-      if (isDestroyed()) return;
+    const rfBox = (now, aRd) => {
+      const bus = busOf(), bSig = curBrSig();
+      if (bSig !== brSig) { brSig = bSig; rstBr(); }
+      const sp = scanSp(aRd), ro = ensureRo(), prevM = new Map(), nextObs = new Set(), next = [], bSet = new Set(), bList = [];
+      for (const e of pB) prevM.set(e.box, e);
+      for (const b of qsa(`[${PB}="1"]`)) if ((!spOn.has(b) || sp.des.has(b)) && !bSet.has(b)) { bSet.add(b); bList.push(b); }
+      for (const s of sp.des) if (!bSet.has(s)) { bSet.add(s); bList.push(s); }
+      const trk = getTrk();
+      let nextO = null;
+      const pre = bList.map((box) => {
+        const prev = prevM.get(box), br = prev && prev.br >= 0 ? prev.br : (aRd ? readRad(box, 10) : -1);
+        return [box, prev, br, isSk(box, bus) ? null : (sp.rcs.get(box) || (aRd && gbr(box) || null))];
+      });
+      const oRect = trk && aRd && !isSk(trk, bus) && gbr(trk) || null;
+      const mkEntry = (box, rect, prev, ip, br, mm, rb, rt) => {
+        nextObs.add(box); addObs(box, szOffs, obsSet, bus, ro, onResize);
+        const reuse = !!(prev?.cv?.isConnected), rim = reuse ? prev : ensureCv(box);
+        return { box, rect, cv: rim?.cv || null, ctx: rim?.ctx || null, ip, mm, rb, rt, br, cl: prev ? !!prev.cl : !(rim?.cv?.width > 0 && rim?.cv?.height > 0), _s: prev?._s || '', _x: prev?._x ?? -9999, _y: prev?._y ?? -9999, _gc: (reuse && prev._gc) || null, px: prev?.px || '', py: prev?.py || '' };
+      };
+      gM(() => {
+        if (sp.ps.length || spOn.size || spObs.size || visOffs.size) applySp(sp.ps, sp.des);
+        for (const [box, prev, br, rect] of pre) {
+          const isHp = !!box.classList?.contains?.('ag-cs-home-panel');
+          if (isHp && ga(box, PM) !== '1') sA(box, PM, '1');
+          const mM = isHp || ga(box, PM) === '1', rf = mM ? '' : ga(box, RF), isSb = !!box.classList?.contains?.('agy-scroll-bottom');
+          next.push(mkEntry(box, rect, prev, mM || isHp || isSb || ga(box, 'data-testid') === 'step-plan' ? 0 : 2, br, mM, rf === 'bottom', rf === 'top'));
+        }
+        if (trk) nextO = mkEntry(trk, oRect, oE?.box === trk ? oE : null, 0, 999);
+        pruneObs(szOffs, obsSet, ro, (el) => nextObs.has(el));
+        const layNext = new Set(), addLay = (c) => { if (c && !dis(c) && !nextObs.has(c)) layNext.add(c); };
+        for (const c of T(() => qsa(LAY_SEL)) || []) addLay(c);
+        for (const b of nextObs) { addLay(T(() => b.closest?.('[data-tiling-pane]'))); addLay(T(() => b.closest?.('[data-testid="conversation-view"]'))); addLay(b.parentElement); }
+        for (const c of layNext) addObs(c, laySzOffs, layObsSet, bus, ro, onResize);
+        pruneObs(laySzOffs, layObsSet, ro, (el) => layNext.has(el));
+        prOrp();
+      });
+      pB = next; oE = nextO; pD = false; cacheAt = now;
+    };
+    const rdRec = (t) => {
+      const b = busOf(), rd1 = (e) => { if (e && !isSk(e.box, b)) { const r = gbr(e.box); if (r) e.rect = r; } };
+      for (const e of pB) rd1(e); rd1(oE); rectAt = t || pNow() || 1;
+    };
+    const flushPtr = (rafNow) => {
+      raf = 0;
+      if (dead()) return;
       if (isH()) return shrinkRims(1);
       if (isWB()) return;
-      if (isDragSuspended()) { prismBoxCacheDirty = true; return; }
-      const ambientScale = readAmbientScale();
-      if (isRimMotionDisabled() || ambientScale <= 0.001) {
-        runGuardedMut(() => { pruneOrphanRimCanvases(); clearAllRimCanvases(true); });
-        return;
-      }
-      const now = typeof rafNow === 'number' && rafNow > 0 ? rafNow : performance.now();
-      const minGap = Math.max(0, Number(getMinFrameGapMs?.() ?? 0) || 0);
-      if (minGap > 0 && lastPrismDrawAt > 0 && now - lastPrismDrawAt < minGap) { schedRaf(); return; }
-      lastPrismDrawAt = now;
-      const { x, y } = lastPointerPos, allowReadRect = x >= -1000;
-      const activeTrack = getActiveCrystalTrack ? getActiveCrystalTrack() : null;
-      if (
-        prismBoxCacheDirty || !cachedPrismBoxes.length || (!prismBoxRo && now - prismBoxCacheAt > 2500) || now - prismBoxCacheAt > 8000 ||
-        activeTrack !== (cachedOrchEntry ? cachedOrchEntry.box : null) ||
-        cachedPrismBoxes.some((e) => dis(e.box) || (e.cv && e.cv.isConnected === false) || e.borderRadius < 0 || (allowReadRect && !e.rect))
-      ) {
-        refreshPrismBoxRectCache(now, allowReadRect);
-        lastPrismRectReadAt = now;
-      } else if (allowReadRect && now - lastPrismRectReadAt >= (prismBoxRo ? 1500 : 250)) {
-        lastPrismRectReadAt = now;
-        for (const e of cachedPrismBoxes) if (e.box?.getBoundingClientRect) e.rect = e.box.getBoundingClientRect();
-        if (cachedOrchEntry?.box?.getBoundingClientRect) cachedOrchEntry.rect = cachedOrchEntry.box.getBoundingClientRect();
-      }
-      const dark = isDarkTheme(), toneKey = resolveRimToneKey(dark);
+      if (dragOff()) { pD = true; return; }
+      const amb = readAmb();
+      if (rimOff() || amb <= 0.001) { gM(() => { prOrp(); clrAll(true); }); return; }
+      const now = typeof rafNow === 'number' && rafNow > 0 ? rafNow : pNow(), minGap = +(gGap?.() || 0) || 0;
+      if (minGap > 0 && drawAt > 0 && ptrIn() && now - drawAt < minGap - 1.2) { schedRaf(); return; }
+      drawAt = now;
+      const { x, y } = ptr, aRd = ptrIn(), bus = busOf(), hasRo = !!(boxRo || szOffs.size > 0), trk = getTrk();
+      if (pD || !pB.length || (!hasRo && now - cacheAt > 2500) || trk !== (oE?.box || null) || pB.some((e) => { const rf = e.mm ? '' : ga(e.box, RF); return dis(e.box) || !isP(e.box) || e.rb !== (rf === 'bottom') || e.rt !== (rf === 'top') || e.cv?.isConnected === false || (aRd && (e.br < 0 || (!e.rect && !isSk(e.box, bus)))); })) {
+        rfBox(now, aRd); rectAt = aRd ? now : 0;
+      } else if (aRd && (!rectAt || now - rectAt >= (hasRo ? 500 : 64))) rdRec(now);
+      const dark = isDk(), tk = toneKeyOf(dark);
       let compRim = null;
-      const drawEntry = (entry, maxR, gradR, vx, vy, minW) => {
-        const r = allowReadRect ? entry.rect : null;
-        let inRange = false, lx = -9999, ly = -9999;
+      const drawEntry = (e, maxR, gradR, vx, vy, minW) => {
+        const r = aRd ? e.rect : null;
+        let inR = false, lx = -9999, ly = -9999;
         if (r && r.width >= 4 && r.height >= 4 && (!minW || r.width >= minW)) {
-          const hit = entry.reflectBottomMode
-            ? x >= r.left - 240 && x <= r.right + 240 && y >= r.top - 80 && y <= r.bottom + 340
-            : x >= r.left - maxR && x <= r.right + maxR && y >= r.top - maxR && y <= r.bottom + maxR;
-          if (hit) { inRange = true; lx = x - r.left; ly = y - r.top; }
+          const xl = e.rb || e.rt ? 240 : maxR, yt = e.rb ? 80 : e.rt ? 340 : maxR, yb = e.rb ? 340 : e.rt ? 80 : maxR;
+          if (x >= r.left - xl && x <= r.right + xl && y >= r.top - yt && y <= r.bottom + yb) { inR = true; lx = x - r.left; ly = y - r.top; }
         }
-        if (!entry.mirrorMode && !entry.reflectBottomMode && (entry.box?.classList?.contains?.('surface-composer-card') || entry.box?.hasAttribute?.('data-composer-card'))) {
-          const st = inRange && Math.abs(ly) < 220 ? Math.min(1, ambientScale * (toneKey === 'mono' ? 0.62 : 1)) * (1 - Math.abs(ly) / 220) : 0;
-          if (!compRim || st > compRim.strength) compRim = { localX: lx, strength: st, toneKey, dark };
+        if (!e.mm && !e.rb && !e.rt && (e.box?.classList?.contains?.('surface-composer-card') || e.box?.hasAttribute?.('data-composer-card'))) {
+          const st = inR && ab(ly) < 220 ? mn(1, amb * (tk === 'mono' ? 0.62 : 1)) * (1 - ab(ly) / 220) : 0;
+          if (!compRim || st > compRim.strength) compRim = { localX: lx, strength: st, toneKey: tk, dark };
         }
-        if (entry.ctx && paintPrismRimCanvas(entry, inRange, lx, ly, gradR, dark, toneKey, ambientScale)) return;
-        const nx = inRange ? `${lx.toFixed(1)}px` : '-9999px', ny = inRange ? `${ly.toFixed(1)}px` : '-9999px';
-        if (entry.pxStr !== nx) { entry.pxStr = nx; entry.box.style.setProperty(vx, nx); }
-        if (entry.pyStr !== ny) { entry.pyStr = ny; entry.box.style.setProperty(vy, ny); }
+        if (e.ctx && paintRim(e, inR, lx, ly, gradR, dark, tk, amb)) return;
+        const setP = (k, cur, val) => (cur !== val ? (e.box.style.setProperty(k, val), val) : cur);
+        e.px = setP(vx, e.px, inR ? `${lx.toFixed(1)}px` : '-9999px'); e.py = setP(vy, e.py, inR ? `${ly.toFixed(1)}px` : '-9999px');
       };
-      runGuardedMut(() => {
-        for (const e of cachedPrismBoxes) drawEntry(e, 280, 240, '--ag-px', '--ag-py', 0);
-        if (cachedOrchEntry) { drawEntry(cachedOrchEntry, 120, 96, '--orch-px', '--orch-py', 10); setCrystalPointerClient?.(x, y); }
+      gM(() => {
+        const bMax = dark ? 280 : 260, bGrad = dark ? 240 : 220;
+        for (const e of pB) drawEntry(e, bMax, bGrad, '--ag-px', '--ag-py', 0);
+        if (oE) { drawEntry(oE, 120, 96, '--orch-px', '--orch-py', 10); sCrys?.(x, y); }
       });
-      emitComposerRim(compRim);
-      armIdle();
+      if (aRd) { dpx = x; dpy = y; } else rstP();
+      emitComp(compRim); armIdle();
     };
-
-    const schedRaf = () => { if (!prismRaf && typeof requestAnimationFrame === 'function') prismRaf = requestAnimationFrame(flushPrismPointer); };
-    const cancelPendingRaf = () => { if (prismRaf) { typeof cancelAnimationFrame === 'function' && cancelAnimationFrame(prismRaf); prismRaf = 0; } };
-
+    const schedRaf = () => { if (!raf && isFn(G.requestAnimationFrame)) raf = requestAnimationFrame(flushPtr); };
+    const clrRaf = () => { if (raf) { isFn(G.cancelAnimationFrame) && cancelAnimationFrame(raf); raf = 0; } };
+    const SB_SPLIT = '[data-testid="sidebar-split"]>div:first-child', LAY_SEL = SB_SPLIT + ',[data-testid="aux-pane-split"],.agy-sheet';
+    const SB_SEL = 'aside,' + SB_SPLIT + ',[data-testid="conversation-row-sidebar"],[data-testid="project-header"],[data-hover-card-popup]';
+    let sbT = null, sbR = false, sbAt = 0;
+    const inSb = (t, now) => (t && t === sbT && now - sbAt < 120) ? sbR : (sbT = t || null, sbAt = now, sbR = !!T(() => t?.closest?.(SB_SEL)));
+    const farRect = (e, d, px0 = ptr.x, py0 = ptr.y) => { const r = e?.rect; return !!(r && !dis(e.box) && (r.width < 4 || r.height < 4 || px0 < r.left - d || px0 > r.right + d || py0 < r.top - d || py0 > r.bottom + d)); };
+    const farAll = (px0 = ptr.x, py0 = ptr.y) => rectAt > 0 && pB.every((e) => e.cl && farRect(e, 360, px0, py0)) && (!oE || (oE.cl && farRect(oE, 200, px0, py0)));
     const onPointerMove = (ev) => {
-      if (isDestroyed() || isWB()) return;
-      const x = Number(ev.clientX), y = Number(ev.clientY);
-      lastPointerPos.x = x; lastPointerPos.y = y;
-      if (isDragSuspended()) { prismBoxCacheDirty = true; return; }
-      const now = performance.now();
-      if (!isRimMotionDisabled() && readAmbientScale() > 0.001 && !prismRaf && typeof requestAnimationFrame === 'function') {
-        const far = (e, d) => { const r = e.rect; return e.wasCleared && r && (r.width < 4 || r.height < 4 || x < r.left - d || x > r.right + d || y < r.top - d || y > r.bottom + d); };
-        const farIdle = !prismBoxCacheDirty && cachedPrismBoxes.length > 0 && now - prismBoxCacheAt <= 6000 && now - lastPrismRectReadAt < 1500 && cachedPrismBoxes.every((e) => far(e, 360)) && (!cachedOrchEntry || far(cachedOrchEntry, 200));
-        if (!farIdle) schedRaf();
+      if (dead() || isWB()) return;
+      const x = +ev.clientX, y = +ev.clientY;
+      ptr.x = x; ptr.y = y;
+      if (dragOff()) { pD = true; return; }
+      const now = pNow(), rimOn = isRimOn();
+      if (inSb(ev?.target, now)) { ptr.x = ptr.y = -9999; rstP(); if (rimOn && hasLitRim()) schedRaf(); else clrRaf(); onAct?.(now); return; }
+      if (rimOn && !raf) {
+        if (!pD && dpx > -9000 && ab(x - dpx) < 0.5 && ab(y - dpy) < 0.5) { onAct?.(now); return; }
+        const idleBoxes = !pD && !hasLitRim() && ((pB.length > 0 && farAll(x, y)) || (!pB.length && !oE && !getTrk() && cacheAt > 0 && now - cacheAt < 2500));
+        if (!idleBoxes) schedRaf();
       }
-      onPointerActivity?.(now);
+      onAct?.(now);
     };
-
-    const onLeave = () => { if (!isDestroyed() && !isWB()) { lastPointerPos.x = lastPointerPos.y = -9999; schedRaf(); } };
-    const onVis = () => {
-      if (isDestroyed()) return;
-      if (isH()) { cancelPendingRaf(); shrinkRims(1); }
-      else if (!isWB() && !isRimMotionDisabled() && readAmbientScale() > 0.001 && lastPointerPos.x >= -1000) { lastPrismDrawAt = 0; schedRaf(); }
+    const onLeave = alive(() => { if (!isWB()) { ptr.x = ptr.y = -9999; rstP(); schedRaf(); } });
+    const onVis = alive(() => { if (isH()) hidRim(); else if (!isWB() && isRimOn() && ptrIn()) { drawAt = 0; rstP(); schedRaf(); } });
+    const onWinBlur = alive(offRim), syncBusRects = alive(() => { if (canDraw() && !rectAt) rdRec(); });
+    const ancOf = (a, b) => { if (!a || !b) return false; if (isFn(a.contains)) return a.contains(b); for (let c = b; c; c = c.parentElement) if (c === a) return true; return false; };
+    const isRootT = (t, d, w) => !t || t === d || t === d?.documentElement || t === d?.body || t === w;
+    const onScroll = alive((ev) => {
+      const t = ev?.target, d = getDoc(), w = winOf(d);
+      if (!isRootT(t, d, w) && !pB.some((e) => ancOf(t, e?.box)) && !ancOf(t, oE?.box)) return;
+      rstD(); if (!canDraw() || (!pB.length && !oE) || (!hasLitRim() && !oE && pB.every((e) => dis(e.box)))) return;
+      const bus = busOf(); if (bus?.measure) bus.measure('rim:rects', syncBusRects); schedRaf();
+    });
+    const ANIM_IGN = '.ag-cs-smooth-caret,[data-lexical-editor="true"],[contenteditable="true"],.ag-cs-crab,[data-testid="status-loading-spinner"]';
+    const GEOM_TR = /^(?:width|height|(?:max|min)-(?:width|height)|padding|margin|border-(?:width|top-width|right-width|bottom-width|left-width|radius)|flex|grid|inset|top|left|right|bottom|transform|translate|scale)(?:-|$)/i;
+    const onAnimEnd = (ev) => {
+      if (dead()) return;
+      const pName = ev?.type === 'transitionend' ? (ev.propertyName || '') : '';
+      if (pName && (!GEOM_TR.test(pName) || /color/i.test(pName))) return;
+      const t = ev?.target, d = getDoc();
+      if (isRootT(t, d, null) || (t.nodeType !== undefined && t.nodeType !== 1) || t.classList?.contains?.('ag-cs-smooth-caret') || T(() => t.closest?.(ANIM_IGN))) return;
+      const hit = (b) => !!(b && (b === t || ancOf(t, b))), inB = (b) => !!(b && b !== t && ancOf(b, t));
+      const anyL = (it) => { for (const c of it) if (!dis(c) && (c === t || ancOf(t, c) || ancOf(c, t))) return true; return false; };
+      let layHit = false;
+      if (!pB.some((e) => hit(e?.box)) && !hit(oE?.box) && (pB.some((e) => inB(e?.box)) || inB(oE?.box) || !(layHit = anyL(laySzOffs.keys()) || anyL(layObsSet)))) return;
+      if (/border.*radius/i.test(pName)) { for (const e of pB) if (hit(e?.box)) e.br = -1; pD = true; }
+      const wakeOk = hasLitRim() || (ptrIn() && (layHit || /transform|translate|scale/i.test(pName) || !farAll()) && canDraw());
+      rstD(); if (wakeOk) wake();
     };
-    const onWinBlur = () => { if (!isDestroyed()) { cancelPendingRaf(); clearAllRimCanvases(); } };
+    const invalidateGeometry = alive(() => { rstD(1); drawAt = 0; if (!offOrHide() && (ptrIn() || hasLitRim())) schedRaf(); });
     const bindEv = (m) => {
-      const d = getDoc();
-      d?.[m]?.('visibilitychange', onVis);
+      const d = getDoc(), w = winOf(d);
+      if (d?.[m]) for (const [t, f, o] of [['visibilitychange', onVis], ['transitionend', onAnimEnd, CAP], ['animationend', onAnimEnd, CAP]]) d[m](t, f, o);
       d?.documentElement?.[m]?.('pointerleave', onLeave);
-      if (typeof window !== 'undefined') window?.[m]?.('blur', onWinBlur);
+      if (w?.[m]) for (const [t, f, o] of [['blur', onWinBlur], ['scroll', onScroll, CAP], ['resize', onResize, CAP], ['ag-prism-wp-vars-updated', onWpVars], ['ag-prism-composer-geom-dirty', invalidateGeometry]]) w[m](t, f, o);
     };
-    bindEv('addEventListener');
-
-    const invalidateMetrics = () => {
-      prismBoxCacheDirty = true;
-      for (const e of cachedPrismBoxes) e.borderRadius = -1;
-      if (isDestroyed()) return;
-      runGuardedMut(() => {
-        pruneOrphanRimCanvases();
-        if (isH()) { cancelPendingRaf(); shrinkRims(1); }
-        else if (isRimMotionDisabled() || readAmbientScale() <= 0.001) { cancelPendingRaf(); clearAllRimCanvases(true); }
-        else if (!isWB() && !isDragSuspended() && lastPointerPos.x >= -1000) { lastPrismDrawAt = 0; schedRaf(); }
-      });
-    };
-
-    const markDirty = () => {
-      prismBoxCacheDirty = true;
-      if (isDestroyed()) return;
-      syncSp(0);
-      runGuardedMut(() => {
-        pruneOrphanRimCanvases(false);
-        if (isRimMotionDisabled() || readAmbientScale() <= 0.001) { cancelPendingRaf(); clearAllRimCanvases(true); }
-      });
-    };
-
+    readWpSpec(); bindEv('addEventListener');
+    const clrSb = () => { sbT = null; sbAt = 0; }, discObs = (o) => { if (o) T(() => o.disconnect()); return null; };
+    const offOrHide = () => (isH() ? (hidRim(), 1) : !isRimOn() ? (gM(() => { prOrp(0); offRim(); }), 1) : 0);
+    const invalidateMetrics = () => { rstD(1); rstBr(); readWpSpec(); if (!dead()) gM(() => { prOrp(); if (isH()) hidRim(); else if (!isRimOn()) offRim(); else wake(); }); };
+    const mountMissing = () => { let n = 0; for (const b of qsa(`[${PB}="1"]`)) if (!dis(b) && ga(b, CV_A) !== '1') { ensureCv(b); n = 1; } return n; };
+    const mountNewBoxes = () => { rstD(1); if (!dead() && !offOrHide()) gM(() => { prOrp(0); mountMissing(); if (!isWB() && !dragOff() && (ptrIn() || hasLitRim())) { drawAt = 0; schedRaf(); } }); };
+    const rescanNow = () => { rstD(1); clrSb(); readWpSpec(); if (!dead() && !offOrHide()) { const now = pNow(); rfBox(now, ptrIn()); rectAt = ptrIn() ? now : 0; wake(); } };
+    const markDirty = (deferRaf) => { pD = true; rectAt = 0; clrSb(); rstBr(); rstP(); if (dead()) return; if (deferRaf && raf) { clrRaf(); schedRaf(); } syncSp(0); gM(() => { prOrp(0); if (!isRimOn()) return offRim(); if (!deferRaf && canDraw() && mountMissing()) { rectAt = drawAt = 0; schedRaf(); } }); };
+    const syncRimHook = alive(rescanNow);
+    const setSyncHook = (on) => { const w = winOf(); for (const t of w && w !== G ? [G, w] : [G]) T(() => { if (on) t.__agPrismRimSync = syncRimHook; else if (t.__agPrismRimSync === syncRimHook) delete t.__agPrismRimSync; }); };
+    setSyncHook(1);
     const teardown = () => {
-      cancelPendingRaf(); emitComposerRim(null); bindEv('removeEventListener'); shrinkRims(1); trackedRimCanvases.clear();
-      if (prismBoxRo) { try { prismBoxRo.disconnect(); } catch {} prismBoxRo = null; }
-      observedPrismSet.clear();
-      if (stepPlanIo) { try { stepPlanIo.disconnect(); } catch {} stepPlanIo = null; }
-      spObs.clear(); spVis.clear();
-      for (const s of spOn) { try { ra(s, PB); ra(s, PM); } catch {} }
-      spOn.clear();
-      const d = getDoc();
-      if (d) {
-        d.getElementById?.('ag-prism-dyn-vars')?.remove?.();
-        d.querySelectorAll?.(CV_S)?.forEach?.((n) => n.remove?.());
-        d.querySelectorAll?.(`[${CV_A}]`)?.forEach?.((e) => ra(e, CV_A));
-      }
-      cachedPrismBoxes = []; cachedOrchEntry = null;
+      setSyncHook(0); clrRaf(); emitComp(null); bindEv('removeEventListener'); shrinkRims(1); trkCvs.clear(); clrSb(); rectAt = 0;
+      clrOffs(szOffs); clrOffs(laySzOffs); boxRo = discObs(boxRo); obsSet.clear(); layObsSet.clear();
+      clrOffs(visOffs); spIoI = discObs(spIoI); spObs.clear(); spVis.clear();
+      for (const s of spOn) T(() => { ra(s, PB); ra(s, PM); }); spOn.clear();
+      const d = getDoc(); if (d) { d.getElementById?.('ag-prism-dyn-vars')?.remove?.(); qsa(CV_S).forEach?.((n) => n.remove?.()); qsa(`[${CV_A}]`).forEach?.((e) => ra(e, CV_A)); }
+      pB = []; oE = wpSpec = null; wpSig = ''; wpPend = 0; rstP();
     };
-
-    return {
-      onPointerMove, cancelPendingRaf,
-      pauseForOverlay: () => { if (!isDestroyed() && isWB()) { cancelPendingRaf(); clearAllRimCanvases(isH()); } },
-      teardown, markDirty, invalidateMetrics, getLastPointerPos: () => lastPointerPos,
-    };
+    return { onPointerMove, cancelPendingRaf: clrRaf, pauseForOverlay: () => { if (!dead() && isWB()) offRim(); }, teardown, markDirty, invalidateMetrics, invalidateGeometry, mountNewBoxes, rescanNow, refreshWpSpec: onWpVars, getLastPointerPos: () => ptr };
   }
-
-  const api = { createPrismRimCanvasController };
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  G.__agPrismRimCanvas = api;
-})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this);
+  const api = { createPrismRimCanvasController }; if (typeof module === 'object' && module.exports) module.exports = api; G.__agPrismRimCanvas = api;
+})(typeof globalThis < 'u' ? globalThis : typeof window < 'u' ? window : this);
 ;
 
 /* ===== module: ripple-core.js ===== */
@@ -1207,6 +1624,7 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.__agCsRippleCore = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+  const M = Math;
   const RIPPLE = {
     fontSize: 10,
     cellWidth: 7,
@@ -1260,7 +1678,8 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
     prismThreshold: 0.20,
     nebulaTint: 0.58,
     nebulaLift: 1.08,
-    nebulaFrameMs: 40,
+    nebulaFrameMs: 28,
+    idleUploadMs: 500,
     nebulaPeriods: [8.4, 10.8, 12.8],
   };
   const WAVE_STEP = 1 / 600;
@@ -1271,7 +1690,7 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
   const GLYPHS = DIGITS + LETTERS;
   const COVERAGE_TO_THRESHOLD = 0.39;
   const INVISIBLE_ALPHA = 0.01;
-  const TAU = Math.PI * 2;
+  const TAU = M.PI * 2;
   const SPECTRUM = [
     [66, 133, 244],
     [155, 114, 203],
@@ -1287,14 +1706,17 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
   ];
   const PRISM_LEVELS = 7;
   const HUE_LEVELS = 32;
+  const TANH_LUT = new Float32Array(513);
+  for (let i = 0; i < 513; i++) TANH_LUT[i] = M.tanh(i * 0.01);
+  const fTanh = (x) => { const a = x < 0 ? -x : x, v = a >= 5.12 ? 1 : TANH_LUT[(a * 100 + 0.5) | 0]; return x < 0 ? -v : v; };
   function hash(a, b) {
     let h = (a * 374761393 + b * 668265263) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177) | 0;
+    h = M.imul(h ^ (h >>> 13), 1274126177) | 0;
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
   function valueNoise(x, y) {
-    const x0 = Math.floor(x);
-    const y0 = Math.floor(y);
+    const x0 = M.floor(x);
+    const y0 = M.floor(y);
     const fx = x - x0;
     const fy = y - y0;
     const sx = fx * fx * (3 - 2 * fx);
@@ -1309,10 +1731,10 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
   function glyphIndex(column, row, tick) {
     const digit = hash(column * 7 + tick * 13, row * 11 + tick * 3) < RIPPLE.digitRatio;
     const pick = hash(column * 131 + tick, row * 197 + tick * 7);
-    return digit ? Math.floor(pick * DIGITS.length) : DIGITS.length + Math.floor(pick * LETTERS.length);
+    return digit ? M.floor(pick * DIGITS.length) : DIGITS.length + M.floor(pick * LETTERS.length);
   }
   function smooth(value) {
-    const clamped = Math.max(0, Math.min(1, value));
+    const clamped = M.max(0, M.min(1, value));
     return clamped * clamped * (3 - 2 * clamped);
   }
   function cloudClear(x, y) {
@@ -1327,75 +1749,25 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
   }
   const GLYPH_SPECTRA_DARK = {
     0: SPECTRUM,
-    1: [
-      [148, 74, 52],
-      [217, 119, 87],
-      [238, 155, 122],
-      [246, 189, 96],
-    ],
-    2: [
-      [27, 73, 178],
-      [49, 134, 255],
-      [92, 198, 252],
-      [140, 224, 255],
-    ],
-    3: [
-      [91, 33, 182],
-      [139, 92, 246],
-      [165, 138, 248],
-      [221, 214, 254],
-    ],
-    4: [
-      [146, 64, 14],
-      [217, 119, 6],
-      [242, 184, 75],
-      [253, 230, 138],
-    ],
-    5: [
-      [100, 116, 139],
-      [148, 163, 184],
-      [203, 213, 225],
-      [241, 245, 249],
-    ],
+    1: [[148, 74, 52], [217, 119, 87], [238, 155, 122], [246, 189, 96]],
+    2: [[27, 73, 178], [49, 134, 255], [92, 198, 252], [140, 224, 255]],
+    3: [[91, 33, 182], [139, 92, 246], [165, 138, 248], [221, 214, 254]],
+    4: [[146, 64, 14], [217, 119, 6], [242, 184, 75], [253, 230, 138]],
+    5: [[100, 116, 139], [148, 163, 184], [203, 213, 225], [241, 245, 249]],
   };
   const GLYPH_SPECTRA_LIGHT = {
     0: SPECTRUM_LIGHT,
-    1: [
-      [154, 52, 18],
-      [194, 89, 52],
-      [217, 119, 87],
-      [217, 119, 6],
-    ],
-    2: [
-      [29, 78, 216],
-      [37, 99, 235],
-      [2, 132, 199],
-      [56, 189, 248],
-    ],
-    3: [
-      [76, 29, 149],
-      [109, 40, 217],
-      [124, 58, 237],
-      [147, 51, 234],
-    ],
-    4: [
-      [120, 53, 15],
-      [180, 83, 9],
-      [217, 119, 6],
-      [234, 88, 12],
-    ],
-    5: [
-      [30, 41, 59],
-      [51, 65, 85],
-      [71, 85, 105],
-      [100, 116, 139],
-    ],
+    1: [[154, 52, 18], [194, 89, 52], [217, 119, 87], [217, 119, 6]],
+    2: [[29, 78, 216], [37, 99, 235], [2, 132, 199], [56, 189, 248]],
+    3: [[76, 29, 149], [109, 40, 217], [124, 58, 237], [147, 51, 234]],
+    4: [[120, 53, 15], [180, 83, 9], [217, 119, 6], [234, 88, 12]],
+    5: [[30, 41, 59], [51, 65, 85], [71, 85, 105], [100, 116, 139]],
   };
   function spectrumRgb(t, out, dark = true, spectrumCode = 0) {
     const bank = dark === false ? GLYPH_SPECTRA_LIGHT : GLYPH_SPECTRA_DARK;
     const stops = bank[spectrumCode] || (dark === false ? SPECTRUM_LIGHT : SPECTRUM);
-    let f = (t - Math.floor(t)) * 4;
-    const i = Math.min(3, Math.floor(f));
+    let f = (t - M.floor(t)) * 4;
+    const i = M.min(3, M.floor(f));
     f -= i;
     const a = stops[i];
     const b = stops[(i + 1) & 3];
@@ -1404,41 +1776,34 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
     out[2] = a[2] + (b[2] - a[2]) * f;
     return out;
   }
-  const HORIZON_SPECTRUM = [
-    [15, 23, 58],
-    [49, 134, 255],
-    [92, 198, 252],
-    [187, 226, 255],
-  ];
-  const NEBULA_PHASES = [0.35, 2.45, 4.55];
-  const NEBULA_ANGLES = [2.85, 0.52, 4.62];
-  const NEBULA_HUES = [0.04, 0.54, 0.80];
+  const HORIZON_SPECTRUM = [[15, 23, 58], [49, 134, 255], [92, 198, 252], [187, 226, 255]];
+  const NEBULA_PHASES = [0.35, 2.45, 4.55], NEBULA_ANGLES = [2.85, 0.52, 4.62], NEBULA_HUES = [0.04, 0.54, 0.80];
   function computeNebulaLobes(seconds, width, height, still, out) {
     const t = still ? 2.4 : seconds;
-    const w = Math.max(1, width);
-    const h = Math.max(1, height);
-    const diag = Math.sqrt(w * w + h * h);
+    const w = M.max(1, width);
+    const h = M.max(1, height);
+    const diag = M.sqrt(w * w + h * h);
     const periods = RIPPLE.nebulaPeriods || [8.4, 10.8, 12.8];
     for (let i = 0; i < 3; i++) {
-      const period = Math.max(1, Number(periods[i]) || 10);
-      const rawSin = 0.5 + 0.5 * Math.sin((TAU * t) / period + NEBULA_PHASES[i]);
+      const period = M.max(1, Number(periods[i]) || 10);
+      const rawSin = 0.5 + 0.5 * M.sin((TAU * t) / period + NEBULA_PHASES[i]);
       const env = rawSin * rawSin * (3 - 2 * rawSin);
-      const strength = still ? 0.28 : 0.04 + 0.96 * Math.pow(env, 1.3);
+      const strength = still ? 0.28 : 0.04 + 0.96 * M.pow(env, 1.3);
       const dir = i === 1 ? -1 : 1;
-      const ang = NEBULA_ANGLES[i] + 0.52 * Math.sin(t * (0.13 + i * 0.023) + i * 1.7) + dir * t * (0.045 + i * 0.006);
-      const ringR = 0.34 + 0.045 * Math.cos(t * (0.11 + i * 0.019) + i * 1.1);
+      const ang = NEBULA_ANGLES[i] + 0.52 * M.sin(t * (0.13 + i * 0.023) + i * 1.7) + dir * t * (0.045 + i * 0.006);
+      const ringR = 0.34 + 0.045 * M.cos(t * (0.11 + i * 0.019) + i * 1.1);
       const lobe = out[i];
-      lobe.x = (0.5 + ringR * 1.06 * Math.cos(ang)) * w;
-      lobe.y = (0.5 + ringR * 0.92 * Math.sin(ang)) * h;
+      lobe.x = (0.5 + ringR * 1.06 * M.cos(ang)) * w;
+      lobe.y = (0.5 + ringR * 0.92 * M.sin(ang)) * h;
       lobe.radius = diag * (0.29 + 0.06 * strength);
       lobe.strength = strength;
-      const hue = NEBULA_HUES[i] + 0.14 * Math.sin(t * 0.09 + i * 2.1);
-      lobe.hue = hue - Math.floor(hue);
+      const hue = NEBULA_HUES[i] + 0.14 * M.sin(t * 0.09 + i * 2.1);
+      lobe.hue = hue - M.floor(hue);
     }
     return out;
   }
-  function clampDim(n) { return n > 0 && Number.isFinite(n) ? Math.floor(n) : 0; }
-  function createWaveField(columns, rows, random = Math.random) {
+  function clampDim(n) { return n > 0 && Number.isFinite(n) ? M.floor(n) : 0; }
+  function createWaveField(columns, rows, random = M.random) {
     columns = clampDim(columns);
     rows = clampDim(rows);
     const cells = columns * rows;
@@ -1453,10 +1818,10 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
     const heightSquared = cellHeight * cellHeight;
     const invW2 = 1 / widthSquared;
     const invH2 = 1 / heightSquared;
-    const loadDecay = Math.exp(-WAVE_STEP / RIPPLE.injectLoadDecay);
-    const wakeLoadDecay = Math.exp(-WAVE_STEP / 0.2);
+    const loadDecay = M.exp(-WAVE_STEP / RIPPLE.injectLoadDecay);
+    const wakeLoadDecay = M.exp(-WAVE_STEP / 0.2);
     const knee = RIPPLE.heightKnee;
-    const span = Math.max(0.01, RIPPLE.heightCap - RIPPLE.heightKnee);
+    const span = M.max(0.01, RIPPLE.heightCap - RIPPLE.heightKnee);
     const sources = [];
     let moving = false;
     let behind = 0;
@@ -1465,17 +1830,22 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
     let baseSpeedPrimed = false;
     let actC0 = columns;
     let actC1 = -1;
-    let actR0 = rows;
-    let actR1 = -1;
+    let actR0 = rows, actR1 = -1, rExp = new Float64Array(32), cExp = new Float64Array(64);
+    const setCell = (cell, col, row, noise) => {
+      speedFactor[cell] = M.min(1.4, M.max(0.3, 1 + RIPPLE.turbulence * (noise - 0.5) * 3.2));
+      const edge = M.min(col, row, columns - 1 - col, rows - 1 - row);
+      const border = M.max(0, 1 - edge / RIPPLE.borderCells);
+      damping[cell] = RIPPLE.damping + border * border * 12;
+    };
     if (columns >= 32 && rows >= 16) {
-      const gCols = Math.ceil(columns / 2) + 1;
-      const gRows = Math.ceil(rows / 2) + 1;
+      const gCols = M.ceil(columns / 2) + 1;
+      const gRows = M.ceil(rows / 2) + 1;
       const coarse = new Float32Array(gCols * gRows);
       for (let gr = 0; gr < gRows; gr++) {
-        const r = Math.min(rows - 1, gr * 2);
+        const r = M.min(rows - 1, gr * 2);
         const ny = (r * cellHeight) / RIPPLE.turbulenceScale + seed;
         for (let gc = 0; gc < gCols; gc++) {
-          const c = Math.min(columns - 1, gc * 2);
+          const c = M.min(columns - 1, gc * 2);
           coarse[gr * gCols + gc] = fractalNoise((c * cellWidth) / RIPPLE.turbulenceScale + seed, ny);
         }
       }
@@ -1483,30 +1853,25 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
         const gr = row >> 1;
         const ty = (row & 1) * 0.5;
         const rowOff0 = gr * gCols;
-        const rowOff1 = Math.min(gRows - 1, gr + 1) * gCols;
+        const rowOff1 = M.min(gRows - 1, gr + 1) * gCols;
         for (let column = 0; column < columns; column++) {
-          const cell = row * columns + column;
           const gc = column >> 1;
-          const gc1 = Math.min(gCols - 1, gc + 1);
+          const gc1 = M.min(gCols - 1, gc + 1);
           const tx = (column & 1) * 0.5;
           const n0 = coarse[rowOff0 + gc] + (coarse[rowOff0 + gc1] - coarse[rowOff0 + gc]) * tx;
           const n1 = coarse[rowOff1 + gc] + (coarse[rowOff1 + gc1] - coarse[rowOff1 + gc]) * tx;
-          const noise = n0 + (n1 - n0) * ty;
-          speedFactor[cell] = Math.min(1.4, Math.max(0.3, 1 + RIPPLE.turbulence * (noise - 0.5) * 3.2));
-          const edge = Math.min(column, row, columns - 1 - column, rows - 1 - row);
-          const border = Math.max(0, 1 - edge / RIPPLE.borderCells) ** 2;
-          damping[cell] = RIPPLE.damping + border * 12;
+          setCell(row * columns + column, column, row, n0 + (n1 - n0) * ty);
         }
       }
     } else {
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
-          const cell = row * columns + column;
-          const noise = fractalNoise((column * cellWidth) / RIPPLE.turbulenceScale + seed, (row * cellHeight) / RIPPLE.turbulenceScale + seed);
-          speedFactor[cell] = Math.min(1.4, Math.max(0.3, 1 + RIPPLE.turbulence * (noise - 0.5) * 3.2));
-          const edge = Math.min(column, row, columns - 1 - column, rows - 1 - row);
-          const border = Math.max(0, 1 - edge / RIPPLE.borderCells) ** 2;
-          damping[cell] = RIPPLE.damping + border * 12;
+          setCell(
+            row * columns + column,
+            column,
+            row,
+            fractalNoise((column * cellWidth) / RIPPLE.turbulenceScale + seed, (row * cellHeight) / RIPPLE.turbulenceScale + seed)
+          );
         }
       }
     }
@@ -1520,66 +1885,25 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
       }
       baseSpeedPrimed = true;
     }
-    function raiseSpeeds(column, row) {
+    function boostSpeeds(column, row, reachPx, boost, falloff) {
       primeFarBaseline();
-      const nearMinusFar = RIPPLE.speedNear - RIPPLE.speedFar;
-      const maxReachPx = RIPPLE.speedFalloff * 4.6;
-      const maxReachSq = maxReachPx * maxReachPx;
-      const reachCols = Math.ceil(maxReachPx / cellWidth);
-      const reachRows = Math.ceil(maxReachPx / cellHeight);
-      const r0 = Math.max(0, row - reachRows);
-      const r1 = Math.min(rows - 1, row + reachRows);
-      const c0 = Math.max(0, column - reachCols);
-      const c1 = Math.min(columns - 1, column + reachCols);
+      const maxSq = reachPx * reachPx, rC = M.ceil(reachPx / cellWidth), rR = M.ceil(reachPx / cellHeight);
+      const r0 = M.max(0, row - rR), r1 = M.min(rows - 1, row + rR), c0 = M.max(0, column - rC), c1 = M.min(columns - 1, column + rC);
       for (let r = r0; r <= r1; r++) {
-        const dy = (r - row) * cellHeight;
-        const dy2 = dy * dy;
-        const rowBase = r * columns;
+        const dy = (r - row) * cellHeight, dy2 = dy * dy, rB = r * columns;
         for (let c = c0; c <= c1; c++) {
-          const dx = (c - column) * cellWidth;
-          const d2 = dx * dx + dy2;
-          if (d2 > maxReachSq) continue;
-          const cell = rowBase + c;
-          const speed = (RIPPLE.speedFar + nearMinusFar * Math.exp(-Math.sqrt(d2) / RIPPLE.speedFalloff)) * speedFactor[cell];
-          const squared = speed * speed;
-          if (squared > speedSquared[cell]) speedSquared[cell] = squared;
+          const dx = (c - column) * cellWidth, d2 = dx * dx + dy2;
+          if (d2 > maxSq) continue;
+          const cell = rB + c, sp = (RIPPLE.speedFar + boost * M.exp(-M.sqrt(d2) / falloff)) * speedFactor[cell], sq = sp * sp;
+          if (sq > speedSquared[cell]) speedSquared[cell] = sq;
         }
       }
     }
-    function raiseWakeSpeeds(column, row, speedNorm) {
-      primeFarBaseline();
-      const wakeBoost = (RIPPLE.speedNear - RIPPLE.speedFar) * (0.14 + 0.14 * speedNorm);
-      const reachPx = RIPPLE.speedFalloff * 0.65;
-      const reachCols = Math.ceil(reachPx / cellWidth);
-      const reachRows = Math.ceil(reachPx / cellHeight);
-      const r0 = Math.max(0, row - reachRows);
-      const r1 = Math.min(rows - 1, row + reachRows);
-      const c0 = Math.max(0, column - reachCols);
-      const c1 = Math.min(columns - 1, column + reachCols);
-      for (let r = r0; r <= r1; r++) {
-        const dy = (r - row) * cellHeight;
-        const dy2 = dy * dy;
-        for (let c = c0; c <= c1; c++) {
-          const dx = (c - column) * cellWidth;
-          const dist = Math.sqrt(dx * dx + dy2);
-          if (dist > reachPx) continue;
-          const cell = r * columns + c;
-          const speed = (RIPPLE.speedFar + wakeBoost * Math.exp(-dist / (RIPPLE.speedFalloff * 0.55))) * speedFactor[cell];
-          const squared = speed * speed;
-          if (squared > speedSquared[cell]) speedSquared[cell] = squared;
-        }
-      }
-    }
-    function injectGain() {
-      const k = RIPPLE.injectSoftness;
-      const n = 1 + load;
-      return Math.tanh(k * n) / (Math.tanh(k) * n);
-    }
-    function skimmerGain() {
-      const k = 0.85;
-      const n = 1 + wakeLoad;
-      return Math.tanh(k * n) / (Math.tanh(k) * n);
-    }
+    const raiseSpeeds = (c, r) => boostSpeeds(c, r, RIPPLE.speedFalloff * 4.6, RIPPLE.speedNear - RIPPLE.speedFar, RIPPLE.speedFalloff);
+    const raiseWakeSpeeds = (c, r, sn) => boostSpeeds(c, r, RIPPLE.speedFalloff * 0.65, (RIPPLE.speedNear - RIPPLE.speedFar) * (0.14 + 0.14 * sn), RIPPLE.speedFalloff * 0.55);
+    const softGain = (k, ld) => { const n = 1 + ld; return M.tanh(k * n) / (M.tanh(k) * n); };
+    const injectGain = () => softGain(RIPPLE.injectSoftness, load);
+    const skimmerGain = () => softGain(0.85, wakeLoad);
     function drive() {
       let keep = 0;
       for (let s = 0; s < sources.length; s++) {
@@ -1590,31 +1914,31 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
           continue;
         }
         const freq = source.frequency || RIPPLE.sourceFrequency;
-        const envelope = Math.sin((Math.PI * source.time) / source.duration);
-        const rate = Math.cos(TAU * freq * source.time) * TAU * RIPPLE.sourceFrequency;
+        const envelope = M.sin((M.PI * source.time) / source.duration);
+        const rate = M.cos(TAU * freq * source.time) * TAU * RIPPLE.sourceFrequency;
         const radius = RIPPLE.sourceRadius * source.radiusScale;
         const inv2r2 = 1 / (2 * radius * radius);
         const gain = RIPPLE.sourceAmplitude * source.amplitudeScale * envelope * rate * WAVE_STEP;
-        const reachColumns = Math.ceil((radius * 3) / cellWidth);
-        const reachRows = Math.ceil((radius * 3) / cellHeight);
-        const r0 = Math.max(0, source.row - reachRows);
-        const r1 = Math.min(rows - 1, source.row + reachRows);
-        const c0 = Math.max(0, source.column - reachColumns);
-        const c1 = Math.min(columns - 1, source.column + reachColumns);
+        const reachColumns = M.ceil((radius * 3) / cellWidth);
+        const reachRows = M.ceil((radius * 3) / cellHeight);
+        const r0 = M.max(0, source.row - reachRows);
+        const r1 = M.min(rows - 1, source.row + reachRows);
+        const c0 = M.max(0, source.column - reachColumns);
+        const c1 = M.min(columns - 1, source.column + reachColumns);
         if (r0 < actR0) actR0 = r0;
         if (r1 > actR1) actR1 = r1;
         if (c0 < actC0) actC0 = c0;
         if (c1 > actC1) actC1 = c1;
+        const rL = r1 - r0 + 1, cL = c1 - c0 + 1;
+        if (rL > rExp.length) rExp = new Float64Array(rL);
+        if (cL > cExp.length) cExp = new Float64Array(cL);
+        for (let r = r0; r <= r1; r++) { const dy = (r - source.row) * cellHeight; rExp[r - r0] = M.exp(-(dy * dy) * inv2r2); }
+        for (let c = c0; c <= c1; c++) { const dx = (c - source.column) * cellWidth; cExp[c - c0] = M.exp(-(dx * dx) * inv2r2); }
         for (let r = r0; r <= r1; r++) {
-          const dy = (r - source.row) * cellHeight;
-          const dy2 = dy * dy;
-          const rowBase = r * columns;
+          const rG = gain * rExp[r - r0], rB = r * columns;
           for (let c = c0; c <= c1; c++) {
-            const dx = (c - source.column) * cellWidth;
-            const i = rowBase + c;
-            let v = height[i] + gain * Math.exp(-(dx * dx + dy2) * inv2r2);
-            const av = v < 0 ? -v : v;
-            if (av > knee) v = (v < 0 ? -1 : 1) * (knee + span * Math.tanh((av - knee) / span));
+            const i = rB + c; let v = height[i] + rG * cExp[c - c0], av = v < 0 ? -v : v;
+            if (av > knee) v = (v < 0 ? -1 : 1) * (knee + span * fTanh((av - knee) / span));
             height[i] = v;
           }
         }
@@ -1626,10 +1950,10 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
     function step() {
       let peak = 0;
       if (actC0 <= actC1 && actR0 <= actR1) {
-        const rStart = Math.max(0, actR0 - 1);
-        const rEnd = Math.min(rows - 1, actR1 + 1);
-        const cStart = Math.max(0, actC0 - 1);
-        const cEnd = Math.min(columns - 1, actC1 + 1);
+        const rStart = M.max(0, actR0 - 1);
+        const rEnd = M.min(rows - 1, actR1 + 1);
+        const cStart = M.max(0, actC0 - 1);
+        const cEnd = M.min(columns - 1, actC1 + 1);
         const decayMul = 1 - 0.35 * WAVE_STEP;
         for (let r = rStart; r <= rEnd; r++) {
           const rowBase = r * columns;
@@ -1681,7 +2005,7 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
         for (let r = actR0; r <= actR1; r++) {
           const rowBase = r * columns;
           for (let c = actC0; c <= actC1; c++) {
-            const a = Math.abs(height[rowBase + c]);
+            const a = M.abs(height[rowBase + c]);
             if (a > peak) peak = a;
           }
         }
@@ -1717,32 +2041,22 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
       disturb(column, row, opts) {
         if (columns <= 0 || rows <= 0) return;
         if (!Number.isFinite(column) || !Number.isFinite(row)) return;
-        const c = Math.max(0, Math.min(columns - 1, Math.floor(column)));
-        const r = Math.max(0, Math.min(rows - 1, Math.floor(row)));
-        const hasOpts = opts && typeof opts === 'object';
-        if (hasOpts && opts.wake) {
-          raiseWakeSpeeds(c, r, Number.isFinite(opts.speedNorm) ? Math.max(0, Math.min(1, opts.speedNorm)) : 0.5);
+        const c = M.max(0, M.min(columns - 1, M.floor(column)));
+        const r = M.max(0, M.min(rows - 1, M.floor(row)));
+        const o = opts && typeof opts === 'object' ? opts : null;
+        if (o?.wake) {
+          raiseWakeSpeeds(c, r, Number.isFinite(o.speedNorm) ? M.max(0, M.min(1, o.speedNorm)) : 0.5);
         } else {
           raiseSpeeds(c, r);
         }
-        const duration = hasOpts && Number.isFinite(opts.duration) && opts.duration > 0
-          ? opts.duration
-          : (2 + Math.floor(random() * 2)) / RIPPLE.sourceFrequency;
-        const radiusScale = hasOpts && Number.isFinite(opts.radiusScale) && opts.radiusScale > 0
-          ? opts.radiusScale
-          : 0.78 + random() * 0.92;
-        const baseAmp = hasOpts && Number.isFinite(opts.amplitudeScale)
-          ? Math.max(0, opts.amplitudeScale)
-          : 0.78 + random() * 0.72;
-        const frequency = hasOpts && Number.isFinite(opts.frequency) && opts.frequency > 0
-          ? opts.frequency
-          : RIPPLE.sourceFrequency;
-        const loadWeight = hasOpts && Number.isFinite(opts.loadWeight)
-          ? Math.max(0, opts.loadWeight)
-          : 1;
-        const delay = hasOpts && Number.isFinite(opts.delay) && opts.delay > 0
-          ? opts.delay
-          : 0;
+        const nP = (v, fb) => (Number.isFinite(v) && v > 0 ? v : fb);
+        const nZ = (v, fb) => (Number.isFinite(v) ? M.max(0, v) : fb);
+        const duration = nP(o?.duration, (2 + M.floor(random() * 2)) / RIPPLE.sourceFrequency);
+        const radiusScale = nP(o?.radiusScale, 0.78 + random() * 0.92);
+        const baseAmp = nZ(o?.amplitudeScale, 0.78 + random() * 0.72);
+        const frequency = nP(o?.frequency, RIPPLE.sourceFrequency);
+        const loadWeight = nZ(o?.loadWeight, 1);
+        const delay = nP(o?.delay, 0);
         sources.push({
           column: c,
           row: r,
@@ -1760,16 +2074,16 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
       skimmer(column, row, speedNorm = 0.5) {
         if (columns <= 0 || rows <= 0) return;
         if (!Number.isFinite(column) || !Number.isFinite(row)) return;
-        const c = Math.max(0, Math.min(columns - 1, Math.floor(column)));
-        const r = Math.max(0, Math.min(rows - 1, Math.floor(row)));
-        const s = Number.isFinite(Number(speedNorm)) ? Math.max(0, Math.min(1, Number(speedNorm))) : 0.5;
+        const c = M.max(0, M.min(columns - 1, M.floor(column)));
+        const r = M.max(0, M.min(rows - 1, M.floor(row)));
+        const s = Number.isFinite(Number(speedNorm)) ? M.max(0, M.min(1, Number(speedNorm))) : 0.5;
         raiseWakeSpeeds(c, r, s);
         const amp = (0.048 + 0.088 * s) * skimmerGain();
         const last = sources.length > 0 ? sources[sources.length - 1] : null;
-        if (last && last.skimmer && Math.abs(last.column - c) <= 2 && Math.abs(last.row - r) <= 2 && last.time < 0.036) {
+        if (last && last.skimmer && M.abs(last.column - c) <= 2 && M.abs(last.row - r) <= 2 && last.time < 0.036) {
           last.column = c;
           last.row = r;
-          last.amplitudeScale = Math.min(0.145, Math.max(last.amplitudeScale, amp));
+          last.amplitudeScale = M.min(0.145, M.max(last.amplitudeScale, amp));
           moving = true;
           return;
         }
@@ -1788,16 +2102,10 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
           frequency: 1.5 / duration,
           skimmer: true,
         });
-        wakeLoad = Math.min(2.4, wakeLoad + 0.28);
+        wakeLoad = M.min(2.4, wakeLoad + 0.28);
         moving = true;
       },
-      advance(seconds) {
-        behind += Math.min(seconds, MAX_ADVANCE);
-        while (behind >= WAVE_STEP) {
-          step();
-          behind -= WAVE_STEP;
-        }
-      },
+      advance(s, m = 0) { const d = M.min(s, MAX_ADVANCE); behind = m > 0 ? M.min(behind + d, MAX_ADVANCE * 2) : behind + d; let n = 0; while (behind >= WAVE_STEP && (!(m > 0) || n < m)) { step(); behind -= WAVE_STEP; n += 1; } },
     };
   }
   function parseCssColorToRgb(cssColor) {
@@ -1813,7 +2121,7 @@ return Object.freeze({SPRING_PRESETS,prefersReducedMotion,getMotionTier,springLi
       }
     }
     const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
-    if (m) return [Math.round(Number(m[1])), Math.round(Number(m[2])), Math.round(Number(m[3]))];
+    if (m) return [M.round(Number(m[1])), M.round(Number(m[2])), M.round(Number(m[3]))];
     return null;
   }
   const VERTEX_SHADER = `#version 300 es
@@ -1823,94 +2131,107 @@ gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
   const FRAGMENT_SHADER = `#version 300 es
-precision highp float;
+precision mediump float;
 uniform sampler2D cells;
 uniform sampler2D atlas;
-uniform vec2 size;
+uniform highp vec2 size;
 uniform vec2 grid;
-uniform vec2 cellPixels;
-uniform vec2 atlasCell;
+uniform highp vec2 cellPixels;
+uniform highp vec2 atlasCell;
 uniform float glyphCount;
 uniform vec3 ink;
 uniform vec3 wave;
-uniform vec4 aura;
+uniform highp vec4 aura;
 uniform vec4 optics;
 uniform float auraLift;
 uniform float auraPhase;
 uniform float lightMode;
-uniform vec4 neb0;
-uniform vec4 neb1;
-uniform vec4 neb2;
+uniform highp vec4 neb0;
+uniform highp vec4 neb1;
+uniform highp vec4 neb2;
 uniform vec4 nebOpt;
 uniform float nebulaLift;
 uniform float spectrumMode;
+uniform vec3 uSpec0;
+uniform vec3 uSpec1;
+uniform vec3 uSpec2;
+uniform vec3 uSpec3;
+uniform highp vec4 uIdleParams;
+uniform highp vec4 uIdleMetrics;
 out vec4 color;
-const vec3 COBALT = vec3(66.0 / 255.0, 133.0 / 255.0, 244.0 / 255.0);
-const vec3 IRIS = vec3(155.0 / 255.0, 114.0 / 255.0, 203.0 / 255.0);
-const vec3 CORAL = vec3(234.0 / 255.0, 67.0 / 255.0, 53.0 / 255.0);
-const vec3 AMBER = vec3(251.0 / 255.0, 188.0 / 255.0, 4.0 / 255.0);
-const vec3 COBALT_L = vec3(37.0 / 255.0, 99.0 / 255.0, 235.0 / 255.0);
-const vec3 IRIS_L = vec3(124.0 / 255.0, 58.0 / 255.0, 237.0 / 255.0);
-const vec3 CORAL_L = vec3(234.0 / 255.0, 67.0 / 255.0, 53.0 / 255.0);
-const vec3 AMBER_L = vec3(217.0 / 255.0, 119.0 / 255.0, 6.0 / 255.0);
-vec3 spectrum(float t, float light, float mode) {
+vec3 spectrum(float t) {
 float f = fract(t) * 4.0;
-vec3 c0 = COBALT; vec3 c1 = IRIS; vec3 c2 = CORAL; vec3 c3 = AMBER;
-vec3 l0 = COBALT_L; vec3 l1 = IRIS_L; vec3 l2 = CORAL_L; vec3 l3 = AMBER_L;
-if (mode > 4.5) {
-c0 = vec3(0.392, 0.455, 0.545); c1 = vec3(0.580, 0.639, 0.722); c2 = vec3(0.796, 0.835, 0.882); c3 = vec3(0.945, 0.961, 0.976);
-l0 = vec3(0.118, 0.161, 0.231); l1 = vec3(0.200, 0.255, 0.333); l2 = vec3(0.278, 0.333, 0.412); l3 = vec3(0.392, 0.455, 0.545);
-} else if (mode > 3.5) {
-c0 = vec3(0.573, 0.251, 0.055); c1 = vec3(0.851, 0.467, 0.024); c2 = vec3(0.949, 0.722, 0.294); c3 = vec3(0.992, 0.902, 0.541);
-l0 = vec3(0.471, 0.208, 0.059); l1 = vec3(0.706, 0.325, 0.035); l2 = vec3(0.851, 0.467, 0.024); l3 = vec3(0.918, 0.345, 0.047);
-} else if (mode > 2.5) {
-c0 = vec3(0.357, 0.129, 0.714); c1 = vec3(0.545, 0.361, 0.965); c2 = vec3(0.647, 0.541, 0.973); c3 = vec3(0.867, 0.839, 0.996);
-l0 = vec3(0.298, 0.114, 0.584); l1 = vec3(0.427, 0.157, 0.851); l2 = vec3(0.486, 0.227, 0.929); l3 = vec3(0.576, 0.200, 0.918);
-} else if (mode > 1.5) {
-c0 = vec3(0.106, 0.286, 0.698); c1 = vec3(0.192, 0.525, 1.000); c2 = vec3(0.361, 0.776, 0.988); c3 = vec3(0.549, 0.878, 1.000);
-l0 = vec3(0.114, 0.306, 0.847); l1 = vec3(0.145, 0.388, 0.922); l2 = vec3(0.008, 0.518, 0.780); l3 = vec3(0.220, 0.741, 0.973);
-} else if (mode > 0.5) {
-c0 = vec3(0.580, 0.290, 0.204); c1 = vec3(0.851, 0.467, 0.341); c2 = vec3(0.933, 0.608, 0.478); c3 = vec3(0.965, 0.741, 0.376);
-l0 = vec3(0.604, 0.204, 0.071); l1 = vec3(0.761, 0.349, 0.204); l2 = vec3(0.851, 0.467, 0.341); l3 = vec3(0.851, 0.467, 0.024);
+vec3 a = mix(uSpec0, uSpec1, clamp(f, 0.0, 1.0));
+vec3 b = mix(a, uSpec2, clamp(f - 1.0, 0.0, 1.0));
+vec3 c = mix(b, uSpec3, clamp(f - 2.0, 0.0, 1.0));
+return mix(c, uSpec0, clamp(f - 3.0, 0.0, 1.0));
 }
-vec3 d;
-vec3 l;
-if (f < 1.0) { d = mix(c0, c1, f); l = mix(l0, l1, f); }
-else if (f < 2.0) { d = mix(c1, c2, f - 1.0); l = mix(l1, l2, f - 1.0); }
-else if (f < 3.0) { d = mix(c2, c3, f - 2.0); l = mix(l2, l3, f - 2.0); }
-else { d = mix(c3, c0, f - 3.0); l = mix(l3, l0, f - 3.0); }
-return mix(d, l, light);
+float fastAtan2Turns(vec2 v) {
+float ax = abs(v.x), ay = abs(v.y);
+float mn = min(ax, ay), mx = max(ax, ay) + 1e-6;
+float a = mn / mx;
+float s = a * a;
+float r = ((-0.04649647 * s + 0.15931422) * s - 0.32762276) * s * a + a;
+if (ay > ax) r = 1.5707963 - r;
+if (v.x < 0.0) r = 3.1415927 - r;
+if (v.y < 0.0) r = -r;
+return r * 0.15915494;
+}
+float hash2Gpu(highp vec2 p) {
+highp vec2 q = fract(p * vec2(0.1031, 0.1030));
+q += dot(q, q.yx + 33.33);
+return fract((q.x + q.y) * q.x);
+}
+float vNoiseGpu(highp vec2 p) {
+highp vec2 i = floor(p);
+vec2 f = fract(p);
+vec2 u = f * f * (3.0 - 2.0 * f);
+return mix(mix(hash2Gpu(i), hash2Gpu(i + vec2(1.0, 0.0)), u.x),
+mix(hash2Gpu(i + vec2(0.0, 1.0)), hash2Gpu(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fNoiseGpu(highp vec2 p) {
+return (vNoiseGpu(p) * 4.0 + vNoiseGpu(p * 2.1 + vec2(7.0, 3.0)) * 2.0 + vNoiseGpu(p * 4.3 + vec2(13.0, 11.0))) * (1.0 / 7.0);
 }
 void main() {
-vec2 position = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
-vec2 cell = min(floor(position / cellPixels), grid - 1.0);
+highp vec2 position = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
+highp vec2 cell = min(floor(position / cellPixels), grid - 1.0);
 vec4 data = texelFetch(cells, ivec2(cell), 0);
 if (data.g <= 0.0) { color = vec4(0.0); return; }
-vec2 local = position - cell * cellPixels;
+highp vec2 local = position - cell * cellPixels;
 float glyph = floor(data.r * 255.0 + 0.5);
-vec2 inAtlas = vec2(glyph * atlasCell.x + local.x * atlasCell.x / cellPixels.x, local.y * atlasCell.y / cellPixels.y);
+highp vec2 inAtlas = vec2(glyph * atlasCell.x + local.x * atlasCell.x / cellPixels.x, local.y * atlasCell.y / cellPixels.y);
 float coverage = texture(atlas, inAtlas / vec2(glyphCount * atlasCell.x, atlasCell.y)).a;
 if (coverage <= 0.001) { color = vec4(0.0); return; }
 vec3 rgb = mix(ink, wave, data.b);
 float alpha = data.g;
+if (uIdleParams.w > 0.5 && data.b <= 0.001) {
+highp vec2 cssPos = (cell + 0.5) * uIdleMetrics.xy;
+float cNoise = fNoiseGpu(vec2((cssPos.x + uIdleParams.x) * uIdleMetrics.z, cssPos.y * uIdleMetrics.z));
+float cCloud = 0.22 + 0.78 * smoothstep(0.595, 0.795, cNoise);
+float bPhase = fNoiseGpu(cssPos * uIdleMetrics.w + vec2(53.0, 71.0)) * 10.681415;
+float breath = 1.0 - 0.12 * (1.0 + uIdleParams.y * cos(bPhase) + uIdleParams.z * sin(bPhase));
+alpha *= cCloud * breath;
+if (alpha < 0.01) { color = vec4(0.0); return; }
+}
 float packed = floor(data.a * 255.0 + 0.5);
 float level = floor(packed / 32.0);
 float prismAmt = level / 7.0;
 float hue = (packed - level * 32.0) / 32.0;
 float wAura = 0.0;
-vec3 auraRgb = COBALT;
+vec3 auraRgb = uSpec0;
 if (aura.w > 0.001) {
 vec2 rel = position - aura.xy;
 float ar = max(1.0, aura.z);
 if (abs(rel.x) < ar && abs(rel.y) < ar) {
 float d2 = dot(rel, rel);
 if (d2 < ar * ar) {
-float rNorm = sqrt(d2) / ar;
+float invD = inversesqrt(max(d2, 1e-6));
+float rNorm = (d2 * invD) / ar;
 float u = 1.0 - rNorm;
 float s = u * u * (3.0 - 2.0 * u);
 wAura = s * (0.35 + 0.65 * s);
-float ang = atan(rel.y, rel.x + 1e-5) * 0.15915494 + 0.5;
-auraRgb = spectrum(ang - rNorm * 0.45 + auraPhase, lightMode, spectrumMode);
+float ang = fastAtan2Turns(rel) + 0.5;
+auraRgb = spectrum(ang - rNorm * 0.45 + auraPhase);
 }
 }
 }
@@ -1925,18 +2246,19 @@ float rad = max(1.0, nb.z);
 if (abs(nr.x) < rad && abs(nr.y) < rad) {
 float nd2 = dot(nr, nr);
 if (nd2 < rad * rad) {
-float rn = sqrt(nd2) / rad;
+float invNd = inversesqrt(max(nd2, 1e-6));
+float rn = (nd2 * invNd) / rad;
 float u = 1.0 - rn;
 float s = u * u * (3.0 - 2.0 * u);
 float wi = s * (0.30 + 0.70 * s) * nb.w;
-float nang = atan(nr.y, nr.x + 1e-5) * 0.15915494;
+float nang = fastAtan2Turns(nr);
 wNeb += wi;
-nebAcc += spectrum(nh + nang * 0.22 - rn * 0.26, lightMode, spectrumMode) * wi;
+nebAcc += spectrum(nh + nang * 0.22 - rn * 0.26) * wi;
 }
 }
 }
 }
-vec3 nebRgb = wNeb > 0.0001 ? nebAcc / wNeb : COBALT;
+vec3 nebRgb = wNeb > 0.0001 ? nebAcc / wNeb : uSpec0;
 float wNebC = min(1.0, wNeb);
 float nebT = wNebC * nebOpt.w;
 float auraT = wAura * optics.x * aura.w;
@@ -1950,153 +2272,128 @@ alpha = min(1.0, alpha * (1.0 + auraLift * wAura * aura.w + nebulaLift * wNebC))
 if (total > 0.0001) {
 float capped = min(optics.z, total);
 float mixAmt = mix(capped, min(0.96, capped * 1.36), lightMode);
-vec3 tintRgb = (auraRgb * auraT + spectrum(hue, lightMode, spectrumMode) * prismT + nebRgb * nebT) / total;
+vec3 tintRgb = (auraRgb * auraT + spectrum(hue) * prismT + nebRgb * nebT) / total;
 rgb = mix(rgb, tintRgb, mixAmt);
 }
 float a = alpha * coverage;
 color = vec4(rgb * a, a);
 }`;
+  function getGlyphSpectrumStops(dark, specCode) {
+    const bank = dark === false ? GLYPH_SPECTRA_LIGHT : GLYPH_SPECTRA_DARK;
+    return bank[specCode] || (dark === false ? SPECTRUM_LIGHT : SPECTRUM);
+  }
   function readAura(palette) {
     const cfg = palette.aura && palette.aura.active ? palette.aura : null;
     return {
       x: cfg ? Number(cfg.x || 0) : 0,
       y: cfg ? Number(cfg.y || 0) : 0,
-      radius: cfg ? Math.max(1, Number(cfg.radius || 230)) : 230,
-      strength: cfg ? Math.max(0, Math.min(1, Number(cfg.strength ?? 1))) : 0,
+      radius: cfg ? M.max(1, Number(cfg.radius || 230)) : 230,
+      strength: cfg ? M.max(0, M.min(1, Number(cfg.strength ?? 1))) : 0,
     };
+  }
+  function packFieldDrawParams(pal, rd) {
+    const amb = clampFinite(pal.ambientIntensity, 1, 0, 1), sc = Number(pal.spectrumCode ?? 0);
+    const st = getGlyphSpectrumStops(pal.dark, sc), au = pal.aura?.active ? pal.aura : null;
+    const neb = pal.nebula, nL = pal.nebulaLiftScale ?? 1;
+    const mkN = (b) => (b ? [b.x * rd, b.y * rd, b.radius * rd, b.strength * amb] : [0, 0, 1, 0]);
+    const n255 = (c) => [c[0] / 255, c[1] / 255, c[2] / 255];
+    return {
+      font: pal.fontFamily || 'monospace', dpr: rd, lightMode: pal.dark === false ? 1 : 0, ink: n255(pal.ink), wave: n255(pal.wave),
+      aura: au ? [Number(au.x || 0) * rd, Number(au.y || 0) * rd, M.max(1, Number(au.radius || 230)) * rd, clampFinite(au.strength, 1, 0, 1) * amb] : [0, 0, 230 * rd, 0],
+      optics: [RIPPLE.auraTint * (sc === 5 ? 0.55 : 1), RIPPLE.prismTint * (sc === 5 ? 0.45 : 1), RIPPLE.prismCap, pal.prismStrength],
+      auraLift: RIPPLE.auraLift * amb * (pal.auraLiftScale ?? 1), auraPhase: pal.auraPhase || 0,
+      sp0: n255(st[0]), sp1: n255(st[1]), sp2: n255(st[2]), sp3: n255(st[3]),
+      idle: [pal.cloudDriftPx || 0, pal.breathSinW || 0, pal.breathCosW ?? 1, 1],
+      n0: mkN(neb?.[0]), n1: mkN(neb?.[1]), n2: mkN(neb?.[2]),
+      nOpt: [neb?.[0]?.hue || 0, neb?.[1]?.hue || 0, neb?.[2]?.hue || 0, RIPPLE.nebulaTint * amb * (sc === 5 ? 0.45 : 1) * (0.35 + 0.65 * nL)],
+      nLift: RIPPLE.nebulaLift * amb * nL,
+    };
+  }
+  function linkGlProgram(gl, vsSrc, fsSrc, uniformNames) {
+    const comp = (t, s) => {
+      const sh = gl.createShader(t);
+      gl.shaderSource(sh, s); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { const l = gl.getShaderInfoLog(sh) || 'shader err'; gl.deleteShader?.(sh); throw new Error(l); }
+      return sh;
+    };
+    const vs = comp(gl.VERTEX_SHADER, vsSrc), fs = comp(gl.FRAGMENT_SHADER, fsSrc), prog = gl.createProgram();
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+    gl.deleteShader?.(vs); gl.deleteShader?.(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link err');
+    gl.useProgram(prog);
+    const u = {};
+    for (const n of uniformNames) u[n] = gl.getUniformLocation(prog, n);
+    return { prog, u };
   }
   function createWebGL2Renderer(canvas, columns, rows) {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false });
     if (!gl || gl.isContextLost?.()) return null;
-    const atlasCanvas = canvas.ownerDocument.createElement('canvas');
-    const atlasContext = atlasCanvas.getContext('2d');
+    const atlasCanvas = canvas.ownerDocument.createElement('canvas'), atlasContext = atlasCanvas.getContext('2d');
     if (!atlasContext) return null;
-    const data = new Uint8Array(columns * rows * 4);
+    let cols = columns, rowsN = rows, data = new Uint8Array(cols * rowsN * 4);
     let program, cellTexture, atlasTexture, uniforms, atlasKey = '';
-    function compile(type, source) {
-      const sh = gl.createShader(type);
-      gl.shaderSource(sh, source);
-      gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) || 'shader compile error');
-      return sh;
-    }
-    function createTex(unit, filter) {
+    const createTex = (unit, filter) => {
       const tex = gl.createTexture();
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return tex;
-    }
-    function free() {
-      if (program) gl.deleteProgram(program);
-      if (cellTexture) gl.deleteTexture(cellTexture);
-      if (atlasTexture) gl.deleteTexture(atlasTexture);
-      program = cellTexture = atlasTexture = null;
-    }
+    };
+    const allocCellTex = () => { if (cellTexture) gl.deleteTexture(cellTexture); cellTexture = createTex(0, gl.NEAREST); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, cols, rowsN); };
+    const free = () => { if (program) gl.deleteProgram(program); if (cellTexture) gl.deleteTexture(cellTexture); if (atlasTexture) gl.deleteTexture(atlasTexture); program = cellTexture = atlasTexture = null; };
     function build() {
       free();
-      program = gl.createProgram();
-      const vs = compile(gl.VERTEX_SHADER, VERTEX_SHADER);
-      const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-      gl.attachShader(program, vs);
-      gl.attachShader(program, fs);
-      gl.linkProgram(program);
-      if (typeof gl.deleteShader === 'function') {
-        gl.deleteShader(vs);
-        gl.deleteShader(fs);
-      }
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'program link error');
-      gl.useProgram(program);
-      uniforms = {};
-      for (const name of ['cells', 'atlas', 'size', 'grid', 'cellPixels', 'atlasCell', 'glyphCount', 'ink', 'wave', 'aura', 'optics', 'auraLift', 'auraPhase', 'lightMode', 'neb0', 'neb1', 'neb2', 'nebOpt', 'nebulaLift', 'spectrumMode']) {
-        uniforms[name] = gl.getUniformLocation(program, name);
-      }
-      cellTexture = createTex(0, gl.NEAREST);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, columns, rows);
-      atlasTexture = createTex(1, gl.LINEAR);
-      gl.uniform1i(uniforms.cells, 0);
-      gl.uniform1i(uniforms.atlas, 1);
+      const built = linkGlProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER, 'cells,atlas,size,grid,cellPixels,atlasCell,glyphCount,ink,wave,aura,optics,auraLift,auraPhase,lightMode,neb0,neb1,neb2,nebOpt,nebulaLift,uSpec0,uSpec1,uSpec2,uSpec3,uIdleParams,uIdleMetrics'.split(','));
+      program = built.prog; uniforms = built.u;
+      allocCellTex(); atlasTexture = createTex(1, gl.LINEAR);
+      gl.uniform1i(uniforms.cells, 0); gl.uniform1i(uniforms.atlas, 1);
+      if (uniforms.uIdleMetrics) gl.uniform4f(uniforms.uIdleMetrics, RIPPLE.cellWidth, RIPPLE.cellHeight, 1 / RIPPLE.cloudScale, 1 / RIPPLE.breathScale);
       atlasKey = '';
     }
     function buildAtlas(font, dpr) {
       const key = font + '|' + dpr;
       if (key === atlasKey) return;
-      const width = Math.ceil(RIPPLE.cellWidth * dpr);
-      const height = Math.ceil(RIPPLE.cellHeight * dpr);
-      atlasCanvas.width = width * GLYPHS.length;
-      atlasCanvas.height = height;
-      atlasContext.setTransform(width / RIPPLE.cellWidth, 0, 0, height / RIPPLE.cellHeight, 0, 0);
+      const w = M.ceil(RIPPLE.cellWidth * dpr), h = M.ceil(RIPPLE.cellHeight * dpr);
+      atlasCanvas.width = w * GLYPHS.length; atlasCanvas.height = h;
+      atlasContext.setTransform(w / RIPPLE.cellWidth, 0, 0, h / RIPPLE.cellHeight, 0, 0);
       atlasContext.clearRect(0, 0, RIPPLE.cellWidth * GLYPHS.length, RIPPLE.cellHeight);
-      atlasContext.font = `${RIPPLE.fontSize}px ${font}`;
-      atlasContext.textBaseline = 'middle';
-      atlasContext.textAlign = 'center';
-      atlasContext.fillStyle = '#fff';
-      for (let i = 0; i < GLYPHS.length; i++) {
-        atlasContext.fillText(GLYPHS[i], i * RIPPLE.cellWidth + RIPPLE.cellWidth / 2, RIPPLE.cellHeight / 2);
-      }
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
+      atlasContext.font = `${RIPPLE.fontSize}px ${font}`; atlasContext.textBaseline = 'middle'; atlasContext.textAlign = 'center'; atlasContext.fillStyle = '#fff';
+      for (let i = 0; i < GLYPHS.length; i++) atlasContext.fillText(GLYPHS[i], i * RIPPLE.cellWidth + RIPPLE.cellWidth / 2, RIPPLE.cellHeight / 2);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
-      gl.uniform2f(uniforms.atlasCell, width, height);
-      gl.uniform1f(uniforms.glyphCount, GLYPHS.length);
+      gl.uniform2f(uniforms.atlasCell, w, h); gl.uniform1f(uniforms.glyphCount, GLYPHS.length);
       atlasKey = key;
     }
-    try {
-      build();
-    } catch {
-      try { free(); } catch {}
-      return null;
-    }
-    return {
-      mode: 'webgl2',
-      data,
-      build,
+    try { build(); } catch { try { free(); } catch {} return null; }
+    const u3 = (l, v) => { if (l) gl.uniform3f(l, v[0], v[1], v[2]); }, u4 = (l, v) => { if (l) gl.uniform4f(l, v[0], v[1], v[2], v[3]); };
+    const api = {
+      mode: 'webgl2', gpuIdleMod: true, data, build,
+      resize(nc, nr) {
+        if (!program || gl.isContextLost?.() || nc <= 0 || nr <= 0) return false;
+        cols = nc; rowsN = nr; data = new Uint8Array(cols * rowsN * 4); api.data = data; allocCellTex(); return true;
+      },
       isContextLost: () => Boolean(gl.isContextLost?.()),
       draw(palette, dpr, uploadCells = true) {
         if (!program || gl.isContextLost?.()) return;
-        buildAtlas(palette.fontFamily, dpr);
+        const p = packFieldDrawParams(palette, dpr);
+        buildAtlas(p.font, dpr);
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform2f(uniforms.size, canvas.width, canvas.height);
-        gl.uniform2f(uniforms.grid, columns, rows);
+        gl.uniform2f(uniforms.grid, cols, rowsN);
         gl.uniform2f(uniforms.cellPixels, RIPPLE.cellWidth * dpr, RIPPLE.cellHeight * dpr);
-        gl.uniform3f(uniforms.ink, palette.ink[0] / 255, palette.ink[1] / 255, palette.ink[2] / 255);
-        gl.uniform3f(uniforms.wave, palette.wave[0] / 255, palette.wave[1] / 255, palette.wave[2] / 255);
-        const aura = readAura(palette);
-        const amb = Number.isFinite(Number(palette.ambientIntensity)) ? Math.max(0, Math.min(1, Number(palette.ambientIntensity))) : 1;
-        const specCode = Number(palette.spectrumCode ?? 0);
-        gl.uniform4f(uniforms.aura, aura.x * dpr, aura.y * dpr, aura.radius * dpr, aura.strength * amb);
-        gl.uniform4f(uniforms.optics, RIPPLE.auraTint * (specCode === 5 ? 0.55 : 1), RIPPLE.prismTint * (specCode === 5 ? 0.45 : 1), RIPPLE.prismCap, palette.prismStrength);
-        gl.uniform1f(uniforms.auraLift, RIPPLE.auraLift * amb * (palette.auraLiftScale ?? 1));
-        gl.uniform1f(uniforms.auraPhase, palette.auraPhase || 0);
-        gl.uniform1f(uniforms.lightMode, palette.dark === false ? 1 : 0);
-        gl.uniform1f(uniforms.spectrumMode, specCode);
-        const neb = palette.nebula;
-        const n0 = neb && neb[0];
-        const n1 = neb && neb[1];
-        const n2 = neb && neb[2];
-        gl.uniform4f(uniforms.neb0, n0 ? n0.x * dpr : 0, n0 ? n0.y * dpr : 0, n0 ? n0.radius * dpr : 1, n0 ? n0.strength * amb : 0);
-        gl.uniform4f(uniforms.neb1, n1 ? n1.x * dpr : 0, n1 ? n1.y * dpr : 0, n1 ? n1.radius * dpr : 1, n1 ? n1.strength * amb : 0);
-        gl.uniform4f(uniforms.neb2, n2 ? n2.x * dpr : 0, n2 ? n2.y * dpr : 0, n2 ? n2.radius * dpr : 1, n2 ? n2.strength * amb : 0);
-        const nebL = palette.nebulaLiftScale ?? 1;
-        gl.uniform4f(uniforms.nebOpt, n0 ? n0.hue : 0, n1 ? n1.hue : 0, n2 ? n2.hue : 0, RIPPLE.nebulaTint * amb * (specCode === 5 ? 0.45 : 1) * (0.35 + 0.65 * nebL));
-        gl.uniform1f(uniforms.nebulaLift, RIPPLE.nebulaLift * amb * nebL);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, cellTexture);
-        if (uploadCells !== false) {
-          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, columns, rows, gl.RGBA, gl.UNSIGNED_BYTE, data);
-        }
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        u3(uniforms.ink, p.ink); u3(uniforms.wave, p.wave);
+        u4(uniforms.aura, p.aura); u4(uniforms.optics, p.optics);
+        gl.uniform1f(uniforms.auraLift, p.auraLift); gl.uniform1f(uniforms.auraPhase, p.auraPhase); gl.uniform1f(uniforms.lightMode, p.lightMode);
+        u3(uniforms.uSpec0, p.sp0); u3(uniforms.uSpec1, p.sp1); u3(uniforms.uSpec2, p.sp2); u3(uniforms.uSpec3, p.sp3);
+        u4(uniforms.uIdleParams, p.idle); u4(uniforms.neb0, p.n0); u4(uniforms.neb1, p.n1); u4(uniforms.neb2, p.n2);
+        u4(uniforms.nebOpt, p.nOpt); gl.uniform1f(uniforms.nebulaLift, p.nLift);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cellTexture);
+        if (uploadCells !== false) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rowsN, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
-      dispose(keep) {
-        free();
-        if (!keep) try { gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch {}
-      },
+      dispose(keep) { free(); if (!keep) try { gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch {} },
     };
+    return api;
   }
   const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
   function create2DRenderer(canvas, columns, rows) {
@@ -2106,27 +2403,20 @@ color = vec4(rgb * a, a);
     const atlas = doc && doc.createElement ? doc.createElement('canvas') : null;
     const atlasCtx = atlas ? atlas.getContext('2d', { willReadFrequently: true }) : null;
     if (!atlasCtx) return null;
-    const data = new Uint8Array(columns * rows * 4);
-    const auraTintRgb = [0, 0, 0];
-    const prismTintRgb = [0, 0, 0];
-    const nebSampleRgb = [0, 0, 0];
+    let cols = columns, rowsN = rows, data = new Uint8Array(cols * rowsN * 4);
+    const auraTintRgb = [0, 0, 0], prismTintRgb = [0, 0, 0], nebSampleRgb = [0, 0, 0];
     const nebLobeScaled = [
       { x: 0, y: 0, r: 1, r2: 1, s: 0, hue: 0 },
       { x: 0, y: 0, r: 1, r2: 1, s: 0, hue: 0 },
       { x: 0, y: 0, r: 1, r2: 1, s: 0, hue: 0 },
     ];
-    let mask = null;
-    let atlasKey = '';
-    let gw = 1;
-    let gh = 1;
-    let image = null;
-    let pixels = null;
+    let mask = null, atlasKey = '', gw = 1, gh = 1, image = null, pixels = null;
     function buildAtlas(font, dpr) {
       const key = font + '|' + dpr;
       if (key === atlasKey && mask) return;
       const { cellWidth, cellHeight } = RIPPLE;
-      gw = Math.max(1, Math.ceil(cellWidth * dpr));
-      gh = Math.max(1, Math.ceil(cellHeight * dpr));
+      gw = M.max(1, M.ceil(cellWidth * dpr));
+      gh = M.max(1, M.ceil(cellHeight * dpr));
       atlas.width = gw * GLYPHS.length;
       atlas.height = gh;
       atlasCtx.setTransform(gw / cellWidth, 0, 0, gh / cellHeight, 0, 0);
@@ -2152,14 +2442,21 @@ color = vec4(rgb * a, a);
     }
     function ensureImage() {
       if (!image || image.width !== canvas.width || image.height !== canvas.height) {
-        image = ctx.createImageData(Math.max(1, canvas.width), Math.max(1, canvas.height));
+        image = ctx.createImageData(M.max(1, canvas.width), M.max(1, canvas.height));
         pixels = new Uint32Array(image.data.buffer);
       }
     }
-    return {
+    const api2d = {
       mode: '2d',
       data,
       build() { atlasKey = ''; },
+      resize(nc, nr) {
+        if (nc <= 0 || nr <= 0) return false;
+        cols = nc; rowsN = nr;
+        data = new Uint8Array(cols * rowsN * 4);
+        api2d.data = data;
+        return true;
+      },
       draw(palette, dpr) {
         buildAtlas(palette.fontFamily, dpr);
         ensureImage();
@@ -2169,7 +2466,7 @@ color = vec4(rgb * a, a);
         const ink = palette.ink;
         const wave = palette.wave;
         const isLight = palette.dark === false;
-        const amb = Number.isFinite(Number(palette.ambientIntensity)) ? Math.max(0, Math.min(1, Number(palette.ambientIntensity))) : 1;
+        const amb = Number.isFinite(Number(palette.ambientIntensity)) ? M.max(0, M.min(1, Number(palette.ambientIntensity))) : 1;
         const specCode = Number(palette.spectrumCode ?? 0);
         const aura = readAura(palette);
         const auraStrength = aura.strength * amb;
@@ -2187,7 +2484,7 @@ color = vec4(rgb * a, a);
           if (srcLobe && srcLobe.strength * amb > 0.001) {
             dstLobe.x = srcLobe.x * dpr;
             dstLobe.y = srcLobe.y * dpr;
-            dstLobe.r = Math.max(1, srcLobe.radius * dpr);
+            dstLobe.r = M.max(1, srcLobe.radius * dpr);
             dstLobe.r2 = dstLobe.r * dstLobe.r;
             dstLobe.s = srcLobe.strength * amb;
             dstLobe.hue = srcLobe.hue;
@@ -2205,10 +2502,10 @@ color = vec4(rgb * a, a);
         const stepX = RIPPLE.cellWidth * dpr;
         const stepY = RIPPLE.cellHeight * dpr;
         const cellArea = gw * gh;
-        for (let r = 0; r < rows; r++) {
-          const dy0 = Math.round(r * stepY);
+        for (let r = 0; r < rowsN; r++) {
+          const dy0 = M.round(r * stepY);
           if (dy0 >= H) break;
-          const hRows = Math.min(gh, H - dy0);
+          const hRows = M.min(gh, H - dy0);
           const cyPx = r * stepY + stepY / 2;
           const py = cyPx - ay;
           const py2 = py * py;
@@ -2218,8 +2515,8 @@ color = vec4(rgb * a, a);
           const ndy02 = ndy0 * ndy0;
           const ndy12 = ndy1 * ndy1;
           const ndy22 = ndy2 * ndy2;
-          for (let c = 0; c < columns; c++) {
-            const at = (r * columns + c) * 4;
+          for (let c = 0; c < cols; c++) {
+            const at = (r * cols + c) * 4;
             let alpha = data[at + 1] / 255;
             if (alpha <= 0) continue;
             const mixT = data[at + 2] / 255;
@@ -2235,12 +2532,12 @@ color = vec4(rgb * a, a);
               const px = cxPx - ax;
               const d2 = px * px + py2;
               if (d2 < ar2) {
-                const rNorm = Math.sqrt(d2) / ar;
+                const rNorm = M.sqrt(d2) / ar;
                 const u = 1 - rNorm;
                 const s = u * u * (3 - 2 * u);
                 wAura = s * (0.35 + 0.65 * s);
                 auraT = wAura * auraTintScale * auraStrength;
-                const ang = Math.atan2(py, px + 1e-5) / TAU + 0.5;
+                const ang = M.atan2(py, px + 1e-5) / TAU + 0.5;
                 auraHue = ang - rNorm * 0.45 + auraPhase;
               }
             }
@@ -2256,11 +2553,11 @@ color = vec4(rgb * a, a);
                 const ndy = i === 0 ? ndy0 : (i === 1 ? ndy1 : ndy2);
                 const nd2 = ndx * ndx + (i === 0 ? ndy02 : (i === 1 ? ndy12 : ndy22));
                 if (nd2 < lb.r2) {
-                  const rn = Math.sqrt(nd2) / lb.r;
+                  const rn = M.sqrt(nd2) / lb.r;
                   const u = 1 - rn;
                   const s = u * u * (3 - 2 * u);
                   const wi = s * (0.30 + 0.70 * s) * lb.s;
-                  const nang = Math.atan2(ndy, ndx + 1e-5) / TAU;
+                  const nang = M.atan2(ndy, ndx + 1e-5) / TAU;
                   spectrumRgb(lb.hue + nang * 0.22 - rn * 0.26, nebSampleRgb, !isLight, specCode);
                   wNeb += wi;
                   nebR += nebSampleRgb[0] * wi;
@@ -2273,14 +2570,14 @@ color = vec4(rgb * a, a);
             const nebT = wNebC * nebTintScale;
             const prismT = packed > 31 ? ((packed >> 5) / PRISM_LEVELS) * prismGain * (0.88 + 0.12 * wAura) : 0;
             if (isLight) {
-              alpha = Math.min(0.88, alpha * (1 + (auraLiftScale + 0.72) * wAura * auraStrength + prismT * 0.62 + nebLiftScale * 0.66 * wNebC));
+              alpha = M.min(0.88, alpha * (1 + (auraLiftScale + 0.72) * wAura * auraStrength + prismT * 0.62 + nebLiftScale * 0.66 * wNebC));
             } else if (wAura > 0 || wNebC > 0) {
-              alpha = Math.min(1, alpha * (1 + auraLiftScale * wAura * auraStrength + nebLiftScale * wNebC));
+              alpha = M.min(1, alpha * (1 + auraLiftScale * wAura * auraStrength + nebLiftScale * wNebC));
             }
             const total = auraT + prismT + nebT;
             if (total > 0.0001) {
-              const capped = Math.min(RIPPLE.prismCap, total);
-              const mixAmt = isLight ? Math.min(0.96, capped * 1.36) : capped;
+              const capped = M.min(RIPPLE.prismCap, total);
+              const mixAmt = isLight ? M.min(0.96, capped * 1.36) : capped;
               if (auraT > 0) spectrumRgb(auraHue, auraTintRgb, !isLight, specCode);
               if (prismT > 0) spectrumRgb((packed & 31) / HUE_LEVELS, prismTintRgb, !isLight, specCode);
               const nr = wNeb > 0.0001 ? nebR / wNeb : 0;
@@ -2293,14 +2590,14 @@ color = vec4(rgb * a, a);
               cg += (tg - cg) * mixAmt;
               cb += (tb - cb) * mixAmt;
             }
-            const a8 = Math.round(alpha * 256);
-            const R = Math.round(cr) & 255;
-            const G = Math.round(cg) & 255;
-            const B = Math.round(cb) & 255;
+            const a8 = M.round(alpha * 256);
+            const R = M.round(cr) & 255;
+            const G = M.round(cg) & 255;
+            const B = M.round(cb) & 255;
             const rgb = LITTLE_ENDIAN ? (B << 16) | (G << 8) | R : (R << 24) | (G << 16) | (B << 8);
-            const dx0 = Math.round(c * stepX);
+            const dx0 = M.round(c * stepX);
             if (dx0 >= W) continue;
-            const wCols = Math.min(gw, W - dx0);
+            const wCols = M.min(gw, W - dx0);
             const m0 = (data[at] % GLYPHS.length) * cellArea;
             let o = dy0 * W + dx0;
             for (let y = 0, m = m0; y < hRows; y++, m += gw, o += W) {
@@ -2317,6 +2614,7 @@ color = vec4(rgb * a, a);
       },
       dispose() {},
     };
+    return api2d;
   }
   function normalizeZones(zones) {
     if (!Array.isArray(zones)) return [];
@@ -2333,8 +2631,8 @@ color = vec4(rgb * a, a);
         y,
         w,
         h,
-        alpha: Number.isFinite(Number(z.alpha)) ? Math.max(0, Math.min(1, Number(z.alpha))) : RIPPLE.calmAlpha,
-        feather: Number.isFinite(Number(z.feather)) ? Math.max(1, Number(z.feather)) : RIPPLE.calmFeather,
+        alpha: Number.isFinite(Number(z.alpha)) ? M.max(0, M.min(1, Number(z.alpha))) : RIPPLE.calmAlpha,
+        feather: Number.isFinite(Number(z.feather)) ? M.max(1, Number(z.feather)) : RIPPLE.calmFeather,
       });
     }
     return out;
@@ -2346,69 +2644,68 @@ color = vec4(rgb * a, a);
   }
   function clampFinite(val, fallback, min, max) {
     const n = Number(val);
-    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+    return Number.isFinite(n) ? M.max(min, M.min(max, n)) : fallback;
   }
   function isCanvasDocHidden(canvas) {
     const owner = canvas && canvas.ownerDocument;
     if (owner && typeof owner.hidden === 'boolean') return owner.hidden;
     return typeof document !== 'undefined' && Boolean(document && document.hidden === true);
   }
+  const readPerfMode = (m) => {
+    if (typeof m === 'string') return m.trim().toLowerCase();
+    const h = m?.documentElement || m?.ownerDocument?.documentElement || (typeof document !== 'undefined' ? document.documentElement : null);
+    return String(h?.dataset?.agCsPerfMode || h?.getAttribute?.('data-ag-cs-perf-mode') || '').trim().toLowerCase();
+  };
+  const pickRen = (cv, o, glFn, c2dFn) => {
+    if (o?.externalRenderer) return o.externalRenderer;
+    const h2 = Boolean(o?.force2D) || (typeof globalThis !== 'undefined' && globalThis.__agRippleForce2D === true);
+    const m = readPerfMode(cv);
+    return (h2 || o?.prefer2D ? null : glFn()) || (!h2 && (o?.no2DFallback || m === 'performance' || m === 'eco') ? null : c2dFn());
+  };
   function createGlyphField(canvas, columns, rows, waves, options) {
     columns = clampDim(columns);
     rows = clampDim(rows);
-    const force2D = Boolean(options && (options.prefer2D || options.force2D)) || (typeof globalThis !== 'undefined' && globalThis.__agRippleForce2D === true);
     const renderer = (columns > 0 && rows > 0)
-      ? ((force2D ? null : createWebGL2Renderer(canvas, columns, rows)) || create2DRenderer(canvas, columns, rows))
+      ? pickRen(canvas, options, () => createWebGL2Renderer(canvas, columns, rows), () => create2DRenderer(canvas, columns, rows))
       : null;
+    const isGpuMod = Boolean(renderer && (renderer.gpuIdleMod || renderer.mode === 'webgl2' || renderer.mode === 'worker-webgl2'));
     const { cellWidth, cellHeight } = RIPPLE;
-    const cells = columns * rows;
-    const glow = new Float32Array(cells);
-    const patch = new Float32Array(cells);
-    const glyphs = new Uint8Array(cells);
-    const edge = new Float32Array(cells);
-    const mask = new Float32Array(cells);
-    const breathSin = new Float32Array(cells);
-    const breathCos = new Float32Array(cells);
-    const wasLit = new Uint8Array(cells);
-    let lastIdleRefreshMs = -Infinity;
-    let lastIdleDark = null;
-    let lastIdleAlphaScale = -1;
+    let cells = 0, glow, patch, glyphs, edge, mask, breathSin, breathCos, wasLit, colClouds;
+    let lastIdleRefreshMs = -Infinity, lastIdleDark = null, lastIdleAlphaScale = -1;
     const cloudColumns = new Map();
     const nebulaState = [
       { x: 0, y: 0, radius: 1, strength: 0, hue: 0 },
       { x: 0, y: 0, radius: 1, strength: 0, hue: 0 },
       { x: 0, y: 0, radius: 1, strength: 0, hue: 0 },
     ];
-    const effective = { dark: true, ink: [0, 0, 0], wave: [0, 0, 0], fontFamily: 'monospace', aura: null, nebula: nebulaState, prismStrength: 1, auraPhase: 0, ambientIntensity: 1, spectrumCode: 0, alphaScale: 1, nebulaLiftScale: 1, auraLiftScale: 1 };
-    let lastNebulaEnabled = true;
-    let instanceZones = normalizeZones(options && options.calmZones);
-    let appliedKey = null;
-    let lastZonesRef = null;
-    let lastZonesNormalized = [];
-    let lastTick = -1;
-    let lastDraw = -Infinity;
-    let glowing = false;
-    let prismBurst = 0;
-    let stale = true;
-    const colClouds = new Array(Math.max(0, columns));
-    const featherCols = Math.max(1, columns * RIPPLE.edgeFeather);
-    const featherRows = Math.max(1, rows * RIPPLE.edgeFeather);
-    for (let row = 0; row < rows; row++) {
-      const y = row * cellHeight + cellHeight / 2;
-      const ey = smooth((Math.min(row, rows - 1 - row) + 0.5) / featherRows);
-      const rowBase = row * columns;
-      for (let column = 0; column < columns; column++) {
-        const cell = rowBase + column;
-        const x = column * cellWidth + cellWidth / 2;
-        patch[cell] = patchClear(x, y);
-        const ex = smooth((Math.min(column, columns - 1 - column) + 0.5) / featherCols);
-        edge[cell] = ex * ey;
-        mask[cell] = edge[cell];
-        const phase = fractalNoise(x / RIPPLE.breathScale + 53, y / RIPPLE.breathScale + 71) * TAU * 1.7;
-        breathSin[cell] = Math.sin(phase);
-        breathCos[cell] = Math.cos(phase);
+    const effective = { dark: true, ink: [0, 0, 0], wave: [0, 0, 0], fontFamily: 'monospace', aura: null, nebula: nebulaState, prismStrength: 1, auraPhase: 0, ambientIntensity: 1, spectrumCode: 0, alphaScale: 1, nebulaLiftScale: 1, auraLiftScale: 1, cloudDriftPx: 0, breathSinW: 0, breathCosW: 1 };
+    let lastNebulaEnabled = true, instanceZones = normalizeZones(options && options.calmZones);
+    let appliedKey = null, lastZonesRef = null, lastZonesNormalized = [];
+    let lastTick = -1, lastDrift = -1, lastDraw = -Infinity, glowing = false, prismBurst = 0, stale = true;
+    function initGrid(cN, rN) {
+      columns = clampDim(cN); rows = clampDim(rN); cells = columns * rows;
+      glow = new Float32Array(cells); patch = new Float32Array(cells); glyphs = new Uint8Array(cells);
+      edge = new Float32Array(cells); mask = new Float32Array(cells);
+      breathSin = new Float32Array(cells); breathCos = new Float32Array(cells); wasLit = new Uint8Array(cells);
+      colClouds = new Array(M.max(0, columns));
+      cloudColumns.clear();
+      appliedKey = null; lastTick = -1; lastDrift = -1; lastIdleRefreshMs = -Infinity; glowing = false; stale = true;
+      const featherCols = M.max(1, columns * RIPPLE.edgeFeather), featherRows = M.max(1, rows * RIPPLE.edgeFeather);
+      for (let row = 0; row < rows; row++) {
+        const y = row * cellHeight + cellHeight / 2;
+        const ey = smooth((M.min(row, rows - 1 - row) + 0.5) / featherRows);
+        const rowBase = row * columns;
+        for (let column = 0; column < columns; column++) {
+          const cell = rowBase + column, x = column * cellWidth + cellWidth / 2;
+          patch[cell] = patchClear(x, y);
+          const ex = smooth((M.min(column, columns - 1 - column) + 0.5) / featherCols);
+          edge[cell] = mask[cell] = ex * ey;
+          const phase = fractalNoise(x / RIPPLE.breathScale + 53, y / RIPPLE.breathScale + 71) * TAU * 1.7;
+          breathSin[cell] = M.sin(phase); breathCos[cell] = M.cos(phase);
+        }
       }
     }
+    initGrid(columns, rows);
     function applyZones(list) {
       const key = zonesKey(list);
       if (key === appliedKey) return;
@@ -2421,11 +2718,11 @@ color = vec4(rgb * a, a);
           let calm = 1;
           for (let i = 0; i < list.length; i++) {
             const z = list[i];
-            const dx = Math.max(z.x - x, 0, x - (z.x + z.w));
-            const dy = Math.max(z.y - y, 0, y - (z.y + z.h));
+            const dx = M.max(z.x - x, 0, x - (z.x + z.w));
+            const dy = M.max(z.y - y, 0, y - (z.y + z.h));
             const signed = dx > 0 || dy > 0
-              ? Math.sqrt(dx * dx + dy * dy)
-              : -Math.min(x - z.x, z.x + z.w - x, y - z.y, z.y + z.h - y);
+              ? M.sqrt(dx * dx + dy * dy)
+              : -M.min(x - z.x, z.x + z.w - x, y - z.y, z.y + z.h - y);
             if (signed >= z.feather) continue;
             const inset = z.feather * 0.35;
             const t = smooth((signed + inset) / (z.feather + inset));
@@ -2448,12 +2745,10 @@ color = vec4(rgb * a, a);
     }
     const onContextLost = (e) => { e?.preventDefault?.(); try { options?.onContextLost?.(e); } catch {} };
     const onContextRestored = () => { try { renderer?.build?.(); } catch {} stale = true; };
-    if (canvas && canvas.addEventListener) {
-      canvas.addEventListener('webglcontextlost', onContextLost);
-      canvas.addEventListener('webglcontextrestored', onContextRestored);
-    }
+    const ctxEv = (m) => { if (canvas?.[m]) { canvas[m]('webglcontextlost', onContextLost); canvas[m]('webglcontextrestored', onContextRestored); } };
+    ctxEv('addEventListener');
     function tickAt(now, still) {
-      return still ? 0 : Math.floor((now / 1000) * RIPPLE.changeRate);
+      return still ? 0 : M.floor((now / 1000) * RIPPLE.changeRate);
     }
     function cloudColumn(absolute) {
       let col = cloudColumns.get(absolute);
@@ -2473,19 +2768,17 @@ color = vec4(rgb * a, a);
         rawSpec !== undefined && rawSpec !== null
           ? resolveHorizonSpectrumCode(rawSpec)
           : detectHostSpectrumCode(canvas, dark);
-      const ambient =
-        palette.ambientIntensity !== undefined
-          ? clampFinite(palette.ambientIntensity, 1, 0, 1)
-          : 1;
+      const cl01 = (v, d) => (v !== undefined ? clampFinite(v, 1, 0, 1) : d);
+      const ambient = cl01(palette.ambientIntensity, 1);
       const ink = palette.ink || [146, 148, 156];
       const wave = palette.wave || [214, 218, 228];
       const useCoolLightMix = !dark && (specCode === 0 || specCode === 2);
       const mix = useCoolLightMix ? RIPPLE.lightCoolMix : 0;
       for (let i = 0; i < 3; i++) {
-        effective.ink[i] = Math.round(ink[i] + (RIPPLE.lightInkCool[i] - ink[i]) * mix);
-        effective.wave[i] = Math.round(wave[i] + (RIPPLE.lightWaveCool[i] - wave[i]) * mix * 0.65);
+        effective.ink[i] = M.round(ink[i] + (RIPPLE.lightInkCool[i] - ink[i]) * mix);
+        effective.wave[i] = M.round(wave[i] + (RIPPLE.lightWaveCool[i] - wave[i]) * mix * 0.65);
       }
-      const c = palette.conv === true, cl01 = (v, d) => (v !== undefined ? clampFinite(v, 1, 0, 1) : d);
+      const c = palette.conv === true;
       effective.dark = dark;
       effective.fontFamily = palette.fontFamily || 'monospace';
       effective.aura = ambient <= 0.001 ? null : (palette.aura || null);
@@ -2502,9 +2795,9 @@ color = vec4(rgb * a, a);
         lastNebulaEnabled = true;
       }
       const ps = Number(palette.prismStrength ?? (palette.aura && palette.aura.active ? palette.aura.strength : 1));
-      effective.prismStrength = (Number.isFinite(ps) ? Math.max(0, Math.min(1, ps)) : 1) * ambient;
+      effective.prismStrength = (Number.isFinite(ps) ? M.max(0, M.min(1, ps)) : 1) * ambient;
       const ph = Number.isFinite(Number(palette.auraPhase)) ? Number(palette.auraPhase) : seconds * 0.12;
-      effective.auraPhase = ph - Math.floor(ph);
+      effective.auraPhase = ph - M.floor(ph);
       return effective;
     }
     function isFieldBusy() {
@@ -2513,7 +2806,22 @@ color = vec4(rgb * a, a);
     return {
       mode: renderer ? renderer.mode : 'none',
       isContextLost: () => Boolean(renderer && renderer.isContextLost && renderer.isContextLost()),
+      getBufferSize: () => (renderer && renderer.getBufferSize ? renderer.getBufferSize() : { width: canvas?.width || 0, height: canvas?.height || 0 }),
+      releaseBackingStore() { renderer?.releaseBackingStore?.(); },
       invalidate() { stale = true; },
+      resize(nextCols, nextRows, nextWaves, nextDpr) {
+        if (nextWaves) waves = nextWaves;
+        const nc = clampDim(nextCols), nr = clampDim(nextRows);
+        if (!renderer || typeof renderer.resize !== 'function' || nc <= 0 || nr <= 0) return false;
+        if (nc === columns && nr === rows) {
+          if (renderer.mode === 'worker-webgl2' && nextDpr) renderer.resize(nc, nr, nextDpr);
+          stale = true;
+          return true;
+        }
+        if (!renderer.resize(nc, nr, nextDpr)) return false;
+        initGrid(nc, nr);
+        return true;
+      },
       setCalmZones(zones) {
         instanceZones = normalizeZones(zones);
         stale = true;
@@ -2524,8 +2832,8 @@ color = vec4(rgb * a, a);
         if (!waves || typeof waves.disturb !== 'function' || columns <= 0 || rows <= 0) return false;
         const nx = clampFinite(normX, 0.5, 0, 1);
         const ny = clampFinite(normY, 0.62, 0, 1);
-        const col = Math.max(0, Math.min(columns - 1, Math.round(nx * (columns - 1))));
-        const row = Math.max(0, Math.min(rows - 1, Math.round(ny * (rows - 1))));
+        const col = M.max(0, M.min(columns - 1, M.round(nx * (columns - 1))));
+        const row = M.max(0, M.min(rows - 1, M.round(ny * (rows - 1))));
         waves.disturb(col, row, {
           amplitudeScale: 1.55,
           radiusScale: 1.45,
@@ -2533,7 +2841,7 @@ color = vec4(rgb * a, a);
           frequency: 6.4,
           loadWeight: 0.22,
         });
-        waves.disturb(col, Math.max(0, row - 1), {
+        waves.disturb(col, M.max(0, row - 1), {
           amplitudeScale: 1.28,
           radiusScale: 2.35,
           duration: 0.56,
@@ -2547,22 +2855,14 @@ color = vec4(rgb * a, a);
       },
       triggerTideSwell() {
         if (!waves || typeof waves.disturb !== 'function' || columns <= 0 || rows <= 0) return false;
-        const baseRow = Math.max(0, rows - 1 - Math.min(2, Math.floor(rows * 0.06)));
-        const anchors = [
-          { nx: 0.5, delay: 0, amp: 0.78, rad: 1.32, dur: 0.62, freq: 3.2 },
-          { nx: 0.22, delay: 0.07, amp: 0.66, rad: 1.18, dur: 0.6, freq: 3.1 },
-          { nx: 0.78, delay: 0.14, amp: 0.66, rad: 1.18, dur: 0.6, freq: 3.1 },
-        ];
-        for (let i = 0; i < anchors.length; i++) {
-          const a = anchors[i];
-          const col = Math.max(0, Math.min(columns - 1, Math.round(a.nx * (columns - 1))));
-          waves.disturb(col, baseRow, {
-            amplitudeScale: a.amp,
-            radiusScale: a.rad,
-            duration: a.dur,
-            frequency: a.freq,
-            delay: a.delay,
-            loadWeight: 0.16,
+        const baseRow = M.max(0, rows - 1 - M.min(2, M.floor(rows * 0.06)));
+        for (const [nx, delay, amplitudeScale, radiusScale, duration, frequency] of [
+          [0.5, 0, 0.78, 1.32, 0.62, 3.2],
+          [0.22, 0.07, 0.66, 1.18, 0.6, 3.1],
+          [0.78, 0.14, 0.66, 1.18, 0.6, 3.1],
+        ]) {
+          waves.disturb(M.max(0, M.min(columns - 1, M.round(nx * (columns - 1)))), baseRow, {
+            amplitudeScale, radiusScale, duration, frequency, delay, loadWeight: 0.16,
           });
         }
         stale = true;
@@ -2572,18 +2872,18 @@ color = vec4(rgb * a, a);
         if (isCanvasDocHidden(canvas)) return false;
         if (stale || isFieldBusy() || tickAt(now, still) !== lastTick) return true;
         if (still || !lastNebulaEnabled) return false;
-        return Math.abs(now - lastDraw) >= RIPPLE.nebulaFrameMs;
+        return M.abs(now - lastDraw) >= RIPPLE.nebulaFrameMs;
       },
       draw(now, palette, still) {
         if (columns <= 0 || rows <= 0 || isCanvasDocHidden(canvas)) return;
-        const rawDt = lastDraw > -Infinity ? Math.max(0, (now - lastDraw) / 1000) : 0;
+        const rawDt = lastDraw > -Infinity ? M.max(0, (now - lastDraw) / 1000) : 0;
         if (!renderer) {
           // 无渲染上下文时依然准确推进尾迹与爆发增益衰减，防止 busy() 永久卡 true
           if (!waves.active()) {
             glowing = false;
             prismBurst = 0;
           } else if (prismBurst > 0) {
-            prismBurst = still ? 0 : prismBurst * Math.exp(-Math.max(0.016, rawDt) / 0.38);
+            prismBurst = still ? 0 : prismBurst * M.exp(-M.max(0.016, rawDt) / 0.38);
             if (prismBurst < 0.015) prismBurst = 0;
           }
           lastDraw = now;
@@ -2595,20 +2895,30 @@ color = vec4(rgb * a, a);
         const eff = prepareEffective(palette || {}, seconds, still);
         const burst = prismBurst;
         if (burst > 0) {
-          eff.prismStrength = Math.min(1.35, Math.max(eff.prismStrength, 0.96) + 0.34 * burst);
+          eff.prismStrength = M.min(1.35, M.max(eff.prismStrength, 0.96) + 0.34 * burst);
         }
         const tick = tickAt(now, still);
         const waveActive = waves.active();
+        const omega = (TAU / RIPPLE.breathPeriod) * seconds;
+        const bs = M.sin(omega);
+        const bc = M.cos(omega);
+        eff.cloudDriftPx = seconds * RIPPLE.cloudDrift;
+        eff.breathSinW = bs;
+        eff.breathCosW = bc;
+        const idleUploadGap = isGpuMod ? (RIPPLE.idleUploadMs || 500) : RIPPLE.nebulaFrameMs;
         const needIdleRefresh =
           stale ||
           tick !== lastTick ||
           eff.dark !== lastIdleDark ||
           eff.alphaScale !== lastIdleAlphaScale ||
-          renderer.mode !== 'webgl2' ||
-          Math.abs(now - lastIdleRefreshMs) >= 40;
+          !isGpuMod ||
+          M.abs(now - lastIdleRefreshMs) >= idleUploadGap;
+        const curDpr = renderer.mode === 'worker-webgl2'
+          ? (renderer.getBufferSize?.().dpr || 1)
+          : canvas.width / (columns * cellWidth);
 
-        if (renderer.mode === 'webgl2' && !needIdleRefresh && !waveActive && !glowing && burst <= 0) {
-          renderer.draw(eff, canvas.width / (columns * cellWidth), false);
+        if (isGpuMod && !needIdleRefresh && !waveActive && !glowing && burst <= 0) {
+          renderer.draw(eff, curDpr, false);
           lastDraw = now;
           return;
         }
@@ -2620,38 +2930,44 @@ color = vec4(rgb * a, a);
             }
           }
         }
-        const drift = Math.floor((seconds * RIPPLE.cloudDrift) / cellWidth);
+        const needCpuCloud = !isGpuMod || waveActive || glowing || burst > 0;
+        const drift = needCpuCloud ? M.floor((seconds * RIPPLE.cloudDrift) / cellWidth) : 0;
         if (needIdleRefresh) {
-          for (const abs of cloudColumns.keys()) if (abs < drift) cloudColumns.delete(abs);
+          if (needCpuCloud) for (const abs of cloudColumns.keys()) if (abs < drift) cloudColumns.delete(abs);
           lastIdleRefreshMs = now;
           lastIdleDark = eff.dark;
           lastIdleAlphaScale = eff.alphaScale;
         }
         const decay = still
           ? 0
-          : (rawDt > 0 ? Math.exp(-rawDt / RIPPLE.glowDecay) : (waveActive ? 1 : 0.88));
+          : (rawDt > 0 ? M.exp(-rawDt / RIPPLE.glowDecay) : (waveActive ? 1 : 0.88));
         const idleAlpha = eff.dark ? RIPPLE.idleAlphaDark : RIPPLE.idleAlphaLight;
         const themeScale = (eff.dark ? 1 : RIPPLE.lightAlphaScale) * eff.alphaScale;
-        const omega = (TAU / RIPPLE.breathPeriod) * seconds;
-        const bs = Math.sin(omega);
-        const bc = Math.cos(omega);
         const breathHalf = RIPPLE.breathDepth * 0.5;
         const cap = RIPPLE.waveAlphaCap;
-        const slopeScale = RIPPLE.prismSlopeScale;
-        const prismThreshold = Math.min(0.95, Math.max(0, RIPPLE.prismThreshold * (1 - 0.38 * burst)));
+        const slopeScaleSq = RIPPLE.prismSlopeScale * RIPPLE.prismSlopeScale;
+        const prismThreshold = M.min(0.95, M.max(0, RIPPLE.prismThreshold * (1 - 0.38 * burst)));
+        const prismThSq = prismThreshold * prismThreshold;
         const crestScale = 0.78 + 0.34 * burst;
         const bandScale = RIPPLE.prismBands / TAU;
         const invCap = 1 / cap;
         const inv2CellW = 1 / (2 * cellWidth);
         const inv2CellH = 1 / (2 * cellHeight);
-        const invPrismSpan = 1 / Math.max(1e-4, 1 - prismThreshold);
+        const invPrismSpan = 1 / M.max(1e-4, 1 - prismThreshold);
         const idleThemeScale = idleAlpha * themeScale;
         const height = waves.height;
         const { data } = renderer;
-        for (let c = 0; c < columns; c++) {
-          colClouds[c] = cloudColumn(c + drift);
+        if (needCpuCloud) {
+          if (!isGpuMod) {
+            for (let c = 0; c < columns; c++) colClouds[c] = cloudColumn(c + drift);
+            lastDrift = drift;
+          } else if (drift !== lastDrift) {
+            colClouds.fill(null);
+            lastDrift = drift;
+          }
         }
         let brightest = 0;
+        const qA = (a, t) => (a < t ? 0 : a >= 1 ? 255 : (a * 255 + 0.5) | 0);
         for (let row = 0; row < rows; row++) {
           const rowBase = row * columns;
           const hasAbove = row > 0;
@@ -2663,29 +2979,34 @@ color = vec4(rgb * a, a);
             if (here === 0 && prevG === 0) {
               if (!needIdleRefresh && wasLit[cell] === 0) continue;
               wasLit[cell] = 0;
-              const breath = 1 - breathHalf * (1 + bs * breathCos[cell] + bc * breathSin[cell]);
-              const alpha = idleThemeScale * colClouds[column][row] * breath * mask[cell];
+              let alpha;
+              if (isGpuMod) {
+                alpha = idleThemeScale * mask[cell];
+              } else {
+                const breath = 1 - breathHalf * (1 + bs * breathCos[cell] + bc * breathSin[cell]);
+                alpha = idleThemeScale * colClouds[column][row] * breath * mask[cell];
+              }
               const at = cell << 2;
               data[at] = glyphs[cell];
-              data[at + 1] = alpha < INVISIBLE_ALPHA ? 0 : (alpha >= 1 ? 255 : (alpha * 255 + 0.5) | 0);
+              data[at + 1] = qA(alpha, isGpuMod ? 0.001 : INVISIBLE_ALPHA);
               data[at + 2] = 0;
               data[at + 3] = 0;
               continue;
             }
             const breath = 1 - breathHalf * (1 + bs * breathCos[cell] + bc * breathSin[cell]);
-            const strength = Math.tanh(RIPPLE.waveGain * (here < 0 ? -here : here));
+            const strength = here === 0 ? 0 : fTanh(RIPPLE.waveGain * (here < 0 ? -here : here));
             const decayed = prevG * decay;
             const shown = decayed > strength ? decayed : strength;
             const lit = shown < 0.01 ? 0 : shown;
             glow[cell] = lit;
             wasLit[cell] = lit > 0 ? 1 : 0;
-            let alpha = idleAlpha * colClouds[column][row] * breath;
+            let alpha = isGpuMod && lit === 0 ? idleAlpha : idleAlpha * (colClouds[column] || (colClouds[column] = cloudColumn(column + drift)))[row] * breath;
             let packed = 0;
             let waveMix = strength;
             if (lit > 0) {
               if (lit > brightest) brightest = lit;
               const rawRatio = (patch[cell] * (lit * RIPPLE.glowAlpha + strength * RIPPLE.waveAlpha)) * invCap;
-              alpha += cap * Math.tanh(rawRatio);
+              alpha += cap * fTanh(rawRatio);
               const sBoost = strength * 1.15;
               const lBoost = lit * 0.42;
               const mixRaw = sBoost > lBoost ? sBoost : lBoost;
@@ -2696,30 +3017,30 @@ color = vec4(rgb * a, a);
               const below = hasBelow ? height[cell + columns] : here;
               const gx = (right - left) * inv2CellW;
               const gy = (below - above) * inv2CellH;
-              const slopeG = Math.sqrt(gx * gx + gy * gy) * slopeScale;
-              const crestG = strength * crestScale;
-              const g = slopeG > crestG ? slopeG : crestG;
+              const s2 = (gx * gx + gy * gy) * slopeScaleSq;
+              let g = strength * crestScale;
+              if (s2 > g * g && s2 > prismThSq) g = M.sqrt(s2);
               if (g > prismThreshold) {
                 const amt = smooth((g - prismThreshold) * invPrismSpan);
-                const level = Math.round(amt * PRISM_LEVELS);
+                const level = M.round(amt * PRISM_LEVELS);
                 if (level > 0) {
-                  let hue = Math.atan2(gy, gx + 1e-6) * bandScale + Math.tanh(here * 2.4) * 0.3;
-                  hue -= Math.floor(hue);
-                  packed = (level << 5) | (Math.floor(hue * HUE_LEVELS) & 31);
+                  let hue = M.atan2(gy, gx + 1e-6) * bandScale + fTanh(here * 2.4) * 0.3;
+                  hue -= M.floor(hue);
+                  packed = (level << 5) | (M.floor(hue * HUE_LEVELS) & 31);
                 }
               }
             }
             alpha *= mask[cell] * themeScale;
             const at = cell << 2;
             data[at] = glyphs[cell];
-            data[at + 1] = alpha < INVISIBLE_ALPHA ? 0 : (alpha >= 1 ? 255 : (alpha * 255 + 0.5) | 0);
-            data[at + 2] = lit > 0 ? ((waveMix * 255 + 0.5) | 0) : 0;
+            data[at + 1] = qA(alpha, isGpuMod && lit === 0 ? 0.001 : INVISIBLE_ALPHA);
+            data[at + 2] = lit > 0 ? M.max(1, (waveMix * 255 + 0.5) | 0) : 0;
             data[at + 3] = packed;
           }
         }
-        renderer.draw(eff, canvas.width / (columns * cellWidth));
+        renderer.draw(eff, curDpr, true);
         if (burst > 0) {
-          prismBurst = still ? 0 : burst * Math.exp(-Math.max(0.016, rawDt) / 0.38);
+          prismBurst = still ? 0 : burst * M.exp(-M.max(0.016, rawDt) / 0.38);
           if (prismBurst < 0.015) prismBurst = 0;
         }
         glowing = brightest > 0;
@@ -2732,10 +3053,7 @@ color = vec4(rgb * a, a);
         stale = false;
       },
       dispose(keep) {
-        if (canvas && canvas.removeEventListener) {
-          canvas.removeEventListener('webglcontextlost', onContextLost);
-          canvas.removeEventListener('webglcontextrestored', onContextRestored);
-        }
+        ctxEv('removeEventListener');
         if (renderer) renderer.dispose(keep);
       },
     };
@@ -2758,6 +3076,7 @@ color = vec4(rgb * a, a);
     amber: 4,
     mono: 5,
     graphite: 5,
+    neon: 6,
   });
 
   const HORIZON_SEMANTIC_MODES = Object.freeze({
@@ -2770,31 +3089,22 @@ color = vec4(rgb * a, a);
     'complete-jade': 3,
   });
 
-  function resolveHorizonSpectrumCode(mode) {
-    if (typeof mode === 'number' && Number.isFinite(mode)) {
-      return Math.max(0, Math.min(5, Math.round(mode)));
-    }
-    const key = String(mode || '').trim().toLowerCase();
-    return Object.prototype.hasOwnProperty.call(HORIZON_SPECTRUM_MODES, key)
-      ? HORIZON_SPECTRUM_MODES[key]
-      : 0;
-  }
+  const resolveCode = (v, tbl, max) => {
+    if (typeof v === 'number' && Number.isFinite(v)) return M.max(0, M.min(max, M.round(v)));
+    const key = String(v || '').trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(tbl, key) ? tbl[key] : 0;
+  };
+  const resolveHorizonSpectrumCode = (m) => resolveCode(m, HORIZON_SPECTRUM_MODES, 6);
+  const resolveHorizonSemanticCode = (s) => resolveCode(s, HORIZON_SEMANTIC_MODES, 3);
 
-  function resolveHorizonSemanticCode(sem) {
-    if (typeof sem === 'number' && Number.isFinite(sem)) {
-      return Math.max(0, Math.min(3, Math.round(sem)));
-    }
-    const key = String(sem || '').trim().toLowerCase();
-    return Object.prototype.hasOwnProperty.call(HORIZON_SEMANTIC_MODES, key)
-      ? HORIZON_SEMANTIC_MODES[key]
-      : 0;
-  }
-
-  function resolveHorizonDpr(devicePixelRatio = 1, baseScale = 0.72) {
-    const raw = Number.isFinite(Number(devicePixelRatio)) && Number(devicePixelRatio) > 0 ? Number(devicePixelRatio) : 1;
-    const sc = Number.isFinite(Number(baseScale)) && Number(baseScale) > 0 ? Number(baseScale) : 0.72;
-    if (raw <= 1) return Math.max(0.5, +(raw * sc).toFixed(3));
-    return Math.max(0.72, Math.min(1.35, +(raw * Math.min(0.68, sc * 0.9)).toFixed(3)));
+  function resolveHorizonDpr(devicePixelRatio = 1, baseScale = 0.72, modeOrDoc) {
+    const nRaw = Number(devicePixelRatio), raw = Number.isFinite(nRaw) && nRaw > 0 ? nRaw : 1;
+    const mode = readPerfMode(modeOrDoc), r3 = (x) => +x.toFixed(3);
+    if (mode === 'performance') return M.max(0.5, M.min(0.95, r3(raw * 0.55)));
+    if (mode === 'quality') return M.max(0.75, M.min(2.0, r3(raw)));
+    if (mode === 'balanced') return raw <= 1 ? M.max(0.5, r3(raw * 0.7)) : M.max(0.7, M.min(1.25, r3(raw * 0.63)));
+    const nSc = Number(baseScale), sc = Number.isFinite(nSc) && nSc > 0 ? nSc : 0.72;
+    return raw <= 1 ? M.max(0.5, r3(raw * sc)) : M.max(0.72, M.min(1.35, r3(raw * M.min(0.68, sc * 0.9))));
   }
 
   function detectHostSpectrumCode(canvas, dark = true) {
@@ -2802,45 +3112,30 @@ color = vec4(rgb * a, a);
       const doc = (canvas && canvas.ownerDocument) || (typeof document !== 'undefined' ? document : null);
       const html = doc && doc.documentElement;
       if (!html || typeof html.getAttribute !== 'function') return 0;
-      const accent = String(html.getAttribute('data-ag-cs-accent') || '').trim().toLowerCase();
-      if (accent && accent !== 'follow' && accent !== 'default' && Object.prototype.hasOwnProperty.call(HORIZON_SPECTRUM_MODES, accent)) {
-        return HORIZON_SPECTRUM_MODES[accent];
-      }
-      const pal = String(html.getAttribute('data-ag-cs-palette') || '').trim().toLowerCase();
+      const ga = (k) => html.getAttribute(k), ac = resolveHorizonSpectrumCode(ga('data-ag-cs-accent'));
+      if (ac) return ac;
+      const pal = String(ga('data-ag-cs-palette') || '').trim().toLowerCase();
       if (pal === 'warm' || pal === 'claude') return 1;
-      if (!dark && String(html.getAttribute('data-ag-cs-light-preset') || '').trim().toLowerCase() === 'alabaster') {
-        return 1;
-      }
+      if (!dark && String(ga('data-ag-cs-light-preset') || '').trim().toLowerCase() === 'alabaster') return 1;
+      if (dark && ga('data-ag-cs-dark-aura-style') === 'neon') return 6;
     } catch {}
     return 0;
   }
 
-  const HORIZON_PRISM_STOPS = [
-    [66, 133, 244],
-    [155, 114, 203],
-    [234, 67, 53],
-    [251, 188, 4],
-    [92, 198, 252],
-  ];
-  // 白昼高透水彩棱镜折射五阶闭合光谱（Royal Cobalt #2563EB / Iris #7C3AED / Coral #EA4335 / Amber #D97706 / Cerulean #0284C7）
-  const HORIZON_DAYLIGHT_STOPS = [
-    [37, 99, 235],
-    [124, 58, 237],
-    [234, 67, 53],
-    [217, 119, 6],
-    [2, 132, 199],
-  ];
-  function horizonPrismRgb(t, out, dark = true) {
-    const stops = dark === false ? HORIZON_DAYLIGHT_STOPS : HORIZON_PRISM_STOPS;
-    let f = (t - Math.floor(t)) * 5;
-    const i = Math.min(4, Math.floor(f));
+  const HORIZON_PRISM_STOPS = [[63, 125, 224], [135, 100, 200], [206, 88, 108], [126, 104, 212], [74, 164, 216], [45, 154, 130]];
+  const HORIZON_NEON_STOPS = [[38, 191, 235], [59, 122, 245], [138, 94, 235], [201, 87, 184]];
+  const HORIZON_WARM_STOPS = [[219, 105, 64], [242, 158, 64], [245, 194, 99], [181, 84, 61]];
+  const HORIZON_DAYLIGHT_STOPS = [[37, 99, 235], [124, 58, 237], [234, 67, 53], [217, 119, 6], [2, 132, 199]];
+  function linLoop(t, st, o, lin = 1) {
+    const n = st.length;
+    let f = (t - M.floor(t)) * n;
+    const i = M.min(n - 1, M.floor(f)), a = st[i], b = st[(i + 1) % n];
     f = smooth(f - i);
-    const a = stops[i];
-    const b = stops[(i + 1) % 5];
-    out[0] = a[0] + (b[0] - a[0]) * f;
-    out[1] = a[1] + (b[1] - a[1]) * f;
-    out[2] = a[2] + (b[2] - a[2]) * f;
-    return out;
+    for (let j = 0; j < 3; j++) o[j] = lin ? M.sqrt(M.max(0, a[j] * a[j] * (1 - f) + b[j] * b[j] * f)) : a[j] + (b[j] - a[j]) * f;
+    return o;
+  }
+  function horizonPrismRgb(t, out, dark = true) {
+    return linLoop(t, dark === 2 ? HORIZON_NEON_STOPS : dark === 3 ? HORIZON_WARM_STOPS : dark !== false ? HORIZON_PRISM_STOPS : HORIZON_DAYLIGHT_STOPS, out, dark !== false);
   }
   const GLOW_VERT_SHADER = `#version 300 es
 void main() {
@@ -2848,650 +3143,483 @@ vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
 gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
 }`;
   const HORIZON_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-uniform vec2 uRes;
-uniform float uDpr;
-uniform float uTime;
-uniform float uDark;
+precision mediump float;
+uniform highp vec2 uRes;
+uniform highp float uTime;
+uniform float uDpr,uDark,uIntensity,uPresence;
 uniform float uReach;
-uniform float uIntensity;
-uniform float uStretch;
-uniform float uPresence;
 uniform float uPrism;
 uniform float uSurge;
 uniform float uSpeed;
 uniform float uSpectrum;
 uniform float uSemantic;
+uniform vec4 uPre0,uPre1,uSpecModes;
+uniform vec3 uBaseA,uBaseB,uPrismA,uPrismB,uLightA,uLightB,uSurgeLead,uChimeLead,uHotAnchor,uSemA,uSemB;
 out vec4 outColor;
-
-float hash(vec2 p) {
-p = fract(p * vec2(123.34, 456.21));
-p += dot(p, p + 45.32);
-return fract(p.x * p.y);
+const float PI2 = 6.2831853;
+const float INV_FIELD_NORM = 1.1304178;
+// Procedural hash, interleaved gradient noise & fractional Brownian motion helpers
+float hash(highp vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
 }
-float ign(vec2 p) {
-return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+float ign(highp vec2 p) {
+  return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715))));
 }
-float noise(vec2 p) {
-vec2 i = floor(p);
-vec2 f = fract(p);
-vec2 u = f * f * (3.0 - 2.0 * f);
-return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+float noise(highp vec2 p) {
+  highp vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3. - 2. * f);
+  return mix(
+    mix(hash(i), hash(i + vec2(1., 0.)), u.x),
+    mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), u.x),
+    u.y
+  );
 }
-float fbm(vec2 p) {
-float v = 0.0;
-float a = 0.5;
-for (int i = 0; i < 4; i++) {
-v += a * noise(p);
-p = p * 2.03 + 17.1;
-a *= 0.5;
+float fbm(highp vec2 p) {
+  float v = 0., a = .5;
+  for (int i = 0; i < 4; i++) {
+    v += a * noise(p);
+    p = p * 2.03 + 17.1;
+    a *= .5;
+  }
+  return v;
 }
-return v;
+float fbm3(highp vec2 p) {
+  float v = 0.0625, a = .5;
+  for (int i = 0; i < 3; i++) {
+    v += a * noise(p);
+    p = p * 2.03 + 17.1;
+    a *= .5;
+  }
+  return v;
 }
-float halftone(vec2 px, vec2 res, float y, float t, float cell, float msk) {
-float persp = 1.0 / (0.55 + y);
-vec2 g = vec2((px.x - res.x * 0.5) * persp, res.y * log(0.55 + y));
-g.y += 10.0 * sin(g.x * 0.007 + t * 0.42) + 3.2 * sin(g.x * 0.019 - t * 0.28) - t * 1.5;
-vec2 uvCell = g / cell;
-vec2 c = fract(uvCell) - 0.5;
-float dist = length(c);
-float aa = clamp(fwidth(dist) * 1.15, 0.035, 0.14);
-float r = 0.08 + 0.16 * msk;
-return (1.0 - smoothstep(r - aa, r + aa * 0.35, dist)) * msk;
+float ss(float a, float b, float x) { return smoothstep(a, b, x); }
+float cl(float x) { return clamp(x, 0., 1.); }
+vec3 cl3(vec3 x) { return clamp(x, 0., 1.); }
+float lu(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
+// Bottom-weighted halftone dot-matrix modulation
+float halftone(highp vec2 px, highp vec2 res, float y, highp float t, float cell, float msk) {
+  float ps = 1. / (.55 + y);
+  highp vec2 g = vec2((px.x - res.x * .5) * ps, res.y * log(.55 + y));
+  g.y += 10. * sin(g.x * .007 + t * .42) + 3.2 * sin(g.x * .019 - t * .28) - t * 1.5;
+  float dist = length(fract(g / cell) - .5);
+  float aa = clamp(fwidth(dist) * 1.15, .035, .14);
+  float r = .08 + .16 * msk;
+  return (1. - ss(r - aa, r + aa * .35, dist)) * msk;
 }
-const vec3 DEEP_SPACE_BLUE = vec3(0.059, 0.090, 0.227);
-const vec3 ZENITH_BLUE = vec3(0.192, 0.525, 1.000);
-const vec3 SKY_BLUE = vec3(0.361, 0.776, 0.988);
-const vec3 HAZE_BLUE = vec3(0.733, 0.886, 1.000);
-const vec3 PRISM_COBALT = vec3(0.259, 0.522, 0.957);
-const vec3 PRISM_IRIS = vec3(0.608, 0.447, 0.796);
-const vec3 PRISM_CORAL = vec3(0.918, 0.263, 0.208);
-const vec3 PRISM_AMBER = vec3(0.984, 0.737, 0.016);
-const vec3 ICE_MIST = vec3(0.839, 0.933, 1.000);
-const vec3 DAY_COBALT = vec3(0.145, 0.388, 0.922);
-const vec3 DAY_IRIS = vec3(0.486, 0.227, 0.929);
-const vec3 DAY_CORAL = vec3(0.918, 0.263, 0.208);
-const vec3 DAY_AMBER = vec3(0.851, 0.467, 0.024);
-const vec3 DAY_CERULEAN = vec3(0.008, 0.518, 0.780);
-const vec3 WARM_DARK_A = vec3(0.580, 0.290, 0.204);
-const vec3 WARM_DARK_B = vec3(0.851, 0.467, 0.341);
-const vec3 WARM_DARK_C = vec3(0.933, 0.682, 0.365);
-const vec3 DAY_TERRACOTTA = vec3(0.761, 0.349, 0.204);
-const vec3 DAY_SIENNA = vec3(0.635, 0.247, 0.141);
-const vec3 MONO_DARK_LO = vec3(0.620, 0.659, 0.725);
-const vec3 MONO_DARK_HI = vec3(0.847, 0.878, 0.929);
-const vec3 MONO_LIGHT_LO = vec3(0.267, 0.318, 0.400);
-const vec3 MONO_LIGHT_HI = vec3(0.416, 0.475, 0.569);
-const vec3 SEM_AMBER_D = vec3(0.949, 0.722, 0.294);
-const vec3 SEM_AMBER_L = vec3(0.851, 0.467, 0.024);
-const vec3 SEM_CORAL_D = vec3(0.851, 0.345, 0.365);
-const vec3 SEM_CORAL_L = vec3(0.863, 0.149, 0.149);
-const vec3 SEM_JADE_D = vec3(0.314, 0.745, 0.576);
-const vec3 SEM_JADE_L = vec3(0.020, 0.588, 0.412);
-vec3 blueLoop(float x) {
-float t = fract(x) * 4.0;
-float f = smoothstep(0.0, 1.0, fract(t));
-vec3 indigo = mix(DEEP_SPACE_BLUE, ZENITH_BLUE, 0.84);
-vec3 ice = mix(SKY_BLUE, HAZE_BLUE, 0.35);
-if (t < 1.0) return mix(ZENITH_BLUE, indigo, f);
-if (t < 2.0) return mix(indigo, SKY_BLUE, f);
-if (t < 3.0) return mix(SKY_BLUE, ice, f);
-return mix(ice, ZENITH_BLUE, f);
+const vec3 ZENITH_BLUE=vec3(.192,.525,1.),SKY_BLUE=vec3(.361,.776,.988),PRISM_COBALT=vec3(.247,.490,.878),PRISM_IRIS=vec3(.529,.392,.784),DAY_COBALT=vec3(.145,.388,.922),DAY_IRIS=vec3(.486,.227,.929),DAY_CORAL=vec3(.918,.263,.208),DAY_AMBER=vec3(.851,.467,.024),DAY_CERULEAN=vec3(.008,.518,.780),DAY_TERRACOTTA=vec3(.761,.349,.204),ICE_MIST=vec3(.839,.933,1.),WARM_DARK_B=vec3(.851,.467,.341),MONO_DARK_HI=vec3(.847,.878,.929);
+highp float sf(highp float t){return smoothstep(0.,1.,fract(t));}
+highp vec3 lmix(highp vec3 a,highp vec3 b,highp float f){return sqrt(max(mix(a*a,b*b,clamp(f,0.,1.)),vec3(0.)));}
+highp vec3 q4(highp float x,vec3 c0,vec3 c1,vec3 c2,vec3 c3){
+  highp float t=fract(x)*4.,f=sf(t);
+  return t<1.?lmix(c0,c1,f):t<2.?lmix(c1,c2,f):t<3.?lmix(c2,c3,f):lmix(c3,c0,f);
 }
-vec3 prismLoop(float x) {
-float t = fract(x) * 5.0;
-float f = smoothstep(0.0, 1.0, fract(t));
-if (t < 1.0) return mix(PRISM_COBALT, PRISM_IRIS, f);
-if (t < 2.0) return mix(PRISM_IRIS, PRISM_CORAL, f);
-if (t < 3.0) return mix(PRISM_CORAL, PRISM_AMBER, f);
-if (t < 4.0) return mix(PRISM_AMBER, SKY_BLUE, f);
-return mix(SKY_BLUE, PRISM_COBALT, f);
+highp vec3 blueLoop(highp float x){
+  highp float t=fract(x)*4.,f=sf(t);highp vec3 i=lmix(vec3(.059,.090,.227),ZENITH_BLUE,.84),c=lmix(SKY_BLUE,vec3(.733,.886,1.),.35);
+  return t<1.?lmix(ZENITH_BLUE,i,f):t<2.?lmix(i,SKY_BLUE,f):t<3.?lmix(SKY_BLUE,c,f):lmix(c,ZENITH_BLUE,f);
 }
+highp vec3 prismLoop(highp float x){
+  highp float t=fract(x)*6.,f=sf(t);highp vec3 cr=vec3(.808,.345,.424),ir=vec3(.494,.408,.831),sk=vec3(.29,.643,.847),em=vec3(.176,.604,.51);
+  return t<1.?lmix(PRISM_COBALT,PRISM_IRIS,f):t<2.?lmix(PRISM_IRIS,cr,f):t<3.?lmix(cr,ir,f):t<4.?lmix(ir,sk,f):t<5.?lmix(sk,em,f):lmix(em,PRISM_COBALT,f);
+}
+highp vec3 neonLoop(highp float x){return q4(x,vec3(.15,.75,.92),vec3(.23,.48,.96),PRISM_IRIS,vec3(.79,.34,.72));}
+highp vec3 warmLoop(highp float x){return q4(x,vec3(.86,.41,.25),vec3(.95,.62,.25),vec3(.96,.76,.39),vec3(.71,.33,.24));}
 vec3 daylightInkLoop(float x) {
-float t = fract(x) * 5.0;
-float f = smoothstep(0.0, 1.0, fract(t));
-if (t < 1.0) return mix(DAY_COBALT, DAY_IRIS, f);
-if (t < 2.0) return mix(DAY_IRIS, DAY_CORAL, f);
-if (t < 3.0) return mix(DAY_CORAL, DAY_AMBER, f);
-if (t < 4.0) return mix(DAY_AMBER, DAY_CERULEAN, f);
-return mix(DAY_CERULEAN, DAY_COBALT, f);
+  float t = fract(x) * 5., f = sf(t);
+  return t < 1. ? mix(DAY_COBALT, DAY_IRIS, f)
+    : t < 2. ? mix(DAY_IRIS, DAY_CORAL, f)
+    : t < 3. ? mix(DAY_CORAL, DAY_AMBER, f)
+    : t < 4. ? mix(DAY_AMBER, DAY_CERULEAN, f)
+    : mix(DAY_CERULEAN, DAY_COBALT, f);
 }
-vec3 spectrumBaseDark(float spec, float ph) {
-float w = 0.5 + 0.5 * sin(ph * 6.2831853);
-if (spec > 4.5) return mix(MONO_DARK_LO, MONO_DARK_HI, w);
-if (spec > 3.5) return mix(vec3(0.820, 0.545, 0.200), SEM_AMBER_D, w);
-if (spec > 2.5) return mix(vec3(0.440, 0.360, 0.820), PRISM_IRIS, w);
-if (spec > 1.5) return blueLoop(ph);
-if (spec > 0.5) return mix(WARM_DARK_A, WARM_DARK_B, 0.35 + 0.65 * w);
-return blueLoop(ph);
+highp vec3 evalBaseDark(highp float ph) {
+  return uSpecModes.x > .5 ? lmix(uBaseA, uBaseB, .5 + .5 * sin(ph * PI2)) : blueLoop(ph);
 }
-vec3 spectrumPrismDark(float spec, float ph) {
-float w = 0.5 + 0.5 * sin(ph * 6.2831853 + 1.1);
-if (spec > 4.5) return mix(MONO_DARK_LO, MONO_DARK_HI, w);
-if (spec > 3.5) return mix(SEM_AMBER_D, WARM_DARK_C, w);
-if (spec > 2.5) return mix(PRISM_IRIS, vec3(0.710, 0.560, 0.960), w);
-if (spec > 1.5) return mix(PRISM_COBALT, SKY_BLUE, w);
-if (spec > 0.5) return mix(WARM_DARK_B, WARM_DARK_C, w);
-return prismLoop(ph);
+highp vec3 evalPrismDark(highp float ph) {
+  float m = uSpecModes.y;
+  return m < .5 ? prismLoop(ph)
+    : m < 1.5 ? lmix(uPrismA, uPrismB, .5 + .5 * sin(ph * PI2 + 1.1))
+    : m < 2.5 ? neonLoop(ph)
+    : warmLoop(ph);
 }
-vec3 spectrumInkLight(float spec, float ph, float washPhase) {
-float w = 0.5 + 0.5 * sin(ph * 6.2831853);
-float sw = 0.5 + 0.5 * sin(washPhase);
-if (spec > 4.5) return mix(MONO_LIGHT_LO, MONO_LIGHT_HI, 0.5 * (w + sw));
-if (spec > 3.5) return mix(DAY_AMBER, vec3(0.706, 0.325, 0.035), w);
-if (spec > 2.5) return mix(DAY_IRIS, vec3(0.310, 0.275, 0.898), w);
-if (spec > 1.5) return mix(DAY_COBALT, DAY_CERULEAN, sw);
-if (spec > 0.5) return mix(DAY_TERRACOTTA, mix(DAY_AMBER, DAY_SIENNA, sw), 0.45 + 0.45 * w);
-return daylightInkLoop(ph);
+vec3 evalInkLight(float ph, float wP) {
+  float m = uSpecModes.z;
+  if (m < .5) return daylightInkLoop(ph);
+  float w = .5 + .5 * sin(ph * PI2);
+  float sw = .5 + .5 * sin(wP);
+  return m < 1.5 ? mix(uLightA, uLightB, w)
+    : m < 2.5 ? mix(DAY_TERRACOTTA, mix(DAY_AMBER, vec3(.635, .247, .141), sw), .45 + .45 * w)
+    : m < 3.5 ? mix(uLightA, uLightB, sw)
+    : mix(uLightA, uLightB, .5 * (w + sw));
 }
-vec3 semanticColor(float sem, float dark, float ph) {
-float w = 0.5 + 0.5 * sin(ph * 6.2831853);
-if (sem < 1.5) {
-return dark > 0.5
-  ? mix(SEM_AMBER_D, vec3(0.980, 0.835, 0.480), 0.35 * w)
-  : mix(SEM_AMBER_L, vec3(0.706, 0.325, 0.035), 0.40 * w);
+vec3 sm(vec3 a, float p) {
+  return uPre1.y > .001 ? mix(a, mix(uSemA, uSemB, .5 + .5 * sin(p * PI2)), uPre1.y) : a;
 }
-if (sem < 2.5) {
-return dark > 0.5
-  ? mix(SEM_CORAL_D, vec3(0.690, 0.235, 0.265), 0.40 * w)
-  : mix(SEM_CORAL_L, vec3(0.620, 0.110, 0.120), 0.35 * w);
-}
-return dark > 0.5
-  ? mix(SEM_JADE_D, SKY_BLUE, 0.38 * w)
-  : mix(SEM_JADE_L, DAY_CERULEAN, 0.42 * w);
-}
-vec3 sm(vec3 a,float d,float p,float i,float w){return w>.001?mix(a,semanticColor(i,d,p),w):a;}
 void main() {
-vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
-float reach = max(uReach, 0.01);
-float stretch = uStretch * (1.0 + 0.08 * (uSpeed - 1.0));
-float surgeUp = max(uSurge, 0.0);
-float yCut = uv.y / reach - 0.25 * stretch;
-if (yCut > 1.6 + 0.22 * surgeUp) {
-outColor = vec4(0.0);
-return;
-}
-float topFeather = 1.0 - smoothstep(1.15 + 0.14 * surgeUp, 1.58 + 0.22 * surgeUp, yCut);
-vec2 px = gl_FragCoord.xy / max(uDpr, 0.5);
-vec2 res = uRes / max(uDpr, 0.5);
-float t = uTime;
-vec2 p = (px - res * 0.5) / max(res.y, 1.0);
-vec2 q = p + 0.09 * vec2(fbm(p * 2.0 + vec2(t * 0.16, 0.0)), fbm(p * 2.0 + vec2(3.1, -t * 0.13))) - 0.045;
-float y = uv.y / reach;
-float waveA = sin(uv.x * 5.2 - t * 0.68);
-float waveB = sin(uv.x * 8.6 + t * 0.46 + 1.4);
-float curtain = 0.5 + 0.32 * waveA + 0.18 * waveB;
-float jut = (fbm(vec2(px.x / 220.0 + t * 0.18, t * 0.11)) - 0.5) * 0.68 + (waveA * 0.65 + waveB * 0.35) * 0.24;
-float h = y + stretch * (0.36 * jut + 0.11 * (fbm(vec2(px.x / 90.0 - t * 0.21, t * 0.14 + 3.0)) - 0.5));
-float glow = exp(-max(h, 0.0) * max(h, 0.0) * 4.0) * (0.76 + 0.42 * curtain) * mix(0.35, 1.0, smoothstep(0.0, 0.3, uv.x) * (1.0 - smoothstep(0.7, 1.0, uv.x)));
-float basePhase = px.x / max(res.x, 1.0) * 0.9 + t * 0.15 + 0.22 * fbm(q * 1.5);
-float semId = floor(uSemantic + 0.001);
-float semW = semId > 0.5 ? clamp(1.0 - (uSemantic - semId) / 0.98, 0.0, 1.0) : 0.0;
-vec3 base = sm(spectrumBaseDark(uSpectrum, basePhase), 1.0, basePhase, semId, semW);
-float n = fbm(q * 3.0 + t * 0.16);
-float field = (1.0 - exp(-1.8 * glow * (0.75 + 0.45 * n))) / (1.0 - exp(-1.8 * 1.2));
-float pPhase = uv.x * 1.18 - t * 0.18 + 0.28 * fbm(q * 2.1 + vec2(0.0, t * 0.12)) + 0.14 * y;
-vec3 dotPrismTint = vec3(0.0);
-float dotPrismMix = 0.0;
-float dotBoost = 0.0;
-float surgeArc = 0.0;
-float surgeDy = 0.0;
-float chimeWave = 0.0;
-float chimePhase = 0.0;
-float effPrism = uSpectrum > 4.5 ? uPrism * 0.28 : uPrism;
-if (effPrism > 0.0001 || abs(uSurge) > 0.0001) {
-vec3 pCol = sm(spectrumPrismDark(uSpectrum, pPhase), 1.0, pPhase, semId, semW);
-if (effPrism > 0.0001) {
-float wing = smoothstep(0.06, 0.42, field) * (1.0 - 0.52 * smoothstep(0.72, 0.98, field));
-float caustics = 0.52 + 0.48 * smoothstep(-0.24, 0.26, jut);
-base = mix(base, pCol, clamp(effPrism * 1.15 * wing * caustics, 0.0, 0.68));
-dotPrismTint = pCol;
-dotPrismMix = clamp(effPrism * 1.25 * (0.45 + 0.55 * caustics), 0.0, 0.78);
-}
-if (uSurge > 0.0001) {
-float sp = clamp(uSurge, 0.0, 1.0);
-float sEnv = sin(sp * 3.14159265) * (1.0 - 0.32 * sp);
-float xRel = (uv.x - 0.5) * 2.0;
-float xSpan = smoothstep(0.0, 0.22, uv.x) * (1.0 - smoothstep(0.78, 1.0, uv.x));
-float frontY = 1.15 * (1.0 - pow(1.0 - sp, 1.45)) - 0.15 * xRel * xRel + 0.06 * jut;
-float dy = y - frontY;
-float arc = (dy >= 0.0 ? exp(-dy * dy * 24.0) : exp(-dy * dy * 5.2)) * sEnv * xSpan;
-surgeArc = arc;
-surgeDy = dy - sp * 0.35;
-vec3 surgeLead = sm(uSpectrum > 4.5 ? MONO_DARK_HI : (uSpectrum > 0.5 && uSpectrum < 1.5 ? WARM_DARK_C : SKY_BLUE), 1.0, pPhase + 0.2, semId, semW);
-vec3 surgeTrail = sm(spectrumPrismDark(uSpectrum, pPhase + surgeDy * 1.3), 1.0, pPhase + surgeDy * 1.3, semId, semW);
-vec3 surgeCol = mix(surgeLead, surgeTrail, 0.62);
-field = clamp(field + arc * 0.52, 0.0, 1.0);
-base = mix(base, surgeCol, clamp(arc * 0.78, 0.0, 0.85));
-dotBoost += arc * 0.58;
-dotPrismTint = mix(dotPrismTint, surgeCol, clamp(arc * 0.85, 0.0, 1.0));
-dotPrismMix = max(dotPrismMix, clamp(arc * 0.82, 0.0, 0.85));
-} else if (uSurge < -0.0001) {
-float cp = clamp(-uSurge, 0.0, 1.0);
-float cEnv = sin(cp * 3.14159265) * (1.0 - 0.28 * cp);
-float rx = abs(uv.x - 0.5);
-float ringR = 0.04 + 0.43 * (1.0 - pow(1.0 - cp, 1.35));
-float dr = (rx - ringR) / 0.135;
-float hRip = exp(-dr * dr) + 0.32 * (1.0 - cp) * exp(-rx * rx * 18.0);
-float setY = 0.70 * pow(1.0 - cp, 1.35) + 0.04;
-float dsy = y - setY;
-float vSet = exp(-dsy * dsy * 13.5) * (1.0 - smoothstep(1.05, 1.35, y));
-float chime = hRip * vSet * cEnv;
-chimeWave = chime;
-chimePhase = uv.x * 1.5 + rx * 2.0 - cp * 0.35;
-vec3 chimeLead = sm(uSpectrum > 4.5 ? MONO_DARK_HI : (uSpectrum > 0.5 && uSpectrum < 1.5 ? WARM_DARK_C : ICE_MIST), 1.0, chimePhase, semId, semW);
-vec3 chimeCol = mix(mix(chimeLead, spectrumPrismDark(uSpectrum, chimePhase), 0.22), chimeLead, semW);
-field = clamp(field + chime * 0.46, 0.0, 1.0);
-base = mix(base, chimeCol, clamp(chime * 0.82, 0.0, 0.88));
-dotBoost += chime * 0.42;
-dotPrismTint = mix(dotPrismTint, chimeCol, clamp(chime * 0.8, 0.0, 1.0));
-dotPrismMix = max(dotPrismMix, clamp(chime * 0.75, 0.0, 0.82));
-}
-}
-float hot = 0.75 * smoothstep(0.65, 1.0, field);
-field *= topFeather;
-dotBoost *= topFeather;
-float band = smoothstep(0.3, 0.55, field) * (1.0 - smoothstep(0.7, 0.98, field));
-float dotMsk = clamp(band * 0.8 * smoothstep(0.12, 0.32, -jut) + dotBoost, 0.0, 1.0);
-float dA = halftone(px, res, uv.y, t, 7.0, dotMsk);
-float grain = hash(px + fract(t * 7.0) * 91.0) - 0.5;
-vec3 c;
-vec3 dc;
-float a;
-float da;
-if (uDark > 0.5) {
-vec3 fill = base * (1.0 + 0.25 * hot) * mix(0.72, 1.16, uIntensity);
-c = fill + grain * 0.05;
-dc = min(fill * 1.6, 1.0);
-if (dotPrismMix > 0.0001) {
-dc = mix(dc, min(dotPrismTint * 1.22 + 0.08, 1.0), dotPrismMix);
-}
-float breathMod = mix(0.68, 1.24, clamp(uIntensity, 0.0, 1.0));
-a = clamp(field * 0.56 * breathMod * uPresence, 0.0, 1.0);
-da = clamp(dA * sqrt(a) * 0.78, 0.0, 1.0);
-} else {
-// Daylight Dichroic Ink Wash (pure high-chroma jewel pigments without white fog dilution)
-float washPh = uv.x * 3.1 + t * 0.48 + 1.3 * n;
-vec3 prismInk = sm(spectrumInkLight(uSpectrum, pPhase, washPh), 0.0, pPhase, semId, semW);
-vec3 washBase = sm(uSpectrum > 0.5 ? spectrumInkLight(uSpectrum, basePhase, washPh) : mix(DAY_COBALT, DAY_CERULEAN, 0.5 + 0.5 * sin(washPh)), 0.0, basePhase, semId, semW);
-float causticsL = 0.48 + 0.52 * smoothstep(-0.24, 0.26, jut);
-float dichroicW = clamp((0.48 + 0.46 * effPrism) * (0.58 + 0.42 * causticsL), 0.0, 0.94);
-vec3 inkRgb = mix(washBase, prismInk, dichroicW);
-if (surgeArc > 0.0001) {
-vec3 surgeInk = sm(mix(washBase, spectrumInkLight(uSpectrum, pPhase + surgeDy * 1.3, washPh), 0.68), 0.0, pPhase + surgeDy * 1.3, semId, semW);
-inkRgb = mix(inkRgb, surgeInk, clamp(surgeArc * 0.85, 0.0, 0.90));
-} else if (chimeWave > 0.0001) {
-vec3 chimeInk = sm(mix(washBase, spectrumInkLight(uSpectrum, chimePhase, washPh), 0.45), 0.0, chimePhase, semId, semW);
-inkRgb = mix(inkRgb, chimeInk, clamp(chimeWave * 0.86, 0.0, 0.90));
-}
-vec3 hotAnchor = mix(uSpectrum > 4.5 ? MONO_LIGHT_LO : (uSpectrum > 0.5 && uSpectrum < 1.5 ? DAY_SIENNA : DAY_COBALT * 0.84 + DAY_IRIS * 0.16), washBase * 0.88, semW);
-inkRgb = mix(inkRgb, hotAnchor, hot * 0.24);
-c = clamp(inkRgb + grain * 0.022, 0.0, 1.0);
-dc = clamp(mix(washBase * 0.86, prismInk * 0.92, clamp(0.26 + dotPrismMix * 0.68, 0.0, 0.90)), 0.0, 1.0);
-float effPres = pow(clamp(uPresence, 0.0, 1.0), 0.68);
-float washGain = mix(1.02, 1.62, clamp(uIntensity, 0.0, 1.0));
-a = clamp(field * 0.66 * washGain * effPres, 0.0, 0.84);
-da = clamp(dA * (0.52 + 0.44 * sqrt(a)) * effPres, 0.0, 0.88);
-}
-float outAlpha = clamp(a + da * (1.0 - a), 0.0, 1.0);
-vec3 premulRgb = clamp(c, 0.0, 1.0) * a * (1.0 - da) + clamp(dc, 0.0, 1.0) * da;
-if (outAlpha > 0.0015) {
-vec2 dp = gl_FragCoord.xy + fract(t * 3.0) * vec2(37.0, 19.0);
-float tpdf = ign(dp) - ign(dp.yx + vec2(11.3, 27.1));
-premulRgb += (tpdf / 255.0) * min(1.0, outAlpha * 2.5);
-outAlpha = clamp(outAlpha + tpdf * (0.5 / 255.0), 0.0, 1.0);
-}
-outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
+  highp vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.));
+  float reach = max(uReach, .01), stretch = uPre1.w, sU = max(uSurge, 0.);
+  bool dk=uDark>.5,cv=dk&&uPre1.x>4.,isP=uSpecModes.w>.5;
+  highp float y=uv.y/reach,yCut=y-.25*stretch;
+  if (yCut > (cv ? 1.78 : 1.6) + .22 * sU) { outColor = vec4(0.); return; }
+  highp float t = uTime;
+  float fc = cv ? ss(.06, .52, uPresence) : 1.;
+  highp float topFeather = 1. - ss((cv ? 1.08 : 1.15) + .14 * sU, (cv ? 1.72 : 1.58) + .22 * sU, yCut);
+  if (cv) topFeather *= 1. - ss(.68, .99, uv.y);
+  highp float wA = sin(uv.x * 5.2 - t * .68), wB = sin(uv.x * 8.6 + t * .46 + 1.4);
+  highp float cu = .5 + .32 * wA + .18 * wB;
+  highp float xD=(abs(uv.x-.5)-.33)/.14;
+  highp float xE = cv
+    ? mix(.56, 1., ss(0., .16, uv.x) * (1. - ss(.84, 1., uv.x))) * (1. + .16 * exp(-xD*xD))
+    : mix(.35, 1., ss(0., .3, uv.x) * (1. - ss(.7, 1., uv.x)));
+  highp float jW = (wA * .65 + wB * .35) * .24;
+  highp float hMin = max(y + stretch * (.36 * (-.2975 + jW) - .048125), 0.);
+  highp float glowUpper = (cv
+    ? (.76 * exp(-hMin * hMin * 2.75) + .24 * exp(-hMin * 2.15)) * (.78 + .4 * cu) + exp(-uv.y * 4.5) * .18 * (1. - ss(.6, 1.3, y))
+    : exp(-hMin * hMin * 4.) * (.76 + .42 * cu)) * xE;
+  // Coarse analytic early-out before 4x fbm3 sampling
+  if (glowUpper * topFeather < 0.0008 && abs(uSurge) < 1e-4) { outColor = vec4(0.); return; }
+  highp vec2 px = gl_FragCoord.xy / max(uDpr, .5), res = uRes / max(uDpr, .5), p = (px - res * .5) / max(res.y, 1.);
+  highp vec2 q = p + .09 * vec2(fbm3(p * 2.0 + vec2(t * .16, 0.)), fbm3(p * 2.0 + vec2(3.1, -t * .13))) - .045;
+  highp float jut = (fbm3(vec2(px.x / 220. + t * .18, t * .11)) - .5) * .68 + jW;
+  highp float h = max(y + stretch * (.36 * jut + .11 * (fbm3(vec2(px.x / 90. - t * .21, t * .14 + 3.)) - .5)), 0.);
+  highp float glow=cv?((.76*exp(-h*h*mix(2.75,3.45,fc))+.24*exp(-h*mix(2.25,2.15,fc)))*(.78+.4*cu)+exp(-uv.y*4.5)*.18*(.15+.85*fc)*(1.-ss(.6,1.3,y))*ss(.02,.25,uPre1.z+uPresence*.35))*xE:exp(-h*h*4.)*(.76+.42*cu)*xE;
+  if (glow * topFeather < 0.0008 && abs(uSurge) < 1e-4) { outColor = vec4(0.); return; }
+  highp float xQ=uv.x+.055*sin(uv.x*PI2),basePhase=cv ? xQ * .85 + t * .11 + .18 * fbm3(q * 1.45) : px.x / max(res.x, 1.) * .9 + t * .15 + .22 * fbm3(q * 1.5);
+  float sW = uPre1.y, eP = uPre1.z, pP = 0., dPM = 0., dB = 0., sA = 0., sDy = 0., cW = 0., cPh = 0.;
+  highp vec3 base=sm(evalBaseDark(basePhase),basePhase);
+  highp float n = fbm(q * 3. + t * .16), fd = (1. - exp(-1.8 * glow * (.75 + .45 * n))) * INV_FIELD_NORM;
+  if (!dk || eP > 1e-4 || abs(uSurge) > 1e-4) {
+    pP = cv
+      ? xQ * (isP ? .78 : 1.05) - t * .11 + (isP ? .06 : 0.) + .31 * fbm3(q * 1.75 + vec2(t * .06, -t * .1)) + .24 * y + .1 * jut
+      : uv.x * 1.18 - t * .18 + .28 * fbm3(q * 2.1 + vec2(0., t * .12)) + .14 * y;
+  }
+  vec3 dPT = vec3(0.);
+  if (eP > 1e-4 || abs(uSurge) > 1e-4) {
+    vec3 pC = sm(evalPrismDark(pP), pP);
+    if (eP > 1e-4) {
+      float ca = .62 + .38 * ss(-.24, .26, jut);
+      if (cv) {
+        highp vec3 pL = pC * pC, cL = base * base;
+        float pm = ss(0., 1., eP), bL = lu(cL);
+        float pu = .82 + .14 * ss(.25, .92, uPresence * .55 + eP * .45);
+        float wM = cl((pL.r - max(pL.b, isP ? pL.g * .82 : 0.)) * 1.65);
+        cL = mix(mix(cL, bL * vec3(1.14, .94, .66), wM * ss(.04, .52, pm)), mix(vec3(lu(pL)), pL, pu), pm);
+        base = sqrt(max(cL, vec3(0.)));
+      } else if (dk) {
+        float wing = ss(.04, .34, fd) * (1. - .18 * ss(.76, .99, fd));
+        base = mix(base, pC, cl(eP * 1.45)) * (.86 + .28 * wing * ca);
+      }
+      dPT = pC;
+      dPM = clamp(eP * 1.25 * (.45 + .55 * ca), 0., .78);
+    }
+    if (uSurge > 1e-4) {
+      float sp = cl(uSurge), xR = (uv.x - .5) * 2., dy = y - (uPre0.y - .15 * xR * xR + .06 * jut);
+      float arc = (dy >= 0. ? exp(-dy * dy * 24.) : exp(-dy * dy * 5.2)) * uPre0.x * ss(0., .22, uv.x) * (1. - ss(.78, 1., uv.x));
+      sA = arc; sDy = dy - sp * .35;
+      vec3 sC = mix(sm(uSurgeLead, pP + .2), sm(evalPrismDark(pP + sDy * 1.3), pP + sDy * 1.3), .62);
+      fd = cl(fd + arc * (cv ? .4 : .52));
+      if (dk) base = cv ? lmix(base, min(sC * 1.12, 1.), clamp(arc * .68, 0., .78)) : mix(base, sC, clamp(arc * .78, 0., .85));
+      dB += arc * .58;
+      dPT = mix(dPT, sC, cl(arc * .85));
+      dPM = max(dPM, clamp(arc * .82, 0., .85));
+    } else if (uSurge < -1e-4) {
+      float cp = cl(-uSurge), rx = abs(uv.x - .5), dr = (rx - uPre0.y) / .135, ds = y - uPre0.z;
+      float ch = (exp(-dr * dr) + .32 * (1. - cp) * exp(-rx * rx * 18.)) * exp(-ds * ds * 13.5) * (1. - ss(1.05, 1.35, y)) * uPre0.x;
+      cW = ch; cPh = uv.x * 1.5 + rx * 2. - cp * .35;
+      vec3 cL = sm(uChimeLead, cPh), cC = mix(mix(cL, evalPrismDark(cPh), .22), cL, sW);
+      fd = cl(fd + ch * .46);
+      if (dk) base = cv ? lmix(base, min(cC * 1.08, 1.), clamp(ch * .78, 0., .86)) : mix(base, cC, clamp(ch * .82, 0., .88));
+      dB += ch * .42;
+      dPT = mix(dPT, cC, cl(ch * .8));
+      dPM = max(dPM, clamp(ch * .75, 0., .82));
+    }
+  }
+  float hot = .75 * ss(.65, 1., fd);
+  fd *= topFeather; dB *= topFeather;
+  float dotMsk = cl((cv
+    ? ss(.18, .44, fd) * (1. - ss(.74, .99, fd)) * (.88 * (.45 + .55 * fc)) * (.34 + .66 * ss(-.1, .24, -jut))
+    : ss(.3, .55, fd) * (1. - ss(.7, .98, fd)) * .8 * ss(.12, .32, -jut)) + dB);
+  float dA = dotMsk > 0.001 ? halftone(px,res,uv.y,t,cv?10.5:7.,dotMsk) : 0.;
+  float gr = hash(px + fract(t * 7.) * 91.) - .5, a, da;
+  vec3 c, dc;
+  if (cv) {
+    highp vec3 fl = base * base * (1.18 + .24 * ss(-.22, .26, jut) * ss(.06, .38, fd) * (1. - .14 * ss(.76, .99, fd)) * (.45 + .55 * fc))
+      * (1. + .24 * hot * (.5 + .5 * fc)) * mix(.94, 1.18, cl(uIntensity));
+    fl /= (1. + .26 * fl);
+    c = cl3(sqrt(max(fl, vec3(0.))) + gr * .015);
+    dc = cl3(sqrt(max(fl * 1.72 + vec3(.048), vec3(0.))));
+    if (dPM > 1e-4) dc = mix(dc, cl3(dPT * 1.24 + .1), dPM * .74);
+    a = clamp(fd * .7 * mix(.78, 1.18, cl(uIntensity)) * uPresence, 0., .86);
+    da = clamp(dA * sqrt(a) * .74, 0., .7);
+  } else if (dk) {
+    vec3 fill = base * (1. + .28 * hot) * mix(.92, 1.24, uIntensity);
+    c = fill + gr * .024;
+    dc = min(fill * 1.6, 1.);
+    if (dPM > 1e-4) dc = mix(dc, cl3(dPT * 1.22 + .08), dPM);
+    a = clamp(fd * .56 * mix(.68, 1.24, cl(uIntensity)) * uPresence, 0., 1.);
+    da = clamp(dA * sqrt(a) * .78, 0., 1.);
+  } else {
+    float wP = uv.x * 3.1 + t * .48 + 1.3 * n;
+    float dW = clamp((.48 + .46 * eP) * (.58 + .42 * (.48 + .52 * ss(-.24, .26, jut))), 0., .94), ePr = uPre0.w;
+    vec3 pI = sm(evalInkLight(pP, wP), pP);
+    vec3 wB = sm(isP ? mix(DAY_COBALT, DAY_CERULEAN, .5 + .5 * sin(wP)) : evalInkLight(basePhase, wP), basePhase);
+    vec3 iR = mix(wB, pI, dW);
+    if (sA > 1e-4) iR = mix(iR, sm(mix(wB, evalInkLight(pP + sDy * 1.3, wP), .68), pP + sDy * 1.3), clamp(sA * .85, 0., .9));
+    else if (cW > 1e-4) iR = mix(iR, sm(mix(wB, evalInkLight(cPh, wP), .45), cPh), clamp(cW * .86, 0., .9));
+    c = cl3(mix(iR, mix(uHotAnchor, wB * .88, sW), hot * .24) + gr * .022);
+    dc = cl3(mix(wB * .86, pI * .92, clamp(.26 + dPM * .68, 0., .9)));
+    a = clamp(fd * .66 * mix(1.02, 1.62, cl(uIntensity)) * ePr, 0., .84);
+    da = clamp(dA * (.52 + .44 * sqrt(a)) * ePr, 0., .88);
+  }
+  highp float outAlpha=clamp(a+da*(1.-a),0.,1.);
+  highp vec3 premulRgb=clamp(c,0.,1.)*a*(1.-da)+clamp(dc,0.,1.)*da;
+  // 3-channel decorrelated triangular PDF dither to prevent 8-bit banding
+  if(outAlpha>.0006){
+    highp vec2 dp = gl_FragCoord.xy + fract(t * 1.7) * vec2(37., 19.);
+    highp vec3 d3=vec3(ign(dp)-ign(dp.yx+vec2(11.3,27.1)),ign(dp+vec2(17.1,31.7))-ign(dp.yx+vec2(43.9,7.3)),ign(dp+vec2(53.3,13.9))-ign(dp.yx+vec2(29.7,61.1)));
+    highp float dF=smoothstep(.0006,.008,outAlpha);
+    outAlpha = clamp(outAlpha + d3.x * (.85 / 255.) * dF, 0., 1.);
+    premulRgb=clamp(premulRgb+d3*(1.15/255.)*dF,vec3(0.),vec3(outAlpha));
+  }
+  outColor = clamp(vec4(premulRgb, outAlpha), 0., 1.);
 }`;
   const GLOW_FRAG_SHADER = HORIZON_FRAGMENT_SHADER;
+  let U;
+  const _Z3 = [0, 0, 0], _L0 = [.145, .388, .922], _L1 = [.008, .518, .78], _L4 = [.851, .467, .024], _L5 = [.706, .325, .035];
+  const _H_BASE_D = [
+    [0, _Z3, _Z3],
+    [1, [.54, .27, .19], [.74, .44, .26]],
+    [0, _Z3, _Z3],
+    [1, [.44, .36, .82], [.608, .447, .796]],
+    [1, [.82, .545, .2], [.949, .722, .294]],
+    [1, [.62, .659, .725], [.847, .878, .929]],
+    [0, _Z3, _Z3],
+  ];
+  const _H_PRISM_D = [
+    [0, _Z3, _Z3],
+    [3, [.86, .41, .25], [.95, .62, .25]],
+    [1, [.259, .522, .957], [.361, .776, .988]],
+    [1, [.608, .447, .796], [.71, .56, .96]],
+    [1, [.949, .722, .294], [.933, .682, .365]],
+    [1, [.62, .659, .725], [.847, .878, .929]],
+    [2, _Z3, _Z3],
+  ];
+  const _H_LIGHT = [
+    [0, _L0, _L1],
+    [2, [.761, .349, .204], [.635, .247, .141]],
+    [3, _L0, _L1],
+    [1, [.486, .227, .929], [.31, .275, .898]],
+    [1, _L4, _L5],
+    [4, [.267, .318, .4], [.416, .475, .569]],
+    [1, [.149, .478, .961], [.710, .243, .725]],
+  ];
+  const _H_SEM_D = {
+    1: [[.949, .722, .294], [.95985, .76155, .3591]],
+    2: [[.851, .345, .365], [.7866, .301, .325]],
+    3: [[.314, .745, .576], [.33186, .75678, .73256]],
+  };
+  const _H_SEM_L = {
+    1: [_L4, [.793, .4102, .0284]],
+    2: [[.863, .149, .149], [.77795, .13535, .13885]],
+    3: [[.02, .588, .412], [.01496, .5586, .56656]],
+  };
+  const _HSL = { 0: [.361, .776, .988], 1: [.933, .682, .365], 5: [.847, .878, .929] };
+  const _HCL = { 0: [.839, .933, 1], 1: _HSL[1], 5: _HSL[5] };
+  const _HHA = { 0: [.19956, .36224, .92312], 1: [.635, .247, .141], 5: [.267, .318, .4] };
+  const _HG3 = 'baseA,baseB,prismA,prismB,lightA,lightB,surgeLead,chimeLead,hotAnchor,semA,semB'.split(',');
+  const _uCap = (k) => 'u' + k[0].toUpperCase() + k.slice(1);
+  let _wp = null, _convMode = false;
+  const _c01 = (v) => M.max(0, M.min(1, v));
+  const _n3 = (v) => {
+    const a = Array.isArray(v) ? v : typeof v === 'string' && (v = v.trim()) ? (parseCssColorToRgb(v) || v.split(',').map(Number)) : 0;
+    if (!a || a.length < 3 || !a.every(Number.isFinite)) return 0;
+    const k = a[0] > 1 || a[1] > 1 || a[2] > 1 ? 1 / 255 : 1;
+    return [_c01(a[0] * k), _c01(a[1] * k), _c01(a[2] * k)];
+  };
+  const _wpN = (r) => {
+    if (!r) return null;
+    if (r.mono) return { m: 1 };
+    const c = (Array.isArray(r) ? r : r.colors || []).map(_n3).filter(Boolean);
+    while (c.length && c.length < 4) c.push(c[c.length - 1]);
+    return c.length ? { c } : null;
+  };
+  function computeHorizonUniforms(dark, presence, prism, surge, speed, spectrumCode, semanticCode, cp0, convMode) {
+    if (typeof cp0 === 'boolean' && convMode === U) { convMode = cp0; cp0 = null; }
+    const wp = _wpN(cp0) || _wp, isConv = convMode !== U ? !!convMode : _convMode;
+    const sp = surge > 1e-4 ? _c01(surge) : 0, cp = surge < -1e-4 ? _c01(-surge) : 0;
+    const p1m = sp > 0 ? M.pow(1 - sp, 1.45) : cp > 0 ? M.pow(1 - cp, 1.35) : 1;
+    const sc = wp?.m ? 5 : M.max(0, M.min(6, M.round(Number(spectrumCode) || 0))), semId = M.floor((Number(semanticCode) || 0) + .001);
+    const bd = _H_BASE_D[sc] || _H_BASE_D[0], pd = _H_PRISM_D[sc] || _H_PRISM_D[0], ld = _H_LIGHT[sc] || _H_LIGHT[0];
+    const semPair = (dark ? _H_SEM_D : _H_SEM_L)[semId < 1.5 ? 1 : semId < 2.5 ? 2 : 3];
+    const hu = {
+      pre0: [sp > 0 ? M.sin(sp * M.PI) * (1 - .32 * sp) : cp > 0 ? M.sin(cp * M.PI) * (1 - .28 * cp) : 0, sp > 0 ? 1.15 * (1 - p1m) : cp > 0 ? .04 + .43 * (1 - p1m) : 0, cp > 0 ? .7 * p1m + .04 : 0, M.pow(_c01(presence), .68)],
+      pre1: [semId + (isConv ? 8 : 0), semId > .5 ? _c01(1 - (semanticCode - semId) / .98) : 0, sc === 5 ? prism * .28 : prism, .6 * (1 + .08 * (speed - 1))],
+      modes: [bd[0], pd[0], ld[0], sc === 0 ? 1 : 0],
+      baseA: bd[1], baseB: bd[2], prismA: pd[1], prismB: pd[2], lightA: ld[1], lightB: ld[2],
+      surgeLead: _HSL[sc] || _HSL[0], chimeLead: _HCL[sc] || _HCL[0], hotAnchor: _HHA[sc] || _HHA[0],
+      semA: semPair[0], semB: semPair[1],
+    };
+    if (wp?.c) {
+      const [a, b, c, d] = wp.c, mul = (v, k) => v.map((x) => M.min(1, x * k)), mw = (v, w) => v.map((x) => x + (1 - x) * w);
+      const lk = a[0] * .2126 + a[1] * .7152 + a[2] * .0722 > .76 ? .76 : 1;
+      hu.pre1[2] = M.max(prism, .36);
+      hu.modes = [1, 1, 4, 0]; hu.baseA = mul(a, .86); hu.baseB = mul(b, .92); hu.prismA = c; hu.prismB = d;
+      hu.lightA = mul(a, lk); hu.lightB = mul(b, lk); hu.surgeLead = mw(a, .35); hu.chimeLead = mw(d, .45); hu.hotAnchor = mul(c, .72);
+    }
+    return hu;
+  }
   function createBrandHorizonGLRenderer(canvas) {
-    const gl = canvas && canvas.getContext
-      ? canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false })
-      : null;
+    const gl = canvas?.getContext?.('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false }) || null;
     if (!gl || gl.isContextLost?.()) return null;
-    let program = null;
-    const u = {};
-    function compile(type, source) {
-      const sh = gl.createShader(type);
-      gl.shaderSource(sh, source);
-      gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-        const log = gl.getShaderInfoLog(sh) || 'glow shader compile error';
-        gl.deleteShader(sh);
-        throw new Error(log);
-      }
-      return sh;
-    }
-    function free() {
-      if (program) gl.deleteProgram(program);
-      program = null;
-    }
+    let prog = null, u = {};
+    const free = () => { if (prog) gl.deleteProgram(prog); prog = null; };
     function build() {
       free();
-      const vs = compile(gl.VERTEX_SHADER, GLOW_VERT_SHADER);
-      const fs = compile(gl.FRAGMENT_SHADER, HORIZON_FRAGMENT_SHADER);
-      program = gl.createProgram();
-      gl.attachShader(program, vs);
-      gl.attachShader(program, fs);
-      gl.linkProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        throw new Error(gl.getProgramInfoLog(program) || 'glow program link error');
-      }
-      gl.useProgram(program);
-      for (const name of ['uRes', 'uDpr', 'uTime', 'uDark', 'uReach', 'uIntensity', 'uStretch', 'uPresence', 'uPrism', 'uSurge', 'uSpeed', 'uSpectrum', 'uSemantic']) {
-        u[name] = gl.getUniformLocation(program, name);
-      }
+      const built = linkGlProgram(gl, GLOW_VERT_SHADER, HORIZON_FRAGMENT_SHADER, 'uRes,uDpr,uTime,uDark,uReach,uIntensity,uPresence,uPrism,uSurge,uSpeed,uSpectrum,uSemantic,uPre0,uPre1,uSpecModes'.split(',').concat(_HG3.map(_uCap)));
+      prog = built.prog; u = built.u;
     }
-    try {
-      build();
-    } catch {
-      try { free(); } catch {}
-      return null;
-    }
+    try { build(); } catch { try { free(); } catch {} return null; }
+    const u1 = (loc, v) => { if (loc) gl.uniform1f(loc, v); };
+    const u3 = (loc, v) => { if (loc && typeof gl.uniform3f === 'function') gl.uniform3f(loc, v[0], v[1], v[2]); };
+    const u4 = (loc, v) => { if (loc && typeof gl.uniform4f === 'function') gl.uniform4f(loc, v[0], v[1], v[2], v[3]); };
     return {
-      mode: 'webgl2',
-      build,
-      isContextLost: () => Boolean(gl.isContextLost?.()),
-      clear() {
-        if (!program || gl.isContextLost?.()) return;
-        gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-      },
+      mode: 'webgl2', build, isContextLost: () => !!(gl.isContextLost?.()),
+      clear() { if (!prog || gl.isContextLost?.()) return; gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); },
       draw(w, h, dpr, timeSec, dark, intensity, presence, reach = DEFAULT_HORIZON_AURA.reach, prism = 0, surge = 0, speed = 1, spectrumCode = 0, semanticCode = 0) {
-        if (!program || gl.isContextLost?.()) return;
-        gl.viewport(0, 0, w, h);
-        gl.useProgram(program);
-        gl.uniform2f(u.uRes, w, h);
-        gl.uniform1f(u.uDpr, dpr);
-        gl.uniform1f(u.uTime, timeSec);
-        gl.uniform1f(u.uDark, dark ? 1 : 0);
-        gl.uniform1f(u.uReach, reach);
-        gl.uniform1f(u.uIntensity, intensity);
-        gl.uniform1f(u.uStretch, 0.6);
-        gl.uniform1f(u.uPresence, presence);
-        gl.uniform1f(u.uPrism, prism);
-        gl.uniform1f(u.uSurge, surge);
-        gl.uniform1f(u.uSpeed, speed);
-        if (u.uSpectrum) gl.uniform1f(u.uSpectrum, spectrumCode);
-        if (u.uSemantic) gl.uniform1f(u.uSemantic, semanticCode);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (!prog || gl.isContextLost?.()) return;
+        const hu = computeHorizonUniforms(dark, presence, prism, surge, speed, spectrumCode, semanticCode);
+        gl.viewport(0, 0, w, h); gl.useProgram(prog);
+        gl.uniform2f(u.uRes, w, h); u1(u.uDpr, dpr); u1(u.uTime, timeSec);
+        u1(u.uDark, dark ? 1 : 0); u1(u.uReach, reach); u1(u.uIntensity, intensity);
+        u1(u.uPresence, presence); u1(u.uPrism, prism); u1(u.uSurge, surge);
+        u1(u.uSpeed, speed); u1(u.uSpectrum, spectrumCode); u1(u.uSemantic, semanticCode);
+        u4(u.uPre0, hu.pre0); u4(u.uPre1, hu.pre1); u4(u.uSpecModes, hu.modes);
+        for (const k of _HG3) u3(u[_uCap(k)], hu[k]);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
-      dispose(keep) {
-        free();
-        if (!keep) try { gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch {}
-      },
+      dispose(keep) { free(); if (!keep) try { gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch {} },
     };
   }
+  const _T2D_LA = [217, 119, 6, -37, -36, 3];
+  const _T2D_SEM = { 1: [[242, 184, 75, 8, 28, 47], _T2D_LA], 2: [[217, 88, 93, -41, -28, -25], [220, 38, 38, -62, -10, -8]], 3: [[80, 190, 147, 12, 8, 105], [5, 150, 105, -3, -18, 94]] };
+  const _T2D_SPC = { 5: [[158, 168, 185, 58, 56, 52], [68, 81, 102, 38, 40, 43]], 4: [[209, 139, 51, 33, 45, 24], _T2D_LA], 3: [[112, 92, 209, 69, 51, 36], [124, 58, 237, -45, 12, -8]], 2: [[49, 134, 255, 43, 64, -3], [37, 99, 235, -35, 33, -36]] };
   function sampleHorizonTone2D(spectrumCode, semanticCode, dark, phase, out) {
-    const w = 0.5 + 0.5 * Math.sin(phase * TAU);
-    if (semanticCode >= 1) {
-      if (semanticCode === 1) {
-        out[0] = dark ? 242 + 8 * w : 217 - 37 * w;
-        out[1] = dark ? 184 + 28 * w : 119 - 36 * w;
-        out[2] = dark ? 75 + 47 * w : 6 + 3 * w;
-        return out;
-      }
-      if (semanticCode === 2) {
-        out[0] = dark ? 217 - 41 * w : 220 - 62 * w;
-        out[1] = dark ? 88 - 28 * w : 38 - 10 * w;
-        out[2] = dark ? 93 - 25 * w : 38 - 8 * w;
-        return out;
-      }
-      out[0] = dark ? 80 + 12 * w : 5 - 3 * w;
-      out[1] = dark ? 190 + 8 * w : 150 - 18 * w;
-      out[2] = dark ? 147 + 105 * w : 105 + 94 * w;
+    const w = 0.5 + 0.5 * M.sin(phase * TAU);
+    const ev = (t) => { out[0] = t[0] + t[3] * w; out[1] = t[1] + t[4] * w; out[2] = t[2] + t[5] * w; return out; };
+    const sk = semanticCode === 1 ? 1 : semanticCode === 2 ? 2 : semanticCode >= 3 ? 3 : 0;
+    if (sk) return ev(_T2D_SEM[sk][dark ? 0 : 1]);
+    if (_wp?.c) {
+      const f = (phase - M.floor(phase)) * 4, i = f | 0, u = f - i, a = _wp.c[i], b = _wp.c[(i + 1) & 3];
+      const k = !dark && a[0] * .2126 + a[1] * .7152 + a[2] * .0722 > .76 ? 194 : 255;
+      for (let j = 0; j < 3; j++) out[j] = (a[j] + (b[j] - a[j]) * u) * k;
       return out;
     }
-    if (spectrumCode === 5) {
-      out[0] = dark ? 158 + 58 * w : 68 + 38 * w;
-      out[1] = dark ? 168 + 56 * w : 81 + 40 * w;
-      out[2] = dark ? 185 + 52 * w : 102 + 43 * w;
-      return out;
-    }
-    if (spectrumCode === 4) {
-      out[0] = dark ? 209 + 33 * w : 217 - 37 * w;
-      out[1] = dark ? 139 + 45 * w : 119 - 36 * w;
-      out[2] = dark ? 51 + 24 * w : 6 + 3 * w;
-      return out;
-    }
-    if (spectrumCode === 3) {
-      out[0] = dark ? 112 + 69 * w : 124 - 45 * w;
-      out[1] = dark ? 92 + 51 * w : 58 + 12 * w;
-      out[2] = dark ? 209 + 36 * w : 237 - 8 * w;
-      return out;
-    }
-    if (spectrumCode === 2) {
-      out[0] = dark ? 49 + 43 * w : 37 - 35 * w;
-      out[1] = dark ? 134 + 64 * w : 99 + 33 * w;
-      out[2] = dark ? 255 - 3 * w : 235 - 36 * w;
-      return out;
-    }
-    if (spectrumCode === 1) {
-      out[0] = dark ? 168 + 64 * w : 194 - 28 * w;
-      out[1] = dark ? 86 + 72 * w : 89 + 16 * w;
-      out[2] = dark ? 58 + 35 * w : 52 - 22 * w;
-      return out;
-    }
-    return horizonPrismRgb(phase, out, dark);
+    if (spectrumCode === 6) return horizonPrismRgb(phase, out, 2);
+    if (spectrumCode === 1) return dark ? horizonPrismRgb(phase, out, 3) : ev([194, 89, 52, -28, 16, -22]);
+    const st = _T2D_SPC[spectrumCode];
+    return st ? ev(st[dark ? 0 : 1]) : horizonPrismRgb(phase, out, dark);
   }
+  const _2D_SD = [92, 198, 252], _2D_SL = [37, 99, 235], _2D_CD = [214, 238, 255], _2D_CL = [2, 132, 199], _2D_LB = [46, 92, 235], _2D_DB = [32, 85, 202];
   function createBrandHorizon2DRenderer(canvas) {
-    const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+    const ctx = canvas?.getContext?.('2d') || null;
     if (!ctx) return null;
-    let image = null;
-    let pixels = null;
-    const prismRgb = [0, 0, 0];
-    const surgeRgb = [0, 0, 0];
-    const toneRgb = [0, 0, 0];
-    function ensureImage(w, h) {
-      if (!image || image.width !== w || image.height !== h) {
-        image = ctx.createImageData(w, h);
-        pixels = new Uint32Array(image.data.buffer);
-      }
-    }
+    let image = null, pixels = null;
+    const prismRgb = [0, 0, 0], surgeRgb = [0, 0, 0], bC = [0, 0, 0], dC = [0, 0, 0];
+    const ensureImage = (w, h) => { if (!image || image.width !== w || image.height !== h) { image = ctx.createImageData(w, h); pixels = new Uint32Array(image.data.buffer); } };
+    const mx3 = (a, b, t) => { for (let j = 0; j < 3; j++) a[j] += (b[j] - a[j]) * t; };
     return {
-      mode: '2d',
-      build() {},
+      mode: '2d', build() {},
       clear() {
-        if (typeof ctx.clearRect === 'function') {
-          ctx.clearRect(0, 0, canvas.width || 0, canvas.height || 0);
-        } else if (canvas.width > 0 && canvas.height > 0) {
-          ensureImage(canvas.width, canvas.height);
-          pixels.fill(0);
-          ctx.putImageData(image, 0, 0);
-        }
+        if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, canvas.width || 0, canvas.height || 0);
+        else if (canvas.width > 0 && canvas.height > 0) { ensureImage(canvas.width, canvas.height); pixels.fill(0); ctx.putImageData(image, 0, 0); }
       },
-      draw(w, h, dpr, timeSec, dark, intensity, presence, reach = DEFAULT_HORIZON_AURA.reach, prism = 0, surge = 0, speed = 1, spectrumCode = 0, semanticCode = 0) {
+      draw(w, h, dpr, tS, dk, it, pr, rch = DEFAULT_HORIZON_AURA.reach, pm = 0, sg = 0, spd = 1, sC = 0, seC = 0) {
         if (!w || !h) return;
-        ensureImage(w, h);
-        pixels.fill(0);
-        const rEff = Math.max(0.01, reach);
-        const stretchScale = 1 + 0.08 * (speed - 1);
-        const surgeUp = Math.max(0, surge);
-        const effPrism = spectrumCode === 5 ? prism * 0.28 : prism;
-        const hasPrism = effPrism > 0.0001;
-        const hasSurge = Math.abs(surge) > 0.0001;
-        const customMode = spectrumCode > 0 || semanticCode > 0;
-        const cssW = w / Math.max(0.5, dpr);
-        const cssH = h / Math.max(0.5, dpr);
-        const step = Math.max(1, Math.round(dpr));
-        const effPresL = dark ? presence : Math.pow(Math.max(0, Math.min(1, presence)), 0.68);
-        const washGainL = dark ? 1 : (1.02 + 0.60 * Math.max(0, Math.min(1, intensity)));
-        const darkBreathMod = dark ? (0.68 + 0.56 * Math.max(0, Math.min(1, intensity))) : 1;
-        for (let py = 0; py < h; py += step) {
-          const uvY = 1 - py / h;
-          const yNorm = uvY / rEff;
-          if (yNorm > 1.48 + 0.25 * surgeUp) continue;
-          const persp = 1 / (0.55 + uvY);
-          const gyBase = cssH * Math.log(0.55 + uvY);
-          for (let px = 0; px < w; px += step) {
-            const uvX = px / w;
-            const cssX = px / Math.max(0.5, dpr);
-            const waveA = Math.sin(uvX * 5.2 - timeSec * 0.68);
-            const waveB = Math.sin(uvX * 8.6 + timeSec * 0.46 + 1.4);
-            const curtain = 0.5 + 0.32 * waveA + 0.18 * waveB;
-            const jut = (valueNoise(cssX / 220 + timeSec * 0.18, timeSec * 0.11) - 0.5) * 0.68 + (waveA * 0.65 + waveB * 0.35) * 0.24;
-            const hJut = Math.max(0, yNorm + 0.25 * stretchScale * jut);
-            const edgeFade = (uvX < 0.3 ? 0.35 + 0.65 * smooth(uvX / 0.3) : uvX > 0.7 ? 0.35 + 0.65 * smooth((1 - uvX) / 0.3) : 1);
-            const gVal = Math.exp(-hJut * hJut * 4.0) * (0.76 + 0.42 * curtain) * edgeFade;
-            let field = dark
-              ? Math.min(1, gVal * 1.12 * darkBreathMod * presence)
-              : Math.min(1, gVal * 1.12);
-            if (!hasSurge && (dark ? field < 0.008 : field * effPresL < 0.008)) continue;
-            const mixSky = 0.5 + 0.5 * Math.sin(uvX * 3.2 + timeSec * 0.48);
-            const pPhase = uvX * 1.18 - timeSec * 0.18 + 0.28 * valueNoise(uvX * 3.1 + 1.7, yNorm * 1.6 - timeSec * 0.12) + 0.14 * yNorm;
-            let baseR;
-            let baseG;
-            let baseB;
-            let dotR = 0;
-            let dotG = 0;
-            let dotB = 0;
-            if (dark) {
-              if (customMode) {
-                sampleHorizonTone2D(spectrumCode, semanticCode, true, uvX * 0.8 + timeSec * 0.12, toneRgb);
-                baseR = toneRgb[0];
-                baseG = toneRgb[1];
-                baseB = toneRgb[2];
-              } else {
-                baseR = 49 + (92 - 49) * mixSky;
-                baseG = 134 + (198 - 134) * mixSky;
-                baseB = 255 + (252 - 255) * mixSky;
-              }
-            } else if (customMode) {
-              sampleHorizonTone2D(spectrumCode, semanticCode, false, pPhase, prismRgb);
-              sampleHorizonTone2D(spectrumCode, semanticCode, false, uvX * 0.5 + timeSec * 0.08, toneRgb);
-              const causticsL = 0.48 + 0.52 * smooth((jut + 0.24) / 0.5);
-              const dichroicW = Math.min(0.94, (0.48 + 0.46 * effPrism) * (0.58 + 0.42 * causticsL));
-              baseR = toneRgb[0] + (prismRgb[0] - toneRgb[0]) * dichroicW;
-              baseG = toneRgb[1] + (prismRgb[1] - toneRgb[1]) * dichroicW;
-              baseB = toneRgb[2] + (prismRgb[2] - toneRgb[2]) * dichroicW;
-              const dotMix = Math.min(0.9, 0.26 + effPrism * 0.64);
-              dotR = toneRgb[0] * 0.86 * (1 - dotMix) + prismRgb[0] * 0.92 * dotMix;
-              dotG = toneRgb[1] * 0.86 * (1 - dotMix) + prismRgb[1] * 0.92 * dotMix;
-              dotB = toneRgb[2] * 0.86 * (1 - dotMix) + prismRgb[2] * 0.92 * dotMix;
+        ensureImage(w, h); pixels.fill(0);
+        const { max, min, sin, exp, pow, round, abs, floor, sqrt, log } = M;
+        const c255 = (v) => round(min(255, max(0, v))) & 255, sT = (d, p, o) => sampleHorizonTone2D(sC, seC, d, p, o);
+        const rE = max(.01, rch), stS = 1 + .08 * (spd - 1), sUp = max(0, sg);
+        const eP = sC === 5 ? pm * .28 : pm, hP = eP > 1e-4, hS = abs(sg) > 1e-4, cM = sC > 0 || seC > 0 || !!_wp;
+        const dS = max(.5, dpr), cW = w / dS, cH = h / dS, st = max(1, round(dpr));
+        const ePL = dk ? pr : pow(_c01(pr), .68), wGL = dk ? 1 : (1.02 + .6 * _c01(it)), dBM = dk ? (.68 + .56 * _c01(it)) : 1;
+        const cv = dk && _convMode, foc = cv ? smooth((pr - .06) / .46) : 1, isP = sC === 0 && !_wp, wT = [1.14, .94, .66];
+        const sp0 = sg > 1e-4 ? min(1, sg) : 0, cp0 = sg < -1e-4 ? min(1, -sg) : 0;
+        const sE = sp0 ? sin(sp0 * M.PI) * (1 - .32 * sp0) : 0, fY0 = sp0 ? 1.15 * (1 - pow(1 - sp0, 1.45)) : 0;
+        const cE = cp0 ? sin(cp0 * M.PI) * (1 - .28 * cp0) : 0, p1c = cp0 ? pow(1 - cp0, 1.35) : 1, rR0 = .04 + .43 * (1 - p1c), sY0 = .7 * p1c + .04;
+        for (let py = 0; py < h; py += st) {
+          const uY = 1 - py / h, yN = uY / rE;
+          if (yN > 1.48 + .25 * sUp) continue;
+          const ps = 1 / (.55 + uY), gB = cH * log(.55 + uY);
+          for (let px = 0; px < w; px += st) {
+            const uX = px / w, cX0 = px / dS, wA = sin(uX * 5.2 - tS * .68), wB = sin(uX * 8.6 + tS * .46 + 1.4);
+            const ct = .5 + .32 * wA + .18 * wB, jt = (valueNoise(cX0 / 220 + tS * .18, tS * .11) - .5) * .68 + (wA * .65 + wB * .35) * .24;
+            const hJ = max(0, yN + .25 * stS * jt), eX = smooth(uX / (cv ? .16 : .3)) * (1 - smooth((uX - (cv ? .84 : .7)) / (cv ? .16 : .3)));
+            const xD = (abs(uX - .5) - .33) / .14, eFd = cv ? (.56 + .44 * eX) * (1 + .16 * exp(-xD * xD)) : .35 + .65 * eX;
+            const gV = cv ? (.76 * exp(-hJ * hJ * (2.75 + .7 * foc)) + .24 * exp(-hJ * 2.2)) * (.78 + .4 * ct) * eFd : exp(-hJ * hJ * 4) * (.76 + .42 * ct) * eFd;
+            let fd = dk ? min(1, gV * 1.12 * dBM * pr) : min(1, gV * 1.12);
+            if (!hS && (dk ? fd < .008 : fd * ePL < .008)) continue;
+            const mS = .5 + .5 * sin(uX * 3.2 + tS * .48), xEq = uX + .055 * sin(uX * TAU);
+            const pP = cv ? xEq * (isP ? .78 : 1.05) - tS * .11 + (isP ? .06 : 0) + .31 * valueNoise(uX * 2.5 + 1.7 + tS * .06, yN * 1.4 - tS * .1) + .24 * yN + .1 * jt : uX * 1.18 - tS * .18 + .28 * valueNoise(uX * 3.1 + 1.7, yN * 1.6 - tS * .12) + .14 * yN;
+            if (dk) {
+              if (cM) sT(true, (cv ? xEq * .85 : uX * .8) + tS * .12, bC);
+              else { bC[0] = 49 + 43 * mS; bC[1] = 134 + 64 * mS; bC[2] = 255 - 3 * mS; }
             } else {
-              // 白昼高透水彩棱镜折射（2D 分支镜像：Royal Cobalt #2563EB + 四色宝石彩墨，零泛白）
-              horizonPrismRgb(pPhase, prismRgb, false);
-              const cobR = 37 + (2 - 37) * mixSky;
-              const cobG = 99 + (132 - 99) * mixSky;
-              const cobB = 235 + (199 - 235) * mixSky;
-              const causticsL = 0.48 + 0.52 * smooth((jut + 0.24) / 0.5);
-              const dichroicW = Math.min(0.94, (0.48 + 0.46 * prism) * (0.58 + 0.42 * causticsL));
-              baseR = cobR + (prismRgb[0] - cobR) * dichroicW;
-              baseG = cobG + (prismRgb[1] - cobG) * dichroicW;
-              baseB = cobB + (prismRgb[2] - cobB) * dichroicW;
-              const dotMix = Math.min(0.9, 0.26 + prism * 0.64);
-              dotR = 32 * (1 - dotMix) + prismRgb[0] * 0.92 * dotMix;
-              dotG = 85 * (1 - dotMix) + prismRgb[1] * 0.92 * dotMix;
-              dotB = 202 * (1 - dotMix) + prismRgb[2] * 0.92 * dotMix;
+              if (cM) { sT(false, pP, prismRgb); sT(false, uX * .5 + tS * .08, bC); }
+              else { horizonPrismRgb(pP, prismRgb, false); bC[0] = 37 - 35 * mS; bC[1] = 99 + 33 * mS; bC[2] = 235 - 36 * mS; }
+              const cL = .48 + .52 * smooth((jt + .24) / .5), e2 = cM ? eP : pm, dW = min(.94, (.48 + .46 * e2) * (.58 + .42 * cL)), dm = min(.9, .26 + e2 * .64);
+              for (let j = 0; j < 3; j++) { dC[j] = (cM ? bC[j] * .86 : _2D_DB[j]) * (1 - dm) + prismRgb[j] * .92 * dm; bC[j] += (prismRgb[j] - bC[j]) * dW; }
             }
-            let dotBoost = 0;
-            if (hasPrism || hasSurge) {
-              if (dark && hasPrism) {
-                sampleHorizonTone2D(spectrumCode, semanticCode, true, pPhase + 0.18, prismRgb);
-                const wing = smooth((field - 0.04) / 0.32) * (1 - 0.5 * smooth((field - 0.68) / 0.28));
-                const caustics = 0.52 + 0.48 * smooth((jut + 0.24) / 0.5);
-                const wPrism = Math.min(0.68, effPrism * 1.2 * wing * caustics);
-                baseR += (prismRgb[0] - baseR) * wPrism;
-                baseG += (prismRgb[1] - baseG) * wPrism;
-                baseB += (prismRgb[2] - baseB) * wPrism;
+            let dBt = 0;
+            if (hP || hS) {
+              if (dk && hP) {
+                sT(true, cv ? pP : pP + .18, prismRgb);
+                if (cv) {
+                  const bL = bC[0] * .2126 + bC[1] * .7152 + bC[2] * .0722, pM = smooth(eP);
+                  const wC = _c01((prismRgb[0] - max(prismRgb[2], isP ? prismRgb[1] * .82 : 0)) / 155) * smooth((pM - .04) / .48);
+                  for (let j = 0; j < 3; j++) bC[j] = (bC[j] + (bL * wT[j] - bC[j]) * wC) * (1 - pM) + prismRgb[j] * pM;
+                } else mx3(bC, prismRgb, min(.92, (.35 + .65 * eP) * smooth((fd - .04) / .32) * (1 - .18 * smooth((fd - .72) / .27)) * (.62 + .38 * smooth((jt + .24) / .5))));
               }
-              if (surge > 0.0001) {
-                const sp = Math.min(1, surge);
-                const sEnv = Math.sin(sp * Math.PI) * (1 - 0.32 * sp);
-                const xRel = (uvX - 0.5) * 2;
-                const xSpan = smooth(uvX / 0.22) * (1 - smooth((uvX - 0.78) / 0.22));
-                const frontY = 1.15 * (1 - Math.pow(1 - sp, 1.45)) - 0.15 * xRel * xRel + 0.06 * jut;
-                const dy = yNorm - frontY;
-                const arc = (dy >= 0 ? Math.exp(-dy * dy * 24) : Math.exp(-dy * dy * 5.2)) * sEnv * xSpan;
-                field = Math.min(1, field + arc * 0.52 * (dark ? presence : 1));
-                sampleHorizonTone2D(spectrumCode, semanticCode, dark, pPhase + dy * 1.3 - sp * 0.35, surgeRgb);
-                const leadR = customMode ? surgeRgb[0] : (dark ? 92 : 37);
-                const leadG = customMode ? surgeRgb[1] : (dark ? 198 : 99);
-                const leadB = customMode ? surgeRgb[2] : (dark ? 252 : 235);
-                const sr = leadR * 0.34 + surgeRgb[0] * 0.66;
-                const sg = leadG * 0.34 + surgeRgb[1] * 0.66;
-                const sb = leadB * 0.34 + surgeRgb[2] * 0.66;
-                const wArc = Math.min(0.88, arc * 0.82);
-                baseR += (sr - baseR) * wArc;
-                baseG += (sg - baseG) * wArc;
-                baseB += (sb - baseB) * wArc;
-                dotBoost += arc * 0.58 * (dark ? presence : 1);
-              } else if (surge < -0.0001) {
-                const cp = Math.min(1, -surge);
-                const cEnv = Math.sin(cp * Math.PI) * (1 - 0.28 * cp);
-                const rx = Math.abs(uvX - 0.5);
-                const ringR = 0.04 + 0.43 * (1 - Math.pow(1 - cp, 1.35));
-                const dr = (rx - ringR) / 0.135;
-                const hRip = Math.exp(-dr * dr) + 0.32 * (1 - cp) * expClamp(rx * rx * 18);
-                const setY = 0.70 * Math.pow(1 - cp, 1.35) + 0.04;
-                const dsy = yNorm - setY;
-                const vSet = Math.exp(-dsy * dsy * 13.5) * (1 - smooth((yNorm - 1.05) / 0.3));
-                const chime = hRip * vSet * cEnv;
-                field = Math.min(1, field + chime * 0.46 * (dark ? presence : 1));
-                sampleHorizonTone2D(spectrumCode, semanticCode, dark, uvX * 1.5 + rx * 2 - cp * 0.35, surgeRgb);
-                const cr = customMode ? surgeRgb[0] : (dark ? (214 * 0.78 + surgeRgb[0] * 0.22) : (2 * 0.55 + surgeRgb[0] * 0.45));
-                const cg = customMode ? surgeRgb[1] : (dark ? (238 * 0.78 + surgeRgb[1] * 0.22) : (132 * 0.55 + surgeRgb[1] * 0.45));
-                const cb = customMode ? surgeRgb[2] : (dark ? (255 * 0.78 + surgeRgb[2] * 0.22) : (199 * 0.55 + surgeRgb[2] * 0.45));
-                const wChime = Math.min(0.88, chime * 0.84);
-                baseR += (cr - baseR) * wChime;
-                baseG += (cg - baseG) * wChime;
-                baseB += (cb - baseB) * wChime;
-                dotBoost += chime * 0.42 * (dark ? presence : 1);
+              if (sp0) {
+                const xR = (uX - .5) * 2, xS = smooth(uX / .22) * (1 - smooth((uX - .78) / .22)), dy = yN - (fY0 - .15 * xR * xR + .06 * jt);
+                const ar = (dy >= 0 ? exp(-dy * dy * 24) : exp(-dy * dy * 5.2)) * sE * xS;
+                fd = min(1, fd + ar * .52 * (dk ? pr : 1));
+                sT(dk, pP + dy * 1.3 - sp0 * .35, surgeRgb);
+                const wA0 = min(.88, ar * .82), sb = dk ? _2D_SD : _2D_SL;
+                for (let j = 0; j < 3; j++) bC[j] += ((cM ? surgeRgb[j] : sb[j]) * .34 + surgeRgb[j] * .66 - bC[j]) * wA0;
+                dBt += ar * .58 * (dk ? pr : 1);
+              } else if (cp0) {
+                const rx = abs(uX - .5), dr = (rx - rR0) / .135, dsy = yN - sY0;
+                const ch = (exp(-dr * dr) + .32 * (1 - cp0) * expClamp(rx * rx * 18)) * exp(-dsy * dsy * 13.5) * (1 - smooth((yN - 1.05) / .3)) * cE;
+                fd = min(1, fd + ch * .46 * (dk ? pr : 1));
+                sT(dk, uX * 1.5 + rx * 2 - cp0 * .35, surgeRgb);
+                const wC0 = min(.88, ch * .84), cb = dk ? _2D_CD : _2D_CL, cw = dk ? .78 : .55;
+                for (let j = 0; j < 3; j++) bC[j] += ((cM ? surgeRgb[j] : cb[j] * cw + surgeRgb[j] * (1 - cw)) - bC[j]) * wC0;
+                dBt += ch * .42 * (dk ? pr : 1);
               }
             }
-            if (dark ? field < 0.008 : field * effPresL < 0.008) continue;
-            const gx = (cssX - cssW * 0.5) * persp;
-            const gy = gyBase + 10 * Math.sin(gx * 0.007 + timeSec * 0.42) - timeSec * 1.4;
-            const cellX = gx / 7 - Math.floor(gx / 7) - 0.5;
-            const cellY = gy / 7 - Math.floor(gy / 7) - 0.5;
-            const dist = Math.sqrt(cellX * cellX + cellY * cellY);
-            const band = Math.min(1, smooth((field - 0.25) / 0.25) * (1 - smooth((field - 0.72) / 0.26)) + dotBoost);
-            let fillA;
-            let dotA;
-            let R;
-            let G;
-            let B;
-            if (dark) {
-              dotA = dist < 0.26 ? (1 - smooth((dist - 0.12) / 0.14)) * band * 0.65 : 0;
-              fillA = field * 0.48;
-              const dLift = spectrumCode === 5 ? 36 : 56;
-              R = Math.round(Math.min(255, Math.max(0, baseR + dotA * (spectrumCode === 5 ? 36 : 72)))) & 255;
-              G = Math.round(Math.min(255, Math.max(0, baseG + dotA * dLift))) & 255;
-              B = Math.round(Math.min(255, Math.max(0, baseB + dotA * (spectrumCode === 5 ? 38 : 24)))) & 255;
+            if (dk ? fd < .008 : fd * ePL < .008) continue;
+            const gx = (cX0 - cW * .5) * ps, gy = gB + 10 * sin(gx * .007 + tS * .42) - tS * 1.4;
+            const cX = gx / 7 - floor(gx / 7) - .5, cY = gy / 7 - floor(gy / 7) - .5, dt0 = sqrt(cX * cX + cY * cY);
+            const bd = min(1, smooth((fd - .25) / .25) * (1 - smooth((fd - .72) / .26)) + dBt);
+            let fA, dA, R, G, B;
+            if (dk) {
+              dA = dt0 < .26 ? (1 - smooth((dt0 - .12) / .14)) * bd * .65 : 0; fA = fd * .48;
+              const dL = sC === 5 ? 36 : 56;
+              R = c255(bC[0] + dA * (sC === 5 ? 36 : 72)); G = c255(bC[1] + dA * dL); B = c255(bC[2] + dA * (sC === 5 ? 38 : 24));
             } else {
-              fillA = Math.min(0.84, field * 0.66 * washGainL * effPresL);
-              dotA = dist < 0.24 ? Math.min(0.88, (1 - smooth((dist - 0.14) / 0.1)) * band * (0.52 + 0.44 * Math.sqrt(fillA)) * effPresL) : 0;
-              const hotL = 0.24 * smooth((field - 0.65) / 0.35);
-              const ancR = customMode ? baseR * 0.85 : 46;
-              const ancG = customMode ? baseG * 0.85 : 92;
-              const ancB = customMode ? baseB * 0.85 : 235;
-              const inkR = baseR * (1 - hotL) + ancR * hotL;
-              const inkG = baseG * (1 - hotL) + ancG * hotL;
-              const inkB = baseB * (1 - hotL) + ancB * hotL;
-              const compA = fillA + dotA * (1 - fillA);
-              if (compA <= 0.002) continue;
-              const wFill = (fillA * (1 - dotA)) / compA;
-              const wDot = dotA / compA;
-              R = Math.round(Math.min(255, Math.max(0, inkR * wFill + dotR * wDot))) & 255;
-              G = Math.round(Math.min(255, Math.max(0, inkG * wFill + dotG * wDot))) & 255;
-              B = Math.round(Math.min(255, Math.max(0, inkB * wFill + dotB * wDot))) & 255;
+              fA = min(.84, fd * .66 * wGL * ePL);
+              dA = dt0 < .24 ? min(.88, (1 - smooth((dt0 - .14) / .1)) * bd * (.52 + .44 * sqrt(fA)) * ePL) : 0;
+              const hL = .24 * smooth((fd - .65) / .35), cA = fA + dA * (1 - fA);
+              if (cA <= .002) continue;
+              const wF = (fA * (1 - dA)) / cA, wD = dA / cA, c3 = (j) => c255((bC[j] * (1 - hL) + (cM ? bC[j] * .85 : _2D_LB[j]) * hL) * wF + dC[j] * wD);
+              R = c3(0); G = c3(1); B = c3(2);
             }
-            const outA = Math.max(0, Math.min(1, fillA + dotA * (1 - fillA)));
-            const A = Math.round(outA * 255) & 255;
+            const A = round(_c01(fA + dA * (1 - fA)) * 255) & 255;
             if (A === 0) continue;
-            const packed = LITTLE_ENDIAN ? ((A << 24) | (B << 16) | (G << 8) | R) >>> 0 : ((R << 24) | (G << 16) | (B << 8) | A) >>> 0;
-            for (let sy = 0; sy < step && py + sy < h; sy++) {
-              const rowOff = (py + sy) * w + px;
-              for (let sx = 0; sx < step && px + sx < w; sx++) {
-                pixels[rowOff + sx] = packed;
-              }
-            }
+            const pk = LITTLE_ENDIAN ? ((A << 24) | (B << 16) | (G << 8) | R) >>> 0 : ((R << 24) | (G << 16) | (B << 8) | A) >>> 0;
+            for (let sy = 0; sy < st && py + sy < h; sy++) for (let sx = 0, ro = (py + sy) * w + px; sx < st && px + sx < w; sx++) pixels[ro + sx] = pk;
           }
         }
         ctx.putImageData(image, 0, 0);
@@ -3499,377 +3627,991 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       dispose() {},
     };
   }
-  function expClamp(v) {
-    return v > 40 ? 0 : Math.exp(-v);
-  }
-
+  const expClamp = (v) => (v > 40 ? 0 : M.exp(-v));
   function parseAmbientScale(raw) {
-    if (raw === null || raw === undefined || raw === '') return 1;
+    if (raw == null || raw === '') return 1;
     const n = Number(raw);
-    if (!Number.isFinite(n)) return 1;
-    return n <= 0 ? 0 : n > 1 ? Math.max(0, Math.min(1, n / 100)) : Math.max(0, Math.min(1, n));
+    return !Number.isFinite(n) ? 1 : n <= 0 ? 0 : M.max(0, M.min(1, n > 1 ? n / 100 : n));
   }
 
-  function mountBrandHorizonGlow(canvas, options = {}) {
+  function mountBrandHorizonGlow(canvas, opts = {}) {
     if (!canvas) {
+      const N = () => {}, F0 = () => false, dA = () => ({ ...DEFAULT_HORIZON_AURA });
       return {
-        mode: 'none',
-        resize() {},
-        invalidate() {},
-        clear() {},
-        setAuraParams() { return { ...DEFAULT_HORIZON_AURA }; },
-        getAuraParams() { return { ...DEFAULT_HORIZON_AURA }; },
-        getExtendedState() {
-          return { ...DEFAULT_HORIZON_AURA, spectrum: 'default', semantic: 'none', ambientIntensity: 1, sleeping: true };
-        },
-        draw() {},
-        drawStaticSnapshot() { return false; },
-        isSleeping() { return true; },
-        isContextLost() { return false; },
-        dispose() {},
+        mode: 'none', resize: N, invalidate: N, clear: N, draw: N, dispose: N,
+        setAuraParams: dA, getAuraParams: dA,
+        getExtendedState: () => ({ ...DEFAULT_HORIZON_AURA, spectrum: 'default', semantic: 'none', ambientIntensity: 1, sleeping: true }),
+        drawStaticSnapshot: F0, isSleeping: () => true, isContextLost: F0,
       };
     }
-    const force2D = Boolean(options.prefer2D || options.force2D) || (typeof globalThis !== 'undefined' && globalThis.__agRippleForce2D === true);
-    const renderer = (force2D ? null : createBrandHorizonGLRenderer(canvas)) || createBrandHorizon2DRenderer(canvas);
-    let cssW = Math.max(0, Number(options.width || canvas.clientWidth || 0));
-    let cssH = Math.max(0, Number(options.height || canvas.clientHeight || 0));
-    let dpr = Math.max(0.5, Math.min(1.75, Number(options.dpr || 1)));
-    const baseAura = {
-      reach: clampFinite(options.reach, DEFAULT_HORIZON_AURA.reach, 0.05, 1),
-      prism: clampFinite(options.prism, DEFAULT_HORIZON_AURA.prism, 0, 1),
-      surge: clampFinite(options.surge, DEFAULT_HORIZON_AURA.surge, -1, 1),
-      speed: clampFinite(options.speed, DEFAULT_HORIZON_AURA.speed, 0, 3),
+    const extRen = opts.externalRenderer || null, cf = clampFinite, mx = M.max, mn = M.min;
+    const ren = pickRen(canvas, opts, () => createBrandHorizonGLRenderer(canvas), () => createBrandHorizon2DRenderer(canvas));
+    const MAX_GLOW_BACKING_PIXELS = 460800;
+    const isConvGlow = opts.conv !== U ? !!opts.conv : /\bag-cs-conv-glow\b/.test(String(canvas.className || ''));
+    let cssW = mx(0, Number(opts.width ?? canvas.clientWidth ?? 0)), cssH = mx(0, Number(opts.height ?? canvas.clientHeight ?? 0));
+    const maxDpr = extRen ? 2 : 1.75;
+    const capGlowDpr = (nw, nh, rawD) => {
+      let nd = mx(0.5, mn(maxDpr, Number(rawD || 1)));
+      if (!extRen && isConvGlow && ren?.mode === 'webgl2' && nw > 0 && nh > 0) {
+        const area = nw * nd * nh * nd;
+        if (area > MAX_GLOW_BACKING_PIXELS) nd = mx(0.5, M.floor(nd * M.sqrt(MAX_GLOW_BACKING_PIXELS / area) * 1000) / 1000);
+      }
+      return nd;
     };
-    const activeAura = { ...baseAura };
-    let baseSpectrum = options.spectrum !== undefined ? String(options.spectrum) : (options.accent !== undefined ? String(options.accent) : null);
-    let baseSemantic = options.semantic !== undefined ? String(options.semantic) : 'none';
-    let baseAmbient = clampFinite(options.ambientIntensity, 1, 0, 1);
-    let activeSpectrum = baseSpectrum || 'default';
-    let activeSemantic = baseSemantic;
-    let activeAmbient = baseAmbient;
-    let hasCustom = options.reach !== undefined || options.prism !== undefined || options.surge !== undefined || options.speed !== undefined;
-    let startMs = null;
-    let lastClockMs = null;
-    let lastRawNow = null;
-    let flowSec = 0;
-    let lastDrawMs = -Infinity;
-    let lastDark = null;
-    let lastStrength = -1;
-    let lastReach = -1;
-    let lastPrism = -1;
-    let lastSurge = -9;
-    let lastSpeed = -1;
-    let lastSpectrum = -1;
-    let lastSemantic = -1;
-    let semMix = 0;
-    let holdSem = 0;
-    let clearedZero = false;
-    let stale = true;
-    let sleeping = false;
-    const onContextLost = (e) => { e?.preventDefault?.(); try { options?.onContextLost?.(e); } catch {} };
-    const onContextRestored = () => { try { renderer?.build?.(); } catch {} stale = true; };
-    if (canvas.addEventListener) {
-      canvas.addEventListener('webglcontextlost', onContextLost);
-      canvas.addEventListener('webglcontextrestored', onContextRestored);
-    }
-    function syncSize(w, h, nextDpr) {
-      const nw = Math.max(0, Math.round(Number(w || 0)));
-      const nh = Math.max(0, Math.round(Number(h || 0)));
-      const nd = Math.max(0.5, Math.min(1.75, Number(nextDpr || dpr || 1)));
-      const pw = Math.max(1, Math.round(nw * nd));
-      const ph = Math.max(1, Math.round(nh * nd));
+    let dpr = capGlowDpr(cssW, cssH, opts.dpr || 1);
+    const bAura = {
+      reach: cf(opts.reach, DEFAULT_HORIZON_AURA.reach, .05, 1),
+      prism: cf(opts.prism, DEFAULT_HORIZON_AURA.prism, 0, 1),
+      surge: cf(opts.surge, DEFAULT_HORIZON_AURA.surge, -1, 1),
+      speed: cf(opts.speed, DEFAULT_HORIZON_AURA.speed, 0, 3),
+    };
+    const aAura = { ...bAura };
+    let bSpec = opts.spectrum !== U ? String(opts.spectrum) : (opts.accent !== U ? String(opts.accent) : null);
+    let bSem = opts.semantic !== U ? String(opts.semantic) : 'none', bAmb = cf(opts.ambientIntensity, 1, 0, 1);
+    let aSpec = bSpec || 'default', aSem = bSem, aAmb = bAmb;
+    let hasCust = !!extRen || opts.reach !== U || opts.prism !== U || opts.surge !== U || opts.speed !== U;
+    let startMs = null, lastClk = null, lastRaw = null, flowSec = 0, lastDraw = -Infinity;
+    let lDark = null, lStr = -1, lReach = -1, lPrism = -1, lSurge = -9, lSpeed = -1, lConv = null;
+    let lSpec = -1, lSem = -1, lPal = '', semMix = 0, holdSem = 0, clrZ = false, stale = true, slp = false;
+    const onCL = (e) => { e?.preventDefault?.(); try { opts?.onContextLost?.(e); } catch {} };
+    const onCR = () => { try { ren?.build?.(); } catch {} stale = true; };
+    if (!extRen && canvas.addEventListener) { canvas.addEventListener('webglcontextlost', onCL); canvas.addEventListener('webglcontextrestored', onCR); }
+    function syncSize(w, h, ndIn) {
+      const nw = mx(0, M.round(Number(w || 0))), nh = mx(0, M.round(Number(h || 0)));
+      const nd = capGlowDpr(nw, nh, ndIn || dpr || 1);
+      if (extRen) {
+        if (extRen.resize(nw, nh, nd)) { cssW = nw; cssH = nh; dpr = nd; clrZ = false; stale = true; }
+        return;
+      }
+      const pw = mx(1, M.round(nw * nd)), ph = mx(1, M.round(nh * nd));
       if (nw !== cssW || nh !== cssH || nd !== dpr || canvas.width !== pw || canvas.height !== ph) {
-        cssW = nw;
-        cssH = nh;
-        dpr = nd;
-        if (nw > 0 && nh > 0) {
-          canvas.width = pw;
-          canvas.height = ph;
-        }
-        clearedZero = false;
-        stale = true;
+        cssW = nw; cssH = nh; dpr = nd;
+        if (nw > 0 && nh > 0) { canvas.width = pw; canvas.height = ph; }
+        clrZ = false; stale = true;
       }
     }
-    if (cssW > 0 && cssH > 0 && (!canvas.width || !canvas.height)) {
-      syncSize(cssW, cssH, dpr);
-    }
-    function setAuraParams(extra) {
-      if (!extra || typeof extra !== 'object') {
-        baseAura.reach = DEFAULT_HORIZON_AURA.reach;
-        baseAura.prism = DEFAULT_HORIZON_AURA.prism;
-        baseAura.surge = DEFAULT_HORIZON_AURA.surge;
-        baseAura.speed = DEFAULT_HORIZON_AURA.speed;
-        baseSpectrum = null;
-        baseSemantic = 'none';
-        baseAmbient = 1;
-        activeSpectrum = 'default';
-        activeSemantic = 'none';
-        activeAmbient = 1;
-        hasCustom = false;
+    if (!extRen && cssW > 0 && cssH > 0 && (!canvas.width || !canvas.height)) syncSize(cssW, cssH, dpr);
+    function setAuraParams(ex) {
+      if (!ex || typeof ex !== 'object') {
+        Object.assign(bAura, DEFAULT_HORIZON_AURA);
+        bSpec = null; bSem = aSem = 'none'; bAmb = aAmb = 1; aSpec = 'default'; hasCust = !!extRen;
       } else {
-        if (extra.reach !== undefined) baseAura.reach = clampFinite(extra.reach, baseAura.reach, 0.05, 1);
-        if (extra.prism !== undefined) baseAura.prism = clampFinite(extra.prism, baseAura.prism, 0, 1);
-        if (extra.surge !== undefined) baseAura.surge = clampFinite(extra.surge, baseAura.surge, -1, 1);
-        if (extra.speed !== undefined) baseAura.speed = clampFinite(extra.speed, baseAura.speed, 0, 3);
-        if (extra.spectrum !== undefined || extra.accent !== undefined) {
-          baseSpectrum = String(extra.spectrum ?? extra.accent);
-          activeSpectrum = baseSpectrum;
+        for (const k of ['reach', 'prism', 'surge', 'speed']) {
+          if (ex[k] !== U) bAura[k] = cf(ex[k], bAura[k], k === 'surge' ? -1 : k === 'reach' ? .05 : 0, k === 'speed' ? 3 : 1);
         }
-        if (extra.semantic !== undefined) {
-          baseSemantic = String(extra.semantic);
-          activeSemantic = baseSemantic;
-        }
-        if (extra.ambientIntensity !== undefined) {
-          baseAmbient = clampFinite(extra.ambientIntensity, baseAmbient, 0, 1);
-          activeAmbient = baseAmbient;
-        }
-        hasCustom = true;
+        if (ex.spectrum !== U || ex.accent !== U) bSpec = aSpec = String(ex.spectrum ?? ex.accent);
+        if (ex.semantic !== U) bSem = aSem = String(ex.semantic);
+        if (ex.ambientIntensity !== U) bAmb = aAmb = cf(ex.ambientIntensity, bAmb, 0, 1);
+        hasCust = true;
       }
-      Object.assign(activeAura, baseAura);
-      stale = true;
-      return { ...activeAura };
+      Object.assign(aAura, bAura); stale = true;
+      return { ...aAura };
     }
-    function clearCanvas() {
-      if (renderer && typeof renderer.clear === 'function') {
-        renderer.clear();
-      }
-      clearedZero = true;
-      sleeping = true;
-    }
-    function renderInternal(nowInput, isDarkOrOpts = {}, strengthArg, extraArg, forceStatic = false) {
-      if (!renderer || canvas.width <= 0 || canvas.height <= 0 || isCanvasDocHidden(canvas)) return false;
-      // 支持 drawStaticSnapshot({ dark, strength, ... }) 单对象简写
-      if (forceStatic && nowInput && typeof nowInput === 'object') {
-        extraArg = strengthArg;
-        strengthArg = isDarkOrOpts;
-        isDarkOrOpts = nowInput;
-        nowInput = 0;
-      }
-      const isObjOpts = typeof isDarkOrOpts === 'object' && isDarkOrOpts !== null;
-      let still = forceStatic;
-      let dark = true;
-      let rawStrength = 1;
-      let extra = null;
-      if (isObjOpts) {
-        still = forceStatic || Boolean(isDarkOrOpts.still || isDarkOrOpts.staticSnapshot);
-        dark = isDarkOrOpts.dark !== false;
-        rawStrength = isDarkOrOpts.strength ?? isDarkOrOpts.prismStrength ?? 1;
-        const nested = (strengthArg && typeof strengthArg === 'object')
-          ? strengthArg
-          : (isDarkOrOpts.extra && typeof isDarkOrOpts.extra === 'object' ? isDarkOrOpts.extra : null);
-        if (
-          nested ||
-          isDarkOrOpts.reach !== undefined ||
-          isDarkOrOpts.prism !== undefined ||
-          isDarkOrOpts.surge !== undefined ||
-          isDarkOrOpts.speed !== undefined ||
-          isDarkOrOpts.spectrum !== undefined ||
-          isDarkOrOpts.accent !== undefined ||
-          isDarkOrOpts.semantic !== undefined ||
-          isDarkOrOpts.ambientIntensity !== undefined
-        ) {
-          extra = nested ? { ...isDarkOrOpts, ...nested } : isDarkOrOpts;
+    const clearCv = () => { ren?.clear?.(); clrZ = true; slp = true; };
+    function renderIn(nowIn, arg1 = {}, sArg, exArg, fStatic = false) {
+      if (!ren) return false;
+      if (extRen) { if (!extRen.canDraw()) return false; }
+      else if (canvas.width <= 0 || canvas.height <= 0 || isCanvasDocHidden(canvas)) return false;
+      if (fStatic && nowIn && typeof nowIn === 'object') { exArg = sArg; sArg = arg1; arg1 = nowIn; nowIn = 0; }
+      const isObj = typeof arg1 === 'object' && arg1 !== null;
+      let still = fStatic, dark = true, rawS = 1, ex = null;
+      if (isObj) {
+        still = fStatic || !!(arg1.still || arg1.staticSnapshot);
+        dark = arg1.dark !== false; rawS = arg1.strength ?? arg1.prismStrength ?? 1;
+        const nest = sArg && typeof sArg === 'object' ? sArg : (arg1.extra && typeof arg1.extra === 'object' ? arg1.extra : null);
+        if (nest || 'reach,prism,surge,speed,spectrum,accent,semantic,ambientIntensity,continuous,wpPalette,conv'.split(',').some((k) => arg1[k] !== U)) {
+          ex = nest ? { ...arg1, ...nest } : arg1;
         }
       } else {
-        dark = isDarkOrOpts !== false;
-        rawStrength = strengthArg ?? 1;
-        extra = extraArg && typeof extraArg === 'object' ? extraArg : null;
-        still = forceStatic || Boolean(extra && (extra.still || extra.staticSnapshot));
+        dark = arg1 !== false; rawS = sArg ?? 1; ex = exArg && typeof exArg === 'object' ? exArg : null;
+        still = fStatic || !!(ex && (ex.still || ex.staticSnapshot));
       }
-      const ambient = extra && extra.ambientIntensity !== undefined
-        ? clampFinite(extra.ambientIntensity, baseAmbient, 0, 1)
-        : baseAmbient;
-      activeAmbient = ambient;
-      const strength = clampFinite(rawStrength, 1, 0, 1) * ambient;
-      if (ambient <= 0 || (forceStatic && strength <= 0)) {
-        if (!clearedZero) clearCanvas();
-        else sleeping = true;
-        return false;
-      }
-      const reach = extra && extra.reach !== undefined ? clampFinite(extra.reach, baseAura.reach, 0.05, 1) : baseAura.reach;
-      const prism = extra && extra.prism !== undefined ? clampFinite(extra.prism, baseAura.prism, 0, 1) : baseAura.prism;
-      const surge = extra && extra.surge !== undefined ? clampFinite(extra.surge, baseAura.surge, -1, 1) : baseAura.surge;
-      const speed = extra && extra.speed !== undefined ? clampFinite(extra.speed, baseAura.speed, 0, 3) : baseAura.speed;
-      const rawSpec = extra && (extra.spectrum !== undefined || extra.accent !== undefined)
-        ? (extra.spectrum ?? extra.accent)
-        : baseSpectrum;
-      const spectrumCode = rawSpec !== null && rawSpec !== undefined
-        ? resolveHorizonSpectrumCode(rawSpec)
-        : detectHostSpectrumCode(canvas, dark);
-      const rawSem = extra && extra.semantic !== undefined ? extra.semantic : baseSemantic;
-      const semanticCode = resolveHorizonSemanticCode(rawSem);
-      activeAura.reach = reach;
-      activeAura.prism = prism;
-      activeAura.surge = surge;
-      activeAura.speed = speed;
-      activeSpectrum = rawSpec || (spectrumCode === 1 ? 'warm' : 'default');
-      activeSemantic = String(rawSem || 'none');
+      const amb = ex && ex.ambientIntensity !== U ? cf(ex.ambientIntensity, bAmb, 0, 1) : bAmb;
+      aAmb = amb;
+      const str = cf(rawS, 1, 0, 1) * amb;
+      if (amb <= 0 || (fStatic && str <= 0)) { if (!clrZ) clearCv(); else slp = true; return false; }
+      const ga = (k, lo, hi) => (ex?.[k] !== U ? cf(ex[k], bAura[k], lo, hi) : bAura[k]);
+      const reach = ga('reach', .05, 1), prism = ga('prism', 0, 1), surge = ga('surge', -1, 1), speed = ga('speed', 0, 3);
+      const wp = _wpN(ex?.wpPalette), pk = wp ? String(ex.wpPaletteKey || (wp.m ? 'm' : wp.c[0])) : '';
+      const rawSp = ex && (ex.spectrum !== U || ex.accent !== U) ? (ex.spectrum ?? ex.accent) : bSpec;
+      const specC = wp?.m ? 5 : rawSp != null ? resolveHorizonSpectrumCode(rawSp) : detectHostSpectrumCode(canvas, dark);
+      const rawSem = ex?.semantic !== U ? ex.semantic : bSem, semC = resolveHorizonSemanticCode(rawSem);
+      aAura.reach = reach; aAura.prism = prism; aAura.surge = surge; aAura.speed = speed;
+      aSpec = rawSp || (specC === 1 ? 'warm' : 'default'); aSem = String(rawSem || 'none');
 
-      const rawNow = Number(nowInput || 0);
-      const inSec = Boolean(extra && extra.timeUnit === 'sec') || (!isObjOpts && lastRawNow !== null && rawNow > 0 && rawNow < 1e4 && Math.abs(rawNow - lastRawNow) > 0 && Math.abs(rawNow - lastRawNow) < 0.5);
-      lastRawNow = rawNow;
+      const rawNow = Number(nowIn || 0);
+      const inSec = !extRen && (ex?.timeUnit === 'sec' || (!isObj && lastRaw !== null && rawNow > 0 && rawNow < 1e4 && M.abs(rawNow - lastRaw) > 0 && M.abs(rawNow - lastRaw) < .5));
+      lastRaw = rawNow;
       const nowMs = inSec ? rawNow * 1000 : rawNow;
       if (startMs === null) startMs = nowMs;
-      const ext = Boolean(extra) || hasCustom;
-      const realSec = still ? 0 : Math.max(0, (nowMs - startMs) / 1000);
-      const ramp = (still || forceStatic || ext) ? 1 : -(Math.cos(Math.PI * Math.min(1, Math.max(0, realSec / 1.4))) - 1) * 0.5;
-      const basePresence = Math.max(0.22, ramp);
-      const dirty = forceStatic
-        || dark !== lastDark
-        || spectrumCode !== lastSpectrum
-        || semanticCode !== lastSemantic
-        || Math.abs((semanticCode > 0 ? 1 : 0) - semMix) > 0.005
-        || Math.abs(strength - lastStrength) >= 0.005
-        || Math.abs(reach - lastReach) >= 0.002
-        || Math.abs(prism - lastPrism) >= 0.002
-        || Math.abs(surge - lastSurge) >= 0.001
-        || Math.abs(speed - lastSpeed) >= 0.005;
-      const isGpuGlow = Boolean(renderer && renderer.mode === 'webgl2');
-      const frameGap = isGpuGlow ? 0 : (ext ? 14 : (basePresence < 1 ? 33 : 42));
-      if (!stale && !dirty && (still || (frameGap > 0 && Math.abs(nowMs - lastDrawMs) < frameGap))) {
-        if (forceStatic) sleeping = true;
-        return false;
+      const ext = !!ex || hasCust, realSec = still ? 0 : mx(0, (nowMs - startMs) / 1000);
+      const ramp = still || fStatic || ext ? 1 : -(M.cos(M.PI * _c01(realSec / 1.4)) - 1) * .5;
+      const baseP = mx(.22, ramp);
+      const isConv = ex?.conv !== U ? !!ex.conv : (opts.conv !== U ? !!opts.conv : /\bag-cs-conv-glow\b/.test(String(canvas.className || '')));
+      const dirty = fStatic || dark !== lDark || isConv !== lConv || specC !== lSpec || semC !== lSem || pk !== lPal || M.abs((semC > 0 ? 1 : 0) - semMix) > .005 || M.abs(str - lStr) >= .005 || M.abs(reach - lReach) >= .002 || M.abs(prism - lPrism) >= .002 || M.abs(surge - lSurge) >= .001 || M.abs(speed - lSpeed) >= .005;
+      const gap = ren.mode === 'webgl2' || extRen ? 0 : ext ? 14 : baseP < 1 ? 33 : 42;
+      if (!extRen && !stale && !dirty && (still || (gap > 0 && M.abs(nowMs - lastDraw) < gap))) { if (fStatic) slp = true; return false; }
+      let dt = 0;
+      if (fStatic) { if (flowSec === 0) flowSec = 2.4; lastClk = nowMs; slp = true; }
+      else if (still) { lastClk = nowMs; slp = true; }
+      else {
+        slp = false;
+        if (lastClk === null || nowMs < lastClk) { if (lastClk === null && !extRen) flowSec = mn(2.4, realSec * speed); lastClk = nowMs; }
+        else { dt = mn(.35, mx(0, (nowMs - lastClk) / 1000)); lastClk = nowMs; flowSec += dt * speed; }
       }
-      let dtSec = 0;
-      if (forceStatic) {
-        if (flowSec === 0) flowSec = 2.4;
-        lastClockMs = nowMs;
-        sleeping = true;
-      } else if (still) {
-        lastClockMs = nowMs;
-        sleeping = true;
-      } else {
-        sleeping = false;
-        if (lastClockMs === null || nowMs < lastClockMs) {
-          if (lastClockMs === null) flowSec = Math.min(2.4, realSec * speed);
-          lastClockMs = nowMs;
-        } else {
-          dtSec = Math.min(0.35, Math.max(0, (nowMs - lastClockMs) / 1000));
-          lastClockMs = nowMs;
-          flowSec += dtSec * speed;
-        }
-      }
-      if (semanticCode > 0) holdSem = semanticCode;
-      if (forceStatic || still) {
-        semMix = semanticCode > 0 ? 1 : 0;
-      } else {
-        const tgt = semanticCode > 0 ? 1 : 0;
-        const step = Math.min(1, Math.max(0.04, dtSec / 0.45));
-        semMix += (tgt - semMix) * step;
-        if (Math.abs(tgt - semMix) < 0.01) semMix = tgt;
-      }
-      const effSem = holdSem > 0 && semMix > 0.005 ? holdSem + (1 - semMix) * 0.98 : 0;
-      const breath = forceStatic
-        ? 0.64
-        : (still ? 0.58 : 0.46 + 0.24 * Math.sin(flowSec * 1.15) + 0.06 * Math.sin(flowSec * 2.05 + 0.9));
-      const isDefaultHome = !ext && strength >= 0.999;
-      const intensity = isDefaultHome ? breath * (0.2 + 0.8 * strength) : breath * (0.55 + 0.45 * strength);
-      const strengthGain = strength <= 0 ? 0 : (strength >= 0.999 ? 1 : Math.pow(strength, 0.78));
-      const presence = basePresence * strengthGain;
-      renderer.draw(canvas.width, canvas.height, dpr, 12 + flowSec, dark, intensity, presence, reach, prism, surge, speed, spectrumCode, effSem);
-      clearedZero = false;
-      lastDrawMs = nowMs;
-      lastDark = dark;
-      lastStrength = strength;
-      lastReach = reach;
-      lastPrism = prism;
-      lastSurge = surge;
-      lastSpeed = speed;
-      lastSpectrum = spectrumCode;
-      lastSemantic = semanticCode;
-      stale = false;
+      if (semC > 0) holdSem = semC;
+      if (fStatic || still) semMix = semC > 0 ? 1 : 0;
+      else { const tgt = semC > 0 ? 1 : 0; semMix += (tgt - semMix) * mn(1, mx(.04, dt / .45)); if (M.abs(tgt - semMix) < .01) semMix = tgt; }
+      const effSem = holdSem > 0 && semMix > .005 ? holdSem + (1 - semMix) * .98 : 0;
+      const breath = fStatic ? .64 : still ? .58 : .46 + .24 * M.sin(flowSec * 1.15) + .06 * M.sin(flowSec * 2.05 + .9);
+      const inten = !ext && str >= .999 ? breath * (.2 + .8 * str) : breath * (.55 + .45 * str);
+      const pres = baseP * (str <= 0 ? 0 : str >= .999 ? 1 : M.pow(str, .78));
+      const pWp = _wp, pCv = _convMode;
+      _wp = wp; _convMode = isConv;
+      try { ren.draw(canvas.width || 0, canvas.height || 0, dpr, 12 + flowSec, dark, inten, pres, reach, prism, surge, speed, specC, effSem, { still: !!still, continuous: !!ex?.continuous }); }
+      finally { _wp = pWp; _convMode = pCv; }
+      clrZ = stale = false;
+      lastDraw = nowMs; lDark = dark; lConv = isConv; lStr = str; lReach = reach; lPrism = prism; lSurge = surge; lSpeed = speed; lSpec = specC; lSem = semC; lPal = pk;
       return true;
     }
     return {
-      mode: renderer ? renderer.mode : 'none',
-      isContextLost: () => Boolean(renderer && renderer.isContextLost && renderer.isContextLost()),
-      resize(w, h, nextDpr) {
-        syncSize(w, h, nextDpr);
-      },
-      invalidate() {
-        stale = true;
-      },
-      clear: clearCanvas,
-      setAuraParams,
-      getAuraParams() {
-        return { ...activeAura };
-      },
-      getExtendedState() {
-        return {
-          ...activeAura,
-          spectrum: activeSpectrum,
-          semantic: activeSemantic,
-          ambientIntensity: activeAmbient,
-          sleeping,
-        };
-      },
-      isSleeping() {
-        return sleeping;
-      },
-      draw(nowInput, isDarkOrOpts = {}, strengthArg, extraArg) {
-        return renderInternal(nowInput, isDarkOrOpts, strengthArg, extraArg, false);
-      },
-      drawStaticSnapshot(nowInput, isDarkOrOpts = {}, strengthArg, extraArg) {
-        stale = true;
-        return renderInternal(nowInput, isDarkOrOpts, strengthArg, extraArg, true);
-      },
+      mode: ren ? ren.mode : 'none', isContextLost: () => !!(ren?.isContextLost?.()),
+      getBufferSize: () => (ren?.getBufferSize ? ren.getBufferSize() : { width: canvas.width || 0, height: canvas.height || 0, dpr }),
+      releaseBackingStore() { stale = true; slp = true; ren?.releaseBackingStore?.(); },
+      resize: syncSize, invalidate() { stale = true; }, clear: clearCv, setAuraParams,
+      getAuraParams: () => ({ ...aAura }),
+      getExtendedState: () => ({ ...aAura, spectrum: aSpec, semantic: aSem, ambientIntensity: aAmb, sleeping: slp || !!(ren?.isSleeping?.()) }),
+      isSleeping: () => slp || !!(ren?.isSleeping?.()),
+      draw: (n, a = {}, s, e) => renderIn(n, a, s, e, false),
+      drawStaticSnapshot: (n, a = {}, s, e) => { stale = true; return renderIn(n, a, s, e, true); },
       dispose(keep) {
-        sleeping = true;
-        if (canvas.removeEventListener) {
-          canvas.removeEventListener('webglcontextlost', onContextLost);
-          canvas.removeEventListener('webglcontextrestored', onContextRestored);
-        }
-        if (renderer) renderer.dispose(keep);
+        slp = true;
+        if (!extRen && canvas.removeEventListener) { canvas.removeEventListener('webglcontextlost', onCL); canvas.removeEventListener('webglcontextrestored', onCR); }
+        ren?.dispose(keep);
       },
     };
   }
+  const WORKER_SHADERS = Object.freeze({ glowVs: GLOW_VERT_SHADER, glowFs: HORIZON_FRAGMENT_SHADER, fieldVs: VERTEX_SHADER, fieldFs: FRAGMENT_SHADER });
   return {
-    RIPPLE,
-    SPECTRUM,
-    SPECTRUM_LIGHT,
-    HORIZON_SPECTRUM,
-    HORIZON_PRISM_STOPS,
-    HORIZON_DAYLIGHT_STOPS,
-    HORIZON_SPECTRUM_MODES,
-    HORIZON_SEMANTIC_MODES,
-    HORIZON_FRAGMENT_SHADER,
-    GLOW_FRAG_SHADER,
-    DEFAULT_HORIZON_AURA,
-    GLYPHS,
-    hash,
-    valueNoise,
-    fractalNoise,
-    glyphIndex,
-    cloudClear,
-    patchClear,
-    spectrumRgb,
-    horizonPrismRgb,
-    resolveHorizonSpectrumCode,
-    resolveHorizonSemanticCode,
-    resolveHorizonDpr,
-    computeNebulaLobes,
-    createWaveField,
-    parseCssColorToRgb,
-    parseAmbientScale,
-    createGlyphField,
-    mountBrandHorizonGlow,
+    RIPPLE, SPECTRUM, SPECTRUM_LIGHT, HORIZON_SPECTRUM, HORIZON_PRISM_STOPS, HORIZON_DAYLIGHT_STOPS,
+    HORIZON_SPECTRUM_MODES, HORIZON_SEMANTIC_MODES, HORIZON_FRAGMENT_SHADER, GLOW_VERT_SHADER, GLOW_FRAG_SHADER,
+    VERTEX_SHADER, FRAGMENT_SHADER, WORKER_SHADERS, getGlyphSpectrumStops, computeHorizonUniforms, packFieldDrawParams, detectHostSpectrumCode,
+    DEFAULT_HORIZON_AURA, GLYPHS, TANH_LUT, fTanh, hash, valueNoise, fractalNoise, glyphIndex, cloudClear, patchClear,
+    spectrumRgb, horizonPrismRgb, resolveHorizonSpectrumCode, resolveHorizonSemanticCode, resolveHorizonDpr,
+    computeNebulaLobes, createWaveField, parseCssColorToRgb, parseAmbientScale, createGlyphField, mountBrandHorizonGlow,
   };
+});
+;
+
+/* ===== module: mascot-bond-and-season.js ===== */
+// DreamSkin Prism — Mascot Bond & Season Ecosystem (Ch10.5)
+// Absorbs RMvdesi/obsidian-prism Ch10.5 (GPL-3.0-only):
+//   - Mascot Bond & 18-entry Interaction Codex + 9-language i18n + Codex UI
+//   - Clawd Winter Decor (Santa hat, shell/claw snow dust, warm red-gold scarf)
+//   - Holiday Snow Enhancer (power/visibility/streaming/motionTier gated, zero 60fps idle spin)
+//   - Mascot Hop Transition bridge (cross-pane attention focus & GPU dive/pop)
+// Privacy contract: zero host storage or cookie access, zero external URLs.
+(function (root, factory) {
+  const api = factory(root);
+  if (root && typeof root === 'object') {
+    root.__agPrismMascotBond = api.bond;
+    root.__agPrismMascotBondI18n = api.i18n;
+    root.__agPrismMascotCodexUi = api.codexUi;
+    root.__agPrismMascotWinterDecor = api.winterDecor;
+    root.__agPrismMascotHop = api.hopBridge;
+    root.__agPrismHolidaySnow = api.snow;
+    root.__dreamSkinMascotSeason = api;
+    try {
+      if (root.window && root.window !== root) {
+        root.window.__agPrismMascotBond = api.bond;
+        root.window.__agPrismMascotBondI18n = api.i18n;
+        root.window.__agPrismMascotCodexUi = api.codexUi;
+        root.window.__agPrismMascotWinterDecor = api.winterDecor;
+        root.window.__agPrismMascotHop = api.hopBridge;
+        root.window.__agPrismHolidaySnow = api.snow;
+        root.window.__dreamSkinMascotSeason = api;
+      }
+    } catch (_) {}
+  }
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this, function (G) {
+  'use strict';
+
+  const { isFinite: isFin } = Number;
+  const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const isFn = (v) => typeof v === 'function';
+
+  // Isolated in-memory fallback storage (zero host storage access)
+  const MEM_STORE_MAP = Object.create(null);
+  const MEM_STORAGE = {
+    getItem: (k) => (hasOwn(MEM_STORE_MAP, k) ? MEM_STORE_MAP[k] : null),
+    setItem: (k, v) => { MEM_STORE_MAP[k] = String(v); },
+    removeItem: (k) => { delete MEM_STORE_MAP[k]; },
+  };
+
+  // ── 1. Mascot Bond i18n (9 locales) ────────────────────────────────────────
+  const LOCALES = Object.freeze(['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr']);
+  const LOCALE_INDEX = Object.freeze(Object.fromEntries(LOCALES.map((l, i) => [l, i])));
+  const I18N_TABLE = Object.freeze({
+    mascotCodexBtn: ['羁绊图鉴', '羈絆圖鑑', 'Bond Codex', '絆図鑑', '유대 도감', 'Códice', 'Codex', 'Kodex', 'Bağ Kodeksi'],
+    mascotCodexTitle: ['桌宠羁绊与图鉴', '桌寵羈絆與圖鑑', 'Mascot Bond & Codex', 'マスコット絆図鑑', '마스코트 유대 도감', 'Vínculo y códice', 'Lien et codex', 'Bindung & Kodex', 'Maskot Bağı ve Kodeks'],
+    mascotCodexClose: ['关闭', '關閉', 'Close', '閉じる', '닫기', 'Cerrar', 'Fermer', 'Schließen', 'Kapat'],
+    mascotCodexBack: ['返回舞台', '返回舞台', 'Back to Stage', 'ステージへ戻る', '무대로', 'Volver al escenario', 'Retour scène', 'Zurück zur Bühne', 'Sahneye dön'],
+    mascotCodexHint: [
+      '在聊天输入框与桌宠互动即可累积羁绊经验并点亮图鉴；点击上方宠物卡片可筛选专属条目',
+      '在聊天輸入框與桌寵互動即可累積羈絆經驗並點亮圖鑑；點擊上方寵物卡片可篩選專屬條目',
+      'Interact with mascots on the composer to earn bond XP and unlock entries; click a pet card to filter.',
+      '入力欄のマスコットと触れ合うと絆XPが貯まり図鑑が解放されます。ペットカードで絞り込みできます。',
+      '입력창에서 마스코트와 교감해 유대 XP를 쌓고 도감을 해금하세요. 펫 카드로 필터링할 수 있습니다.',
+      'Interactúa con las mascotas en el editor para ganar XP y desbloquear entradas; pulsa una tarjeta para filtrar.',
+      'Interagissez avec les mascottes sur la zone de saisie pour gagner de l’XP ; cliquez sur une carte pour filtrer.',
+      'Interagiere über dem Eingabefeld mit Maskottchen für Bindungs-XP; klicke auf eine Karte zum Filtern.',
+      'Bağ XP kazanmak ve kayıtları açmak için yazma alanında maskotlarla etkileşin; filtrelemek için karta tıklayın.',
+    ],
+    mascotCodexAllPets: ['全部宠物', '全部寵物', 'All Pets', 'すべて', '전체 펫', 'Todas', 'Toutes', 'Alle', 'Tümü'],
+    mascotCodexCatDirect: ['直接互动', '直接互動', 'Direct Touch', '直接ふれあい', '직접 교감', 'Interacción', 'Direct', 'Direkt', 'Doğrudan'],
+    mascotCodexCatWorkflow: ['输入与指令', '輸入與指令', 'Typing & Commands', '入力・コマンド', '입력·명령', 'Escritura y comandos', 'Saisie & commandes', 'Eingabe & Befehle', 'Yazım ve Komutlar'],
+    mascotCodexCatEcosystem: ['任务与协作', '任務與協作', 'Tasks & Collabs', 'タスク・連携', '작업·협동', 'Tareas y equipo', 'Tâches & duo', 'Aufgaben & Team', 'Görev ve İşbirliği'],
+    mascotCodexMax: ['MAX', 'MAX', 'MAX', 'MAX', 'MAX', 'MAX', 'MAX', 'MAX', 'MAX'],
+    mascotCodexSecret: ['隐藏彩蛋', '隱藏彩蛋', 'Secret', 'シークレット', '비밀', 'Secreto', 'Secret', 'Geheim', 'Gizli'],
+    mascotSpeciesCrab: ['Claude 蟹', 'Claude 蟹', 'Claude Crab', 'Claude カニ', 'Claude 크랩', 'Cangrejo Claude', 'Crabe Claude', 'Claude-Krabbe', 'Claude Yengeci'],
+    mascotSpeciesCat: ['Gemini 猫', 'Gemini 貓', 'Gemini Cat', 'Gemini ネコ', 'Gemini 캣', 'Gato Gemini', 'Chat Gemini', 'Gemini-Katze', 'Gemini Kedisi'],
+    mascotSpeciesDragon: ['GPT 白龙', 'GPT 白龍', 'GPT Dragon', 'GPT 白龍', 'GPT 드래곤', 'Dragón GPT', 'Dragon GPT', 'GPT-Drache', 'GPT Ejderi'],
+    mascotSpeciesWhale: ['DeepSeek 蓝鲸', 'DeepSeek 藍鯨', 'DeepSeek Whale', 'DeepSeek クジラ', 'DeepSeek 고래', 'Ballena DeepSeek', 'Baleine DeepSeek', 'DeepSeek-Wal', 'DeepSeek Balinası'],
+    mascotBondLv1: ['初识', '初識', 'Acquainted', '顔なじみ', '첫 만남', 'Conocidos', 'Rencontre', 'Bekannt', 'Tanışık'],
+    mascotBondLv2: ['熟络', '熟絡', 'Friendly', '仲良し', '친근', 'Cercanos', 'Complices', 'Vertraut', 'Arkadaş'],
+    mascotBondLv3: ['默契', '默契', 'In Sync', '息ぴったり', '찰떡궁합', 'En sintonía', 'En phase', 'Eingespielt', 'Uyumlu'],
+    mascotBondLv4: ['挚友', '摯友', 'Besties', '親友', '절친', 'Inseparables', 'Inséparables', 'Beste Freunde', 'Dost'],
+    mascotBondLv5: ['灵魂羁绊', '靈魂羈絆', 'Soulbound', '魂の絆', '영혼의 유대', 'Vínculo astral', 'Âmes liées', 'Seelenband', 'Ruh Bağı'],
+    mc_poke_t: ['轻戳回应', '輕戳回應', 'Gentle Poke', 'つつき反応', '가볍게 톡', 'Toque suave', 'Petit coup', 'Sanftes Antippen', 'Hafif Dokunuş'],
+    mc_poke_h: ['点击任意桌宠即可触发专属反应', '點擊任意桌寵即可觸發專屬反應', 'Click any mascot on the composer stage', 'マスコットをクリックして反応を見る', '무대 위 마스코트를 클릭하세요', 'Haz clic en cualquier mascota', 'Cliquez sur une mascotte', 'Klicke auf ein Maskottchen', 'Herhangi bir maskota tıklayın'],
+    mc_pet_t: ['连环抚摸', '連環撫摸', 'Cozy Petting', 'なでなで', '쓰다듬기', 'Mimos', 'Caresses', 'Streicheln', 'Okşama'],
+    mc_pet_h: ['鼠标在桌宠身上来回轻扫触发开心呼噜', '滑鼠在桌寵身上來回輕掃觸發開心呼嚕', 'Move cursor back and forth over a mascot', 'マスコットの上でカーソルを往復させる', '마스코트 위에서 커서를 좌우로 움직이세요', 'Mueve el cursor sobre una mascota', 'Passez le curseur d’avant en arrière', 'Fahre mit der Maus hin und her', 'İmleci maskotun üzerinde gezdirin'],
+    mc_feed_donut_t: ['甜甜圈加餐', '甜甜圈加餐', 'Donut Treat', 'ドーナツ差し入れ', '도넛 간식', 'Dona dulce', 'Pause donut', 'Donut-Snack', 'Donut İkramı'],
+    mc_feed_donut_h: ['通过投喂互动或斜杠指令喂它吃甜甜圈', '透過投餵互動或斜線指令餵牠吃甜甜圈', 'Feed a donut via /donut or treat action', '/donut やおやつ操作でドーナツをあげる', '/donut 또는 간식 상호작용으로 도넛 주기', 'Dale una dona con /donut o interacción', 'Offrez un donut via /donut ou interaction', 'Gib einen Donut per /donut oder Aktion', '/donut veya ikramla donut verin'],
+    mc_feed_coffee_t: ['热咖啡续命', '熱咖啡續命', 'Coffee Break', 'ホットコーヒー', '커피 타임', 'Café caliente', 'Pause café', 'Kaffeepause', 'Kahve Molası'],
+    mc_feed_coffee_h: ['通过 /coffee 或咖啡互动为桌宠端上热咖啡', '透過 /coffee 或咖啡互動為桌寵端上熱咖啡', 'Serve coffee via /coffee or drink action', '/coffee やドリンク操作でコーヒーを渡す', '/coffee 또는 음료 상호작용으로 커피 주기', 'Sirve café con /coffee o interacción', 'Servez un café via /coffee ou interaction', 'Serviere Kaffee per /coffee oder Aktion', '/coffee veya içecek eylemiyle kahve verin'],
+    mc_sleep_wake_t: ['唤醒打盹', '喚醒打盹', 'Sleepy Wake', 'お昼寝起こし', '졸음 깨우기', 'Despertar', 'Réveil doux', 'Sanft wecken', 'Uykudan Uyandır'],
+    mc_sleep_wake_h: ['点击正在打盹闭眼的桌宠将它叫醒', '點擊正在打盹閉眼的桌寵將牠叫醒', 'Click a dozing mascot to wake it up', '居眠り中のマスコットをクリックして起こす', '졸고 있는 마스코트를 클릭해 깨우세요', 'Pulsa una mascota dormida para despertarla', 'Cliquez sur une mascotte assoupie', 'Klicke ein dösendes Maskottchen an', 'Uyuklayan bir maskota tıklayıp uyandırın'],
+    mc_tower_stack_t: ['叠叠乐高塔', '疊疊樂高塔', 'Mascot Tower', 'おんぶタワー', '마스코트 탑', 'Torre de amigos', 'Tour empilée', 'Maskottchen-Turm', 'Maskot Kulesi'],
+    mc_tower_stack_h: ['拖拽一只桌宠落到另一只头顶叠罗汉', '拖曳一隻桌寵落到另一隻頭頂疊羅漢', 'Drag one mascot onto another to stack', '別のマスコットの上にドラッグして重ねる', '한 마스코트를 다른 마스코트 위에 올리세요', 'Arrastra una mascota sobre otra para apilar', 'Glissez une mascotte sur une autre', 'Ziehe ein Maskottchen auf ein anderes', 'Bir maskotu diğerinin üstüne sürükleyin'],
+    mc_toss_angry_t: ['连续抛飞', '連續拋飛', 'Dizzy Fling', '連続ジャグリング', '연속 던지기', 'Lanzamiento', 'Lancer en série', 'Mehrfachwurf', 'Üst Üste Fırlat'],
+    mc_toss_angry_h: ['短时间内连续甩抛同一只桌宠 3 次以上', '短時間內連續甩拋同一隻桌寵 3 次以上', 'Fling the same mascot 3+ times in a row', '同じマスコットを連続 3 回以上投げる', '같은 마스코트를 연속 3회 이상 던지세요', 'Lanza la misma mascota 3+ veces seguidas', 'Lancez la même mascotte 3+ fois de suite', 'Wirf dasselbe Maskottchen 3+ Mal', 'Aynı maskotu art arda 3+ kez fırlatın'],
+    mc_chroma_cat_t: ['七彩星虹猫', '七彩星虹貓', 'Chroma Resonance', '虹色レゾナンス', '크로마 캣', 'Resonancia croma', 'Résonance chroma', 'Chroma-Resonanz', 'Kroma Kedisi'],
+    mc_chroma_cat_h: ['快速双击 Gemini 猫切换七彩幻光共振', '快速雙擊 Gemini 貓切換七彩幻光共振', 'Double-click Gemini Cat to toggle Chroma Resonance', 'Gemini ネコを素早くダブルクリックする', 'Gemini 캣을 빠르게 더블클릭하세요', 'Haz doble clic rápido en Gato Gemini', 'Double-cliquez vite sur Chat Gemini', 'Doppelklicke schnell auf die Gemini-Katze', 'Gemini Kedisine hızlıca çift tıklayın'],
+    mc_typing_punct_t: ['标点共鸣', '標點共鳴', 'Punctuation Spark', '句読点リアクション', '문장부호 반응', 'Chispa puntual', 'Écho ponctué', 'Satzzeichen-Funke', 'Noktalama Tepkisi'],
+    mc_typing_punct_h: ['在输入框敲下以 ? 或 ! 结尾的句子', '在輸入框敲下以 ? 或 ! 結尾的句子', 'Type text ending with ? or ! in the composer', '末尾が ? や ! の文章を入力する', '입력창에 ? 또는 ! 로 끝나는 문장을 입력하세요', 'Escribe una frase terminada en ? o !', 'Saisissez une phrase finissant par ? ou !', 'Tippe einen Satz mit ? oder ! am Ende', 'Sonu ? veya ! ile biten bir cümle yazın'],
+    mc_send_salute_t: ['出发敬礼', '出發敬禮', 'Send Salute', '送信敬礼', '전송 경례', 'Saludo de envío', 'Salut d’envoi', 'Sende-Salut', 'Gönderim Selamı'],
+    mc_send_salute_h: ['提交问题触发桌宠敬礼护航', '提交問題觸發桌寵敬禮護航', 'Send a prompt so mascots salute', '質問を送信して敬礼を見る', '프롬프트를 전송하세요', 'Envía una consulta', 'Envoyez un message', 'Sende eine Anfrage', 'Bir istem gönderin'],
+    mc_slash_theater_t: ['斜杠指令剧场', '斜槓指令劇場', 'Slash Theater', 'スラッシュ劇場', '슬래시 극장', 'Teatro slash', 'Théâtre slash', 'Slash-Theater', 'Slash Tiyatrosu'],
+    mc_slash_theater_h: ['使用斜杠命令唤醒隐藏动作', '使用斜線命令喚醒隱藏動作', 'Trigger a slash command pose', 'スラッシュコマンドを試す', '슬래시 명령을 입력하세요', 'Usa un comando slash', 'Utilisez une commande slash', 'Nutze einen Slash-Befehl', 'Slash komutu kullanın'],
+    mc_camp_handoff_t: ['阵营交接', '陣營交接', 'Camp Handoff', '陣営交代', '진영 교대', 'Relevo', 'Relais', 'Übergabe', 'Kamp Değişimi'],
+    mc_camp_handoff_h: ['切换模型阵营触发主角轮换', '切換模型陣營觸發主角輪換', 'Switch model camp to hand off stage lead', 'モデル陣営を切り替える', '모델 진영을 전환하세요', 'Cambia de modelo', 'Changez de camp', 'Modell-Camp wechseln', 'Model kampını değiştirin'],
+    mc_code_copied_t: ['代码打包搬运', '代碼打包搬運', 'Code Copied', 'コードコピー', '코드 복사', 'Código copiado', 'Code copié', 'Code kopiert', 'Kod Kopyalandı'],
+    mc_code_copied_h: ['复制代码块触发桌宠点头致意', '複製代碼塊觸發桌寵點頭致意', 'Copy a code block to see mascots nod', 'コードをコピーする', '코드 블록을 복사하세요', 'Copia un bloque de código', 'Copiez un bloc de code', 'Kopiere einen Codeblock', 'Bir kod bloğu kopyalayın'],
+    mc_ripple_gaze_t: ['涟漪凝视', '漣漪凝視', 'Ripple Gaze', '波紋の視線', '물결 응시', 'Mirada al pulso', 'Regard sur l’onde', 'Wellenblick', 'Dalga Bakışı'],
+    mc_ripple_gaze_h: ['点击背景激起涟漪吸引桌宠转头注视', '點擊背景激起漣漪吸引桌寵轉頭注視', 'Click the backdrop ripple to catch their gaze', '背景波紋をクリックする', '배경 물결을 클릭하세요', 'Pulsa el fondo', 'Cliquez sur l’onde', 'Klicke auf die Welle', 'Arka plan dalgasına tıklayın'],
+    mc_task_complete_t: ['凯旋欢呼', '凱旋歡呼', 'Victory Cheer', '完了のお祝い', '완료 축하', 'Celebración', 'Victoire', 'Siegesjubel', 'Zafer Kutlaması'],
+    mc_task_complete_h: ['等待一次 AI 任务完成并触发庆祝', '等待一次 AI 任務完成並觸發慶祝', 'Finish a generation turn for victory cheer', '応答完了を待つ', '응답 완료를 기다리세요', 'Completa una respuesta', 'Terminez une réponse', 'Antwort abschließen', 'Bir yanıtı tamamlayın'],
+    mc_files_changed_t: ['文件变更巡检', '文件變更巡檢', 'Files Changed', 'ファイル変更確認', '파일 변경 확인', 'Archivos cambiados', 'Fichiers modifiés', 'Geänderte Dateien', 'Değişen Dosyalar'],
+    mc_files_changed_h: ['伴随工作区文件变更触发巡检响应', '伴隨工作區文件變更觸發巡檢響應', 'Workspace file changes trigger inspection', 'ファイル変更時に反応', '파일 변경 시 반응', 'Cambios en archivos', 'Modifications de fichiers', 'Dateiänderungen', 'Dosya değişiklikleri'],
+    mc_drag_social_t: ['空中相逢', '空中相逢', 'Midair Social', 'すれ違い交流', '공중 교감', 'Cruce social', 'Rencontre', 'Begegnung', 'Sosyal Temas'],
+    mc_drag_social_h: ['拖动桌宠彼此擦肩或轻碰互动', '拖動桌寵彼此擦肩或輕碰互動', 'Drag or let mascots pass/bump each other', 'マスコット同士をすれ違わせる', '마스코트를 서로 스치게 하세요', 'Acerca dos mascotas', 'Rapprochez deux mascottes', 'Maskottchen begegnen sich', 'Maskotları buluşturun'],
+    mc_mini_crabs_t: ['迷你蟹队列', '迷你蟹隊列', 'Mini Crab Patrol', 'ミニカニ隊', '미니 크랩 대열', 'Patrulla mini', 'Patrouille mini', 'Mini-Krabben', 'Mini Yengeçler'],
+    mc_mini_crabs_h: ['启用迷你蟹群并与主宠互动', '啟用迷你蟹群並與主寵互動', 'Enable mini crabs for patrol & rides', 'ミニカニを有効化する', '미니 크랩을 활성화하세요', 'Activa los mini cangrejos', 'Activez les mini crabes', 'Mini-Krabben aktivieren', 'Mini yengeçleri etkinleştirin'],
+  });
+
+  function i18nTranslate(lang, key) {
+    const row = I18N_TABLE[key];
+    if (!row) return key;
+    const idx = hasOwn(LOCALE_INDEX, lang) ? LOCALE_INDEX[lang] : 2;
+    return row[idx] ?? row[2] ?? key;
+  }
+
+  // ── 2. Mascot Bond Core ────────────────────────────────────────────────────
+  const STORAGE_KEY = 'ag-prism:mascot-bond-v1';
+  const EVENT_NAME = 'ag-prism:mascot-bond-updated';
+  const PET_SPECIES = Object.freeze(['clawd', 'cat', 'dragon', 'whale']);
+  const PET_SET = new Set(PET_SPECIES);
+
+  const BOND_LEVELS = Object.freeze([
+    Object.freeze({ lv: 1, minXp: 0, titleKey: 'mascotBondLv1' }),
+    Object.freeze({ lv: 2, minXp: 30, titleKey: 'mascotBondLv2' }),
+    Object.freeze({ lv: 3, minXp: 90, titleKey: 'mascotBondLv3' }),
+    Object.freeze({ lv: 4, minXp: 200, titleKey: 'mascotBondLv4' }),
+    Object.freeze({ lv: 5, minXp: 360, titleKey: 'mascotBondLv5' }),
+  ]);
+
+  const mkEntry = (id, cat, xp, cdMs, extra = null) =>
+    Object.freeze({ id, cat, xp, cdMs, titleKey: `mc_${id}_t`, hintKey: `mc_${id}_h`, ...(extra || {}) });
+
+  const CODEX_CATALOG = Object.freeze([
+    mkEntry('poke', 'direct', 4, 2500),
+    mkEntry('pet', 'direct', 6, 4000),
+    mkEntry('feed_donut', 'direct', 12, 8000),
+    mkEntry('feed_coffee', 'direct', 12, 8000),
+    mkEntry('sleep_wake', 'direct', 5, 5000),
+    mkEntry('tower_stack', 'direct', 10, 12000),
+    mkEntry('toss_angry', 'direct', 3, 10000),
+    mkEntry('chroma_cat', 'direct', 15, 30000, { secret: true, species: Object.freeze(['cat']) }),
+    mkEntry('typing_punct', 'workflow', 3, 8000),
+    mkEntry('send_salute', 'workflow', 4, 5000),
+    mkEntry('slash_theater', 'workflow', 8, 10000),
+    mkEntry('camp_handoff', 'workflow', 4, 6000),
+    mkEntry('code_copied', 'workflow', 5, 8000),
+    mkEntry('ripple_gaze', 'workflow', 3, 12000),
+    mkEntry('task_complete', 'ecosystem', 8, 15000),
+    mkEntry('files_changed', 'ecosystem', 5, 12000),
+    mkEntry('drag_social', 'ecosystem', 6, 15000),
+    mkEntry('mini_crabs', 'ecosystem', 10, 30000),
+  ]);
+  const CODEX_BY_ID = Object.fromEntries(CODEX_CATALOG.map((e) => [e.id, e]));
+
+  function normalizeSpecies(sp) {
+    if (typeof sp !== 'string') return null;
+    if (sp === 'crab') return 'clawd';
+    return PET_SET.has(sp) ? sp : null;
+  }
+
+  function resolveBondLevel(xp) {
+    const val = isFin(Number(xp)) ? Math.max(0, Number(xp)) : 0;
+    let idx = 0;
+    for (let i = 1; i < BOND_LEVELS.length; i++) if (val >= BOND_LEVELS[i].minXp) idx = i;
+    const cur = BOND_LEVELS[idx];
+    const nxt = BOND_LEVELS[idx + 1] || null;
+    const progress = nxt ? Math.max(0, Math.min(1, (val - cur.minXp) / (nxt.minXp - cur.minXp))) : 1;
+    return { lv: cur.lv, titleKey: cur.titleKey, minXp: cur.minXp, nextMinXp: nxt ? nxt.minXp : null, xp: val, progress };
+  }
+
+  function resolveStorage(winOrStorage, opts) {
+    if (opts && opts.storage !== undefined) return opts.storage || MEM_STORAGE;
+    if (winOrStorage && isFn(winOrStorage.getItem)) return winOrStorage;
+    return MEM_STORAGE;
+  }
+
+  const emptyRaw = () => ({ v: 1, pets: { clawd: { xp: 0 }, cat: { xp: 0 }, dragon: { xp: 0 }, whale: { xp: 0 } }, codex: {} });
+
+  function parseRaw(st) {
+    const base = emptyRaw();
+    try {
+      const raw = st?.getItem?.(STORAGE_KEY);
+      if (typeof raw !== 'string' || !raw) return base;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.v !== 1) return base;
+      for (const sp of PET_SPECIES) {
+        const xp = Number(parsed.pets?.[sp]?.xp);
+        if (isFin(xp) && xp > 0) base.pets[sp].xp = Math.floor(xp);
+      }
+      if (parsed.codex && typeof parsed.codex === 'object' && !Array.isArray(parsed.codex)) {
+        for (const [id, rec] of Object.entries(parsed.codex)) {
+          if (!hasOwn(CODEX_BY_ID, id) || !rec || typeof rec !== 'object' || Array.isArray(rec)) continue;
+          const nRaw = Number(rec.n);
+          const n = isFin(nRaw) && nRaw > 0 ? Math.floor(nRaw) : 0;
+          const allowed = CODEX_BY_ID[id].species;
+          const p = [];
+          if (Array.isArray(rec.p)) {
+            for (const item of rec.p) {
+              const sp = normalizeSpecies(item);
+              if (sp && (!allowed || allowed.includes(sp)) && !p.includes(sp)) p.push(sp);
+            }
+          }
+          if (n > 0 || p.length > 0) base.codex[id] = { n, p };
+        }
+      }
+    } catch (_) {}
+    return base;
+  }
+
+  function cloneSnapshot(state) {
+    const pets = {};
+    const codex = {};
+    for (const sp of PET_SPECIES) pets[sp] = { xp: state.pets[sp]?.xp || 0 };
+    for (const e of CODEX_CATALOG) {
+      const rec = state.codex[e.id];
+      if (rec && (rec.n > 0 || rec.p.length > 0)) codex[e.id] = { n: rec.n, p: rec.p.slice() };
+    }
+    return { v: 1, pets, codex };
+  }
+
+  const LIVE_STORES = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+  function mergeDeltasInto(base, deltas) {
+    for (const d of deltas) {
+      for (const sp of Object.keys(d.pets)) {
+        if (base.pets[sp]) base.pets[sp].xp += d.pets[sp];
+      }
+      for (const id of Object.keys(d.codex)) {
+        const c = d.codex[id];
+        const tgt = base.codex[id] || (base.codex[id] = { n: 0, p: [] });
+        tgt.n += c.n;
+        for (const sp of c.p) if (!tgt.p.includes(sp)) tgt.p.push(sp);
+      }
+    }
+    return base;
+  }
+
+  function readSnapshot(win, opts) {
+    const st = resolveStorage(win, opts);
+    const base = parseRaw(st);
+    const active = st && LIVE_STORES ? LIVE_STORES.get(st) : null;
+    if (active && active.size) mergeDeltasInto(base, [...active].map((s) => s.getDeltas()));
+    return cloneSnapshot(base);
+  }
+
+  function createBondStore(win, opts = {}) {
+    const st = resolveStorage(win, opts);
+    const getNow = isFn(opts.nowFn) ? opts.nowFn : () => Date.now();
+    const doc = opts.document || win?.document || null;
+    let state = parseRaw(st);
+    const deltaPets = Object.create(null);
+    const deltaCodex = Object.create(null);
+    const lastByKey = new Map();
+    let dirty = false;
+    let saveTimer = 0;
+    let disposed = false;
+
+    const resetDeltas = () => {
+      for (const k of Object.keys(deltaPets)) delete deltaPets[k];
+      for (const k of Object.keys(deltaCodex)) delete deltaCodex[k];
+    };
+    const getDeltas = () => ({ pets: deltaPets, codex: deltaCodex });
+    const regEntry = { getDeltas };
+    if (st && LIVE_STORES) {
+      let set = LIVE_STORES.get(st);
+      if (!set) { set = new Set(); LIVE_STORES.set(st, set); }
+      set.add(regEntry);
+    }
+    const writeNow = () => {
+      try {
+        const latest = mergeDeltasInto(parseRaw(st), [getDeltas()]);
+        state = latest;
+        resetDeltas();
+        st?.setItem?.(STORAGE_KEY, JSON.stringify({ v: 1, pets: state.pets, codex: state.codex }));
+      } catch (_) {}
+    };
+    const clearT = (id) => {
+      if (!id) return 0;
+      try { if (typeof clearTimeout === 'function') clearTimeout(id); } catch (_) {}
+      return 0;
+    };
+    const flush = () => {
+      saveTimer = clearT(saveTimer);
+      if (!dirty) return false;
+      dirty = false;
+      writeNow();
+      return true;
+    };
+    const scheduleSave = () => {
+      dirty = true;
+      saveTimer = clearT(saveTimer);
+      if (typeof setTimeout === 'function') {
+        saveTimer = setTimeout(() => { saveTimer = 0; if (dirty) { dirty = false; writeNow(); } }, 2500);
+        if (saveTimer && isFn(saveTimer.unref)) saveTimer.unref();
+      }
+    };
+    const emitUpdate = (detail) => {
+      if (isFn(opts.onChange)) try { opts.onChange(detail); } catch (_) {}
+      try {
+        const CEv = win?.CustomEvent || (typeof CustomEvent === 'function' ? CustomEvent : null);
+        if (CEv && isFn(win?.dispatchEvent)) win.dispatchEvent(new CEv(EVENT_NAME, { detail }));
+      } catch (_) {}
+    };
+    const getSnapshot = () => {
+      const hasD = Object.keys(deltaPets).length || Object.keys(deltaCodex).length;
+      return hasD ? cloneSnapshot(mergeDeltasInto(parseRaw(st), [getDeltas()])) : cloneSnapshot(state);
+    };
+
+    const record = (entryId, speciesOrList = [], nowMs) => {
+      const item = hasOwn(CODEX_BY_ID, entryId) ? CODEX_BY_ID[entryId] : null;
+      if (!item || disposed) return { ok: false, entryId, xpGained: 0, discoveredNew: false, leveledUpSpecies: [], grantedBySpecies: {} };
+      const tNow = nowMs !== undefined && isFin(Number(nowMs)) ? Number(nowMs) : getNow();
+      const rec = state.codex[entryId] || (state.codex[entryId] = { n: 0, p: [] });
+      const dRec = deltaCodex[entryId] || (deltaCodex[entryId] = { n: 0, p: [] });
+      const wasDiscovered = rec.n > 0 || rec.p.length > 0;
+      rec.n += 1;
+      dRec.n += 1;
+      const list = Array.isArray(speciesOrList) ? speciesOrList : speciesOrList ? [speciesOrList] : [];
+      const uniqueSp = [];
+      for (const rawSp of list) {
+        const sp = normalizeSpecies(rawSp);
+        if (sp && (!item.species || item.species.includes(sp)) && !uniqueSp.includes(sp)) uniqueSp.push(sp);
+      }
+      let xpGained = 0;
+      let discoveredNew = !wasDiscovered;
+      const leveledUpSpecies = [];
+      const grantedBySpecies = {};
+      for (const sp of uniqueSp) {
+        const pet = state.pets[sp];
+        const prevLv = resolveBondLevel(pet.xp).lv;
+        const cdKey = `${entryId}:${sp}`;
+        const firstForSp = !rec.p.includes(sp);
+        if (firstForSp) { rec.p.push(sp); if (!dRec.p.includes(sp)) dRec.p.push(sp); discoveredNew = true; }
+        const lastAt = lastByKey.get(cdKey);
+        if (item.xp > 0 && (firstForSp || lastAt === undefined || tNow - lastAt >= item.cdMs)) {
+          pet.xp += item.xp;
+          deltaPets[sp] = (deltaPets[sp] || 0) + item.xp;
+          xpGained += item.xp;
+          grantedBySpecies[sp] = item.xp;
+          lastByKey.set(cdKey, tNow);
+        }
+        if (resolveBondLevel(pet.xp).lv > prevLv) leveledUpSpecies.push(sp);
+      }
+      scheduleSave();
+      const res = { ok: true, entryId, xpGained, discoveredNew, leveledUpSpecies, grantedBySpecies };
+      emitUpdate({ ...res, snapshot: getSnapshot() });
+      return res;
+    };
+
+    const onVis = () => { try { if (doc?.hidden) flush(); } catch (_) {} };
+    const onHide = () => { flush(); };
+    if (doc && isFn(doc.addEventListener)) doc.addEventListener('visibilitychange', onVis);
+    if (win && isFn(win.addEventListener)) win.addEventListener('pagehide', onHide);
+
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      flush();
+      if (st && LIVE_STORES) {
+        const set = LIVE_STORES.get(st);
+        if (set) { set.delete(regEntry); if (!set.size) LIVE_STORES.delete(st); }
+      }
+      if (doc && isFn(doc.removeEventListener)) try { doc.removeEventListener('visibilitychange', onVis); } catch (_) {}
+      if (win && isFn(win.removeEventListener)) try { win.removeEventListener('pagehide', onHide); } catch (_) {}
+    };
+    return { record, flush, getSnapshot, dispose };
+  }
+
+  const INTERACTION_TO_CODEX = {
+    chromaAwaken: 'chroma_cat', chromaRest: 'chroma_cat', sleepWakeGrumpy: 'sleep_wake',
+    feedCoffee: 'feed_coffee', feedDonut: 'feed_donut', 'aura-complete': 'task_complete',
+    crabBump: 'mini_crabs', crabPass: 'mini_crabs', dragBump: 'drag_social',
+    dragPass: 'drag_social', ballisticBump: 'drag_social', bump: 'drag_social',
+  };
+
+  function pulseStageActors(res, mains, now) {
+    if (!res || (!res.discoveredNew && !res.leveledUpSpecies?.length) || !Array.isArray(mains)) return;
+    const lvSet = new Set(res.leveledUpSpecies || []);
+    const hitSet = new Set(lvSet.size ? res.leveledUpSpecies : Object.keys(res.grantedBySpecies || {}));
+    for (const a of mains) {
+      if (a && hitSet.has(a.kind) && (!a.sym || now >= a.symUntil)) {
+        a.sym = lvSet.has(a.kind) ? 'heart' : 'spark';
+        a.symUntil = now + 1100;
+      }
+    }
+  }
+
+  function recordStageInteraction(store, type, pair, now, ctx) {
+    if (!store || !type) return null;
+    const t = String(type);
+    const id = INTERACTION_TO_CODEX[t]
+      || (t.startsWith('slash:') ? 'slash_theater'
+        : t.startsWith('effort-tier:') ? 'camp_handoff'
+        : (t === 'leapfrog' || t === 'autoPerch' || t === 'greetTurn') ? 'drag_social' : null);
+    if (!id) return null;
+    let sp;
+    if (id === 'chroma_cat') sp = 'cat';
+    else if (id === 'task_complete' || id === 'mini_crabs') sp = ctx.mK();
+    else if (id === 'slash_theater' || id === 'camp_handoff') sp = ctx.wK();
+    else if (id === 'drag_social') {
+      const parts = String(pair || '').split(/->|-/).map(normalizeSpecies).filter(Boolean);
+      if (parts.length < 2) return null;
+      sp = parts;
+    } else sp = pair;
+    const res = store.record(id, sp, now);
+    pulseStageActors(res, ctx.mains(), now);
+    return res;
+  }
+
+  function mountRigBond(win, cfg) {
+    const store = createBondStore(win, { storage: cfg.storage, nowFn: cfg.nowFn });
+    const mK = () => cfg.mains().map((a) => a.kind);
+    const wK = () => { const w = cfg.workers(); return (w.length ? w : cfg.mains()).map((a) => a.kind); };
+    const tK = (id) => cfg.tower(id).map(cfg.ent).filter((e) => e && !cfg.isMini(e)).map((e) => e.kind);
+    const rb = (id, spMode, now = cfg.nowFn()) => {
+      const sp = spMode === 0 || spMode === undefined ? mK()
+        : spMode === 1 ? wK()
+        : typeof spMode === 'string' && spMode.startsWith('t:') ? tK(spMode.slice(2)) : spMode;
+      const res = store.record(id, sp, now);
+      pulseStageActors(res, cfg.mains(), now);
+      return res;
+    };
+    const ri = (type, pair, now) => recordStageInteraction(store, type, pair, now, { mK, wK, mains: cfg.mains });
+    return { rb, ri, state: store.getSnapshot, flush: store.flush, dispose: store.dispose };
+  }
+
+  // ── 3. Mascot Codex UI (0 innerHTML, 0 idle rAF) ───────────────────────────
+  const CODEX_STYLE_ID = 'ag-prism-mascot-codex-css';
+  const PET_META = Object.freeze([
+    { kind: 'clawd', slot: 'c', hex: '#d97757', nameKey: 'mascotSpeciesCrab', fb: 'Claude Crab' },
+    { kind: 'cat', slot: 'k', hex: '#947fd6', nameKey: 'mascotSpeciesCat', fb: 'Gemini Cat' },
+    { kind: 'dragon', slot: 'd', hex: '#d7dfef', nameKey: 'mascotSpeciesDragon', fb: 'GPT Dragon' },
+    { kind: 'whale', slot: 'w', hex: '#4e6fff', nameKey: 'mascotSpeciesWhale', fb: 'DeepSeek Whale' },
+  ]);
+  const CAT_DEFS = Object.freeze([
+    { cat: 'direct', titleKey: 'mascotCodexCatDirect', fb: 'Direct Touch' },
+    { cat: 'workflow', titleKey: 'mascotCodexCatWorkflow', fb: 'Typing & Commands' },
+    { cat: 'ecosystem', titleKey: 'mascotCodexCatEcosystem', fb: 'Tasks & Collabs' },
+  ]);
+  const CODEX_CSS = [
+    '.ag-cs-codex-panel{display:flex;flex-direction:column;gap:10px;min-width:0;}',
+    '.ag-cs-codex-pets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}',
+    '.ag-cs-codex-pet{display:flex;flex-direction:column;gap:4px;padding:7px 8px;border-radius:9px;border:1px solid rgba(148,163,184,.24);background:rgba(148,163,184,.06);color:inherit;cursor:pointer;text-align:left;}',
+    '.ag-cs-codex-pet[data-selected="1"]{border-color:#60a5fa;background:rgba(96,165,250,.14);}',
+    '.ag-cs-codex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}',
+    '.ag-cs-codex-entry{display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-radius:9px;border:1px solid rgba(148,163,184,.2);background:rgba(148,163,184,.05);}',
+    '.ag-cs-codex-entry[data-discovered="1"]{border-color:rgba(16,185,129,.42);}',
+    '.ag-cs-codex-backdrop{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(9,11,18,.62);}',
+    '.ag-cs-codex-dialog{width:min(680px,100%);max-height:min(82vh,740px);display:flex;flex-direction:column;border-radius:14px;border:1px solid rgba(148,163,184,.28);background:#12151f;color:#e5e7eb;overflow:hidden;}',
+  ].join('\n');
+
+  const codexActiveInstances = new Set();
+  function mountCodexPanel(opts = {}) {
+    const doc = opts.doc || (typeof document !== 'undefined' ? document : null);
+    const container = opts.container || null;
+    if (!doc || !container) return null;
+    const lang = opts.lang || 'zh-CN';
+    const tr = (k, fb) => i18nTranslate(lang, k) || fb;
+    if (!doc.getElementById?.(CODEX_STYLE_ID) && doc.head) {
+      const st = doc.createElement('style');
+      st.id = CODEX_STYLE_ID;
+      st.textContent = CODEX_CSS;
+      doc.head.appendChild(st);
+    }
+    const panel = doc.createElement('div');
+    panel.className = 'ag-cs-codex-panel';
+    const petsRow = doc.createElement('div');
+    petsRow.className = 'ag-cs-codex-pets';
+    const snap = readSnapshot(opts.win, { storage: opts.storage });
+    for (const meta of PET_META) {
+      const card = doc.createElement('div');
+      card.className = 'ag-cs-codex-pet';
+      const lv = resolveBondLevel(snap.pets[meta.kind]?.xp || 0);
+      card.textContent = `${tr(meta.nameKey, meta.fb)} · Lv.${lv.lv} (${lv.xp} XP)`;
+      petsRow.appendChild(card);
+    }
+    panel.appendChild(petsRow);
+    const grid = doc.createElement('div');
+    grid.className = 'ag-cs-codex-grid';
+    for (const e of CODEX_CATALOG) {
+      const item = doc.createElement('div');
+      item.className = 'ag-cs-codex-entry';
+      const rec = snap.codex[e.id];
+      const discovered = Boolean(rec && (rec.n > 0 || rec.p.length > 0));
+      item.setAttribute('data-discovered', discovered ? '1' : '0');
+      item.textContent = `${discovered ? '✓' : '○'} ${tr(e.titleKey, e.id)}`;
+      grid.appendChild(item);
+    }
+    panel.appendChild(grid);
+    container.appendChild(panel);
+    const record = { doc, dispose() { panel.remove?.(); codexActiveInstances.delete(record); } };
+    codexActiveInstances.add(record);
+    return { el: panel, dispose: record.dispose };
+  }
+
+  function openCodex(opts = {}) {
+    const doc = opts.doc || opts.win?.document || (typeof document !== 'undefined' ? document : null);
+    if (!doc || !doc.body) return { ok: false, status: 'no-document' };
+    const backdrop = doc.createElement('div');
+    backdrop.className = 'ag-cs-codex-backdrop';
+    backdrop.setAttribute('data-ag-mascot-codex-modal', '1');
+    const dlg = doc.createElement('div');
+    dlg.className = 'ag-cs-codex-dialog';
+    const closeBtn = doc.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = i18nTranslate(opts.lang || 'zh-CN', 'mascotCodexClose');
+    const close = () => { backdrop.remove?.(); };
+    closeBtn.addEventListener('click', close);
+    dlg.appendChild(closeBtn);
+    mountCodexPanel({ doc, container: dlg, win: opts.win, storage: opts.storage, lang: opts.lang });
+    backdrop.appendChild(dlg);
+    doc.body.appendChild(backdrop);
+    return { ok: true, mode: 'dialog', el: backdrop, close, dispose: close };
+  }
+
+  // ── 4. Clawd Winter Decor (Santa hat, snow dust, red-gold scarf) ───────────
+  const STATIC_POSES = new Set(['idle', 'sleep', 'loaf', 'peek', 'flat', 'sulk', 'gaze']);
+  const HAT_HIDE_POSES = new Set(['siren', 'onFire', 'slashGoal', 'slashBoost', 'slashGrill', 'slashLearnBulb', 'rickroll']);
+  const HAT_ROWS_A = Object.freeze(['....RRRRr....', '...RRrrrrrxV.', '..RRrrrrrxxwV', '.wVwwwwwwwbw.']);
+  const HAT_ROWS_B = Object.freeze(['....RRRRr..V.', '...RRrrrrrxwV', '..RRrrrrrxx..', '.wVwwwwwwwbw.']);
+  const HAT_CRYSTAL_ROWS = Object.freeze(['..RRr....xwV.', '.wVwwwwwwwbw.']);
+  const SHELL_SNOW_STD = Object.freeze(['E..........E']);
+  const SHELL_SNOW_FLAT = Object.freeze(['E...aE..E..E']);
+  const CLAW_SNOW_L_STUB = Object.freeze({ rows: Object.freeze(['E']), ox: 0, oy: 5 });
+  const CLAW_SNOW_R_STUB = Object.freeze({ rows: Object.freeze(['E']), ox: 15, oy: 5 });
+  const CLAW_SNOW_L_OPEN = Object.freeze({ rows: Object.freeze(['E']), ox: 0, oy: 4 });
+  const CLAW_SNOW_R_OPEN = Object.freeze({ rows: Object.freeze(['E']), ox: 15, oy: 4 });
+  const SCARF_STD_A = Object.freeze(['.rrRryrrRrrr.', '..xxxxxxxxR..', '..........rR.', '...........y.']);
+  const SCARF_STD_B = Object.freeze(['.rrRryrrRrrr.', '..xxxxxxxxRr.', '...........Ry']);
+  const SCARF_SQUASH_A = Object.freeze(['.rrRryrrRrrr.', '..xxxxxxxxRy.']);
+  const SCARF_SQUASH_B = Object.freeze(['.rrRryrrRrrr.', '..xxxxxxxxrRy']);
+
+  const LAYER_CACHE = new Map();
+  const cachedLayer = (key, rows, ox, oy) => {
+    let hit = LAYER_CACHE.get(key);
+    if (!hit) { hit = Object.freeze({ rows, ox, oy }); LAYER_CACHE.set(key, hit); }
+    return hit;
+  };
+
+  function buildWinterLayers(ctx = {}) {
+    if (ctx.kind !== 'clawd') return null;
+    const poseKey = String(ctx.poseKey || 'idle');
+    const bodyKey = String(ctx.bodyKey || 'stand');
+    const body = ctx.body || null;
+    const bodyTopY = Number.isFinite(body?.oy) ? body.oy : 0;
+    const bodyH = Array.isArray(body?.rows) && body.rows.length ? body.rows.length : 8;
+    const bodyBottomY = bodyTopY + bodyH - 1;
+    const dx = bodyKey === 'leanR' ? 1 : bodyKey === 'leanL' ? -1 : 0;
+    const sway = !ctx.reduced && !STATIC_POSES.has(poseKey) ? (Math.floor((Number(ctx.tickIdx) || 0) / 2) & 1) : 0;
+    const layers = [];
+
+    if (bodyKey === 'flat') layers.push(cachedLayer(`sf:${bodyTopY}`, SHELL_SNOW_FLAT, 2, bodyTopY));
+    else if (bodyKey === 'squash' || bodyKey === 'squash2') layers.push(cachedLayer(`sq:${bodyTopY}`, SHELL_SNOW_STD, 2, bodyTopY));
+    else layers.push(cachedLayer(`ss:${dx}:${bodyTopY}`, SHELL_SNOW_STD, 2 + dx, bodyTopY));
+
+    if (ctx.clawLKey === 'stub' || ctx.clawLKey === 'front') layers.push(CLAW_SNOW_L_STUB);
+    else if (ctx.clawLKey === 'open') layers.push(CLAW_SNOW_L_OPEN);
+    if (ctx.clawRKey === 'stub' || ctx.clawRKey === 'front') layers.push(CLAW_SNOW_R_STUB);
+    else if (ctx.clawRKey === 'open') layers.push(CLAW_SNOW_R_OPEN);
+
+    if (bodyKey !== 'flat' && bodyKey !== 'peek' && bodyH >= 6) {
+      const scarfY = bodyBottomY - 1;
+      if (bodyH >= 8) layers.push(cachedLayer(`sc:${dx}:${scarfY}:${sway}`, sway ? SCARF_STD_B : SCARF_STD_A, 2 + dx, scarfY));
+      else layers.push(cachedLayer(`scq:${scarfY}:${sway}`, sway ? SCARF_SQUASH_B : SCARF_SQUASH_A, 2, scarfY));
+    }
+
+    if (bodyKey !== 'flat' && !HAT_HIDE_POSES.has(poseKey)) {
+      if (ctx.crystal) layers.push(cachedLayer(`hc:${dx}:${bodyTopY - 2}`, HAT_CRYSTAL_ROWS, 2 + dx, bodyTopY - 2));
+      else layers.push(cachedLayer(`ht:${dx}:${bodyTopY - 4}:${sway}`, sway ? HAT_ROWS_B : HAT_ROWS_A, 2 + dx, bodyTopY - 4));
+    }
+    return layers;
+  }
+
+  // ── 5. Mascot Hop Transition Bridge ────────────────────────────────────────
+  function createMascotHopBridge() {
+    let activeStage = null;
+    let activePhase = 'idle';
+    let gen = 0;
+
+    function resolveHopMotionProfile(opts = {}) {
+      const doc = opts.doc || (typeof document !== 'undefined' ? document : null);
+      const raw = String(opts.motionLevel || doc?.documentElement?.getAttribute?.('data-ag-cs-motion') || 'standard').toLowerCase();
+      if (raw === 'off' || opts.reducedMotion) {
+        return { mode: 'off', enabled: false, diveMs: 0, popMs: 0 };
+      }
+      if (raw === 'subtle') {
+        return { mode: 'subtle', enabled: true, diveMs: 140, popMs: 170 };
+      }
+      return { mode: 'full', enabled: true, diveMs: 220, popMs: 280 };
+    }
+
+    function cancelForStage(stageEl) {
+      if (stageEl && activeStage === stageEl) {
+        gen += 1;
+        activeStage = null;
+        activePhase = 'idle';
+        try { stageEl.removeAttribute?.('data-ag-mascot-hop'); } catch (_) {}
+      }
+    }
+
+    function runMascotHopTransition(opts = {}) {
+      const { stageEl, toAnchor, onCommitAnchor, onComplete } = opts;
+      const profile = resolveHopMotionProfile(opts);
+      if (!stageEl || !toAnchor) return { animated: false, reason: 'missing-target' };
+      if (!profile.enabled) {
+        if (isFn(onCommitAnchor)) onCommitAnchor();
+        else if (isFn(toAnchor.appendChild)) toAnchor.appendChild(stageEl);
+        if (isFn(onComplete)) onComplete({ completed: true, reduced: true });
+        return { animated: false, reason: 'motion-disabled' };
+      }
+      const myGen = ++gen;
+      activeStage = stageEl;
+      activePhase = 'dive-flip-out';
+      try { stageEl.setAttribute?.('data-ag-mascot-hop', 'dive-out'); } catch (_) {}
+      setTimeout(() => {
+        if (myGen !== gen) return;
+        if (isFn(onCommitAnchor)) onCommitAnchor();
+        else if (isFn(toAnchor.appendChild)) toAnchor.appendChild(stageEl);
+        activePhase = 'hop-pop-in';
+        try { stageEl.setAttribute?.('data-ag-mascot-hop', 'pop-in'); } catch (_) {}
+        setTimeout(() => {
+          if (myGen !== gen) return;
+          activePhase = 'idle';
+          activeStage = null;
+          try { stageEl.removeAttribute?.('data-ag-mascot-hop'); } catch (_) {}
+          if (isFn(onComplete)) onComplete({ completed: true, gen: myGen });
+        }, profile.popMs);
+      }, profile.diveMs);
+      return { animated: true, gen: myGen, phase: activePhase, mode: profile.mode };
+    }
+
+    return {
+      resolveHopMotionProfile,
+      runMascotHopTransition,
+      cancelForStage,
+      getTransitionState: () => ({ gen, phase: activePhase, active: activePhase !== 'idle' }),
+      dispose: () => { if (activeStage) cancelForStage(activeStage); },
+    };
+  }
+
+  // ── 6. Holiday Snow Enhancer (Strictly Power / Streaming / Hidden / Offscreen Gated) ──
+  const MAX_SNOW_PARTICLES = 64;
+  function mountHolidaySnowEnhancer(opts = {}) {
+    const doc = opts.doc || (typeof document !== 'undefined' ? document : null);
+    const isHiddenFn = isFn(opts.isHidden) ? opts.isHidden : () => Boolean(doc?.hidden);
+    const isStreamingFn = isFn(opts.isStreaming)
+      ? opts.isStreaming
+      : () => Boolean(doc?.documentElement?.getAttribute?.('data-ag-cs-streaming') === '1');
+    const isVisibleFn = isFn(opts.isVisible) ? opts.isVisible : () => true;
+    const getMotionTier = isFn(opts.getMotionTier)
+      ? opts.getMotionTier
+      : () => String(opts.motionTier || doc?.documentElement?.getAttribute?.('data-ag-cs-motion') || 'ultra').toLowerCase();
+    const reqFrame = isFn(opts.requestFrame)
+      ? opts.requestFrame
+      : (cb) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : 0);
+    const cancelFrame = isFn(opts.cancelFrame)
+      ? opts.cancelFrame
+      : (id) => { try { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id); } catch (_) {} };
+
+    const particles = [];
+    let rafId = 0;
+    let rafRequests = 0;
+    let disposed = false;
+    let lastDrawAt = 0;
+
+    const isGated = () => {
+      if (disposed) return true;
+      const tier = getMotionTier();
+      if (tier === 'off' || opts.reducedMotion === true) return true;
+      if (isHiddenFn() || isStreamingFn() || !isVisibleFn()) return true;
+      const perf = doc?.documentElement?.getAttribute?.('data-ag-cs-perf-mode') || '';
+      if (perf === 'performance' || perf === 'eco') return true;
+      return false;
+    };
+
+    const clearParticles = () => {
+      particles.length = 0;
+      if (rafId) {
+        cancelFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const step = (now) => {
+      rafId = 0;
+      if (isGated()) {
+        clearParticles();
+        return;
+      }
+      if (now - lastDrawAt >= 48) {
+        lastDrawAt = now;
+        for (let i = particles.length - 1; i >= 0; i -= 1) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.08;
+          p.life -= 1;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+      }
+      if (particles.length > 0 && !isGated()) {
+        rafRequests += 1;
+        rafId = reqFrame(step);
+      }
+    };
+
+    const triggerShed = (_target, cfg = {}) => {
+      if (isGated()) {
+        clearParticles();
+        return 0;
+      }
+      const mode = cfg.mode || 'type';
+      const count = mode === 'burst' ? 10 : 3;
+      const caretRatio = Number.isFinite(Number(cfg.caretRatio)) ? Math.max(0.05, Math.min(0.95, Number(cfg.caretRatio))) : 0.5;
+      for (let i = 0; i < count && particles.length < MAX_SNOW_PARTICLES; i += 1) {
+        particles.push({
+          x: caretRatio + (Math.random() - 0.5) * 0.08,
+          y: 0.2,
+          vx: (Math.random() - 0.5) * 0.01,
+          vy: 0.15 + Math.random() * 0.25,
+          life: mode === 'burst' ? 22 : 14,
+        });
+      }
+      if (!rafId && particles.length > 0 && !isGated()) {
+        rafRequests += 1;
+        rafId = reqFrame(step);
+      }
+      return particles.length;
+    };
+
+    const syncPowerState = () => {
+      if (isGated()) clearParticles();
+    };
+
+    const dispose = () => {
+      disposed = true;
+      clearParticles();
+    };
+
+    return {
+      triggerShed,
+      syncPowerState,
+      clearParticles,
+      dispose,
+      getStats() {
+        return {
+          activeParticles: particles.length,
+          rafRequests,
+          gated: isGated(),
+          disposed,
+        };
+      },
+    };
+  }
+
+  const hopBridge = createMascotHopBridge();
+
+  const bondApi = Object.freeze({
+    STORAGE_KEY, EVENT_NAME, PET_SPECIES, BOND_LEVELS, CODEX_CATALOG,
+    normalizeSpecies, resolveBondLevel, readSnapshot, createBondStore, mountRigBond, openCodex,
+  });
+  const i18nApi = Object.freeze({ LOCALES, TABLE: I18N_TABLE, t: i18nTranslate });
+  const codexUiApi = Object.freeze({ STYLE_ID: CODEX_STYLE_ID, STORAGE_KEY, EVENT_NAME, PET_META, CAT_DEFS, mountCodexPanel, openCodex });
+  const winterDecorApi = Object.freeze({ buildWinterLayers, HAT_HIDE_POSES, STATIC_POSES });
+  const snowApi = Object.freeze({ mountHolidaySnowEnhancer, MAX_SNOW_PARTICLES });
+
+  return Object.freeze({
+    // Flattened exports for convenient Node/require consumption
+    STORAGE_KEY, EVENT_NAME, PET_SPECIES, BOND_LEVELS, CODEX_CATALOG,
+    normalizeSpecies, resolveBondLevel, readSnapshot, createBondStore, mountRigBond, openCodex,
+    buildWinterLayers, HAT_HIDE_POSES, STATIC_POSES,
+    createMascotHopBridge, mountHolidaySnowEnhancer,
+    // Sub-module namespaces matching obsidian-prism globals
+    bond: bondApi,
+    i18n: i18nApi,
+    codexUi: codexUiApi,
+    winterDecor: winterDecorApi,
+    hopBridge,
+    snow: snowApi,
+  });
 });
 ;
 
 /* ===== module: dual-mascot-rig.js ===== */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) {
-    module.exports = api;
-  } else {
+  const api = factory(root);
+  if (root && typeof root === 'object') {
     root.__agDualMascotRig = api;
     root.__agPrismMascotArt = api.mascotArt;
     if (typeof window !== 'undefined' && window && window !== root) {
       window.__agPrismMascotArt = api.mascotArt;
     }
   }
-})(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (G) {
   'use strict';
 
   /**
@@ -4809,7 +5551,21 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       if (opts.crystal && !CRYSTAL_HIDE_POSES.has(poseKey) && !(extraSym && !CRYSTAL_OK_SYMS.has(extraSym))) {
         crystal = opts.crystalBob ? PROPS.iceCrystalHi : PROPS.iceCrystal;
       }
-      return [backProp, shadow, legs, body, mouth, eyes, clawL, clawR, prop1, prop2, crystal, extraSym].filter(Boolean);
+      const wDec = opts.winter
+        ? G?.__agPrismMascotWinterDecor?.buildWinterLayers?.({
+            kind,
+            poseKey,
+            bodyKey: s.body,
+            body,
+            clawLKey: s.clawL,
+            clawRKey: s.clawR,
+            tickIdx,
+            reduced: !!opts.reduced,
+            crystal: !!crystal,
+            hasTopProp: !!(prop1 || prop2),
+          })
+        : null;
+      return [backProp, shadow, legs, body, mouth, eyes, clawL, clawR, ...(wDec || []), prop1, prop2, crystal, extraSym].filter(Boolean);
     }
 
     let ears = resolvePart(p.ears, s.ears);
@@ -5202,6 +5958,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     if (!hostEl) return null;
     const doc = hostEl.ownerDocument;
     const win = (doc?.defaultView) || (typeof window !== 'undefined' ? window : null);
+    const getHopApi = () => win?.__agPrismMascotHop || G?.__agPrismMascotHop || null;
     let hostSleep = false;
     let inspectState = null;
     let wb = false;
@@ -5432,6 +6189,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
     let popoverRightWidth = Number(options.popoverRightWidth || 0);
     let miniPileEnabled = !!roster.minis;
     let orchestrator = !!options.orchestrator;
+    let winter = !!options.winter;
     let prismaticCoat = readChromaSaved();
     const sharedSessionGates =
       !options.storage && hostEl && typeof hostEl === 'object'
@@ -5458,9 +6216,25 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
       pairCooldowns.set(key, now + cdMs);
       return true;
     };
+    let bnd = null;
+    const gB = () => {
+      if (disposed || bnd) return disposed ? null : bnd;
+      const m = win?.__agPrismMascotBond || G?.__agPrismMascotBond || null;
+      return (bnd = m?.mountRigBond?.(win, {
+        storage: options.storage || null,
+        nowFn: nowMs,
+        mains: activeMainActors,
+        workers: workingActors,
+        tower: getTowerMembers,
+        ent: getEnt,
+        isMini: isMiniEnt,
+      }) || null);
+    };
+    const rb = (...a) => gB()?.rb(...a);
     let lastInteraction = { type: null, pair: null, at: 0, tick: -1 };
     const recordInteraction = (type, pair, now = nowMs()) => {
       lastInteraction = { type, pair, at: now, tick: tickIdx };
+      gB()?.ri(type, pair, now);
     };
     let pauseTimer = 0;
     let theaterTimer = 0;
@@ -6795,6 +7569,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
           crystalBob: !reducedMotion && floor(tickIdx / 6) % 2 === 1,
           eyeScan: inspectState ? 0 : a.eyeScan || fx.glance,
           noShadow: a.dragging || a.y < -2 || !!a.stackedOn,
+          winter: a.kind === 'clawd' && winter,
           dir: a.faceDir || (a.vx < 0 || a.patrolDir < 0 ? 'left' : 'right'),
         });
 
@@ -6819,7 +7594,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
           bLv = round(rim.s * max(0, 1 - abs(dx) / 240) * max(0, 1 - abs(fy) / 48) * 12);
           if (bLv > 0) bDir = clamp(round(-dx / 55), -2, 2);
         }
-        const tintState = `${a.kind}:${crystalActive ? 1 : 0}:${rulerOn ? 1 : 0}:${isChromaCat ? `p${phaseBucket}_${earSparkPhase}` : '0'}${bLv ? `:r${bLv}_${bDir}_${rim.t}_${rim.d ? 1 : 0}` : ''}`;
+        const tintState = `${a.kind}:${crystalActive ? 1 : 0}:${winter && a.kind === 'clawd' ? 1 : 0}:${rulerOn ? 1 : 0}:${isChromaCat ? `p${phaseBucket}_${earSparkPhase}` : '0'}${bLv ? `:r${bLv}_${bDir}_${rim.t}_${rim.d ? 1 : 0}` : ''}`;
         const snappedTy = round(Number(nodOffset || 0) / PX) * PX;
         const frameIdx = computeLayersFrameIdx(layers);
         const rc = a.lastRender;
@@ -9283,7 +10058,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
 
     return {
       setState(next = {}) {
-        const prev = [popoverRightWidth, camp, streaming, streamTier, hasError, yieldMode, leapOffsetY, miniPileEnabled, quadEnabled, orchestrator, reducedMotion, mascotSpec];
+        const prev = [popoverRightWidth, camp, streaming, streamTier, hasError, yieldMode, leapOffsetY, miniPileEnabled, quadEnabled, orchestrator, reducedMotion, mascotSpec, winter];
         if (next.camp !== undefined) camp = normalizeCamp(next.camp);
         if (next.streaming !== undefined) streaming = !!next.streaming;
         if (next.streamTier !== undefined) streamTier = Number(next.streamTier || 2);
@@ -9292,6 +10067,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         if (next.leapOffsetY !== undefined) leapOffsetY = Number(next.leapOffsetY || 0);
         if (next.popoverRightWidth !== undefined) popoverRightWidth = Number(next.popoverRightWidth || 0);
         if (next.orchestrator !== undefined) orchestrator = !!next.orchestrator;
+        if (next.winter !== undefined) winter = !!next.winter;
         if (next.reducedMotion !== undefined) {
           reducedMotion = !!next.reducedMotion;
           if (reducedMotion && !prev[10]) freezeMotion();
@@ -9336,7 +10112,7 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         quadEnabled = nextQuad;
         miniPileEnabled = nextMinis;
 
-        const cur = [popoverRightWidth, camp, streaming, streamTier, hasError, yieldMode, leapOffsetY, miniPileEnabled, quadEnabled, orchestrator, reducedMotion, mascotSpec];
+        const cur = [popoverRightWidth, camp, streaming, streamTier, hasError, yieldMode, leapOffsetY, miniPileEnabled, quadEnabled, orchestrator, reducedMotion, mascotSpec, winter];
         if (cur.every((v, i) => v === prev[i])) return;
 
         if (mascotSpec !== prev[11] || quadEnabled !== prev[8]) {
@@ -9563,8 +10339,10 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
           recordInteraction('egg:cheer', mains[0]?.id || 'cat', now);
         } else if (/[?？]$/.test(trimmed)) {
           for (const w of workers) startClip(w, 'tilt', 750, { rot: -9, sym: 'q' });
+          rb('typing_punct', 1, now);
         } else if (/[!！]$/.test(trimmed)) {
           for (const w of workers) startClip(w, 'wow', 700, { sym: 'bang' });
+          rb('typing_punct', 1, now);
         } else {
           for (const w of workers) {
             w.nodY = PX; // 打字点头：整格下沉 1 格
@@ -9699,8 +10477,14 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
         if (!isVramSleepState() && !isWindowBlurred() && !isPpOpen()) renderAllFrames();
       },
       syncPowerState: syncPwr,
+      getHopBridge: getHopApi,
+      getBondState() { return gB()?.state() || null; },
+      flushBond() { return gB()?.flush() || false; },
       dispose() {
         disposed = true;
+        bnd?.dispose();
+        bnd = null;
+        try { getHopApi()?.cancelForStage?.(hostEl); } catch {}
         rim.on = false;
         rim.s = 0;
         rimSig = '0';
@@ -9801,440 +10585,3462 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0.0, 1.0);
 });
 ;
 
+/* ===== module: input-pet.js ===== */
+// DreamSkin Prism — Universal Polymorphic Input Pet Engine
+// Architecture inspired by Lumidarin/agy-capsule (MIT) with 100% original DreamSkin compliant vector sprite.
+// Strict compliance: 100% original vector mascot, zero external URLs, zero host storage access.
+(function (root, factory) {
+  const api = factory(root);
+  if (root && typeof root === 'object') {
+    root.__dreamSkinInputPet = api;
+    try {
+      if (root.window && root.window !== root) root.window.__dreamSkinInputPet = api;
+    } catch (_) {}
+  }
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this, function (G) {
+  'use strict';
+
+  const PET_STATES = Object.freeze(['idle', 'queued', 'running', 'completed', 'failed']);
+  const PET_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+  const ALLOWED_IMAGE_MIME_RE = /^data:image\/(png|jpeg|jpg|webp|gif|apng);base64,([A-Za-z0-9+/=]+)$/i;
+
+  const LABELS = Object.freeze({
+    'zh-CN': { idle: '空闲待机', queued: '排队等待', running: '思考执行中', completed: '已完成', failed: '执行受阻' },
+    'zh-TW': { idle: '閒置待機', queued: '排隊等待', running: '思考執行中', completed: '已完成', failed: '執行受阻' },
+    en: { idle: 'Idle', queued: 'Queued', running: 'Working', completed: 'Completed', failed: 'Interrupted / Failed' },
+  });
+
+  function sanitizeInputPetSize(rawSize) {
+    const n = Number(rawSize);
+    if (!Number.isFinite(n)) return 64;
+    return Math.max(40, Math.min(112, Math.round(n)));
+  }
+
+  function normalizePetState(rawState, opts = {}) {
+    if (opts.hasActiveStep || opts.streaming) return 'running';
+    const s = String(rawState || '').trim().toLowerCase();
+    if (s === 'running' || s === 'streaming' || s === 'working') return 'running';
+    if (s === 'queued' || s === 'thinking' || s === 'waiting' || s === 'pending') return 'queued';
+    if (s === 'completed' || s === 'done' || s === 'success') return 'completed';
+    if (s === 'failed' || s === 'error' || s === 'interrupted' || s === 'cancelled') return 'failed';
+    return 'idle';
+  }
+
+  function validatePetImageDataUrl(dataUrl) {
+    if (typeof dataUrl !== 'string') return { ok: false, error: 'invalid-type' };
+    const trimmed = dataUrl.trim();
+    if (!trimmed) return { ok: false, error: 'empty' };
+    if (/^https?:\/\//i.test(trimmed)) return { ok: false, error: 'external-url-forbidden' };
+    const m = ALLOWED_IMAGE_MIME_RE.exec(trimmed);
+    if (!m) return { ok: false, error: 'unsupported-mime' };
+    const approxBytes = Math.floor((m[2].length * 3) / 4);
+    if (approxBytes > PET_IMAGE_MAX_BYTES) return { ok: false, error: 'exceeds-2mb-limit' };
+    return { ok: true, mime: `image/${m[1].toLowerCase()}`, approxBytes };
+  }
+
+  function sanitizePetImagesMap(rawImages) {
+    const clean = {};
+    if (!rawImages || typeof rawImages !== 'object') return clean;
+    for (const st of PET_STATES) {
+      const val = rawImages[st];
+      if (typeof val === 'string' && validatePetImageDataUrl(val).ok) {
+        clean[st] = val.trim();
+      }
+    }
+    if (typeof rawImages.interrupted === 'string' && !clean.failed && validatePetImageDataUrl(rawImages.interrupted).ok) {
+      clean.failed = rawImages.interrupted.trim();
+    }
+    return clean;
+  }
+
+  // Original compliant DreamSkin Prism geometric crystal-fox vector sprite (zero third-party pixel assets)
+  const COMPLIANT_SPRITE_SVG =
+    '<svg viewBox="0 0 64 48" shape-rendering="crispEdges" aria-hidden="true">' +
+    '<g class="zz" fill="#669DF6"><rect x="40" y="3" width="6" height="2"/><rect x="43" y="5" width="2" height="2"/><rect x="40" y="7" width="6" height="2"/></g>' +
+    '<g class="heart" fill="#F472B6"><rect x="24" y="2" width="4" height="3"/><rect x="30" y="2" width="4" height="3"/><rect x="24" y="5" width="10" height="3"/><rect x="27" y="8" width="4" height="2"/></g>' +
+    '<g class="spark" fill="#FBBF24"><rect x="8" y="14" width="4" height="2"/><rect x="9" y="13" width="2" height="4"/><rect x="50" y="10" width="4" height="2"/><rect x="51" y="9" width="2" height="4"/></g>' +
+    '<g class="head">' +
+    // Ears & crystal crest
+    '<polygon points="18,16 22,5 28,14" fill="#3B82F6"/>' +
+    '<polygon points="46,16 42,5 36,14" fill="#6366F1"/>' +
+    '<polygon points="21,15 23,8 27,14" fill="#93C5FD"/>' +
+    '<polygon points="43,15 41,8 37,14" fill="#C4B5FD"/>' +
+    // Head & body silhouette
+    '<rect x="18" y="14" width="28" height="20" rx="7" fill="#1E293B" stroke="#60A5FA" stroke-width="2"/>' +
+    '<rect x="21" y="26" width="22" height="14" rx="5" fill="#0F172A" stroke="#60A5FA" stroke-width="1.5"/>' +
+    '<polygon points="28,28 36,28 32,35" fill="#38BDF8" opacity="0.85"/>' +
+    // Eyes by mood
+    '<g class="eyes">' +
+    '<g class="open"><rect x="24" y="20" width="4" height="5" rx="1.5" fill="#38BDF8"/><rect x="36" y="20" width="4" height="5" rx="1.5" fill="#38BDF8"/></g>' +
+    '<g class="happy"><path d="M23 23 Q26 19 29 23" stroke="#34D399" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M35 23 Q38 19 41 23" stroke="#34D399" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>' +
+    '<g class="shut"><rect x="23" y="22" width="6" height="2" rx="1" fill="#94A3B8"/><rect x="35" y="22" width="6" height="2" rx="1" fill="#94A3B8"/></g>' +
+    '<g class="half"><rect x="23" y="21" width="5" height="3" rx="1" fill="#F87171"/><rect x="36" y="21" width="5" height="3" rx="1" fill="#F87171"/></g>' +
+    '</g>' +
+    '<g class="mouth"><rect x="30" y="27" width="4" height="2" rx="1" fill="#CBD5E1"/></g>' +
+    '<g class="frown"><path d="M29 29 Q32 26 35 29" stroke="#F87171" stroke-width="2" fill="none" stroke-linecap="round"/></g>' +
+    '<g class="drop" fill="#60A5FA"><ellipse cx="43" cy="18" rx="2" ry="3"/></g>' +
+    '<g class="hands" fill="#38BDF8"><rect x="22" y="38" width="6" height="4" rx="2"/><rect x="36" y="38" width="6" height="4" rx="2"/></g>' +
+    '</g></svg>';
+
+  const INPUT_PET_CSS = [
+    ':host{all:initial;position:absolute;z-index:28;display:block;pointer-events:none}',
+    '.pet{position:relative;width:100%;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+    '.pet svg{display:block;width:100%;height:auto;overflow:visible}',
+    '.pet img{display:block;width:100%;height:auto;object-fit:contain;transform-origin:50% 100%;border-radius:10px}',
+    '.head,.eyes,.zz,.drop,.heart,.spark,.img{transform-box:fill-box}',
+    '.head{transform-origin:50% 100%}',
+    '.open,.happy,.shut,.half,.zz,.drop,.heart,.frown,.spark{opacity:0}',
+    '.st-running .spark{opacity:1}',
+    '.st-queued .spark{opacity:.65}',
+    '.st-failed .mouth{opacity:0}.st-failed .frown{opacity:1}',
+    '.st-idle .open,.st-running .open,.st-queued .open{opacity:1}',
+    '.st-completed .happy{opacity:1}',
+    '.st-failed .half,.st-failed .drop{opacity:1}',
+    '.tip{position:absolute;right:0;bottom:calc(100% + 4px);white-space:nowrap;font:11px/1.4 system-ui,sans-serif;padding:3px 9px;border-radius:999px;background:var(--tip-bg,#1e293b);color:var(--tip-fg,#f8fafc);box-shadow:0 2px 10px rgba(0,0,0,.22);opacity:0;transform:translateY(3px);transition:opacity .15s,transform .15s;pointer-events:none}',
+    '.pet:hover .tip,.pet:focus-visible .tip{opacity:1;transform:none}',
+    '@media (prefers-reduced-motion:no-preference){',
+    '  .st-idle .head,.st-idle .img{animation:ds-pet-breathe 3.6s ease-in-out infinite}',
+    '  .st-queued .head,.st-queued .img{animation:ds-pet-breathe 2.0s ease-in-out infinite}',
+    '  .st-running .head,.st-running .img{animation:ds-pet-bob .64s ease-in-out infinite}',
+    '  .st-running .spark{animation:ds-pet-twinkle .5s steps(2) infinite}',
+    '  .st-completed .head,.st-completed .img{animation:ds-pet-hop .5s ease-out 2}',
+    '  .st-failed .drop{animation:ds-pet-drip 1.8s ease-in infinite}',
+    '  .poke .head,.poke .img{animation:ds-pet-hop .4s ease-out 1}',
+    '  .poke .heart{animation:ds-pet-heart .9s ease-out 1}',
+    '}',
+    '@keyframes ds-pet-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.03,.98)}}',
+    '@keyframes ds-pet-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}',
+    '@keyframes ds-pet-hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-7px)}}',
+    '@keyframes ds-pet-twinkle{0%{opacity:1}100%{opacity:.2}}',
+    '@keyframes ds-pet-drip{0%{transform:translateY(-2px);opacity:0}30%{opacity:1}100%{transform:translateY(5px);opacity:0}}',
+    '@keyframes ds-pet-heart{0%{transform:translateY(2px) scale(.6);opacity:0}30%{opacity:1}100%{transform:translateY(-9px) scale(1);opacity:0}}',
+  ].join('\n');
+
+  function buildInputPetView(cfg = {}) {
+    const lang = LABELS[cfg.language] ? cfg.language : 'zh-CN';
+    const dict = LABELS[lang];
+    const kind = cfg.inputPetKind === 'custom' ? 'custom' : 'sprite';
+    const size = sanitizeInputPetSize(cfg.inputPetSize);
+    const images = kind === 'custom' ? sanitizePetImagesMap(cfg.inputPetImages || cfg.images) : {};
+    return {
+      kind,
+      size,
+      sprite: { width: 64, height: 48, edge: 42 },
+      spriteSvg: COMPLIANT_SPRITE_SVG,
+      images,
+      labels: { ...dict },
+    };
+  }
+
+  function createInputPetRuntime(opts = {}) {
+    const doc = opts.doc || (typeof document !== 'undefined' ? document : null);
+    let view = buildInputPetView(opts.config || {});
+    let currentState = 'idle';
+    let host = null;
+    let shadow = null;
+    let container = null;
+    let resizeObs = null;
+    let pokeTimer = 0;
+    let renderedKey = '';
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const teardown = () => {
+      if (pokeTimer) { clearTimeout(pokeTimer); pokeTimer = 0; }
+      try { resizeObs?.disconnect?.(); } catch (_) {}
+      resizeObs = null;
+      host?.remove?.();
+      host = null;
+      shadow = null;
+      container = null;
+      renderedKey = '';
+    };
+
+    const place = () => {
+      if (!host || !container || !host.isConnected) return;
+      const size = view.size;
+      const height = (size * view.sprite.height) / view.sprite.width;
+      const topOffset = Math.round(-(height * view.sprite.edge) / view.sprite.height);
+      host.style.width = `${size}px`;
+      host.style.right = '22px';
+      host.style.top = `${topOffset}px`;
+    };
+
+    const render = (state) => {
+      if (!shadow) return;
+      const st = normalizePetState(state);
+      const label = view.labels[st] || st;
+      const customSrc = view.kind === 'custom' ? (view.images[st] || view.images.idle || '') : '';
+      const key = `${view.kind}|${view.size}|${st}|${Boolean(customSrc)}`;
+      if (key === renderedKey) return;
+      renderedKey = key;
+
+      if (typeof shadow.replaceChildren === 'function' && doc) {
+        const styleEl = doc.createElement('style');
+        styleEl.textContent = INPUT_PET_CSS;
+        const wrap = doc.createElement('div');
+        wrap.className = `pet st-${st}`;
+        wrap.setAttribute('tabindex', '0');
+        wrap.setAttribute('role', 'img');
+        wrap.setAttribute('aria-label', label);
+        const tip = doc.createElement('span');
+        tip.className = 'tip';
+        tip.textContent = label;
+        wrap.appendChild(tip);
+        if (customSrc) {
+          const img = doc.createElement('img');
+          img.className = 'img';
+          img.alt = '';
+          img.src = customSrc;
+          wrap.appendChild(img);
+        } else {
+          const tpl = doc.createElement('template');
+          tpl.innerHTML = view.spriteSvg;
+          wrap.appendChild(tpl.content.cloneNode(true));
+        }
+        shadow.replaceChildren(styleEl, wrap);
+      } else {
+        const body = customSrc ? `<img class="img" alt="" src="${esc(customSrc)}">` : view.spriteSvg;
+        shadow.innerHTML = `<style>${INPUT_PET_CSS}</style><div class="pet st-${st}" tabindex="0" role="img" aria-label="${esc(label)}"><span class="tip">${esc(label)}</span>${body}</div>`;
+      }
+      place();
+    };
+
+    const mount = (composerEl, nextCfg) => {
+      if (nextCfg) view = buildInputPetView(nextCfg);
+      if (!doc || !composerEl) { teardown(); return false; }
+      if (container !== composerEl) {
+        teardown();
+        container = composerEl;
+      }
+      if (!host || !host.isConnected) {
+        host = doc.createElement('div');
+        host.setAttribute('data-dreamskin-input-pet', '1');
+        host.setAttribute('data-ag-no-i18n', '');
+        shadow = typeof host.attachShadow === 'function' ? host.attachShadow({ mode: 'open' }) : host;
+        shadow.addEventListener?.('click', () => {
+          const pet = shadow.querySelector?.('.pet');
+          if (!pet) return;
+          pet.classList?.remove?.('poke');
+          pet.classList?.add?.('poke');
+          clearTimeout(pokeTimer);
+          pokeTimer = setTimeout(() => {
+            try { shadow?.querySelector?.('.pet')?.classList?.remove?.('poke'); } catch (_) {}
+          }, 900);
+        });
+        composerEl.appendChild(host);
+        if (typeof G?.ResizeObserver === 'function') {
+          resizeObs = new G.ResizeObserver(place);
+          resizeObs.observe(composerEl);
+        }
+      }
+      render(currentState);
+      return true;
+    };
+
+    const setState = (nextState, opts2 = {}) => {
+      currentState = normalizePetState(nextState, opts2);
+      if (host && host.isConnected) render(currentState);
+      return currentState;
+    };
+
+    const updateConfig = (nextCfg) => {
+      view = buildInputPetView(nextCfg || {});
+      renderedKey = '';
+      if (host && host.isConnected) render(currentState);
+      return view;
+    };
+
+    return {
+      mount,
+      setState,
+      updateConfig,
+      teardown,
+      dispose: teardown,
+      getState: () => ({ state: currentState, kind: view.kind, size: view.size, mounted: Boolean(host && host.isConnected) }),
+    };
+  }
+
+  return Object.freeze({
+    PET_STATES,
+    PET_IMAGE_MAX_BYTES,
+    COMPLIANT_SPRITE_SVG,
+    INPUT_PET_CSS,
+    sanitizeInputPetSize,
+    normalizePetState,
+    validatePetImageDataUrl,
+    sanitizePetImagesMap,
+    buildInputPetView,
+    createInputPetRuntime,
+  });
+});
+;
+
 /* ===== module: smooth-caret.js ===== */
 // Obsidian Prism — FastDOM Smooth Typing Caret Engine
-// Extracted from ui-runtime.js: separates measure & mutate phases with zero forced layout reflow.
+// Separates measure & mutate phases with zero forced layout reflow.
+
+(function (G) {
+  'use strict';
+  if (!G) return;
+
+  const BLOCK_RE = /^(P|DIV|BLOCKQUOTE|UL|OL|LI|PRE|H[1-6]|HR)$/i;
+  const ZWSP_RE = /^[\u200b\ufeff]*$/;
+  const A_CARET = 'data-ag-cs-smooth-caret';
+  const A_HOST = 'data-ag-cs-caret-host';
+  const A_VIS = 'data-ag-cs-caret-visible';
+  const A_TYP = 'data-ag-cs-caret-typing';
+  const S_CARET = '.ag-cs-smooth-caret';
+  const LAY_SEL = '[data-testid="sidebar-split"]>div:first-child,[data-testid="aux-pane-split"],.agy-sheet';
+  const M = Math;
+  const isFn = (v) => typeof v === 'function';
+  const isNum = (v) => typeof v === 'number';
+  const isEl = (n) => n?.nodeType === 1;
+  const isTxt = (n) => n?.nodeType === 3;
+  const isBr = (n) => n?.nodeName === 'BR';
+  const pNow = () => (typeof performance < 'u' && isFn(performance.now) ? performance.now() : Date.now());
+  const getDoc = () => (typeof document < 'u' ? document : null);
+  const getWin = (d) => (typeof window < 'u' ? window : d?.defaultView || null);
+  const busOf = (d) => { const w = getWin(d); return G.__agDomBus || G.__agPrismDomBus || w?.__agDomBus || w?.__agPrismDomBus || null; };
+  const T = (f) => { try { return f(); } catch {} };
+  const CAP = { capture: true, passive: true };
+  const rAF = (cb) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : 0);
+  const rectOf = (n) => (n && isFn(n.getBoundingClientRect) ? n.getBoundingClientRect() : null);
+  const rectsOf = (n) => (n && isFn(n.getClientRects) ? n.getClientRects() : null);
+  const rmAttr = (el, k) => { if (el?.hasAttribute?.(k)) el.removeAttribute(k); };
+  const isBlockEl = (n) => !!(isEl(n) && BLOCK_RE.test(n.nodeName || n.tagName || ''));
+  const isDecoEl = (n) => !!(isEl(n) && !isBr(n) && (n.getAttribute?.('contenteditable') === 'false' || n.hasAttribute?.('data-lexical-decorator')));
+  const txtOf = (n) => n.data ?? n.nodeValue ?? '';
+  const isBlankTxt = (n) => ZWSP_RE.test(txtOf(n));
+  const noEdTxt = (ed) => !(ed.textContent && !ZWSP_RE.test(ed.textContent));
+  const cnLen = (n, d = -1) => n?.childNodes?.length ?? d;
+  const newWM = () => new WeakMap();
+  const prevSib = (n) => {
+    if (!n) return null;
+    if (n.previousSibling !== undefined) return n.previousSibling;
+    const kids = n.parentNode?.childNodes;
+    if (!kids) return null;
+    for (let i = kids.length; --i > 0;) if (kids[i] === n) return kids[i - 1];
+    return null;
+  };
+
+  function snapDevicePx(value, dpr = 1) {
+    const v = +value || 0, n = +dpr, d = n > 0 && isFinite(n) ? M.min(4, n) : 1;
+    return +(M.round(v * d) / d).toFixed(3);
+  }
+
+  function createSmoothCaretController({ isDestroyed: dead, isEnabled: enab, setAttrIfChanged: sA, runGuardedMut: gM }) {
+    let tm = null, raf = 0, blinkAt = 0, bPend = false, pTyp = false, pRef = false, pScr = false;
+    let mE = 1, sE = 1, rE = 1, eL = [], scanAt = 0, lastPruneAt = 0, lastAe = null, boxRo = null, winB = null;
+    const mC = newWM(), pS = newWM(), cN = newWM(), sC = newWM(), sO = new Map(), oS = new Set(), lO = new Map(), loS = new Set();
+    let eC = newWM(), rC = newWM();
+    const isDead = () => dead() || !enab();
+    const collectLay = (d, eds, skip) => {
+      const out = new Set();
+      const add = (c) => { if (c && c.isConnected !== false && !sO.has(c) && !oS.has(c) && !skip?.has(c)) out.add(c); };
+      for (const c of T(() => d?.querySelectorAll?.(LAY_SEL)) || []) add(c);
+      for (const e of eds || []) {
+        if (!e) continue;
+        add(T(() => e.closest?.('[data-tiling-pane]')));
+        add(T(() => e.closest?.('[data-testid="conversation-view"]')));
+        add(e.parentElement);
+      }
+      return out;
+    };
+    const pruneGeoObs = (liveSet = null, liveLay = null) => {
+      lastPruneAt = Date.now();
+      for (const [el, off] of [...sO]) if (el?.isConnected === false || (liveSet && !liveSet.has(el))) { T(off); sO.delete(el); }
+      for (const el of [...oS]) if (el?.isConnected === false || (liveSet && !liveSet.has(el))) { if (boxRo) T(() => boxRo.unobserve?.(el)); oS.delete(el); }
+      for (const [el, off] of [...lO]) if (el?.isConnected === false || (liveLay && !liveLay.has(el))) { T(off); lO.delete(el); }
+      for (const el of [...loS]) if (el?.isConnected === false || (liveLay && !liveLay.has(el))) { if (boxRo) T(() => boxRo.unobserve?.(el)); loS.delete(el); }
+    };
+    const cAF = () => { if (raf && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(raf); raf = 0; } };
+    const invEl = (el, en) => {
+      if (!el) return;
+      const g = rC.get(el), cr = en?.borderBoxSize ? (Array.isArray(en.borderBoxSize) ? en.borderBoxSize[0] : en.borderBoxSize) : en?.contentRect;
+      const ew = cr?.inlineSize ?? cr?.width, eh = cr?.blockSize ?? cr?.height;
+      if (g?.r && isNum(ew) && isNum(eh) && M.abs(ew - g.r.width) < 0.5 && M.abs(eh - g.r.height) < 0.5) return;
+      const p = el.parentElement, hit = rC.delete(el) | (p ? rC.delete(p) : 0);
+      if (hit && !isDead() && eL.some((e) => e === el || e.parentElement === el)) { rE += 1; queue(false); }
+    };
+    const onLay = () => { if (!isDead()) { invalidateLayout(); queue(false); } };
+    const onSc = (ev) => {
+      if (isDead()) return;
+      const t = ev?.target, d = getDoc(), w = getWin(d);
+      if (!t || t === d || t === d?.documentElement || t === d?.body || t === w || eL.some((e) => t === e || t === e.parentElement || t.contains?.(e))) rE += 1;
+    };
+    const onRz = () => { if (!isDead()) rE += 1; };
+    const onGeomDirty = () => { if (!isDead()) { invalidateLayout(); queue(false, false, false, true); } };
+    const bindW = (d, on) => {
+      const w = on ? (!winB && getWin(d)) : winB;
+      if (!w) return;
+      const m = on ? 'addEventListener' : 'removeEventListener';
+      if (on) { if (w[m]) T(() => { w[m]('scroll', onSc, CAP); w[m]('resize', onRz, CAP); w[m]('ag-prism-composer-geom-dirty', onGeomDirty); winB = w; }); }
+      else { winB = null; T(() => { w[m]?.('scroll', onSc, CAP); w[m]?.('resize', onRz, CAP); w[m]?.('ag-prism-composer-geom-dirty', onGeomDirty); }); }
+    };
+    const obsGeo = (el, d, isEd) => {
+      if (!el) return;
+      if (sO.size || oS.size || lO.size || loS.size) pruneGeoObs();
+      bindW(d, 1);
+      const bus = busOf(d);
+      if (bus?.observeSize) { if (!sO.has(el)) T(() => sO.set(el, bus.observeSize(el, (en) => invEl(el, en)))); }
+      else if (isFn(G.ResizeObserver)) {
+        if (!boxRo) boxRo = new G.ResizeObserver((es) => {
+          if (isDead()) return;
+          if (!Array.isArray(es) || !es.length) return onLay();
+          let layHit = false;
+          for (const en of es) { if (loS.has(en?.target)) layHit = true; else invEl(en?.target, en); }
+          if (layHit) onLay();
+        });
+        if (!oS.has(el)) T(() => { boxRo.observe(el); oS.add(el); });
+      }
+      if (isEd) {
+        for (const c of collectLay(d, [el])) {
+          if (bus?.observeSize) { if (!lO.has(c)) T(() => lO.set(c, bus.observeSize(c, onLay))); }
+          else if (boxRo && !loS.has(c)) T(() => { boxRo.observe(c); loS.add(c); });
+        }
+      }
+    };
+    const readGeo = (el, d, ref, sc, cc, isEd, now) => {
+      obsGeo(el, d, isEd);
+      let g = !ref ? rC.get(el) : null;
+      if (g && g.ep === rE && g.sc === sc && g.cc === cc && now - g.at >= 0 && now - g.at < 250) { g.hit = 1; return g; }
+      const r = rectOf(el);
+      if (!r && !isEd) return null;
+      g = isEd ? { r, cw: el.clientWidth || 0, ch: el.clientHeight || 0, sh: el.scrollHeight || 0, ep: rE, sc, cc, at: now, hit: 0 }
+        : { r, cw: el.clientWidth || 0, cl: el.clientLeft || 0, ct: el.clientTop || 0, ep: rE, sc, cc, at: now, hit: 0 };
+      if (r && r.width > 0 && r.height > 0) rC.set(el, g);
+      return g;
+    };
+
+    const qEmp = (ed, fn) => {
+      const ch = ed.children, cns = ed.childNodes;
+      if (!ch && !cns) return noEdTxt(ed);
+      if (ch?.length > 1 || cns?.length > 1 || (isTxt(fn) && !isBlankTxt(fn))) return false;
+      let cur = ch?.[0] || ed.firstChild || cns?.[0] || null;
+      for (let d = 0; d < 3; d++) {
+        if (!cur || isBr(cur)) return true;
+        if (isTxt(cur)) return isBlankTxt(cur);
+        if (isDecoEl(cur)) return false;
+        const k = cur.childNodes;
+        if (!k?.length) return d < 2;
+        if (k.length > 1) return false;
+        cur = k[0];
+      }
+      return false;
+    };
+
+    const hasC = (ed) => {
+      if (!ed.childNodes) return !noEdTxt(ed);
+      const st = [ed];
+      for (let seen = 0; st.length && seen < 64;) {
+        const list = st.pop().childNodes;
+        for (let i = list ? list.length : 0; i--;) {
+          const ch = list[i];
+          if (!ch) continue;
+          if (++seen >= 64) return true;
+          if (isTxt(ch)) { if (!isBlankTxt(ch)) return true; }
+          else if (isEl(ch)) {
+            if (isDecoEl(ch)) return true;
+            if (ch.childNodes?.length) st.push(ch);
+          }
+        }
+      }
+      return false;
+    };
+
+    function teardown() {
+      if (tm) { clearTimeout(tm); tm = null; }
+      cAF(); bPend = false; blinkAt = scanAt = lastPruneAt = 0; lastAe = null; pTyp = pRef = pScr = false; eL = []; rE += 1; rC = newWM();
+      bindW(null, 0);
+      for (const off of sO.values()) T(off);
+      sO.clear();
+      for (const off of lO.values()) T(off);
+      lO.clear();
+      if (boxRo) { T(() => boxRo.disconnect()); boxRo = null; }
+      oS.clear();
+      loS.clear();
+      const doc = getDoc();
+      if (!doc) return;
+      doc.querySelectorAll(S_CARET).forEach((n) => n.remove());
+      for (const a of [A_CARET, A_HOST]) doc.querySelectorAll(`[${a}]`).forEach((n) => n.removeAttribute(a));
+    }
+
+    function bumpMetricsEpoch() { mE += 1; rE += 1; scanAt = 0; eC = newWM(); }
+    function invalidateSelection() { sE += 1; }
+    function invalidateLayout() { rC = newWM(); rE += 1; sE += 1; }
+
+    function getMetrics(ed, force) {
+      let rec = mC.get(ed);
+      if (rec && !force && rec[3] === mE) return rec;
+      const cs = isFn(getComputedStyle) ? getComputedStyle(ed) : null;
+      const pf = (k, d) => parseFloat(cs?.[k]) || d;
+      const fs = pf('fontSize', 14), gh = M.max(16, M.min(24, M.round(fs * 1.28)));
+      const dh = M.max(16, M.min(28, pf('lineHeight', fs * 1.5)));
+      rec = [pf('paddingLeft', 8), gh, pf('paddingTop', 8) + M.max(0, M.round((dh - gh) / 2)), mE, pf('paddingRight', 0)];
+      mC.set(ed, rec);
+      return rec;
+    }
+
+    function mBox(doc, ed, ref, hasSel, range, isCol, hR, hCW, hCL, eG) {
+      const edR = eG ? eG.r : rectOf(ed), [padL, gh, emptyTop, , padR] = getMetrics(ed, ref), NO_BOX = { collapsed: false };
+      const edCW = eG ? eG.cw : (ed.clientWidth || 0), edCH = eG ? eG.ch : (ed.clientHeight || 0), edSH = eG ? eG.sh : (ed.scrollHeight || 0);
+      const l0 = edR?.left ?? 0, rEd = edR ? l0 + (edCW || edR.width || edR.right - l0 || 0) : 0;
+      const h0 = hR?.left ?? l0, hL = h0 + (hCL || 0), hW = hCW || hR?.width || (hR ? hR.right - h0 : 0);
+      const rH = (hR || hCW > 0) && hW > 4 ? (hCW ? hL + hCW : h0 + hW) : 0;
+      const r0 = rEd > 0 && rH > 0 ? M.min(rEd, rH) : rEd || rH, lB = hR && hW > 4 ? M.max(l0, hL) : l0;
+      const mkB = (left, top, height) => {
+        if (edSH > edCH + 2 && edR.height > 0 && (top < edR.top - 4 || top + height > edR.bottom + 6)) return NO_BOX;
+        if (r0 > lB + 4) left = M.max(lB, M.min(left, r0 - padR - 2));
+        return { collapsed: true, left, top, height };
+      };
+      const mkR = (r, l) => mkB(l ?? r.left, r.top, r.height);
+      const saveP = (r) => { if (r && r.height > 0 && r.height < 36 && edR.height > 0) eC.set(ed, [r.left - edR.left, r.top - edR.top, r.height, mE]); };
+      const okR = (r, rt) => !!(r && r.height > 0 && ((rt ? r.right : r.left) > 0 || r.top > 0));
+      const rRect = (rg) => { const rs = rectsOf(rg); return rs?.length ? rs[rs.length - 1] : rectOf(rg); };
+      const elR = (el) => {
+        const ok = (r) => r && r.height > 0 && r.right > 0 && (isNum(r.width) ? r.width > 0 : !isNum(r.left) || r.right > r.left);
+        const rs = rectsOf(el);
+        if (rs) for (let i = rs.length; i--;) if (ok(rs[i])) return rs[i];
+        const b = rectOf(el);
+        return ok(b) ? b : null;
+      };
+      const boxA = (pr) => { const h = M.min(gh, pr.height || gh); return mkB(pr.right, pr.top + M.max(0, (pr.height - h) / 2), h); };
+      const inR = (el, blk) => {
+        if (!isEl(el) || isBr(el) || (!blk && !isDecoEl(el) && isBlockEl(el))) return null;
+        const pr = elR(el);
+        return pr ? boxA(pr) : null;
+      };
+      let pR = null;
+      const findP = (start, inc) => {
+        pR = null;
+        if (!inc && (!start || start === ed || isBlockEl(start))) return null;
+        for (let cur = start, chk = inc, s = 0; cur && cur !== ed && s < 24; s++) {
+          if (chk) {
+            chk = 0;
+            if (isTxt(cur)) { if (!isBlankTxt(cur)) return cur; }
+            else if (isEl(cur)) {
+              const d = isDecoEl(cur);
+              if (isBr(cur) || (!d && isBlockEl(cur))) return null;
+              if ((pR = elR(cur))) return cur;
+              if (d) return null;
+            }
+          }
+          const pv = prevSib(cur);
+          if (pv) { cur = pv; chk = 1; continue; }
+          const p = cur.parentNode;
+          if (!p || p === ed || isBlockEl(p)) return null;
+          cur = p;
+        }
+        return null;
+      };
+      const prevEnd = (start, inc) => {
+        const n = findP(start, inc);
+        if (!n) return null;
+        if (isEl(n)) return boxA(pR);
+        if (isTxt(n) && isFn(doc.createRange)) {
+          const str = txtOf(n);
+          let end = str.length;
+          while (end && ZWSP_RE.test(str[end - 1])) end--;
+          if (!end) return null;
+          return T(() => {
+            const tr = doc.createRange();
+            const tryAt = (st, rt) => { tr.setStart(n, st); tr.setEnd(n, end); const r = rRect(tr); return okR(r, rt) ? mkR(r, rt ? r.right : r.left) : null; };
+            return tryAt(end) || tryAt(end - 1, 1);
+          }) || null;
+        }
+        return null;
+      };
+
+      if (hasSel) {
+        if (!isCol) return NO_BOX;
+        if (range && ed.contains?.(range.startContainer)) {
+          const sc = range.startContainer, so = range.startOffset, scE = isEl(sc), scn = scE ? sc.childNodes : null;
+          const chip = (scE ? sc : sc?.parentElement || sc?.parentNode)?.closest?.('[contenteditable="false"],[data-lexical-decorator]');
+          const pvE = !chip && scn && so > 0 ? scn[so - 1] : null;
+          let box = chip && chip !== ed && ed.contains(chip) ? inR(chip, 1) : pvE ? inR(pvE) : null;
+          const r0 = rRect(range);
+          if (box && pvE && isBlockEl(pvE) && okR(r0) && r0.top >= box.top + box.height - 2) box = null;
+          if (box) return box;
+          if (okR(r0)) {
+            if (!so || (isTxt(sc) && isBlankTxt(sc)) || (scE && so > 0)) {
+              const pv = scE && so > 0 ? findP(scn[so - 1], 1) : findP(sc);
+              if (isEl(pv) && pR && M.abs(r0.top - pR.top) < M.max(gh, pR.height) && r0.left < pR.right - 2) return mkR(r0, pR.right + 1);
+            }
+            return mkR(r0);
+          }
+          const brBox = (n, sgl) => {
+            const r = isBr(n) ? rectOf(n) : null;
+            if (!okR(r)) return null;
+            if ((!sgl || scn?.length <= 1) && qEmp(ed, sc)) saveP(r);
+            return mkR(r);
+          };
+          if ((box = brBox(sc) || (scE && brBox(scn?.[so], 1)))) return box;
+          const cp = scE && so > 0 ? scn?.[so - 1] : null, br = isBr(cp) ? rectOf(cp) : null;
+          if (okR(br)) {
+            const mg = cp.hasAttribute?.('data-lexical-managed-linebreak') || scn?.length === 1;
+            const sr = rectOf(sc), left = sr?.left > 0 ? sr.left : br.left, top = mg ? br.top : br.bottom;
+            if (mg && scn?.length <= 1 && qEmp(ed, sc)) saveP({ left, top, height: br.height });
+            return mkB(left, top, br.height);
+          }
+          if ((box = cp ? prevEnd(cp, 1) : (scE && !so) || (isTxt(sc) && isBlankTxt(sc)) ? prevEnd(sc) : null)) return box;
+          if (scE && sc !== ed && !so) {
+            const sr = rectOf(sc);
+            if (sr && (sr.left > 0 || sr.top > 0)) return mkB(sr.left, sr.top, M.min(gh, sr.height || gh));
+          }
+        }
+      }
+
+      if (hasC(ed)) return NO_BOX;
+      const c = eC.get(ed);
+      return c && c[3] === mE ? mkB(edR.left + c[0], edR.top + c[1], c[2]) : mkB(edR.left + padL, edR.top + emptyTop, gh);
+    }
+
+    function resEd(doc, ae, ref) {
+      const now = Date.now();
+      if ((sO.size || oS.size || lO.size || loS.size) && now - lastPruneAt > 500) pruneGeoObs();
+      if (!ref && eL.length && now - scanAt < 1200 && eL.every((e) => e && e.isConnected !== false) && (!(ae?.isContentEditable || ae?.getAttribute?.('contenteditable') === 'true') || eL.includes(ae))) return eL;
+      eL = [...doc.querySelectorAll('[data-testid="agent-input-box"] [contenteditable="true"], [data-composer-card] [contenteditable="true"], [data-composer-input][contenteditable="true"], .surface-composer-card [contenteditable="true"]')];
+      scanAt = now;
+      if (sO.size || oS.size || lO.size || loS.size) {
+        const live = new Set();
+        for (const e of eL) { live.add(e); if (e.parentElement) live.add(e.parentElement); }
+        pruneGeoObs(live, collectLay(doc, eL, live));
+      }
+      return eL;
+    }
+
+    function measureSnapshot(ref, chkS = true) {
+      const doc = getDoc();
+      if (isDead() || !doc) return null;
+      const ae = doc.activeElement;
+      if (ae !== lastAe) { lastAe = ae; if (sO.size || oS.size || lO.size || loS.size) pruneGeoObs(); }
+      const eds = resEd(doc, ae, ref);
+      if (!eds.length) return null;
+      const sel = isFn(doc.getSelection) ? doc.getSelection() : null, list = [];
+      for (const ed of eds) {
+        const host = ed.parentElement;
+        if (!host) continue;
+        const foc = ae === ed || !!(ae && ed.contains?.(ae));
+        if (!foc) {
+          sC.delete(ed);
+          const cc = cN.get(host);
+          const vis = cc && cc.isConnected !== false ? cc.getAttribute?.(A_VIS) === '1' : !!host.querySelector?.(`${S_CARET}[${A_VIS}="1"]`);
+          if (!host.hasAttribute?.(A_HOST) || ed.hasAttribute?.(A_CARET) || vis) list.push([ed, host]);
+          continue;
+        }
+        let scO = false;
+        const rc = sel?.rangeCount || 0, r0 = rc && isFn(sel.getRangeAt) ? sel.getRangeAt(0) : null;
+        const col = r0?.collapsed ?? (rc ? !!sel.isCollapsed : true);
+        const fn = r0?.endContainer ?? (rc ? sel.focusNode : null);
+        const fo = isNum(r0?.endOffset) ? r0.endOffset : rc ? sel.focusOffset : -1;
+        const cc = ed.children?.length ?? cnLen(ed, 0);
+        const fp = fn && fn !== ed ? fn.parentNode : null, gp = fp && fp !== ed ? fp.parentNode : null;
+        const lLen = typeof fn?.nodeValue === 'string' ? fn.nodeValue.length : cnLen(fn, cc);
+        const pn = fn && fn !== ed ? (isEl(fn) && fo > 0 ? fn.childNodes?.[fo - 1] || null : prevSib(fn) || (fp && !isBlockEl(fp) ? prevSib(fp) : null)) : null;
+        const pk = pn && pn !== ed && !isTxt(pn) ? cnLen(pn, 0) : 0;
+        const pSig = !pn || pn === ed ? -1 : isTxt(pn) ? txtOf(pn).length : `${pk}:${!isBlockEl(pn) && (isDecoEl(pn) || pk <= 8) && typeof pn.textContent === 'string' ? pn.textContent.length : 0}`;
+        const fpL = cnLen(fp), gpL = cnLen(gp);
+        const mkSig = () => [mE, sE, rE, rc, col ? 1 : 0, fo, cc, lLen, fpL, gpL, pSig].join(':');
+        let sig = mkSig();
+        const pv = sC.get(ed);
+        const same = !ref && !!pv && (ed.hasAttribute?.(A_CARET) || pv[4]) && pv[0] === sig && pv[1] === fn && pv[2] === pn;
+        if (same && !chkS) continue;
+        const hsl = host.scrollLeft || 0, hst = host.scrollTop || 0, scK = `${ed.scrollLeft || 0},${ed.scrollTop || 0},${hsl},${hst}`;
+        if (same) { if (pv[3] === scK) continue; scO = true; }
+        const cK = `${cc}:${fpL}:${gpL}`, now = pNow();
+        let hG = rc > 0 && !col ? null : readGeo(host, doc, ref, scK, cK, 0, now);
+        let eG = rc > 0 && !col ? null : readGeo(ed, doc, ref, scK, cK, 1, now);
+        let hR = hG ? hG.r : null, hCL = hG ? hG.cl : 0;
+        let ms = mBox(doc, ed, ref, rc > 0, r0, col, hR, hG ? hG.cw : 0, hCL, eG);
+        if (!ref && (hG?.hit || eG?.hit)) {
+          const er = eG?.r, mc = ms?.collapsed;
+          const oob = mc && er && (ms.left < er.left - 4 || ms.left > er.right + 4 || ms.top < er.top - 4 || ms.top > er.bottom + 6);
+          const jmp = mc && pv && isNum(pv[5]) && (M.abs(ms.left - pv[5]) > 48 || M.abs(ms.top - pv[6]) > 36);
+          if ((rc > 0 && col && !mc) || oob || jmp) {
+            rE += 1; sig = mkSig();
+            hG = readGeo(host, doc, true, scK, cK, 0, now);
+            eG = readGeo(ed, doc, true, scK, cK, 1, now);
+            hR = hG ? hG.r : null; hCL = hG ? hG.cl : 0;
+            ms = mBox(doc, ed, ref, rc > 0, r0, col, hR, hG ? hG.cw : 0, hCL, eG);
+          }
+        }
+        const eHR = ms?.collapsed ? hR : null;
+        sC.set(ed, [sig, fn, pn, scK, !(ms?.collapsed && eHR), ms?.collapsed ? ms.left : NaN, ms?.collapsed ? ms.top : NaN]);
+        list.push([ed, host, foc, ms, eHR, hCL, hG ? hG.ct : 0, hsl, hst, qEmp(ed, fn), scO]);
+      }
+      return list;
+    }
+
+    function applyMutations(sn, isT) {
+      if (isDead()) { teardown(); return; }
+      const doc = getDoc();
+      if (!sn?.length || !doc) return;
+      gM(() => {
+        const dpr = (typeof window < 'u' && +window.devicePixelRatio) || 1;
+        for (const [ed, host, foc, ms, hR, cl, ct, sl, st, emp, scO] of sn) {
+          sA(host, A_HOST, '1');
+          let ctN = cN.get(host);
+          if (!ctN || ctN.parentElement !== host) ctN = host.querySelector(S_CARET);
+          if (!ctN) {
+            ctN = doc.createElement('div');
+            ctN.className = S_CARET.slice(1);
+            ctN.setAttribute('aria-hidden', 'true');
+            ctN.setAttribute('data-ag-no-i18n', '');
+            host.appendChild(ctN);
+          }
+          cN.set(host, ctN);
+          if (!foc || !ms?.collapsed || !hR) { rmAttr(ctN, A_VIS); rmAttr(ed, A_CARET); continue; }
+          const x = snapDevicePx(ms.left - hR.left - cl + sl, dpr);
+          const y = snapDevicePx(ms.top - hR.top - ct + st, dpr);
+          const h = M.max(15, snapDevicePx(ms.height || 18, dpr));
+          const pv = pS.get(ctN), cs = ctN.style, tr = `translate3d(${x}px, ${y}px, 0)`, hs = `${h}px`;
+          const mv = !pv || pv[0] !== x || pv[1] !== y;
+          if (ctN.getAttribute(A_VIS) !== '1' || (pv && !pv[3] && emp) || scO) {
+            cs.transition = 'none'; cs.transform = tr; cs.height = hs;
+            if (!rAF(() => { if (ctN.isConnected) cs.transition = ''; })) cs.transition = '';
+          } else {
+            if (mv) cs.transform = tr;
+            if (!pv || pv[2] !== h) cs.height = hs;
+          }
+          pS.set(ctN, [x, y, h, emp]);
+          sA(ctN, A_VIS, '1');
+          sA(ed, A_CARET, '1');
+          const now = Date.now(), dur = isT ? 420 : pv && mv && now - blinkAt >= 60 ? 220 : 0;
+          if (dur) {
+            blinkAt = now;
+            sA(ctN, A_TYP, '1');
+            if (tm) clearTimeout(tm);
+            tm = setTimeout(() => { tm = null; if (ctN.isConnected) ctN.removeAttribute(A_TYP); }, dur);
+          }
+        }
+      });
+    }
+
+    function sync(isT, ref, chkS = true) {
+      if (isDead()) { teardown(); return; }
+      bPend = false; cAF();
+      applyMutations(measureSnapshot(ref, chkS), isT);
+    }
+
+    function queue(isT, imm, ref, isS) {
+      if (isDead()) return;
+      pTyp ||= !!isT; pRef ||= !!ref; pScr ||= !!isS;
+      if (isS) rE += 1;
+      const drain = () => { const a = [pTyp, pRef, pScr]; pTyp = pRef = pScr = false; return a; };
+      if (imm) { bPend = false; cAF(); sync(...drain()); return; }
+      const bus = busOf(getDoc());
+      if (bus?.measure && bus?.mutate) {
+        cAF();
+        if (bPend) return;
+        bPend = true;
+        bus.measure('smooth-caret', () => {
+          if (!bPend) return;
+          bPend = false;
+          if (isDead()) { teardown(); return; }
+          const [t, r, s] = drain(), snap = measureSnapshot(r, s);
+          if (snap?.length) bus.mutate('smooth-caret', () => applyMutations(snap, t));
+        });
+        return;
+      }
+      if (!raf) raf = rAF(() => { raf = 0; sync(...drain()); });
+    }
+
+    return { teardown, bumpMetricsEpoch, invalidateSelection, invalidateLayout, measureSnapshot, applyMutations, sync, queue };
+  }
+
+  function createTypingShedBridge(deps = {}) {
+    let lastMascotTypeAt = 0, mascotTypeTm = 0, pendMascotTail = '', lastSnowImeCommitAt = 0, disposed = false;
+    const snowEdHas = new WeakMap();
+    const isDestroyed = () => !!(disposed || deps.isDestroyed?.());
+    const motionReduced = () => !!deps.motionReduced?.();
+    const ceSel = deps.ceSel || '[contenteditable="true"]';
+    const shellSel = deps.shellSel || '#antigravity\\.agentSidePanelInputBox,.surface-composer-card,[data-composer-card]';
+
+    const readTypeTail = (ev, ed) => {
+      if (typeof ev?.data === 'string' && ev.data) return ev.data.slice(-4);
+      const d = getDoc();
+      const s = d?.getSelection?.(), r = s?.rangeCount ? s.getRangeAt?.(0) : null, n = r ? r.endContainer : s?.focusNode;
+      if (n?.nodeType === 3 && (!ed || ed.contains?.(n) !== false)) {
+        const o = r ? r.endOffset : s?.focusOffset || 0;
+        return txtOf(n).slice(M.max(0, o - 4), o);
+      }
+      for (let c = ed, i = 0; c && i < 8; i++) {
+        if (c.nodeType === 3) return txtOf(c).slice(-4);
+        c = c.lastChild || c.childNodes?.[c.childNodes.length - 1];
+      }
+      return '';
+    };
+
+    const estimateSnowCaretRatio = (ed, fallbackCount) => {
+      const sh = ed ? ed.closest?.(shellSel) || null : null;
+      const scEl = sh && sh.querySelector?.(S_CARET);
+      const tf = scEl?.style?.transform;
+      if (typeof tf === 'string') {
+        const m = /translate3d\(\s*([-\d.]+)px/.exec(tf) || /translateX\(\s*([-\d.]+)px/.exec(tf);
+        const sw = sh?.clientWidth || ed?.clientWidth || 0;
+        if (m && sw >= 80) {
+          const r = Number(m[1]) / sw;
+          if (Number.isFinite(r)) return M.max(0.06, M.min(0.94, r));
+        }
+      }
+      let off = -1;
+      const sel = getDoc()?.getSelection?.();
+      const fnNode = sel?.focusNode;
+      if (fnNode && (!ed || ed.contains?.(fnNode) !== false) && Number.isFinite(sel?.focusOffset)) off = sel.focusOffset;
+      const basis = off >= 0 ? off : M.max(0, Number(fallbackCount) || 0);
+      return M.max(0.06, M.min(0.94, 0.08 + ((basis % 44) / 44) * 0.8));
+    };
+
+    function queue(ev, tgt) {
+      const ed = tgt?.closest?.(ceSel) || tgt, fc = ed?.firstChild;
+      if (ed) {
+        const prevCnt = snowEdHas.get(ed) || 0;
+        const isEmptyEd = !fc || (!fc.nextSibling && !String(fc.data ?? fc.nodeValue ?? '').trim());
+        const inpType = String(ev?.inputType || '');
+        const isComposingStep = ev?.type === 'compositionupdate' || (ev?.type === 'input' && (ev?.isComposing === true || inpType === 'insertCompositionText'));
+        const isImeCommit = ev?.type === 'compositionend' && typeof ev?.data === 'string' && !!ev.data.trim();
+        const hasCharData = !isComposingStep && typeof ev?.data === 'string' && ev.data.length > 0;
+        const isEditDelta = !isComposingStep && (isImeCommit || hasCharData || /^(?:delete|insert|history)/i.test(inpType));
+        if (prevCnt >= 2 && isEmptyEd && !isComposingStep) {
+          snowEdHas.set(ed, 0);
+          !motionReduced() && T(() => deps.getSnowEnhancer?.()?.triggerShed?.(ed, { mode: 'burst' }));
+        } else if (isEditDelta) {
+          const nowT = pNow();
+          const isDupAfterIme = ev?.type === 'input' && nowT - lastSnowImeCommitAt < 40;
+          if (isImeCommit) lastSnowImeCommitAt = nowT;
+          const nextCnt = hasCharData ? prevCnt + ev.data.length : /^delete/i.test(inpType) ? M.max(0, prevCnt - 1) : prevCnt + 1;
+          snowEdHas.set(ed, nextCnt);
+          if (!isDupAfterIme && !motionReduced()) {
+            const caretRatio = estimateSnowCaretRatio(ed, nextCnt);
+            T(() => {
+              const sn = deps.getSnowEnhancer?.();
+              if (isFn(sn?.triggerTypingShed)) sn.triggerTypingShed(ed, { caretRatio });
+              else sn?.triggerShed?.(ed, { mode: 'type', caretRatio });
+            });
+          }
+        }
+      }
+      const onUserType = isFn(deps.onUserType) ? deps.onUserType : deps.getOnUserType?.();
+      if (!isFn(onUserType)) return;
+      const t = readTypeTail(ev, ed), now = pNow();
+      if (!t) return;
+      const fire = (v) => { lastMascotTypeAt = pNow(); T(() => (isFn(deps.onUserType) ? deps.onUserType : deps.getOnUserType?.())?.(v)); };
+      if (/[?!\uFF1F\uFF01]/.test(t) || now - lastMascotTypeAt >= 60) {
+        if (mascotTypeTm) { clearTimeout(mascotTypeTm); mascotTypeTm = 0; }
+        pendMascotTail = '';
+        fire(t);
+      } else {
+        pendMascotTail = t;
+        if (!mascotTypeTm) {
+          mascotTypeTm = setTimeout(() => {
+            mascotTypeTm = 0;
+            const p = pendMascotTail;
+            pendMascotTail = '';
+            if (p && !isDestroyed()) fire(p);
+          }, M.max(16, 60 - (now - lastMascotTypeAt)));
+        }
+      }
+    }
+
+    function dispose() {
+      disposed = true;
+      if (mascotTypeTm) { clearTimeout(mascotTypeTm); mascotTypeTm = 0; }
+      pendMascotTail = '';
+    }
+
+    return { queue, estimateSnowCaretRatio, dispose };
+  }
+
+  const api = { createSmoothCaretController, createTypingShedBridge, snapDevicePx };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  G.__agPrismSmoothCaret = api;
+})(typeof globalThis < 'u' ? globalThis : window);
+;
+
+/* ===== module: motion-themes-9.js ===== */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.__dsMotionThemes9 = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  var CREDIT_NOTICE = '致谢 @小月月horiuchi（9 套 3D 动效风格与推理调参灵感）';
+
+  var MOTION_THEMES_9 = [
+    { id: 'chamber', label: '棱镜密室', perspective: 920, tiltDeg: 10, tension: 260, damping: 24, glow: 0.72 },
+    { id: 'helix', label: '双螺旋链', perspective: 880, tiltDeg: 12, tension: 290, damping: 22, glow: 0.78 },
+    { id: 'orbital', label: '轨道星环', perspective: 960, tiltDeg: 11, tension: 240, damping: 25, glow: 0.68 },
+    { id: 'c-matrix', label: '晶体矩阵', perspective: 1040, tiltDeg: 8, tension: 320, damping: 28, glow: 0.64 },
+    { id: 'c-louver', label: '百叶折光', perspective: 1100, tiltDeg: 9, tension: 270, damping: 26, glow: 0.55 },
+    { id: 'c-spark', label: '晶火花簇', perspective: 820, tiltDeg: 14, tension: 350, damping: 20, glow: 0.90 },
+    { id: 'nebula', label: '星云弥散', perspective: 840, tiltDeg: 13, tension: 210, damping: 21, glow: 0.86 },
+    { id: 'beam', label: '光束折射', perspective: 1000, tiltDeg: 7, tension: 300, damping: 27, glow: 0.75 },
+    { id: 'orb', label: '聚能晶球', perspective: 900, tiltDeg: 15, tension: 250, damping: 19, glow: 0.82 },
+  ];
+
+  var MODEL_FAMILY_THEMES = {
+    gemini: 'physical',
+    claude: 'matrix',
+    codex: 'nebula',
+  };
+
+  function getMotionTheme(id) {
+    for (var i = 0; i < MOTION_THEMES_9.length; i++) {
+      if (MOTION_THEMES_9[i].id === id) return MOTION_THEMES_9[i];
+    }
+    return MOTION_THEMES_9[1]; // default 'helix'
+  }
+
+  function createOrchestratorDock(options) {
+    var opts = options || {};
+    var doc = opts.document || (typeof document !== 'undefined' ? document : null);
+    var onChange = typeof opts.onChange === 'function' ? opts.onChange : function () {};
+    var activeThemeId = getMotionTheme(opts.themeId || 'helix').id;
+    var familyThemes = Object.assign({}, MODEL_FAMILY_THEMES, opts.familyThemes || {});
+    var params = Object.assign({}, getMotionTheme(activeThemeId), opts.params || {});
+
+    function applyThemeCss() {
+      if (!doc || !doc.documentElement || !doc.documentElement.style) return;
+      var s = doc.documentElement.style;
+      s.setProperty('--ds-3d-perspective', params.perspective + 'px');
+      s.setProperty('--ds-3d-tilt', params.tiltDeg + 'deg');
+      s.setProperty('--ds-3d-tension', String(params.tension));
+      s.setProperty('--ds-3d-damping', String(params.damping));
+      s.setProperty('--ds-3d-glow', String(params.glow));
+      doc.documentElement.setAttribute('data-ds-motion-theme', activeThemeId);
+      doc.documentElement.setAttribute('data-ds-gemini-theme', familyThemes.gemini);
+      doc.documentElement.setAttribute('data-ds-claude-theme', familyThemes.claude);
+      doc.documentElement.setAttribute('data-ds-codex-theme', familyThemes.codex);
+    }
+
+    function setTheme(id, overrides) {
+      activeThemeId = getMotionTheme(id).id;
+      params = Object.assign({}, getMotionTheme(activeThemeId), overrides || {});
+      applyThemeCss();
+      onChange({ orchestrator3dStyle: activeThemeId, params: Object.assign({}, params), familyThemes: Object.assign({}, familyThemes) });
+      return params;
+    }
+
+    function setParam(paramName, val) {
+      if (!paramName) return params;
+      params[paramName] = Number(val);
+      applyThemeCss();
+      onChange({ orchestrator3dStyle: activeThemeId, params: Object.assign({}, params), familyThemes: Object.assign({}, familyThemes) });
+      return params;
+    }
+
+    function openThemePopover(anchorEl, popoverOnChange) {
+      if (!doc || !doc.body) return null;
+      var old = doc.getElementById('ds-motion-theme-popover');
+      if (old) old.remove();
+      var pop = doc.createElement('div');
+      pop.setAttribute('id', 'ds-motion-theme-popover');
+      pop.setAttribute('class', 'ds-motion-theme-popover');
+
+      function renderPopoverInner() {
+        var optionsHtml = MOTION_THEMES_9.map(function (t) {
+          return '<button type="button" data-theme-id="' + t.id + '"' + (t.id === activeThemeId ? ' data-active="true"' : '') + '>' + t.label + '</button>';
+        }).join('');
+        pop.innerHTML =
+          '<div class="ds-mtp-hdr"><span>3D 推理条风格</span><span class="ds-mtp-credit">' + CREDIT_NOTICE + '</span></div>' +
+          '<div class="ds-mtp-list">' + optionsHtml + '</div>' +
+          '<div class="ds-mtp-sliders">' +
+          '<label>张力 <input type="range" min="120" max="420" value="' + params.tension + '" data-param="tension" /></label>' +
+          '<label>阻尼 <input type="range" min="12" max="40" value="' + params.damping + '" data-param="damping" /></label>' +
+          '<label>辉光 <input type="range" min="0" max="1" step="0.05" value="' + params.glow + '" data-param="glow" /></label>' +
+          '</div>';
+      }
+
+      renderPopoverInner();
+
+      function notify(payload) {
+        if (typeof popoverOnChange === 'function') popoverOnChange(payload);
+      }
+
+      if (pop.addEventListener) {
+        pop.addEventListener('click', function (ev) {
+          var btn = ev && ev.target && ev.target.closest ? ev.target.closest('[data-theme-id]') : null;
+          if (!btn) return;
+          var nextId = btn.getAttribute('data-theme-id');
+          var nextParams = setTheme(nextId);
+          renderPopoverInner();
+          notify({ orchestrator3dStyle: activeThemeId, params: nextParams });
+        });
+        var handleSlider = function (ev) {
+          var tgt = ev && ev.target;
+          if (!tgt || !tgt.getAttribute) return;
+          var pKey = tgt.getAttribute('data-param');
+          if (!pKey) return;
+          var nextParams = setParam(pKey, tgt.value);
+          notify({ orchestrator3dStyle: activeThemeId, params: nextParams });
+        };
+        pop.addEventListener('input', handleSlider);
+        pop.addEventListener('change', handleSlider);
+      }
+
+      if (anchorEl && anchorEl.appendChild) anchorEl.appendChild(pop);
+      else doc.body.appendChild(pop);
+      return pop;
+    }
+
+    function renderDock(capsules) {
+      if (!doc || !doc.body) return null;
+      var dock = doc.getElementById('ds-orchestrator-dock');
+      if (!dock) {
+        dock = doc.createElement('div');
+        dock.setAttribute('id', 'ds-orchestrator-dock');
+        dock.setAttribute('class', 'ds-orchestrator-dock');
+        doc.body.appendChild(dock);
+      }
+      var list = Array.isArray(capsules) ? capsules : [];
+      dock.innerHTML = list.map(function (c) {
+        return '<span class="ds-orch-capsule" data-orch-id="' + String(c.id || '') + '">' + String(c.label || c.id || 'Agent') + '</span>';
+      }).join('');
+      applyThemeCss();
+      return dock;
+    }
+
+    return {
+      renderDock: renderDock,
+      openThemePopover: openThemePopover,
+      setTheme: setTheme,
+      setParam: setParam,
+      setFamilyThemes: function (next) {
+        familyThemes = Object.assign({}, familyThemes, next || {});
+        applyThemeCss();
+        return familyThemes;
+      },
+      getParams: function () { return Object.assign({ themeId: activeThemeId, familyThemes: Object.assign({}, familyThemes) }, params); },
+      destroy: function () {
+        if (!doc) return;
+        var dock = doc.getElementById('ds-orchestrator-dock');
+        if (dock) dock.remove();
+        var pop = doc.getElementById('ds-motion-theme-popover');
+        if (pop) pop.remove();
+      },
+    };
+  }
+
+  return {
+    CREDIT_NOTICE: CREDIT_NOTICE,
+    MOTION_THEMES_9: MOTION_THEMES_9,
+    MODEL_FAMILY_THEMES: MODEL_FAMILY_THEMES,
+    getMotionTheme: getMotionTheme,
+    createOrchestratorDock: createOrchestratorDock,
+  };
+});
+;
+
+/* ===== module: crystal-prism-core.js ===== */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.__agCrystalPrismCore = factory();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+  'use strict';
+  const M = Math;
+
+  const PROXIMITY_RADIUS_PX = 105, PROXIMITY_ATTACK_SEC = 0.045, PROXIMITY_RELEASE_SEC = 0.28, WAKE_DURATION_SEC = 0.7;
+
+  const clamp = (v, lo, hi) => M.min(hi, M.max(lo, v));
+
+  const ACCENT_MAP = { mono: 5, monochrome: 5, amber: 4, iris: 3, cobalt: 2, warm: 1, claude: 1, alabaster: 1 };
+  function resolveCrystalAccentCode(raw) {
+    return ACCENT_MAP[String(raw || '').trim().toLowerCase()] || 0;
+  }
+
+  const FALLBACK_SPECTRA = {
+    0: ['#4c8df6', '#9b72cb', '#d96570', '#f2b84b'],
+    1: ['#c25934', '#d97757', '#e59377', '#f6bd60'],
+    2: ['#1d4ed8', '#3186ff', '#5cc6fc', '#8ce0ff'],
+    3: ['#6d28d9', '#8b5cf6', '#a58af8', '#ddd6fe'],
+    4: ['#b45309', '#d97706', '#f2b84b', '#fde68a'],
+    5: ['#94a3b8', '#cbd5e1', '#e2e8f0', '#f8fafc'],
+  };
+  const GL_SPECTRA = [
+    [[0.298, 0.553, 0.965], [0.608, 0.447, 0.796], [0.851, 0.396, 0.439], [0.949, 0.722, 0.294]],
+    [[0.761, 0.349, 0.204], [0.851, 0.467, 0.341], [0.898, 0.576, 0.467], [0.965, 0.741, 0.376]],
+    [[0.114, 0.306, 0.847], [0.192, 0.525, 1.0], [0.361, 0.776, 0.988], [0.549, 0.878, 1.0]],
+    [[0.427, 0.157, 0.851], [0.545, 0.361, 0.965], [0.647, 0.541, 0.973], [0.867, 0.839, 0.996]],
+    [[0.706, 0.325, 0.035], [0.851, 0.467, 0.024], [0.949, 0.722, 0.294], [0.992, 0.902, 0.541]],
+    [[0.76, 0.8, 0.865], [0.8317, 0.8617, 0.9133], [0.9033, 0.9233, 0.9617], [0.975, 0.985, 1.01]],
+  ];
+
+  // 计算鼠标局部坐标到圆角胶囊轨道的近场权重 (0..1)
+  function computeProximityFactor(localX, localY, width, height, radius = PROXIMITY_RADIUS_PX) {
+    if (!Number.isFinite(localX) || !Number.isFinite(localY) || localX < -2000 || localY < -2000) return 0;
+    const w = M.max(2, Number(width) || 0), h = M.max(2, Number(height) || 0), r = M.max(1, Number(radius) || PROXIMITY_RADIUS_PX);
+    const capR = M.min(w, h) * 0.5, cx = localX - w * 0.5, cy = localY - h * 0.5;
+    const dx = M.max(0, M.abs(cx) - M.max(0, w * 0.5 - capR)), dist = M.hypot(dx, M.abs(cy)) - capR;
+    if (dist <= 0) return 1;
+    if (dist >= r) return 0;
+    const u = 1 - dist / r;
+    return u * u * (3 - 2 * u);
+  }
+
+  // 4 路异步星芒锚点（着色器与 2D 降级共用）
+  const GLINT_ANCHORS = [
+    { u: 0.17, v: 0.30, freq: 0.2718282, phase: 0.15, wobFreq: 0.0713, wobAmp: 0.55, wobPhase: 0.4, scale: 1.0 },
+    { u: 0.41, v: 0.64, freq: 0.3819660, phase: 1.72, wobFreq: 0.0527, wobAmp: 0.62, wobPhase: 2.1, scale: 0.92 },
+    { u: 0.63, v: 0.32, freq: 0.2236068, phase: 3.29, wobFreq: 0.0891, wobAmp: 0.48, wobPhase: 4.3, scale: 1.05 },
+    { u: 0.83, v: 0.62, freq: 0.3141593, phase: 4.86, wobFreq: 0.0618, wobAmp: 0.58, wobPhase: 5.6, scale: 0.88 },
+  ];
+  const REDUCED_GLINT_INTENSITY = [0, 0.42, 0.24, 0], TWO_PI = M.PI * 2;
+
+  // 单路星芒强度（纯函数、零分配）
+  function glintIntensityAt(a, t) {
+    const wob = a.wobAmp * M.sin(t * TWO_PI * a.wobFreq + a.wobPhase);
+    const wave = M.sin(t * TWO_PI * a.freq + a.phase + wob);
+    return wave > 0 ? M.pow(wave, 16) : 0;
+  }
+
+  function fillGlintIntensities(timeSec, reduceMotion, out) {
+    if (reduceMotion) { for (let i = 0; i < 4; i++) out[i] = REDUCED_GLINT_INTENSITY[i]; return out; }
+    const t = M.max(0, Number(timeSec) || 0);
+    for (let i = 0; i < 4; i++) out[i] = glintIntensityAt(GLINT_ANCHORS[i], t);
+    return out;
+  }
+
+  function evaluateDeterministicGlints(timeSec, reduceMotion = false) {
+    const t = M.max(0, Number(timeSec) || 0);
+    return GLINT_ANCHORS.map((a, idx) => ({ u: a.u, v: a.v, scale: a.scale, intensity: reduceMotion ? REDUCED_GLINT_INTENSITY[idx] : glintIntensityAt(a, t) }));
+  }
+
+  function createShader(gl, type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const err = gl.getShaderInfoLog(sh) || 'shader compile error';
+      gl.deleteShader(sh);
+      throw new Error(err);
+    }
+    return sh;
+  }
+
+  const VS_SRC = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aPos;
+out vec2 vUv;
+void main() {
+  vUv = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+
+  const FS_SRC = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform vec2 u_res;
+uniform float u_dpr;
+uniform float u_time;
+uniform float u_dark;
+uniform vec2 u_pointer;
+uniform float u_proximity;
+uniform float u_reduce;
+uniform vec4 u_glints;
+uniform vec4 u_glintU;
+uniform vec4 u_glintV;
+uniform vec2 u_wake;
+uniform float u_accent;
+uniform float u_ambient;
+uniform vec3 u_sp0;
+uniform vec3 u_sp1;
+uniform vec3 u_sp2;
+uniform vec3 u_sp3;
+
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float hash21(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+// 网格空间 Voronoi：3x3 邻域 + inversesqrt 无分支提速
+void fVor(vec2 p, out vec2 cId, out vec2 nbId, out vec2 eN, out float eD) {
+  vec2 n = floor(p);
+  vec2 f = fract(p);
+  vec2 mg = vec2(0.0);
+  vec2 mr = vec2(0.0);
+  float md = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = 0.12 + 0.76 * hash22(n + g);
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < md) { md = d; mr = r; mg = g; }
+    }
+  }
+  cId = n + mg;
+  nbId = cId;
+  eN = vec2(1.0, 0.0);
+  eD = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      if (i == 0 && j == 0) continue;
+      vec2 g = mg + vec2(float(i), float(j));
+      vec2 o = 0.12 + 0.76 * hash22(n + g);
+      vec2 r = g + o - f;
+      vec2 dr = r - mr;
+      float d2 = dot(dr, dr);
+      if (d2 > 0.00001) {
+        vec2 nn = dr * inversesqrt(d2);
+        float d = dot(0.5 * (mr + r), nn);
+        if (d < eD) { eD = d; eN = nn; nbId = n + g; }
+      }
+    }
+  }
+}
+
+float sdCap(vec2 p, vec2 hs, float r) {
+  vec2 q = abs(p) - (hs - vec2(r));
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float etchedLockMask(vec2 q, float halfStroke, float aa) {
+  float dBody = abs(sdCap(q - vec2(0.0, -2.65), vec2(3.6, 2.45), 1.2)) - halfStroke;
+  vec2 qs = q - vec2(0.0, 1.5);
+  float dSh = (qs.y >= 0.0 ? abs(length(qs) - 2.25) : length(vec2(abs(qs.x) - 2.25, max(0.0, -0.2 - q.y)))) - halfStroke;
+  float dKey = length(q - vec2(0.0, -2.55)) - 0.75;
+  return 1.0 - smoothstep(-aa, aa, min(min(dBody, dSh), dKey));
+}
+
+// CPU 预传四色停点无分支插值
+vec3 cSp(float t) {
+  float s = clamp(t, 0.0, 1.0) * 3.0;
+  vec3 a = mix(u_sp0, u_sp1, clamp(s, 0.0, 1.0));
+  vec3 b = mix(a, u_sp2, clamp(s - 1.0, 0.0, 1.0));
+  return mix(b, u_sp3, clamp(s - 2.0, 0.0, 1.0));
+}
+
+// 冰透明度梯度色带：TIR 暗渊 -> 冷钢灰 -> 冰透银白 -> 刀锋纯白
+vec3 iRmp(float l, float dk) {
+  vec3 a = dk > 0.5 ? vec3(0.036, 0.036, 0.044) : vec3(0.25, 0.28, 0.34);
+  vec3 st = dk > 0.5 ? vec3(0.38, 0.43, 0.53) : vec3(0.63, 0.69, 0.78);
+  vec3 ic = dk > 0.5 ? vec3(0.84, 0.88, 0.95) : vec3(0.90, 0.93, 0.975);
+  vec3 wh = vec3(1.02, 1.03, 1.05);
+  l = clamp(l, 0.0, 1.2);
+  if (l < 0.42) return mix(a, st, smoothstep(0.0, 0.42, l));
+  if (l < 0.85) return mix(st, ic, smoothstep(0.42, 0.85, l));
+  return mix(ic, wh, clamp((l - 0.85) / 0.35, 0.0, 1.0));
+}
+
+void main() {
+  vec2 cr = max(u_res, vec2(4.0));
+  vec2 px = (vUv - 0.5) * cr;
+  vec2 hs = cr * 0.5;
+  float capR = min(hs.x, hs.y);
+  float dpr = max(1.0, u_dpr);
+  float dk = u_dark;
+
+  float sdf = sdCap(px, hs, capR);
+  float edgeAa = max(0.65, 0.95 / dpr);
+  float alphaMask = 1.0 - smoothstep(-edgeAa, edgeAa, sdf + 0.35 / dpr);
+  if (alphaMask < 0.002) {
+    fragColor = vec4(0.0);
+    return;
+  }
+  float rimD = max(0.0, -sdf);
+
+  // ── 1. 各向异性 Voronoi 大切面 ──
+  float ch = cr.y * 0.66;
+  float cw = ch * 2.2;
+  float sh = 0.38;
+  vec2 gp = vec2(px.x / cw + (px.y / ch) * sh, px.y / ch) + vec2(3.17, 1.41);
+  vec2 cId; vec2 nbId; vec2 eNg; float eDg;
+  fVor(gp, cId, nbId, eNg, eDg);
+  vec2 eNp = vec2(eNg.x / cw, eNg.x * sh / ch + eNg.y / ch);
+  float eSc = max(length(eNp), 1e-5);
+  float pxD = eDg / eSc;
+  vec2 nE = eNp / eSc;
+
+  float h1 = hash21(cId);
+  float h2 = hash21(cId + vec2(17.3, 9.1));
+  float h3 = hash21(cId + vec2(5.7, 31.4));
+
+  // ── 2. 宏观主光 ──
+  float yN = clamp(px.y / max(1.0, hs.y), -1.0, 1.0);
+  float cEn = clamp((abs(px.x) - (hs.x - capR)) / max(1.0, capR), 0.0, 1.0);
+  vec3 Nr = vec3(sign(px.x) * cEn * 0.55, yN * 0.62, 1.0);
+  vec3 N = normalize(Nr + vec3((h1 - 0.5) * 1.10, (h2 - 0.5) * 0.70, 0.0));
+  const vec3 V = vec3(0.0, 0.0, 1.0);
+  const vec3 Lk = vec3(-0.382012, 0.623283, 0.683601);
+  const vec3 Hk = vec3(-0.207807, 0.339053, 0.915843);
+  const vec2 LkXY = vec2(-0.522670, 0.852535);
+  vec3 rD = refract(-V, N, 1.0 / 1.54);
+
+  float crn = smoothstep(-0.20, 0.80, yN);
+  float pav = smoothstep(-0.15, -0.95, yN);
+  float lit = clamp((dot(N, Lk) - 0.62) * 2.6, -1.0, 1.0);
+  float inr = sin((px.x + rD.x * 42.0) * 0.040 + (px.y + rD.y * 30.0) * 0.11 + 1.3);
+  float lum = 0.48 + 0.34 * crn + 0.30 * lit + 0.09 * inr - 0.10 * pav;
+  float dyC = (yN - 0.58) * 5.0;
+  lum += exp(-dyC * dyC) * (0.20 + 0.12 * lit);
+
+  float tSl = smoothstep(0.50, 0.85, h3) * smoothstep(0.15, -0.35, lit + 0.2 * crn);
+  float tir = clamp(pav * (0.30 + 0.75 * tSl), 0.0, 1.0);
+  lum = mix(lum, lum * 0.10, tir * (dk > 0.5 ? 0.92 : 0.70));
+
+  vec3 col = iRmp(lum, dk);
+  float cZ = (1.0 - crn) * (1.0 - pav) * smoothstep(0.30, 0.70, lum);
+  vec3 cT = u_accent > 4.5
+    ? vec3(0.84, 0.87, 0.92)
+    : (u_accent > 0.5 ? mix(vec3(0.82, 0.85, 0.90), cSp(0.55), 0.55) : vec3(0.72, 0.82, 0.97));
+  col = mix(col, cT * (0.55 + 0.5 * lum), cZ * (dk > 0.5 ? 0.22 : 0.16) * (0.35 + 0.65 * u_ambient));
+  float hk1 = max(dot(N, Hk), 0.0), hk2 = hk1 * hk1, hk4 = hk2 * hk2, hk8 = hk4 * hk4, hk16 = hk8 * hk8;
+  col += vec3(0.92, 0.95, 1.0) * (hk16 * hk16 * hk4 * hk2) * (dk > 0.5 ? 0.42 : 0.28);
+
+  // ── 3. 内部斜棱带 ──
+  if (u_ambient > 0.01) {
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k);
+      float cx = (k == 0 ? 0.27 : (k == 1 ? 0.555 : 0.775)) - 0.5;
+      float st = (k == 0 ? 1.0 : (k == 1 ? 0.78 : 0.56)) * u_ambient;
+      float d = (px.x + rD.x * 16.0) - cx * cr.x - px.y * (0.80 + 0.12 * fk);
+      float vf = 1.0 - smoothstep(0.55, 0.95, abs(yN));
+      vec3 tn = u_accent > 4.5
+        ? vec3(0.86, 0.89, 0.94)
+        : (u_accent > 0.5
+          ? cSp(d < 0.0 ? 0.28 : 0.72)
+          : (d < 0.0 ? vec3(0.50, 0.68, 1.00) : vec3(0.68, 0.58, 0.98)));
+      col = mix(col, tn * (0.62 + 0.40 * clamp(lum, 0.0, 1.0)), 0.15 * exp(-d * d / 4.5) * vf * st);
+      col += vec3(0.86, 0.90, 0.98) * exp(-d * d / 1.2) * vf * st * 0.08;
+    }
+  }
+
+  // ── 4. 刀锋菲涅尔棱线 ──
+  vec3 Nb = normalize(vec3(nE * 0.45, 0.89) + vec3(Nr.xy * 0.12, 0.0));
+  float rs1 = max(dot(Nb, Hk), 0.0), rs2 = rs1 * rs1, rs4 = rs2 * rs2;
+  float rSp = rs4 * rs4 * rs4;
+  float fM = 0.55 + 0.45 * yN * yN;
+  float eG = mix(0.18, 1.0, step(0.32, hash21(cId + nbId)));
+  float aaPx = max(0.75, 1.15 / dpr);
+  float bld = 1.0 - smoothstep(max(0.0, 0.85 - aaPx), 0.85 + aaPx, pxD);
+  float hr = 1.0 - smoothstep(0.0, 0.55 + aaPx, pxD);
+  col += vec3(0.96, 0.98, 1.0) * bld * rSp * eG * fM * (dk > 0.5 ? 0.92 : 0.68);
+  col *= 1.0 - hr * (1.0 - rSp) * eG * (dk > 0.5 ? 0.20 : 0.12);
+
+  // ── 5. 近场追光 + 柯西色散 ──
+  if (u_proximity > 0.004) {
+    vec2 dp = px - u_pointer;
+    float sp0 = 1.0 - smoothstep(0.0, max(cr.y * 3.0, 84.0), length(dp * vec2(0.85, 1.2)));
+    float sp = sp0 * sqrt(sp0);
+    float rc = u_proximity * (0.22 + 0.78 * sp);
+    vec3 Lp = normalize(vec3(-dp, capR * 2.6));
+    vec3 Hp = normalize(Lp + V);
+    float hp1 = max(dot(N, Hp), 0.0), hp2 = hp1 * hp1, hp4 = hp2 * hp2, hp8 = hp4 * hp4;
+    col += vec3(0.94, 0.97, 1.0) * ((hp8 * hp8 * hp8 * hp2) * 0.42 + sp * 0.10) * rc;
+    float fiM = smoothstep(0.60, 0.95, dot(N, Lp)) * (0.30 + 0.70 * h2);
+    vec3 fi = cSp(fract(h1 * 1.7 + dot(N.xy, Lp.xy) * 1.4 + 0.2));
+    col = mix(col, col * mix(vec3(1.0), fi * 1.55, 0.40), fiM * rc * (u_accent > 4.5 ? 0.18 : 0.38));
+    float el1 = max(dot(Nb, Hp), 0.0), el2 = el1 * el1, el4 = el2 * el2;
+    float eL = el4 * el4 * el1 * eG;
+    float fT = (pxD - 0.55) / 2.2;
+    float fMk = smoothstep(0.0, 0.12, fT) * (1.0 - smoothstep(0.82, 1.0, fT));
+    col += cSp(fT) * fMk * eL * rc * (u_accent > 4.5 ? 0.25 : 1.0) * (0.6 + 0.8 * sp) * (dk > 0.5 ? 1.70 : 1.25);
+    col += vec3(1.0) * bld * eL * rc * 0.55;
+  }
+
+  // ── 6. 4 路异步冷白十字星芒 ──
+  for (int i = 0; i < 4; i++) {
+    float gi = u_glints[i] * u_ambient;
+    if (gi > 0.01) {
+      vec2 g = px - vec2((u_glintU[i] - 0.5) * cr.x, (0.5 - u_glintV[i]) * cr.y);
+      vec2 rg = vec2(g.x * 0.956 - g.y * 0.292, g.x * 0.292 + g.y * 0.956);
+      float sx = abs(rg.x);
+      float sy = abs(rg.y);
+      float spX = exp(-rg.y * rg.y * 2.4) * exp(-sx * 0.24);
+      float spY = exp(-rg.x * rg.x * 2.4) * exp(-sy * 0.40);
+      float co = exp(-dot(g, g) * 0.42) + exp(-length(g) * 0.55) * 0.30;
+      float tM = u_accent > 4.5 ? 0.0 : 0.70;
+      vec3 tX = mix(vec3(1.0), cSp(fract(sx * 0.085 + float(i) * 0.23)) * 1.25, smoothstep(2.5, 7.0, sx) * tM);
+      vec3 tY = mix(vec3(1.0), cSp(fract(sy * 0.120 + float(i) * 0.31)) * 1.25, smoothstep(2.0, 5.0, sy) * tM);
+      col += (vec3(0.96, 0.98, 1.0) * co * 1.20 + tX * spX * 0.78 + tY * spY * 0.62) * gi * (dk > 0.5 ? 1.15 : 0.80);
+    }
+  }
+
+  // ── 7. 光学唤醒 ──
+  if (u_wake.y > 0.001) {
+    float d = px.x - (u_wake.x - 0.5) * cr.x - px.y * 0.55;
+    col += vec3(0.90, 0.95, 1.0) * (exp(-d * d / 60.0) * 0.55 + exp(-d * d / 1.6) * 0.80) * u_wake.y;
+  }
+
+  // ── 8. 胶囊外缘：厚玻璃侧壁暗化 + 内移菲涅尔亮缘（避开 rimD<1px 半透明抗锯齿带防白毛边） ──
+  vec2 rN = normalize(vec2(sign(px.x) * max(0.0, abs(px.x) - (hs.x - capR)), px.y) + vec2(0.0001));
+  float rL = 0.20 + 0.80 * smoothstep(-0.3, 0.85, dot(rN, LkXY));
+  float wS = 1.0 - smoothstep(0.0, 3.2, rimD);
+  float rimLine = smoothstep(1.0, 1.8, rimD) * (1.0 - smoothstep(1.8, 3.0, rimD));
+  if (dk > 0.5) {
+    col *= 1.0 - wS * 0.42;
+    col += vec3(0.88, 0.93, 1.0) * rimLine * rL * 0.34;
+  } else {
+    col *= 1.0 - wS * 0.20;
+    col += vec3(1.0) * rimLine * rL * 0.28;
+    float tL = smoothstep(0.3, 0.9, rimD) * (1.0 - smoothstep(1.1, 1.1 + aaPx, rimD));
+    col = mix(col, vec3(0.47, 0.52, 0.59), tL * 0.72);
+  }
+
+  // ── 9. 可调滑块模式 ──
+  if (u_reduce > 1.5) {
+    float fU = clamp(u_reduce > 3.5 ? (u_reduce - 4.0) : (u_reduce - 2.0), 0.0, 1.0);
+    float aM = 1.0 - smoothstep(fU - 0.012, fU + 0.012, vUv.x);
+    vec3 sT = u_accent > 4.5 ? vec3(0.90, 0.95, 1.0) : cSp(clamp(vUv.x * 0.82 + 0.08, 0.0, 1.0));
+
+    float tSh = smoothstep(0.14, 0.96, yN);
+    float wSh = 1.0 - smoothstep(0.0, 5.2, rimD);
+    float dBv = (yN + 0.86) / 0.14;
+    float bBv = exp(-dBv * dBv);
+    float dCs = max(0.0, vUv.x - fU) / 0.065;
+    float kCs = exp(-dCs * dCs);
+    float bW = (1.0 - smoothstep(0.0, 1.15 + aaPx, pxD)) * (0.30 + 0.50 * eG);
+    float tLq = u_reduce > 3.5 ? 0.0 : u_time * 0.65;
+    float w1 = sin(px.x * 0.056 - tLq * 1.15 + sin(px.y * 0.16 + tLq * 0.72) * 1.35);
+    float w2 = sin(px.x * 0.094 + px.y * 0.13 + tLq * 0.84 + h1 * 1.5);
+    float lFl = 0.5 + 0.5 * (w1 * 0.58 + w2 * 0.42);
+    float lCs = pow(clamp(lFl, 0.0, 1.0), 2.8);
+    float dBd = (yN + 0.10 - 0.16 * sin(px.x * 0.044 - tLq)) / 0.48;
+    float lBd = exp(-dBd * dBd);
+    float lAm = 0.32 + 0.68 * u_ambient;
+    vec3 lTn = mix(vec3(0.36, 0.52, 0.82), sT, u_accent > 4.5 ? 0.15 : 0.42);
+    vec3 gC;
+    if (dk > 0.5) {
+      gC = mix(vec3(0.092, 0.108, 0.152), vec3(0.040, 0.048, 0.072), tSh * 0.86);
+      gC += vec3(0.030, 0.036, 0.054) * (h1 - 0.5);
+      gC += vec3(0.28, 0.36, 0.52) * bW * (0.20 + 0.24 * lFl) * (1.0 - tSh * 0.45);
+      gC += lTn * (lCs * 0.22 + lFl * 0.07) * lBd * lAm;
+      gC *= 1.0 - wSh * 0.48;
+      gC *= 1.0 - kCs * 0.52;
+      gC += vec3(0.28, 0.35, 0.48) * bBv * 0.24 * (1.0 - kCs * 0.68);
+    } else {
+      gC = mix(vec3(0.75, 0.79, 0.87), vec3(0.58, 0.64, 0.74), tSh * 0.78);
+      gC += vec3(0.035) * (h1 - 0.5);
+      gC -= vec3(0.10, 0.12, 0.16) * bW * 0.24;
+      gC += mix(vec3(0.88, 0.94, 1.0), lTn, 0.35) * lCs * lBd * 0.18 * lAm;
+      gC *= 1.0 - wSh * 0.20;
+      gC *= 1.0 - kCs * 0.24;
+      gC += vec3(1.0) * bBv * 0.28;
+    }
+
+    float eB = 0.25 + 0.75 * fU;
+    float gM = dk > 0.5 ? 1.0 : 0.72;
+    vec3 aC = pow(max(col, vec3(0.0)), vec3(1.06)) * (dk > 0.5 ? 1.08 : 1.02);
+    float dTr = (yN - 0.52 - N.x * 0.14) / 0.16, tBr = exp(-dTr * dTr);
+    float dKn = (yN - 0.62 - N.x * 0.07) / 0.085, tKn = exp(-dKn * dKn);
+    float dBn = (yN + 0.72 - N.x * 0.06) / 0.10, bBn = exp(-dBn * dBn);
+    aC += vec3(0.95, 0.98, 1.0) * (tBr * 0.12 + tKn * 0.22) * gM;
+    aC += mix(vec3(0.72, 0.86, 1.0), sT, 0.50) * bBn * 0.22 * eB * gM;
+    aC += vec3(0.96, 0.98, 1.0) * bld * rSp * eG * (dk > 0.5 ? 0.36 : 0.24);
+    aC += sT * (0.10 + 0.16 * eB) * (0.40 + 0.60 * crn) * (0.35 + 0.65 * u_ambient) * gM;
+    float dEg = max(0.0, fU - vUv.x) / 0.07;
+    aC += mix(vec3(0.90, 0.96, 1.0), sT, 0.42) * exp(-dEg * dEg) * aM * (dk > 0.5 ? 0.26 : 0.16);
+    col = mix(gC, aC, aM);
+  }
+
+  col = max(col, vec3(0.0));
+  col = col / (1.0 + col * 0.12);
+
+  vec2 lC = vec2(hs.x - 15.5, 0.0);
+  if (u_reduce < 1.5 && abs(px.x - lC.x) < 6.5 && abs(px.y) < 7.2) {
+    float lAa = max(0.35, 0.68 / dpr);
+    float sM = etchedLockMask(px - (lC + vec2(0.6, -0.8)), 0.625, lAa);
+    col = mix(col, dk > 0.5 ? vec3(0.024, 0.031, 0.063) : vec3(0.094, 0.133, 0.227), sM * (dk > 0.5 ? 0.56 : 0.20));
+    float eM = etchedLockMask(px - lC, 0.525, lAa);
+    col = mix(col, dk > 0.5 ? vec3(0.933, 0.961, 1.0) : vec3(0.149, 0.188, 0.282), clamp(eM * (dk > 0.5 ? (0.54 + u_proximity * 0.28) : (0.50 + u_proximity * 0.224)), 0.0, 1.0));
+  }
+
+  col += (hash21(gl_FragCoord.xy + vec2(17.0, 59.0)) - 0.5) * (2.0 / 255.0);
+  fragColor = vec4(clamp(col, 0.0, 1.0) * alphaMask, alphaMask);
+}`;
+
+  /**
+   * 胶囊内壁激光微蚀刻锁印记（磨砂半透明，无任何背景圆球，直接镂刻于右侧晶体内）
+   */
+  function drawLaserEtchedLock(ctx, cssW, cssH, isDark, proximityFactor) {
+    const cx = cssW - 15.5;
+    const cy = cssH * 0.5;
+    const boost = proximityFactor * 0.28;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const drawLockPath = (ox, oy) => {
+      ctx.beginPath();
+      // 锁环拱门
+      ctx.arc(cx + ox, cy - 1.5 + oy, 2.25, M.PI, 0, false);
+      ctx.lineTo(cx + 2.25 + ox, cy + 0.2 + oy);
+      ctx.moveTo(cx - 2.25 + ox, cy - 1.5 + oy);
+      ctx.lineTo(cx - 2.25 + ox, cy + 0.2 + oy);
+      // 锁体细框
+      ctx.roundRect(cx - 3.6 + ox, cy + 0.2 + oy, 7.2, 4.9, 1.2);
+      ctx.stroke();
+      // 微缩锁芯刻痕
+      ctx.beginPath();
+      ctx.arc(cx + ox, cy + 2.55 + oy, 0.75, 0, M.PI * 2);
+      ctx.fill();
+    };
+
+    // 内壁微暗折射投影层
+    ctx.strokeStyle = isDark ? 'rgba(6, 8, 16, 0.56)' : 'rgba(24, 34, 58, 0.20)';
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.lineWidth = 1.25;
+    drawLockPath(0.6, 0.8);
+
+    // 激光磨砂银白刻蚀主线
+    ctx.strokeStyle = isDark
+      ? `rgba(238, 245, 255, ${(0.54 + boost).toFixed(3)})`
+      : `rgba(38, 48, 72, ${(0.50 + boost * 0.8).toFixed(3)})`;
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.lineWidth = 1.05;
+    drawLockPath(0, 0);
+
+    ctx.restore();
+  }
+
+  const GC = new WeakMap();
+  const addSt = (g, s) => { for (let i = 0; i < s.length; i += 2) g.addColorStop(s[i], s[i + 1]); return g; };
+  const cGrad = (ctx, slot, k, fn) => {
+    let c = GC.get(ctx);
+    if (!c) GC.set(ctx, (c = Object.create(null)));
+    const h = c[slot];
+    return h && h.k === k ? h.g : (c[slot] = { k, g: fn() }).g;
+  };
+
+  function drawFallback2D(ctx, cssW, cssH, isDark, pointerLocal, proximityFactor, glintIntensities, wakeU, wakeAmp, accentCode = 0, ambientScale = 1, sliderFillRatio = -1) {
+    const r = cssH * 0.5, dKey = `${cssH}|${isDark ? 1 : 0}`;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(0, 0, cssW, cssH, r);
+    ctx.clip();
+
+    // 全局明暗梯度（按高度与主题缓存）
+    ctx.fillStyle = cGrad(ctx, 'b', dKey, () => addSt(ctx.createLinearGradient(0, 0, 0, cssH), isDark ? [0, '#c4ccd8', 0.22, '#dfe5ee', 0.55, '#8d97a8', 0.85, '#2a2e37', 1, '#0b0b0e'] : [0, '#e9eef5', 0.22, '#f7f9fc', 0.55, '#c9d1dd', 1, '#5d6778']));
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    // 确定性斜切长切面：每列一条斜分割线，约 10~12 块
+    const cols = M.max(4, M.round(cssW / 52));
+    const xs = [];
+    for (let i = 0; i <= cols; i++) {
+      const jitter = i === 0 || i === cols ? 0 : M.sin(i * 4.7) * 0.18;
+      xs.push(((i + jitter) / cols) * cssW);
+    }
+    const spectrum = FALLBACK_SPECTRA[accentCode] || FALLBACK_SPECTRA[0];
+    const lightDirX = -0.53;
+    const lightDirY = -0.85;
+    const edges = [];
+
+    const facetPoly = (pts, idx, lowerHalf) => {
+      const shade = 0.5 + 0.5 * M.sin(idx * 2.37 + 0.8);
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+      ctx.closePath();
+      if (shade > 0.55) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${((shade - 0.55) * (isDark ? 0.42 : 0.5)).toFixed(3)})`;
+      } else {
+        const a = (0.55 - shade) * (lowerHalf ? (isDark ? 0.9 : 0.42) : isDark ? 0.32 : 0.16);
+        ctx.fillStyle = isDark ? `rgba(9, 9, 11, ${a.toFixed(3)})` : `rgba(40, 50, 70, ${a.toFixed(3)})`;
+      }
+      ctx.fill();
+
+      if (pointerLocal.x > -2000 && proximityFactor > 0.02) {
+        let cx = 0;
+        let cy = 0;
+        for (const p of pts) {
+          cx += p[0];
+          cy += p[1];
+        }
+        cx /= pts.length;
+        cy /= pts.length;
+        const spot = proximityFactor * M.max(0, 1 - M.hypot(cx - pointerLocal.x, cy - pointerLocal.y) / 95);
+        if (spot > 0.05) {
+          ctx.save();
+          ctx.globalAlpha = spot * 0.22;
+          ctx.fillStyle = spectrum[idx % spectrum.length];
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    };
+
+    let fIdx = 0;
+    for (let i = 0; i < cols; i++) {
+      const x0 = xs[i];
+      const x1 = xs[i + 1];
+      const midA = cssH * (0.38 + 0.24 * (0.5 + 0.5 * M.sin(i * 3.1 + 1.2)));
+      const midB = cssH * (0.38 + 0.24 * (0.5 + 0.5 * M.sin((i + 1) * 3.1 + 1.2)));
+      const slant = cssH * 0.35;
+      facetPoly([[x0 + slant, 0], [x1 + slant, 0], [x1, midB], [x0, midA]], fIdx++, false);
+      facetPoly([[x0, midA], [x1, midB], [x1 - slant, cssH], [x0 - slant, cssH]], fIdx++, true);
+      edges.push([x0, midA, x1, midB]);
+      edges.push([x0 + slant, 0, x0, midA]);
+      edges.push([x0, midA, x0 - slant, cssH]);
+    }
+
+    // 棱线：仅朝向主光的棱亮出 ~0.9px 刀锋，其余为几乎不可见的暗细缝
+    for (let e = 0; e < edges.length; e++) {
+      const [ax, ay, bx, by] = edges[e];
+      const len = M.hypot(bx - ax, by - ay) || 1;
+      const nx = -(by - ay) / len;
+      const ny = (bx - ax) / len;
+      const facingLight = M.abs(nx * lightDirX + ny * lightDirY);
+      const sel = 0.5 + 0.5 * M.sin(e * 5.13 + 0.7);
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      if (facingLight * sel > 0.42) {
+        ctx.lineWidth = 1.0;
+        ctx.strokeStyle = `rgba(250, 252, 255, ${(0.22 + 0.34 * facingLight * sel).toFixed(3)})`;
+      } else {
+        ctx.lineWidth = 0.6;
+        ctx.strokeStyle = isDark ? 'rgba(9, 9, 11, 0.16)' : 'rgba(60, 70, 90, 0.10)';
+      }
+      ctx.stroke();
+    }
+
+    // 2 条内部斜棱带（随 accentCode 与 ambientScale 联动）
+    if (ambientScale > 0.01) {
+      ctx.lineWidth = 1.6;
+      const prevAlpha = ctx.globalAlpha;
+      ctx.globalAlpha = 0.14 * ambientScale;
+      [0.27, 0.555].forEach((u, k) => {
+        const x = u * cssW;
+        ctx.strokeStyle = accentCode === 5 ? '#e2e8f0' : spectrum[k === 0 ? 0 : 1];
+        ctx.beginPath();
+        ctx.moveTo(x + cssH * 0.4, 2);
+        ctx.lineTo(x - cssH * 0.4, cssH - 2);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = prevAlpha;
+    }
+
+    // 近场追光与唤醒扫光（支持 translate 时复用原点缓存渐变）
+    const hasTr = typeof ctx.translate === 'function';
+    if (pointerLocal.x > -2000 && proximityFactor > 0.02) {
+      const a = 0.28 * proximityFactor;
+      if (hasTr) { ctx.save(); ctx.globalAlpha = a; ctx.translate(pointerLocal.x, pointerLocal.y); }
+      ctx.fillStyle = hasTr
+        ? cGrad(ctx, 'p', '70', () => addSt(ctx.createRadialGradient(0, 0, 0, 0, 0, 70), [0, 'rgba(240,246,255,1)', 1, 'rgba(240,246,255,0)']))
+        : addSt(ctx.createRadialGradient(pointerLocal.x, pointerLocal.y, 0, pointerLocal.x, pointerLocal.y, 70), [0, `rgba(240,246,255,${a.toFixed(3)})`, 1, 'rgba(240,246,255,0)']);
+      ctx.fillRect(hasTr ? -pointerLocal.x : 0, hasTr ? -pointerLocal.y : 0, cssW, cssH);
+      if (hasTr) ctx.restore();
+    }
+    if (wakeAmp > 0.001) {
+      const sx = wakeU * cssW, a = 0.55 * wakeAmp;
+      if (hasTr) { ctx.save(); ctx.globalAlpha = a; ctx.translate(sx, 0); }
+      ctx.fillStyle = hasTr
+        ? cGrad(ctx, 'w', '32', () => addSt(ctx.createLinearGradient(-16, 0, 16, 0), [0, 'rgba(235,244,255,0)', 0.5, 'rgba(235,244,255,1)', 1, 'rgba(235,244,255,0)']))
+        : addSt(ctx.createLinearGradient(sx - 16, 0, sx + 16, 0), [0, 'rgba(235,244,255,0)', 0.5, `rgba(235,244,255,${a.toFixed(3)})`, 1, 'rgba(235,244,255,0)']);
+      ctx.fillRect(hasTr ? -sx : 0, 0, cssW, cssH);
+      if (hasTr) ctx.restore();
+    }
+
+    // 异步星芒（尖端微分光，受 ambientScale 调制）
+    for (let i = 0; i < 4; i++) {
+      const inten = glintIntensities[i] * ambientScale;
+      if (inten <= 0.05) continue;
+      const a = GLINT_ANCHORS[i];
+      const gx = a.u * cssW;
+      const gy = a.v * cssH;
+      ctx.save();
+      ctx.globalAlpha = inten * (isDark ? 0.9 : 0.75);
+      ctx.lineWidth = 1.0;
+      ctx.strokeStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(gx - 4.5, gy - 1.2);
+      ctx.lineTo(gx + 4.5, gy + 1.2);
+      ctx.moveTo(gx - 1.2, gy + 4.5);
+      ctx.lineTo(gx + 1.2, gy - 4.5);
+      ctx.stroke();
+      if (accentCode !== 5) {
+        ctx.globalAlpha = inten * 0.5;
+        ctx.fillStyle = spectrum[0];
+        ctx.fillRect(gx - 7, gy - 2.1, 1, 1);
+        ctx.fillStyle = spectrum[3];
+        ctx.fillRect(gx + 6, gy + 1.1, 1, 1);
+      }
+      ctx.restore();
+    }
+
+    // 2D 降级滑块分区（按高度与主题缓存空槽与高光渐变）
+    if (sliderFillRatio >= 0) {
+      const splitX = clamp(sliderFillRatio, 0, 1) * cssW;
+      if (splitX < cssW) {
+        ctx.fillStyle = cGrad(ctx, 's', dKey, () => addSt(ctx.createLinearGradient(0, 0, 0, cssH), isDark ? [0, '#07090f', 0.45, '#10141f', 0.92, '#141a28', 1, '#263046'] : [0, '#96a2b6', 0.55, '#bcc6d6', 1, '#e4eaf4']));
+        ctx.fillRect(splitX, 0, cssW - splitX, cssH);
+      }
+      if (splitX > 1) {
+        ctx.fillStyle = cGrad(ctx, 'g', dKey, () => addSt(ctx.createLinearGradient(0, 0, 0, cssH), [0, 'rgba(255,255,255,.08)', 0.22, isDark ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.24)', 0.42, 'rgba(255,255,255,.02)', 1, 'rgba(255,255,255,0)']));
+        ctx.fillRect(0, 0, splitX, cssH);
+      }
+    }
+
+    // 外缘内缩避开 clip 抗锯齿毛边带
+    ctx.beginPath();
+    ctx.roundRect(1.25, 1.25, cssW - 2.5, cssH - 2.5, M.max(1, r - 1.25));
+    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = isDark ? 'rgba(225, 235, 250, 0.20)' : 'rgba(112, 122, 138, 0.65)';
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /**
+   * 挂载 Orchestrator 写实切割白水晶棱镜条。
+   * 支持 WebGL2 实时光学着色与 2D 降级；尺寸由 ResizeObserver 缓存，支持 display:none -> visible 的懒尺寸自愈。
+   */
+  function mountCrystalPrismBar(canvas, options = {}) {
+    if (!canvas || !canvas.getContext) return null;
+
+    const getState = typeof options.getState === 'function' ? options.getState : () => ({ isDark: true, prismStrength: 1 });
+    let reduceMotion = Boolean(options.reduceMotion);
+    const force2D = Boolean(options.force2D);
+
+    let pointerClientX = -9999, pointerClientY = -9999, pointerLocalX = -9999, pointerLocalY = -9999;
+    let rectAge = 0, currentProximity = 0, targetProximity = 0, elapsedTime = 0.25, lastCssW = 0, lastCssH = 0, wakeT = -1;
+    let hasDrawnFrame = false, lastDrawW = -1, lastDrawH = -1, lastDrawDpr = -1, lastDrawDark = null;
+    let lastDrawStrength = -1, lastDrawAccent = -1, lastDrawAmbient = -1, lastDrawReduce = null, lastDrawHideLock = null;
+    let lastDrawFillRatio = -1, fillSettleSec = 0, liquidAccumSec = 0, wasLiquidFlow = false, wasProximityActive = false;
+    let wasGlintActive = false, wasWaking = false, glintAccumSec = 0, drawCount = 0, skippedCount = 0;
+    const glintBuf = new Float32Array(4), lastDrawnGlint = new Float32Array(4);
+
+    let cachedW = 0, cachedH = 0, cachedL = 0, cachedT = 0, hasRect = false, resizeObserver = null;
+    const seedSizeFromRect = () => {
+      const rect = typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : null;
+      cachedW = rect ? rect.width : canvas.width || 0;
+      cachedH = rect ? rect.height : canvas.height || 0;
+      if (rect && rect.width >= 10) { cachedL = rect.left; cachedT = rect.top; hasRect = true; rectAge = 0; }
+      return rect;
+    };
+    if (typeof ResizeObserver === 'function') {
+      resizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.target || entry.target === canvas) {
+            const box = entry.contentRect;
+            cachedW = box.width;
+            cachedH = box.height;
+          }
+        }
+        hasRect = false;
+        rectAge = 999; // 布局变化后下一帧校准指针局部坐标
+      });
+      const obs = new Set([canvas]);
+      const addObs = (el) => { if (el) obs.add(el); };
+      addObs(canvas.parentElement);
+      try {
+        if (typeof canvas.closest === 'function') {
+          addObs(canvas.closest('[data-tiling-pane]'));
+          addObs(canvas.closest('[data-testid="conversation-view"]'));
+        }
+        if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+          document.querySelectorAll('[data-testid="sidebar-split"]>div:first-child,[data-testid="aux-pane-split"],.agy-sheet').forEach(addObs);
+        }
+      } catch {}
+      for (const el of obs) {
+        try { resizeObserver.observe(el); } catch {}
+      }
+    }
+    seedSizeFromRect();
+
+    let rendererMode = '2d';
+    let glState = null;
+    let ctx2d = null;
+
+    const initWebGL2 = (gl) => {
+      const vs = createShader(gl, gl.VERTEX_SHADER, VS_SRC);
+      const fs = createShader(gl, gl.FRAGMENT_SHADER, FS_SRC);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        const info = gl.getProgramInfoLog(prog) || 'program link error';
+        gl.deleteProgram(prog);
+        throw new Error(info);
+      }
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+      const ul = (name) => gl.getUniformLocation(prog, name);
+      return {
+        gl, prog, buf,
+        u: {
+          res: ul('u_res'), dpr: ul('u_dpr'), time: ul('u_time'), dark: ul('u_dark'),
+          pointer: ul('u_pointer'), proximity: ul('u_proximity'), reduce: ul('u_reduce'),
+          glints: ul('u_glints'), glintU: ul('u_glintU'), glintV: ul('u_glintV'),
+          wake: ul('u_wake'), accent: ul('u_accent'), ambient: ul('u_ambient'),
+          sp: [ul('u_sp0'), ul('u_sp1'), ul('u_sp2'), ul('u_sp3')],
+        },
+      };
+    };
+
+    const readPerfMode = () => {
+      const rw = typeof globalThis !== 'undefined' && globalThis.__agPrismRippleWorker;
+      if (rw && typeof rw.getPerfMode === 'function') return rw.getPerfMode();
+      const h = typeof document !== 'undefined' && document.documentElement;
+      const raw = (h && ((h.dataset && h.dataset.agCsPerfMode) || (h.getAttribute && h.getAttribute('data-ag-cs-perf-mode')))) || '';
+      const v = String(raw).trim().toLowerCase();
+      return v === 'performance' || v === 'quality' || v === 'balanced' ? v : 'balanced';
+    };
+    if (!force2D) {
+      try {
+        const pm = readPerfMode();
+        const gl = canvas.getContext('webgl2', {
+          alpha: true, antialias: pm === 'quality', premultipliedAlpha: true, preserveDrawingBuffer: false,
+          powerPreference: pm === 'performance' ? 'low-power' : 'default',
+        });
+        if (gl) { glState = initWebGL2(gl); rendererMode = 'webgl2'; }
+      } catch { glState = null; }
+    }
+
+    if (!glState) {
+      ctx2d = canvas.getContext('2d');
+      if (!ctx2d) return null;
+      rendererMode = '2d';
+    }
+
+    const onContextLost = (e) => {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    };
+    const onContextRestored = () => {
+      if (glState && glState.gl) {
+        try {
+          glState = initWebGL2(glState.gl);
+          hasDrawnFrame = false;
+        } catch {}
+      }
+    };
+    if (rendererMode === 'webgl2' && typeof canvas.addEventListener === 'function') {
+      canvas.addEventListener('webglcontextlost', onContextLost);
+      canvas.addEventListener('webglcontextrestored', onContextRestored);
+    }
+
+    const readPrismStrength = (st) => clamp(Number(st.prismStrength ?? 1), 0, 1);
+
+    // 指针事件时优先复用缓存 rect，避免高频 pointermove 反复触发同步回流
+    const syncPointerFromRect = (force = false) => {
+      if (pointerClientX < -2000 || pointerClientY < -2000) { pointerLocalX = pointerLocalY = -9999; return; }
+      if (!force && hasRect && rectAge < 0.35) { pointerLocalX = pointerClientX - cachedL; pointerLocalY = pointerClientY - cachedT; return; }
+      rectAge = 0;
+      const rect = typeof canvas.getBoundingClientRect === 'function' ? canvas.getBoundingClientRect() : null;
+      if (!rect || rect.width < 10) { hasRect = false; pointerLocalX = pointerLocalY = -9999; return; }
+      if (!resizeObserver) { cachedW = rect.width; cachedH = rect.height; }
+      cachedL = rect.left; cachedT = rect.top; hasRect = true;
+      pointerLocalX = pointerClientX - cachedL; pointerLocalY = pointerClientY - cachedT;
+    };
+
+    const invalidateGeometry = () => { hasRect = false; rectAge = 999; syncPointerFromRect(true); hasDrawnFrame = false; };
+    const geomWin = typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null;
+    if (geomWin) try { geomWin.addEventListener('ag-prism-composer-geom-dirty', invalidateGeometry); } catch {}
+
+    const step = (dtSec = 0.016) => {
+      const dt = clamp(Number(dtSec) || 0.016, 0.001, 0.08);
+      if (!reduceMotion) elapsedTime += dt;
+
+      // 无 ResizeObserver 环境才逐帧读取 rect
+      if (!resizeObserver) seedSizeFromRect();
+      if (cachedW < 12 || cachedH < 10) return false;
+
+      // 指针静止但页面滚动 / 重排时，低频校准局部坐标
+      if (pointerClientX > -2000) {
+        rectAge += dt;
+        if (rectAge > 0.35) syncPointerFromRect(true);
+      }
+
+      const st = getState() || {};
+      if (st.reduceMotion !== undefined) reduceMotion = Boolean(st.reduceMotion);
+      const isDark = st.isDark !== false;
+      const hideLock = Boolean(st.hideLock);
+      const fillRatio = hideLock ? clamp(Number(st.fillRatio ?? 1), 0, 1) : -1;
+      const fillChanged = M.abs(fillRatio - lastDrawFillRatio) > 0.0008;
+      if (fillChanged && hasDrawnFrame) fillSettleSec = 0.24;
+      else if (fillSettleSec > 0) fillSettleSec = M.max(0, fillSettleSec - dt);
+      const ambientVal = clamp(Number(st.ambientIntensity ?? 1), 0, 1);
+      const prismStrengthVal = clamp(readPrismStrength(st) * ambientVal, 0, 1);
+      const accentCode = resolveCrystalAccentCode(st.accentTone ?? st.spectrum ?? 'default');
+      const cssW = M.round(cachedW * 10) / 10;
+      const cssH = M.round(cachedH * 10) / 10;
+      lastCssW = cssW;
+      lastCssH = cssH;
+
+      targetProximity =
+        !reduceMotion && ambientVal > 0.001 && pointerLocalX > -2000
+          ? computeProximityFactor(pointerLocalX, pointerLocalY, cssW, cssH, PROXIMITY_RADIUS_PX) * prismStrengthVal
+          : 0;
+      // 非对称指数平滑：attack ≈45ms / release ≈280ms（按真实 dt；禁动效或关闭氛围光时立即收敛）
+      if (reduceMotion || ambientVal <= 0.001) {
+        currentProximity = 0;
+      } else {
+        const tau = targetProximity > currentProximity ? PROXIMITY_ATTACK_SEC : PROXIMITY_RELEASE_SEC;
+        currentProximity += (targetProximity - currentProximity) * (1 - M.exp(-dt / tau));
+        if (M.abs(targetProximity - currentProximity) < 0.001) currentProximity = targetProximity;
+      }
+
+      const maxDpr = readPerfMode() === 'performance' ? 1.0 : 1.5;
+      const dpr = M.min(maxDpr, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+      const targetW = M.max(4, M.round(cssW * dpr));
+      const targetH = M.max(4, M.round(cssH * dpr));
+
+      const glintMotionOff = reduceMotion || ambientVal <= 0.001;
+      fillGlintIntensities(elapsedTime, glintMotionOff, glintBuf);
+      if (ambientVal <= 0.001) glintBuf.fill(0);
+
+      // 光学唤醒：扫光位置（u 空间）与包络，星芒随扫光依次点亮
+      let wakeU = 0;
+      let wakeAmp = 0;
+      if (wakeT >= 0) {
+        if (glintMotionOff) {
+          wakeT = -1;
+        } else {
+          wakeT += dt;
+          const p = wakeT / WAKE_DURATION_SEC;
+          if (p >= 1) {
+            wakeT = -1;
+          } else {
+            const eased = p < 0.5 ? 2 * p * p : 1 - M.pow(-2 * p + 2, 2) / 2;
+            wakeU = -0.1 + 1.2 * eased;
+            wakeAmp = M.pow(M.sin(M.PI * p), 0.6) * ambientVal;
+            for (let i = 0; i < 4; i++) {
+              const d = wakeU - GLINT_ANCHORS[i].u;
+              const boost = M.exp(-(d * d) / 0.006) * 0.95;
+              if (boost > glintBuf[i]) glintBuf[i] = boost;
+            }
+          }
+        }
+      }
+
+      const maxGlint = M.max(glintBuf[0], glintBuf[1], glintBuf[2], glintBuf[3]);
+      let maxGlintDelta = 0;
+      for (let i = 0; i < 4; i++) {
+        const gd = M.abs(glintBuf[i] - lastDrawnGlint[i]);
+        if (gd > maxGlintDelta) maxGlintDelta = gd;
+      }
+      glintAccumSec += dt;
+      liquidAccumSec += dt;
+      const proximityActive = currentProximity > 0.001;
+      const liquidFlowActive = hideLock && !reduceMotion && ambientVal > 0.001 && fillRatio >= 0 && fillRatio < 0.985;
+      const liquidDirty = liquidFlowActive && liquidAccumSec >= 0.036;
+      const glintVisible = !glintMotionOff && maxGlint > 0.015;
+      const glintDirty =
+        !glintMotionOff &&
+        ((glintVisible && maxGlintDelta > 0.012 && glintAccumSec >= 0.030) || (!glintVisible && wasGlintActive));
+      const wakingNow = wakeT >= 0 && wakeAmp > 0.001;
+      const paramsChanged = !hasDrawnFrame || canvas.width !== targetW || canvas.height !== targetH || cssW !== lastDrawW || cssH !== lastDrawH || dpr !== lastDrawDpr || isDark !== lastDrawDark || accentCode !== lastDrawAccent || reduceMotion !== lastDrawReduce || hideLock !== lastDrawHideLock || fillChanged || M.abs(ambientVal - lastDrawAmbient) > 0.002 || M.abs(prismStrengthVal - lastDrawStrength) > 0.002;
+      const needsRender = paramsChanged || proximityActive || wasProximityActive || glintDirty || liquidDirty || wakingNow || wasWaking;
+      if (!needsRender) { skippedCount += 1; return false; }
+      if (canvas.width !== targetW || canvas.height !== targetH) { canvas.width = targetW; canvas.height = targetH; }
+
+      if (glState) {
+        const { gl, prog, u } = glState;
+        gl.viewport(0, 0, targetW, targetH);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(prog);
+
+        gl.uniform2f(u.res, cssW, cssH);
+        gl.uniform1f(u.dpr, dpr);
+        gl.uniform1f(u.time, elapsedTime);
+        gl.uniform1f(u.dark, isDark ? 1.0 : 0.0);
+        // 着色器坐标系 y 轴朝上，这里翻转指针 y
+        if (pointerLocalX > -2000) {
+          gl.uniform2f(u.pointer, pointerLocalX - cssW * 0.5, cssH * 0.5 - pointerLocalY);
+        } else {
+          gl.uniform2f(u.pointer, -9999, -9999);
+        }
+        gl.uniform1f(u.proximity, currentProximity);
+        gl.uniform1f(u.reduce, hideLock ? (reduceMotion ? 4.0 : 2.0) + fillRatio : (reduceMotion ? 1.0 : 0.0));
+        gl.uniform4f(u.glints, glintBuf[0], glintBuf[1], glintBuf[2], glintBuf[3]);
+        gl.uniform4f(u.glintU, GLINT_ANCHORS[0].u, GLINT_ANCHORS[1].u, GLINT_ANCHORS[2].u, GLINT_ANCHORS[3].u);
+        gl.uniform4f(u.glintV, GLINT_ANCHORS[0].v, GLINT_ANCHORS[1].v, GLINT_ANCHORS[2].v, GLINT_ANCHORS[3].v);
+        gl.uniform2f(u.wake, wakeU, wakeAmp);
+        gl.uniform1f(u.accent, accentCode);
+        gl.uniform1f(u.ambient, ambientVal);
+        const spBank = GL_SPECTRA[accentCode] || GL_SPECTRA[0];
+        if (typeof gl.uniform3f === 'function') for (let i = 0; i < 4; i++) gl.uniform3f(u.sp[i], spBank[i][0], spBank[i][1], spBank[i][2]);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      } else if (ctx2d) {
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx2d.clearRect(0, 0, cssW, cssH);
+        const localCorner =
+          pointerLocalX > -2000 ? { x: pointerLocalX, y: pointerLocalY } : { x: -9999, y: -9999 };
+        drawFallback2D(ctx2d, cssW, cssH, isDark, localCorner, currentProximity, glintBuf, wakeU, wakeAmp, accentCode, ambientVal, fillRatio);
+        if (!hideLock) drawLaserEtchedLock(ctx2d, cssW, cssH, isDark, currentProximity);
+      }
+
+      hasDrawnFrame = true; lastDrawW = cssW; lastDrawH = cssH; lastDrawDpr = dpr; lastDrawDark = isDark;
+      lastDrawStrength = prismStrengthVal; lastDrawAccent = accentCode; lastDrawAmbient = ambientVal;
+      lastDrawReduce = reduceMotion; lastDrawHideLock = hideLock; lastDrawFillRatio = fillRatio;
+      wasProximityActive = proximityActive; wasGlintActive = glintVisible; wasLiquidFlow = liquidFlowActive;
+      wasWaking = wakingNow; glintAccumSec = 0; liquidAccumSec = 0;
+      for (let i = 0; i < 4; i++) lastDrawnGlint[i] = glintBuf[i];
+      drawCount += 1;
+      return true;
+    };
+
+    const isIdle = () => {
+      if (!hasDrawnFrame || wakeT >= 0 || fillSettleSec > 0 || currentProximity > 0.001 || targetProximity > 0.001) return false;
+      if (reduceMotion || lastDrawAmbient === 0) return true;
+      if (wasLiquidFlow) return false;
+      fillGlintIntensities(elapsedTime, false, glintBuf);
+      return M.max(glintBuf[0], glintBuf[1], glintBuf[2], glintBuf[3]) <= 0.015;
+    };
+
+    return {
+      step, isIdle,
+      isMotionHot: () => wakeT >= 0 || fillSettleSec > 0 || currentProximity > 0.001 || targetProximity > 0.001 || wasProximityActive || wasWaking || wasLiquidFlow,
+      setReduceMotion(flag) {
+        const next = Boolean(flag);
+        if (reduceMotion !== next) {
+          reduceMotion = next;
+          if (next) { wakeT = -1; currentProximity = 0; targetProximity = 0; }
+          hasDrawnFrame = false;
+        }
+      },
+      invalidate() { hasDrawnFrame = false; },
+      invalidateGeometry,
+      setPointerClient(clientX, clientY) {
+        pointerClientX = Number.isFinite(clientX) ? clientX : -9999;
+        pointerClientY = Number.isFinite(clientY) ? clientY : -9999;
+        // 仅更新目标位置；近场光强由 step 中的非对称指数平滑逼近，不再瞬时覆盖
+        syncPointerFromRect();
+      },
+      /** 光学唤醒：播放一次约 700ms 自左向右的冷白扫光，星芒依次点亮；reduceMotion 时为空操作 */
+      wake() { if (!reduceMotion) wakeT = 0; },
+      getDebugState() {
+        fillGlintIntensities(elapsedTime, reduceMotion, glintBuf);
+        let active = 0;
+        for (let i = 0; i < 4; i++) if (glintBuf[i] > 0.05) active++;
+        return {
+          rendererMode,
+          zeroCopy: rendererMode === 'webgl2',
+          width: lastCssW,
+          height: lastCssH,
+          proximityFactor: M.round(currentProximity * 1000) / 1000,
+          dispersionActive: currentProximity > 0.05 && lastDrawAccent !== 5,
+          accentCode: lastDrawAccent >= 0 ? lastDrawAccent : 0,
+          ambientIntensity: lastDrawAmbient >= 0 ? lastDrawAmbient : 1,
+          reduceMotion,
+          activeGlints: active,
+          waking: wakeT >= 0,
+          idle: isIdle(),
+          drawCount,
+          skippedCount,
+        };
+      },
+      dispose() {
+        if (geomWin) { try { geomWin.removeEventListener('ag-prism-composer-geom-dirty', invalidateGeometry); } catch {} }
+        if (resizeObserver) { try { resizeObserver.disconnect(); } catch {} resizeObserver = null; }
+        if (typeof canvas.removeEventListener === 'function') {
+          canvas.removeEventListener('webglcontextlost', onContextLost);
+          canvas.removeEventListener('webglcontextrestored', onContextRestored);
+        }
+        if (glState) {
+          const { gl, prog, buf } = glState;
+          try {
+            gl.deleteProgram(prog); gl.deleteBuffer(buf);
+            const ext = gl.getExtension('WEBGL_lose_context');
+            if (ext) ext.loseContext();
+          } catch {}
+          glState = null;
+        }
+        ctx2d = null;
+      },
+    };
+  }
+
+  return {
+    PROXIMITY_RADIUS_PX,
+    resolveCrystalAccentCode,
+    computeProximityFactor,
+    evaluateDeterministicGlints,
+    mountCrystalPrismBar,
+  };
+});
+;(function (root) {
+  'use strict';
+  var G = root || (typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : {});
+  var PALETTE_PRESETS = {
+    prism: { primary: '#60a5fa', secondary: '#c084fc', accent: '#34d399', rim: 'rgba(255,255,255,0.42)' },
+    aurora: { primary: '#2dd4bf', secondary: '#818cf8', accent: '#f472b6', rim: 'rgba(167,243,208,0.45)' },
+    obsidian: { primary: '#94a3b8', secondary: '#475569', accent: '#38bdf8', rim: 'rgba(148,163,184,0.34)' },
+    amber: { primary: '#fbbf24', secondary: '#fb7185', accent: '#38bdf8', rim: 'rgba(253,230,138,0.4)' },
+  };
+  function clamp01(v) {
+    var n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.min(1, Math.max(0, n));
+  }
+  function computeRefractionMatrix(opts) {
+    var o = opts || {};
+    var angle = Number(o.angleDeg || 35) % 360;
+    var intensity = clamp01(o.intensity !== undefined ? o.intensity : 0.75);
+    var rad = (angle * Math.PI) / 180;
+    var dx = Number((Math.cos(rad) * intensity).toFixed(4));
+    var dy = Number((Math.sin(rad) * intensity).toFixed(4));
+    var preset = PALETTE_PRESETS[o.palette] || PALETTE_PRESETS.prism;
+    return {
+      angleDeg: angle,
+      intensity: intensity,
+      dx: dx,
+      dy: dy,
+      palette: preset,
+      highlights: [
+        { offsetPct: 18, alpha: Number((0.35 * intensity).toFixed(3)), color: preset.primary },
+        { offsetPct: 52, alpha: Number((0.28 * intensity).toFixed(3)), color: preset.secondary },
+        { offsetPct: 84, alpha: Number((0.24 * intensity).toFixed(3)), color: preset.accent },
+      ],
+    };
+  }
+  function createCrystalPrismCore(options) {
+    var opts = options || {};
+    var doc = opts.document || (typeof document !== 'undefined' ? document : null);
+    var state = { palette: opts.palette || 'prism', angleDeg: opts.angleDeg || 35, intensity: opts.intensity || 0.75 };
+    function applyToElement(el) {
+      if (!el || !el.style) return null;
+      var mat = computeRefractionMatrix(state);
+      el.style.setProperty('--ds-prism-angle', mat.angleDeg + 'deg');
+      el.style.setProperty('--ds-prism-dx', String(mat.dx));
+      el.style.setProperty('--ds-prism-dy', String(mat.dy));
+      el.style.setProperty('--ds-prism-primary', mat.palette.primary);
+      el.style.setProperty('--ds-prism-secondary', mat.palette.secondary);
+      el.style.setProperty('--ds-prism-rim', mat.palette.rim);
+      return mat;
+    }
+    return {
+      applyToElement: applyToElement,
+      setState: function (patch) {
+        Object.assign(state, patch || {});
+        if (doc && doc.documentElement) applyToElement(doc.documentElement);
+      },
+      getMatrix: function () { return computeRefractionMatrix(state); },
+    };
+  }
+  var compatApi = {
+    PALETTE_PRESETS: PALETTE_PRESETS,
+    computeRefractionMatrix: computeRefractionMatrix,
+    createCrystalPrismCore: createCrystalPrismCore,
+  };
+  var upstream = (typeof module === 'object' && module.exports) ? module.exports : (G.__agCrystalPrismCore || {});
+  var merged = Object.assign({}, upstream, compatApi);
+  if (typeof module === 'object' && module.exports) module.exports = merged;
+  G.__agCrystalPrismCore = merged;
+  G.__dsCrystalPrismCore = merged;
+})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this);
+;
+
+/* ===== module: model-glyph-crystal.js ===== */
+// Obsidian Prism — Model Glyph & Orchestrator Crystal Bar (model-glyph-crystal.js)
 
 (function (root) {
   'use strict';
   const G = root || (typeof globalThis !== 'undefined' ? globalThis : window);
   if (!G) return;
 
-  function snapDevicePx(value, dpr = 1) {
-    const v = Number(value) || 0;
-    const d = Number.isFinite(Number(dpr)) && Number(dpr) > 0 ? Math.min(4, Number(dpr)) : 1;
-    return +(Math.round(v * d) / d).toFixed(3);
-  }
+  const ZH_EFFORT_PAREN_RE = /\s*[（(]\s*(超高|极高|超深|高思考|中思考|低思考|极低|最低|深度思考|思考中?|中等|高|中|低|自动)\s*[)）]/g;
 
-  function createSmoothCaretController({ isDestroyed, isEnabled, setAttrIfChanged, runGuardedMut }) {
-    let caretTypingTimer = null;
-    let caretRaf = 0;
-    let pendingCaretTyping = false;
-    let pendingCaretRefreshMetrics = false;
-    let pendingCaretScroll = false;
-    let editorMetricsEpoch = 1;
-    let cachedEditors = [];
-    let lastEditorScanAt = 0;
-    const editorMetricsCache = new WeakMap();
-    let emptyCaretProbeCache = new WeakMap();
-    const caretPrevState = new WeakMap();
-    const caretNodeCache = new WeakMap();
-    const selectionSigCache = new WeakMap();
+  const stripTranslatedEffortSuffix = (s) => String(s || '').replace(ZH_EFFORT_PAREN_RE, '').trim();
+  const normalizeModelEffortLabel = (s) =>
+    String(s || '').replace(ZH_EFFORT_PAREN_RE, (_, t) =>
+      /超高|极高|超深/.test(t) ? ' (xhigh)' : t[0] === '中' ? ' (medium)' : t.includes('低') ? ' (low)' : t === '自动' ? ' (auto)' : ' (high)'
+    );
 
-    function teardown() {
-      if (caretTypingTimer) {
-        clearTimeout(caretTypingTimer);
-        caretTypingTimer = null;
-      }
-      if (caretRaf && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(caretRaf);
-        caretRaf = 0;
-      }
-      pendingCaretTyping = false;
-      pendingCaretRefreshMetrics = false;
-      pendingCaretScroll = false;
-      cachedEditors = [];
-      lastEditorScanAt = 0;
-      if (typeof document === 'undefined') return;
-      document.querySelectorAll('.ag-cs-smooth-caret').forEach((n) => n.remove());
-      document.querySelectorAll('[data-ag-cs-smooth-caret]').forEach((n) => n.removeAttribute('data-ag-cs-smooth-caret'));
-      document.querySelectorAll('[data-ag-cs-caret-host]').forEach((n) => n.removeAttribute('data-ag-cs-caret-host'));
-    }
-
-    function bumpMetricsEpoch() {
-      editorMetricsEpoch += 1;
-      lastEditorScanAt = 0;
-      emptyCaretProbeCache = new WeakMap();
-    }
-
-    function getCachedEditorMetrics(ed, forceRefresh = false) {
-      let rec = editorMetricsCache.get(ed);
-      if (rec && !forceRefresh && rec.epoch === editorMetricsEpoch) return rec;
-      const cs = typeof getComputedStyle === 'function' ? getComputedStyle(ed) : null;
-      const padL = parseFloat(cs?.paddingLeft || '8') || 8;
-      const padT = parseFloat(cs?.paddingTop || '8') || 8;
-      const fontSize = parseFloat(cs?.fontSize || '14') || 14;
-      const lineH = parseFloat(cs?.lineHeight || '22') || fontSize * 1.5 || 22;
-      const estGlyphH = Math.max(16, Math.min(24, Math.round(fontSize * 1.28)));
-      const defaultH = Math.max(16, Math.min(28, lineH));
-      const estEmptyTopOffset = padT + Math.max(0, Math.round((defaultH - estGlyphH) / 2));
-      rec = { padL, padT, fontSize, lineH, estGlyphH, defaultH, estEmptyTopOffset, epoch: editorMetricsEpoch };
-      editorMetricsCache.set(ed, rec);
-      return rec;
-    }
-
-    function measureEditorCaretBox(ed, refreshMetrics = false) {
-      if (!ed) return null;
-      const edRect = ed.getBoundingClientRect();
-      const { padL, estGlyphH, estEmptyTopOffset } = getCachedEditorMetrics(ed, refreshMetrics);
-
-      const checkScrollBounds = (box) => {
-        if (!box || !box.collapsed) return box;
-        if ((ed.scrollHeight || 0) > (ed.clientHeight || 0) + 2 && edRect.height > 0) {
-          if (box.top < edRect.top - 4 || box.top + box.height > edRect.bottom + 6) {
-            return { collapsed: false };
-          }
-        }
-        return box;
-      };
-
-      const cacheEmptyProbe = (boxRect) => {
-        if (boxRect && boxRect.height > 0 && boxRect.height < 36 && edRect.height > 0) {
-          emptyCaretProbeCache.set(ed, {
-            dx: boxRect.left - edRect.left,
-            dy: boxRect.top - edRect.top,
-            height: boxRect.height,
-            epoch: editorMetricsEpoch,
-          });
-        }
-      };
-
-      if (typeof document !== 'undefined' && typeof document.getSelection === 'function') {
-        const sel = document.getSelection();
-        if (sel && sel.rangeCount > 0) {
-          const range = typeof sel.getRangeAt === 'function' ? sel.getRangeAt(0) : null;
-          const isCol0 = range && typeof range.collapsed === 'boolean' ? range.collapsed : Boolean(sel.isCollapsed);
-          if (!isCol0) return { collapsed: false };
-          if (range && ed.contains && ed.contains(range.startContainer)) {
-            const rects = typeof range.getClientRects === 'function' ? range.getClientRects() : [];
-            const r0 =
-              rects && rects.length > 0
-                ? rects[rects.length - 1]
-                : typeof range.getBoundingClientRect === 'function'
-                ? range.getBoundingClientRect()
-                : null;
-            if (r0 && r0.height > 0 && (r0.left > 0 || r0.top > 0)) {
-              return checkScrollBounds({ collapsed: true, left: r0.left, top: r0.top, height: r0.height });
-            }
-
-            const sc = range.startContainer;
-            const so = range.startOffset;
-            if (sc?.nodeName === 'BR' && typeof sc.getBoundingClientRect === 'function') {
-              const brRect = sc.getBoundingClientRect();
-              if (brRect && brRect.height > 0 && (brRect.left > 0 || brRect.top > 0)) {
-                if (!ed.textContent) cacheEmptyProbe(brRect);
-                return checkScrollBounds({ collapsed: true, left: brRect.left, top: brRect.top, height: brRect.height });
-              }
-            }
-            if (sc && sc.nodeType === 1) {
-              const childAt = sc.childNodes?.[so];
-              if (childAt?.nodeName === 'BR' && typeof childAt.getBoundingClientRect === 'function') {
-                const brRect = childAt.getBoundingClientRect();
-                if (brRect && brRect.height > 0 && (brRect.left > 0 || brRect.top > 0)) {
-                  if (sc.childNodes.length <= 1 && !ed.textContent) cacheEmptyProbe(brRect);
-                  return checkScrollBounds({ collapsed: true, left: brRect.left, top: brRect.top, height: brRect.height });
-                }
-              }
-              const childPrev = so > 0 ? sc.childNodes?.[so - 1] : null;
-              if (childPrev?.nodeName === 'BR' && typeof childPrev.getBoundingClientRect === 'function') {
-                const brRect = childPrev.getBoundingClientRect();
-                if (brRect && brRect.height > 0 && (brRect.left > 0 || brRect.top > 0)) {
-                  const isManagedEmptyLine =
-                    (typeof childPrev.hasAttribute === 'function' && childPrev.hasAttribute('data-lexical-managed-linebreak')) ||
-                    sc.childNodes.length === 1;
-                  const scRect = typeof sc.getBoundingClientRect === 'function' ? sc.getBoundingClientRect() : null;
-                  const lineLeft = scRect && scRect.left > 0 ? scRect.left : brRect.left;
-                  const lineTop = isManagedEmptyLine ? brRect.top : brRect.bottom;
-                  const box = { collapsed: true, left: lineLeft, top: lineTop, height: brRect.height };
-                  if (isManagedEmptyLine && sc.childNodes.length <= 1 && !ed.textContent) cacheEmptyProbe(box);
-                  return checkScrollBounds(box);
-                }
-              }
-              if (typeof sc.getBoundingClientRect === 'function' && sc !== ed) {
-                const scRect = sc.getBoundingClientRect();
-                if (scRect && (scRect.left > 0 || scRect.top > 0)) {
-                  return checkScrollBounds({
-                    collapsed: true,
-                    left: scRect.left,
-                    top: scRect.top,
-                    height: Math.min(estGlyphH, scRect.height || estGlyphH),
-                  });
-                }
-              }
-            }
-          }
-        }
-      }
-
-      const cached = emptyCaretProbeCache.get(ed);
-      if (cached && cached.epoch === editorMetricsEpoch) {
-        return checkScrollBounds({
-          collapsed: true,
-          left: edRect.left + cached.dx,
-          top: edRect.top + cached.dy,
-          height: cached.height,
-        });
-      }
-
-      return checkScrollBounds({
-        collapsed: true,
-        left: edRect.left + padL,
-        top: edRect.top + estEmptyTopOffset,
-        height: estGlyphH,
-      });
-    }
-
-    function resolveComposerEditors(activeEl, refreshMetrics) {
-      const now = Date.now();
-      const activeIsEditable = Boolean(
-        activeEl && (activeEl.isContentEditable || activeEl.getAttribute?.('contenteditable') === 'true')
-      );
-      const cacheValid =
-        !refreshMetrics &&
-        cachedEditors.length > 0 &&
-        now - lastEditorScanAt < 1200 &&
-        cachedEditors.every((e) => e && e.isConnected !== false) &&
-        (!activeIsEditable || cachedEditors.includes(activeEl));
-      if (cacheValid) return cachedEditors;
-      cachedEditors = Array.from(document.querySelectorAll('[data-testid="agent-input-box"] [contenteditable="true"], [data-composer-card] [contenteditable="true"], [data-composer-input][contenteditable="true"], .surface-composer-card [contenteditable="true"]'));
-      lastEditorScanAt = now;
-      return cachedEditors;
-    }
-
-    function measureSnapshot(refreshMetrics = false, checkScroll = true) {
-      if (isDestroyed() || !isEnabled() || typeof document === 'undefined') return null;
-      const activeEl = document.activeElement;
-      const editors = resolveComposerEditors(activeEl, refreshMetrics);
-      if (editors.length === 0) return null;
-      const sel = typeof document.getSelection === 'function' ? document.getSelection() : null;
-      const list = [];
-      for (const ed of editors) {
-        const host = ed.parentElement;
-        if (!host) continue;
-        const isFocused = activeEl === ed || Boolean(activeEl && ed.contains && ed.contains(activeEl));
-        if (!isFocused) {
-          selectionSigCache.delete(ed);
-          const cachedCaret = caretNodeCache.get(host);
-          const caretVis = cachedCaret && cachedCaret.isConnected !== false
-            ? cachedCaret.getAttribute?.('data-ag-cs-caret-visible') === '1'
-            : Boolean(host.querySelector?.('.ag-cs-smooth-caret[data-ag-cs-caret-visible="1"]'));
-          if (!host.hasAttribute?.('data-ag-cs-caret-host') || ed.hasAttribute?.('data-ag-cs-smooth-caret') || caretVis) {
-            list.push({ ed, host, isFocused: false, measured: null, hostRect: null, clientLeft: 0, clientTop: 0, scrollLeft: 0, scrollTop: 0, isNowEmpty: true });
-          }
-          continue;
-        }
-        let scrolledOnly = false;
-        const rc = sel ? sel.rangeCount || 0 : 0;
-        const r0 = rc > 0 && typeof sel.getRangeAt === 'function' ? sel.getRangeAt(0) : null;
-        const isCol = r0 && typeof r0.collapsed === 'boolean' ? r0.collapsed : rc > 0 ? Boolean(sel.isCollapsed) : true;
-        const fNode = r0 && r0.endContainer !== undefined ? r0.endContainer : rc > 0 ? sel.focusNode : null;
-        const fOff = r0 && typeof r0.endOffset === 'number' ? r0.endOffset : rc > 0 ? sel.focusOffset : -1;
-        const childCnt = ed.childNodes ? ed.childNodes.length : 0;
-        const textSig =
-          fNode && typeof fNode.nodeValue === 'string'
-            ? fNode.nodeValue.length
-            : (ed.firstChild && typeof ed.firstChild.textContent === 'string' ? ed.firstChild.textContent.length : (ed.textContent || '').length);
-        const prevSig = selectionSigCache.get(ed);
-        const alreadySynced = Boolean(prevSig) && (ed.hasAttribute?.('data-ag-cs-smooth-caret') || prevSig.hidden);
-        let sameSelection = false;
-        if (!refreshMetrics && alreadySynced) {
-          sameSelection =
-            prevSig.epoch === editorMetricsEpoch &&
-            prevSig.rc === rc &&
-            prevSig.isCollapsed === isCol &&
-            prevSig.focusNode === fNode &&
-            prevSig.focusOffset === fOff &&
-            prevSig.childCnt === childCnt &&
-            prevSig.textSig === textSig;
-          // Zero forced-reflow fast path: skip scrollLeft/scrollTop DOM layout reads unless scroll was flagged or selection actually changed!
-          if (sameSelection && !checkScroll) continue;
-        }
-        const edScrollLeft = ed.scrollLeft || 0;
-        const edScrollTop = ed.scrollTop || 0;
-        const hostScrollLeft = host.scrollLeft || 0;
-        const hostScrollTop = host.scrollTop || 0;
-        if (!refreshMetrics && alreadySynced && sameSelection) {
-          const sameScroll =
-            prevSig.edScrollLeft === edScrollLeft &&
-            prevSig.edScrollTop === edScrollTop &&
-            prevSig.hostScrollLeft === hostScrollLeft &&
-            prevSig.hostScrollTop === hostScrollTop;
-          if (sameScroll) continue;
-          scrolledOnly = true;
-        }
-        const measured = measureEditorCaretBox(ed, refreshMetrics);
-        const hostRect = measured && measured.collapsed ? host.getBoundingClientRect() : null;
-        selectionSigCache.set(ed, {
-          epoch: editorMetricsEpoch,
-          rc,
-          isCollapsed: isCol,
-          focusNode: fNode,
-          focusOffset: fOff,
-          childCnt,
-          textSig,
-          edScrollLeft,
-          edScrollTop,
-          hostScrollLeft,
-          hostScrollTop,
-          hidden: !(measured && measured.collapsed && hostRect),
-        });
-        const clientLeft = host.clientLeft || 0;
-        const clientTop = host.clientTop || 0;
-        const cleanText = (ed.textContent || '').replace(/\u200b/g, '');
-        const isNowEmpty = cleanText.length === 0 && ed.querySelectorAll('p, div').length <= 1;
-        list.push({
-          ed,
-          host,
-          isFocused,
-          measured,
-          hostRect,
-          clientLeft,
-          clientTop,
-          scrollLeft: hostScrollLeft,
-          scrollTop: hostScrollTop,
-          isNowEmpty,
-          scrolledOnly,
-        });
-      }
-      return list;
-    }
-
-    function applyMutations(snapshotList, isTypingEvent = false) {
-      if (isDestroyed() || !isEnabled()) {
-        teardown();
+  const readButtonLabelWithoutGlyph = (e) => {
+    if (!e) return '';
+    const p = [], g = (n) => n?.classList?.contains?.('ag-cs-model-glyph') || n?.classList?.contains?.('ag-pp-mini-keycap') || n?.getAttribute?.('data-testid') === 'model-selector-icon';
+    const c = (n) => {
+      if (!n || g(n)) return;
+      if (n.nodeType === 3) { p.push(n.nodeValue || ''); return; }
+      if (n.childNodes?.length > 0) { for (const x of n.childNodes) c(x); return; }
+      if (n.children?.length > 0) {
+        let k = 0;
+        for (const x of n.children) if (!g(x)) { k++; c(x); }
+        if (!k && typeof n._text === 'string' && n._text) p.push(n._text);
         return;
       }
-      if (!snapshotList || snapshotList.length === 0 || typeof document === 'undefined') return;
-      runGuardedMut(() => {
-        for (const item of snapshotList) {
-          const { ed, host, isFocused, measured, hostRect, clientLeft, clientTop, scrollLeft, scrollTop, isNowEmpty, scrolledOnly } = item;
-          setAttrIfChanged(host, 'data-ag-cs-caret-host', '1');
-          let caret = caretNodeCache.get(host);
-          if (!caret || caret.parentElement !== host) caret = host.querySelector('.ag-cs-smooth-caret');
-          if (!caret) {
-            caret = document.createElement('div');
-            caret.className = 'ag-cs-smooth-caret';
-            caret.setAttribute('aria-hidden', 'true');
-            caret.setAttribute('data-ag-no-i18n', '');
-            host.appendChild(caret);
-          }
-          caretNodeCache.set(host, caret);
+      p.push(n.textContent || '');
+    };
+    c(e);
+    return p.join(' ').trim() || (e.getAttribute?.('data-model-label') || '').trim() || (e.getAttribute?.('aria-label') || '').replace(/,\s*(?:model )?cannot be changed.*$/i, '').trim();
+  };
 
-          if (!measured || !measured.collapsed || !hostRect) {
-            if (caret.hasAttribute('data-ag-cs-caret-visible')) caret.removeAttribute('data-ag-cs-caret-visible');
-            if (ed.hasAttribute('data-ag-cs-smooth-caret')) ed.removeAttribute('data-ag-cs-smooth-caret');
-            continue;
-          }
+  const RE_CL = /\b(claude|anthropic|sonnet|opus|haiku)\b/;
+  const RE_GPT = /\b(gpt|openai|o[134]|codex)\b/;
+  const RE_DS = /\bdeepseek\b/;
+  const RE_ZC = /\b(zcode|chatglm|zhipu|glm\d*)\b|z\.ai|智谱/;
 
-          const rawDpr = (typeof window !== 'undefined' && Number(window.devicePixelRatio)) || 1;
-          const x = snapDevicePx(measured.left - hostRect.left - clientLeft + scrollLeft, rawDpr);
-          const y = snapDevicePx(measured.top - hostRect.top - clientTop + scrollTop, rawDpr);
-          const h = Math.max(15, snapDevicePx(measured.height || 18, rawDpr));
-          const wasVisible = caret.getAttribute('data-ag-cs-caret-visible') === '1';
-          const prev = caretPrevState.get(caret);
-          const clearedToEmpty = Boolean(prev && prev.empty === false && isNowEmpty);
+  const parseModelLabelInfo = (rawText) => {
+    const norm = normalizeModelEffortLabel(rawText).toLowerCase();
+    const base = stripTranslatedEffortSuffix(rawText).toLowerCase();
+    const isOrchestrator = /\borchestrator\b|编排|调度器/.test(base);
+    let brand = 'gemini';
+    if (RE_CL.test(base)) brand = 'claude';
+    else if (RE_ZC.test(base)) brand = 'zcode';
+    else if (RE_DS.test(base) || base.includes('深度求索')) brand = 'deepseek';
+    else if (RE_GPT.test(base)) brand = 'openai';
+    else if (isOrchestrator || (/\bantigravity\b/.test(base) && !/\b(gemini|neon|argon|carbon|hydrogen|flash)\b/.test(base))) brand = 'antigravity';
 
-          if ((isFocused && !wasVisible) || clearedToEmpty || scrolledOnly) {
-            caret.style.transition = 'none';
-            caret.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-            caret.style.height = `${h}px`;
-            if (typeof requestAnimationFrame === 'function') {
-              requestAnimationFrame(() => {
-                if (caret.isConnected) caret.style.transition = '';
-              });
-            } else {
-              caret.style.transition = '';
-            }
-          } else {
-            if (!prev || prev.x !== x || prev.y !== y) {
-              caret.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-            }
-            if (!prev || prev.h !== h) {
-              caret.style.height = `${h}px`;
-            }
-          }
-          caretPrevState.set(caret, { x, y, h, empty: isNowEmpty });
+    const tier = /\b(gpt-oss|fixed)\b|固定/.test(norm) ? 'fixed'
+      : /\b(xhigh|extra)\b|超高|极高|超深/.test(norm) ? 'xhigh'
+      : /\b(high|max|thinking)\b|深度思考|高思考|思考|高/.test(norm) ? 'high'
+      : /\b(low|lite|minimal)\b|低思考|极低|最低|低/.test(norm) ? 'low'
+      : /\b(medium|med)\b|中思考|中等|中/.test(norm) ? 'medium'
+      : isOrchestrator ? 'auto' : 'medium';
+    return { brand, tier, isOrchestrator, camp: brand === 'claude' ? 'claude' : 'gemini' };
+  };
 
-          if (isFocused) {
-            setAttrIfChanged(caret, 'data-ag-cs-caret-visible', '1');
-            setAttrIfChanged(ed, 'data-ag-cs-smooth-caret', '1');
-            if (isTypingEvent) {
-              setAttrIfChanged(caret, 'data-ag-cs-caret-typing', '1');
-              if (caretTypingTimer) clearTimeout(caretTypingTimer);
-              caretTypingTimer = setTimeout(() => {
-                caretTypingTimer = null;
-                if (caret.isConnected) caret.removeAttribute('data-ag-cs-caret-typing');
-              }, 420);
-            } else if (prev && (prev.x !== x || prev.y !== y) && typeof caret.getAnimations === 'function') {
-              for (const anim of caret.getAnimations()) {
-                if (anim && anim.animationName === 'ag-cs-caret-blink') anim.currentTime = 0;
-              }
-            }
-          } else {
-            if (caret.hasAttribute('data-ag-cs-caret-visible')) caret.removeAttribute('data-ag-cs-caret-visible');
-            if (ed.hasAttribute('data-ag-cs-smooth-caret')) ed.removeAttribute('data-ag-cs-smooth-caret');
+  const resolveMascotCamp = (rawText) => {
+    const b = stripTranslatedEffortSuffix(rawText).toLowerCase();
+    return RE_CL.test(b) ? 'claude' : RE_DS.test(b) || b.includes('深度求索') ? 'deepseek' : RE_GPT.test(b) ? 'gpt' : 'gemini';
+  };
+
+  const createModelGlyphCrystalController = (opts) => {
+    const { animatedIcons, setAttrIfChanged } = opts || {};
+    let mOv = null, panelCtl = null, panelModRef = null;
+    const svgProto = new Map();
+    const K_CL = 'classList', A_MO = 'data-ag-cs-model-overlay';
+    const ga = (e, k) => e?.getAttribute?.(k);
+    const sa = (e, k, v = '') => e?.setAttribute?.(k, String(v));
+    const ra = (e, k) => e?.removeAttribute?.(k);
+    const qs = (e, s) => e?.querySelector?.(s) || null;
+    const qa = (e, s) => e?.querySelectorAll?.(s) || [];
+    const cl = (e, s) => e?.closest?.(s) || null;
+    const docOf = () => (typeof document !== 'undefined' ? document : null);
+    const getRootHtml = () => docOf()?.documentElement || null;
+
+    const syncModelMenuAttrs = (panel) => {
+      const h = getRootHtml(), ov = cl(panel, '.agy-overlay');
+      if (panel) {
+        h && setAttrIfChanged(h, 'data-ag-cs-model-menu', '1');
+        mOv && mOv !== ov && ra(mOv, A_MO);
+        ov && setAttrIfChanged(ov, A_MO, '1');
+        mOv = ov;
+      } else {
+        if (!mOv && !h?.hasAttribute?.('data-ag-cs-model-menu')) return;
+        ra(h, 'data-ag-cs-model-menu'); ra(mOv, A_MO); mOv = null;
+        qa(docOf(), `[${A_MO}]`).forEach((e) => ra(e, A_MO));
+      }
+    };
+
+    const NS = 'http:/' + '/www.w3.org/2000/svg';
+    const mountNode = (h, n) => {
+      if (!h) return;
+      if (h.replaceChildren) return n ? h.replaceChildren(n) : h.replaceChildren();
+      for (let c; (c = h.firstChild || h.children?.[0]); ) h.removeChild ? h.removeChild(c) : (h.children.length = 0);
+      if (n) h.appendChild?.(n);
+    };
+    const parseSvgElement = (s, d = docOf()) => {
+      const src = String(s || '').trim(); if (!src || !d) return null;
+      if (typeof DOMParser === 'function') try {
+        const r = new DOMParser().parseFromString(/\bxmlns=/.test(src) ? src : src.replace(/<svg\b/i, `<svg xmlns="${NS}"`), 'image/svg+xml')?.documentElement;
+        if (r && !/parsererror/i.test(r.nodeName)) return d.importNode ? d.importNode(r, true) : r;
+      } catch {}
+      const st = []; let rt = null, m, a;
+      for (const re = /<(\/?)([\w:-]+)([^>]*?)(\/?)>/g; (m = re.exec(src)); ) {
+        if (m[1]) { st.pop(); continue; }
+        const e = d.createElementNS ? d.createElementNS(NS, m[2]) : d.createElement(m[2]);
+        for (const ar = /([\w:.-]+)(?:=(?:"([^"]*)"|'([^']*)'))?/g; (a = ar.exec(m[3])); ) { const k = a[1], v = a[2] ?? a[3] ?? ''; if (k === 'class') e.className = v; sa(e, k, v); }
+        st.length ? st[st.length - 1].appendChild?.(e) : rt || (rt = e);
+        if (!m[4]) st.push(e);
+      }
+      return rt;
+    };
+    G.__agPrismSvgUtil = { parse: parseSvgElement, mount: mountNode };
+    const cloneCachedSvgElement = (k, s) => {
+      if (!s) return null;
+      let p = svgProto.get(k);
+      if (!p) { p = parseSvgElement(s); if (!p) return null; if (!p.cloneNode) return p; if (svgProto.size > 64) svgProto.clear(); svgProto.set(k, p); }
+      return p.cloneNode(true);
+    };
+
+    const parseModelTriggerInfo = (b) => {
+      const r = readButtonLabelWithoutGlyph(b), i = parseModelLabelInfo(r);
+      i.mascotCamp = resolveMascotCamp(r);
+      if (i.isOrchestrator && ga(b, 'data-ces-orch-b') === 'claude') i.brand = i.camp = i.mascotCamp = 'claude';
+      return i;
+    };
+
+    const renderSparkSvg = (z = 16, t = 'auto', m = false, c = '') =>
+      animatedIcons?.renderGoogleSparkOrbitSvg?.({ size: z, tier: t, monochrome: m, className: c }) ||
+      `<svg${c ? ` class="${c}"` : ''} width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 1.5Q13 11 22.5 12Q13 13 12 22.5Q11 13 1.5 12Q11 11 12 1.5Z" fill="${m ? 'currentColor' : '#669DF6'}"/></svg>`;
+
+    const buildBrandMarkSvg = (b, z = 14, t = 'auto', m = false) =>
+      renderSparkSvg(z, t, !!(m || b !== 'antigravity' || (ga(getRootHtml(), 'data-ag-cs-accent') || 'follow') === 'mono'), '');
+
+    const syncModelGlyphOnButton = (b) => {
+      if (!b) return null;
+      qa(b, '.ag-cs-effort-badge,[data-ag-cs-effort]').forEach((e) => { ra(e, 'data-ag-cs-effort'); e[K_CL].remove('ag-cs-effort-badge'); });
+      qa(b, '.ag-cs-model-glyph').forEach((n) => n.remove());
+      return parseModelTriggerInfo(b);
+    };
+
+    const clearPanelRowGlyphs = (r = docOf()) => qa(r, '.ag-cs-panel-row-glyph').forEach((n) => n.remove());
+    const syncPanelRowGlyphs = (p) => { if (p) clearPanelRowGlyphs(p); };
+
+    const ensurePanelCtl = () => {
+      const mod = G.__agOrchCrystalPanel || (typeof window !== 'undefined' && window.__agOrchCrystalPanel) || (typeof module === 'object' && module.exports && typeof require === 'function' ? (() => { try { return require('./src/runtime/orch-crystal-panel.js'); } catch { return null; } })() : null);
+      if (!mod?.createOrchCrystalPanelController) {
+        if (panelCtl) { try { panelCtl.teardownCrystalMount?.(); } catch {} panelCtl = panelModRef = null; }
+        return null;
+      }
+      if (panelCtl && panelModRef === mod) return panelCtl;
+      try { panelCtl?.teardownCrystalMount?.(); } catch {}
+      panelModRef = mod;
+      return (panelCtl = mod.createOrchCrystalPanelController({ ...opts, readButtonLabelWithoutGlyph, stripTranslatedEffortSuffix, syncModelMenuAttrs, clearPanelRowGlyphs }));
+    };
+
+    const teardownCrystalMount = () => {
+      try { panelCtl?.teardownCrystalMount?.(); } catch {}
+      panelCtl = panelModRef = mOv = null;
+      clearPanelRowGlyphs();
+      syncModelMenuAttrs(null);
+    };
+    const syncModelSelectorPanel = (prim) => {
+      const pc = ensurePanelCtl();
+      if (pc) return pc.syncModelSelectorPanel(prim);
+      const d = docOf();
+      const one = d?.querySelector?.('[data-testid="model-selector-panel"]') || null;
+      let p = one || !d?.querySelector ? (G.__agPrismModelSync?.findOpenPanel?.(d, '[data-testid="model-selector-panel"]') || null) : null;
+      if (!p && (one || (d && !d.querySelector))) {
+        const ok = (el) => el && el.isConnected !== false && !el.hidden && !el.hasAttribute?.('hidden') && !el.hasAttribute?.('inert') && el.getAttribute?.('aria-hidden') !== 'true' && el.getAttribute?.('data-state') !== 'closed';
+        if (ok(one)) p = one;
+        else if (d.querySelectorAll) {
+          for (const el of d.querySelectorAll('[data-testid="model-selector-panel"]')) {
+            if (ok(el)) { p = el; break; }
           }
         }
-      });
-    }
-
-    function sync(isTypingEvent = false, refreshMetrics = false, checkScroll = true) {
-      if (isDestroyed() || !isEnabled()) {
-        teardown();
-        return;
       }
-      const snap = measureSnapshot(refreshMetrics, checkScroll);
-      applyMutations(snap, isTypingEvent);
-    }
-
-    function queue(isTyping = false, immediate = false, refreshMetrics = false, isScroll = false) {
-      if (isDestroyed() || !isEnabled()) return;
-      if (isTyping) pendingCaretTyping = true;
-      if (refreshMetrics) pendingCaretRefreshMetrics = true;
-      if (isScroll) pendingCaretScroll = true;
-      if (immediate) {
-        if (caretRaf && typeof cancelAnimationFrame === 'function') {
-          cancelAnimationFrame(caretRaf);
-          caretRaf = 0;
-        }
-        const typingNow = pendingCaretTyping || isTyping;
-        const refreshNow = pendingCaretRefreshMetrics || refreshMetrics;
-        const scrollNow = pendingCaretScroll || isScroll;
-        pendingCaretTyping = false;
-        pendingCaretRefreshMetrics = false;
-        pendingCaretScroll = false;
-        sync(typingNow, refreshNow, scrollNow);
-        return;
-      }
-      if (caretRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(caretRaf);
-      if (typeof requestAnimationFrame === 'function') {
-        caretRaf = requestAnimationFrame(() => {
-          caretRaf = 0;
-          const typingNow = pendingCaretTyping;
-          const refreshNow = pendingCaretRefreshMetrics;
-          const scrollNow = pendingCaretScroll;
-          pendingCaretTyping = false;
-          pendingCaretRefreshMetrics = false;
-          pendingCaretScroll = false;
-          sync(typingNow, refreshNow, scrollNow);
-        });
-      }
-    }
+      syncModelMenuAttrs(p);
+      if (p) clearPanelRowGlyphs(p);
+      if (p && (ga(getRootHtml(), 'data-ag-cs-effort-slider') === 'off' || opts?.getCfg?.()?.effortSliderModule === 'off')) qa(p, '[data-testid="orchestrator-effort-bar"]').forEach((b) => b.remove?.());
+    };
 
     return {
-      teardown,
-      bumpMetricsEpoch,
-      measureSnapshot,
-      applyMutations,
-      sync,
-      queue,
+      readButtonLabelWithoutGlyph, stripTranslatedEffortSuffix, normalizeModelEffortLabel, parseModelLabelInfo, resolveMascotCamp,
+      parseModelTriggerInfo, renderSparkSvg, buildBrandMarkSvg, parseSvgElement, mountNode, cloneCachedSvgElement,
+      syncModelGlyphOnButton, syncPanelRowGlyphs, clearPanelRowGlyphs, teardownCrystalMount, syncModelSelectorPanel,
+      getActiveCrystalTrack: () => panelCtl?.getActiveCrystalTrack?.() || null,
+      setCrystalPointerClient: (x, y) => { panelCtl?.setCrystalPointerClient?.(x, y); },
+    };
+  };
+
+  const api = { readButtonLabelWithoutGlyph, stripTranslatedEffortSuffix, normalizeModelEffortLabel, parseModelLabelInfo, resolveMascotCamp, createModelGlyphCrystalController };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  G.__agPrismModelGlyphCrystal = api;
+})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this);
+;(function (root) {
+  'use strict';
+  var G = root || (typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : {});
+  var MODEL_GLYPH_PALETTES = {
+    claude: { fill: '#D97757', stroke: '#F5B895', badge: 'C' },
+    gemini: { fill: '#4285F4', stroke: '#A8C7FA', badge: 'G' },
+    gpt: { fill: '#10A37F', stroke: '#8CE6CF', badge: 'O' },
+    deepseek: { fill: '#4D6BFE', stroke: '#A5B4FC', badge: 'D' },
+    qwen: { fill: '#7C3AED', stroke: '#C4B5FD', badge: 'Q' },
+    grok: { fill: '#E2E8F0', stroke: '#94A3B8', badge: 'X' },
+    default: { fill: '#64748B', stroke: '#CBD5E1', badge: '*' },
+  };
+  function resolveModelFamily(modelId) {
+    var lower = String(modelId || '').toLowerCase();
+    if (lower.indexOf('claude') >= 0 || lower.indexOf('sonnet') >= 0 || lower.indexOf('opus') >= 0 || lower.indexOf('haiku') >= 0) return 'claude';
+    if (lower.indexOf('gemini') >= 0) return 'gemini';
+    if (lower.indexOf('gpt') >= 0 || lower.indexOf('codex') >= 0 || /\bo[134]\b/.test(lower)) return 'gpt';
+    if (lower.indexOf('deepseek') >= 0) return 'deepseek';
+    if (lower.indexOf('qwen') >= 0) return 'qwen';
+    if (lower.indexOf('grok') >= 0) return 'grok';
+    return 'default';
+  }
+  function renderModelGlyphSvg(modelId, size) {
+    var px = Number(size || 16);
+    var fam = resolveModelFamily(modelId);
+    var pal = MODEL_GLYPH_PALETTES[fam] || MODEL_GLYPH_PALETTES.default;
+    return (
+      '<svg class="ds-model-glyph ds-glyph-' + fam + '" width="' + px + '" height="' + px + '" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<polygon points="12,2 21,8 21,16 12,22 3,16 3,8" fill="' + pal.fill + '" fill-opacity="0.22" stroke="' + pal.stroke + '" stroke-width="1.75"/>' +
+      '<polygon points="12,5 18,9 18,15 12,19 6,15 6,9" fill="' + pal.fill + '" fill-opacity="0.55"/>' +
+      '</svg>'
+    );
+  }
+  var compatApi = {
+    MODEL_GLYPH_PALETTES: MODEL_GLYPH_PALETTES,
+    resolveModelFamily: resolveModelFamily,
+    renderModelGlyphSvg: renderModelGlyphSvg,
+  };
+  var upstream = (typeof module === 'object' && module.exports) ? module.exports : (G.__agPrismModelGlyphCrystal || {});
+  var merged = Object.assign({}, upstream, compatApi);
+  if (typeof module === 'object' && module.exports) module.exports = merged;
+  G.__agPrismModelGlyphCrystal = merged;
+  G.__dsModelGlyphCrystal = merged;
+})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this);
+;
+
+/* ===== module: vial-core.js ===== */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    var _skin = null; try { _skin = require('./vendor/pulse-dashboard/capsule-skin.js'); } catch (_) {} var _api = factory(root, _skin); module.exports = _api; if (root) root.__agVialCore = _api;
+  } else {
+    root.__agVialCore = factory(root, null);
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (G, cjsSkin) {
+  'use strict';
+
+  const WAVE_NODES = 24, TUBE_X = 48, TUBE_OUT_R = 19.2, TUBE_IN_R = 17.3, LIP_Y = 18.5;
+  const TOP_OUT = 18.5, TOP_IN = 20.5, RC_TOP_OUT = 14.5, RC_TOP_IN = 12.5, HEM_Y = 175.0;
+  const FLOOR_OUT = 198.0, FLOOR_IN = 195.0, RC_OUT = 14.5, RC_IN = 12.5;
+  const FIXED_DT = 1 / 120, MAX_FRAME_DT = 0.05, MAX_SUBSTEPS = 8, GRAVITY = 460.0, SETTLE_MIN_AGE_SEC = 1.1;
+  const WP_OFF = Object.freeze({ on: false, sig: 'off', base: null, glow: null, hex: null, f32: null });
+  const WP_ZERO3 = new Float32Array(3);
+  const M = Math, mn = M.min, mx = M.max, ab = M.abs, R = M.round, B = Boolean, R0 = M.random, P2 = M.PI * 2, cl = (v, a, b) => mx(a, mn(b, v));
+  const gA = (e, k) => e?.getAttribute?.(k), CS = 'data-ag-cs-', nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+
+  const clampFillVal = (v) => cl(Number.isFinite(+v) ? +v : 0.46, 0.06, 0.95);
+  const rgbaArr = (c, a) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
+  const scaleRgb = (c, s) => [mn(255, R(c[0] * s)), mn(255, R(c[1] * s)), mn(255, R(c[2] * s))];
+  const mixRgb = (a, b, t) => [R(a[0] + (b[0] - a[0]) * t), R(a[1] + (b[1] - a[1]) * t), R(a[2] + (b[2] - a[2]) * t)];
+
+  function createWaterVialPhysics(initialOptions = {}) {
+    const waveH = new Float32Array(WAVE_NODES), waveV = new Float32Array(WAVE_NODES);
+    let fill = clampFillVal(initialOptions.fill ?? 0.46), targetFill = fill, streaming = initialOptions.streaming !== false;
+    let critBoost = Boolean(initialOptions.critBoost);
+    let tiltAngle = 0, tiltVel = 0, wetLeft = 0, wetRight = 0;
+    let pendantProgress = 0, dropCooldown = 0, streamClock = 0, dustCooldown = 0.42, accumulator = 0, tiltAcc = 0;
+    const fallingDrops = [], bubbles = [], dropPool = [], bubblePool = [];
+
+    const getSurfaceYNormalized = () => 1 - fill;
+    const getSurfacePixelY = () => (HEM_Y + 14) - fill * ((HEM_Y + 14) - (LIP_Y + 8));
+    const sampleWaveAt = (nx) => {
+      const t = cl((nx + 1) * 0.5, 0, 1) * (WAVE_NODES - 1), i0 = mn(WAVE_NODES - 2, M.floor(t)), f = t - i0;
+      return waveH[i0] * (1 - f) + waveH[i0 + 1] * f;
+    };
+    const lSY = (xPx) => getSurfacePixelY() + M.tan(tiltAngle) * xPx + sampleWaveAt(xPx / TUBE_IN_R);
+    const bHw = (yPx) => {
+      if (yPx <= TOP_IN || yPx >= FLOOR_IN) return 0;
+      const cyTop = TOP_IN + RC_TOP_IN;
+      if (yPx < cyTop) { const dt = cyTop - yPx; return TUBE_IN_R - RC_TOP_IN + M.sqrt(mx(0, RC_TOP_IN * RC_TOP_IN - dt * dt)); }
+      const db = yPx - (FLOOR_IN - RC_IN);
+      return db <= 0 ? TUBE_IN_R : db >= RC_IN ? TUBE_IN_R - RC_IN : TUBE_IN_R - RC_IN + M.sqrt(mx(0, RC_IN * RC_IN - db * db));
+    };
+    const spBub = (normX, count, gentle = false) => {
+      const surfY = getSurfacePixelY(), vyMul = critBoost ? 1.65 : 1.0;
+      for (let i = 0; i < count; i++) {
+        if (bubbles.length >= 10) bubblePool.push(bubbles.shift());
+        const b = bubblePool.pop() || {}, jx = (R0() - 0.5) * 8.0;
+        b.y = gentle ? mn(HEM_Y + 10, mx(surfY + 14, FLOOR_IN - 12 - R0() * 18)) : mn(HEM_Y + 11, surfY + 5 + R0() * 14);
+        b.r = gentle ? (critBoost ? 1.15 : 0.95) + R0() * 0.7 : 1.3 + R0() * 1.45;
+        const maxX = mx(2, bHw(b.y) - b.r - 1.2);
+        b.x = cl(normX * (TUBE_IN_R - 4) + jx, -maxX, maxX);
+        b.vx = (R0() - 0.5) * (gentle ? (critBoost ? 5.8 : 3.5) : 9.0);
+        b.vy = (gentle ? -(14 + R0() * 9) : -(22 + R0() * 24)) * vyMul;
+        b.phase = R0() * P2; b.aspect = 1.0; b.alpha = gentle ? (critBoost ? 0.86 : 0.72) : 0.92; b.gentle = gentle;
+        bubbles.push(b);
+      }
+    };
+    const injW = (cN, wN, aV) => {
+      const idxF = cl(((cN + 1) * 0.5) * (WAVE_NODES - 1), 0, WAVE_NODES - 1);
+      for (let i = 0; i < WAVE_NODES; i++) {
+        const d = ab(i - idxF);
+        if (d <= wN) waveV[i] = cl(waveV[i] + aV * 0.5 * (1 + M.cos((d / mx(1, wN)) * M.PI)), -65, 65);
+      }
+    };
+    const injectSlosh = (impulse = 1.6) => {
+      const s = cl(Number(impulse) || 0, -3.8, 3.8);
+      tiltVel += s * 1.85;
+      for (let i = 0; i < WAVE_NODES; i++) { const nm = (i / (WAVE_NODES - 1)) * 2 - 1; waveV[i] += nm * s * 18.0 + M.sin(nm * 4.2) * ab(s) * 4.2; }
+      if (ab(s) > 0.85) spBub(s > 0 ? 0.25 : -0.25, 2, false);
+    };
+    const injectTilt = (angleOrImpulse = 0.18) => {
+      const s = cl(Number(angleOrImpulse) || 0, -1.6, 1.6);
+      tiltAngle = cl(tiltAngle + s * 0.45, -0.48, 0.48); tiltVel += s * 2.2;
+      for (let i = 0; i < WAVE_NODES; i++) waveV[i] += ((i / (WAVE_NODES - 1)) * 2 - 1) * s * 12.0;
+    };
+    const injectFingerPoke = (normX = 0, normY = 0.5, vx = 0, vy = 0) => {
+      const nx = cl(normX, -1, 1), pushX = cl(vx * 0.14, -2.6, 2.6);
+      if (ab(normY - getSurfaceYNormalized()) < 0.22) {
+        injW(nx, 4.5, -24 + vy * 1.4); tiltVel += pushX * 0.62;
+        if (nx < -0.35) wetLeft = mn(0.42, wetLeft + 0.16);
+        if (nx > 0.35) wetRight = mn(0.42, wetRight + 0.16);
+        spBub(nx * 0.7, 2, false);
+      } else { injW(nx, 3.2, -11.5); tiltVel += (pushX !== 0 ? pushX : nx * 0.4) * 0.44; }
+    };
+    const spawnDropletNow = () => {
+      if (fallingDrops.length >= 4) return;
+      pendantProgress = 0; dropCooldown = 0.72;
+      const d = dropPool.pop() || {};
+      d.x = (R0() - 0.5) * 1.8; d.y = LIP_Y + 5.0; d.vx = 0; d.vy = 38.0; d.r = 2.55;
+      fallingDrops.push(d);
+    };
+    const computeEnergy = () => { let e = 0; for (let i = 0; i < WAVE_NODES; i++) e += ab(waveH[i]) + ab(waveV[i]) * 0.05; return e; };
+
+    const subStep = (dt) => {
+      const diffFill = targetFill - fill;
+      if (ab(diffFill) < 0.00018) fill = targetFill;
+      else fill += diffFill * mn(1, dt * 6.0);
+
+      const omegaT = 7.2, zetaT = 0.40;
+      let streamTorque = 0;
+      if (streaming || critBoost) {
+        streamClock += dt * (critBoost ? 1.45 : 1.0);
+        streamTorque = (M.sin(streamClock * 1.55) * 0.22 + M.sin(streamClock * 2.7 + 1.1) * 0.09) * (streaming ? 1.0 : 0.48);
+      }
+      const accT = -2 * zetaT * omegaT * tiltVel - omegaT * omegaT * tiltAngle + streamTorque;
+      tiltAcc = accT; tiltVel += accT * dt; tiltAngle = cl(tiltAngle + tiltVel * dt, -0.48, 0.48);
+      if (!streaming && !critBoost && ab(tiltAngle) < 0.00035 && ab(tiltVel) < 0.0012) { tiltAngle = tiltVel = tiltAcc = 0; }
+      const sinT = M.sin(tiltAngle), cosT = M.cos(tiltAngle);
+
+      if (tiltAngle < -0.11) wetLeft = mx(wetLeft, mn(0.42, (-tiltAngle - 0.08) * 1.15));
+      if (tiltAngle > 0.11) wetRight = mx(wetRight, mn(0.42, (tiltAngle - 0.08) * 1.15));
+
+      const c2 = 380.0, damp = 2.65, restore = 26.0, tiltPump = -tiltAcc * 0.30;
+      for (let i = 0; i < WAVE_NODES; i++) {
+        const hL = i > 0 ? waveH[i - 1] : waveH[0], hR = i < WAVE_NODES - 1 ? waveH[i + 1] : waveH[WAVE_NODES - 1];
+        waveV[i] += (c2 * (hL + hR - 2 * waveH[i]) - damp * waveV[i] - restore * waveH[i] + tiltPump * ((i / (WAVE_NODES - 1)) * 2 - 1)) * dt;
+      }
+      let sumH = 0;
+      for (let i = 0; i < WAVE_NODES; i++) { waveH[i] = cl(waveH[i] + waveV[i] * dt, -10, 10); sumH += waveH[i]; }
+      const meanFix = (sumH / WAVE_NODES) * 0.025;
+      let restEnergy = 0;
+      for (let i = 0; i < WAVE_NODES; i++) { waveH[i] -= meanFix; restEnergy += ab(waveH[i]) + ab(waveV[i]) * 0.05; }
+      if (!streaming && !critBoost && tiltAngle === 0 && tiltVel === 0 && restEnergy < 0.05) { waveH.fill(0); waveV.fill(0); }
+
+      const runL = -waveH[0] - 1.2, runR = -waveH[WAVE_NODES - 1] - 1.2;
+      if (runL > 0) wetLeft = mx(wetLeft, mn(0.42, runL * 0.035));
+      if (runR > 0) wetRight = mx(wetRight, mn(0.42, runR * 0.035));
+      wetLeft = mx(0, wetLeft - dt * 0.14); wetRight = mx(0, wetRight - dt * 0.14);
+
+      pendantProgress = mx(0, pendantProgress - dt * 2.0);
+      if (dropCooldown > 0) dropCooldown = mx(0, dropCooldown - dt);
+      if ((streaming || critBoost) && fill > 0.14 && !fallingDrops.length) {
+        dustCooldown -= dt;
+        if (dustCooldown <= 0 && bubbles.length < (critBoost ? 8 : 4)) {
+          dustCooldown = critBoost ? (0.17 + R0() * 0.16) : (0.62 + R0() * 0.45);
+          spBub((R0() - 0.5) * 1.15, 1, true);
+        }
+      }
+      for (let i = fallingDrops.length - 1; i >= 0; i--) {
+        const d = fallingDrops[i];
+        d.vx += -GRAVITY * sinT * dt; d.vy += GRAVITY * cosT * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+        const limD = mx(0, bHw(d.y) - d.r - 0.6);
+        if (d.x < -limD) { d.x = -limD; d.vx = ab(d.vx) * 0.12; wetLeft = mx(wetLeft, 0.12); }
+        else if (d.x > limD) { d.x = limD; d.vx = -ab(d.vx) * 0.12; wetRight = mx(wetRight, 0.12); }
+        if (d.y >= lSY(d.x) - 1.5) {
+          const nx = d.x / TUBE_IN_R; injW(nx, 4.2, -32.0); spBub(nx, 3, false);
+          dropPool.push(d); fallingDrops.splice(i, 1);
+        }
+      }
+      const speedMul = critBoost ? 1.85 : 1.0, phaseMul = critBoost ? 1.65 : 1.0, wobMul = critBoost ? 1.35 : 1.0;
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const b = bubbles[i];
+        b.phase += dt * (b.gentle ? 3.8 : 5.8 + 2.0 / b.r) * phaseMul;
+        const rise = (b.gentle ? 16 + b.r * 5 : 25 + b.r * 8) * speedMul, relax = mn(1, dt * 3.0);
+        b.vx += (sinT * rise - b.vx) * relax; b.vy += (-cosT * rise - b.vy) * relax;
+        const wob = M.sin(b.phase) * (b.gentle ? 3.2 : 5.6 + b.r * 2.2) * wobMul;
+        b.x += (b.vx + cosT * wob) * dt; b.y += (b.vy + sinT * wob) * dt;
+        b.aspect = 1 + (b.gentle ? 0.10 : 0.18) * M.sin(b.phase * 2 + 0.6);
+        const limB = mx(0, bHw(b.y) - b.r - 1.0);
+        b.x = cl(b.x, -limB, limB); b.y = mn(HEM_Y + 11, b.y);
+        if (b.y <= lSY(b.x) + 2.5) {
+          injW(b.x / TUBE_IN_R, 2.0, b.gentle ? (critBoost ? -1.4 : -0.6) : -4.4);
+          bubblePool.push(b); bubbles.splice(i, 1);
+        }
+      }
+    };
+
+    const step = (dtRaw) => {
+      accumulator += cl(Number(dtRaw || 0.016), 0.001, MAX_FRAME_DT);
+      let n = 0;
+      while (accumulator >= FIXED_DT && n < MAX_SUBSTEPS) { subStep(FIXED_DT); accumulator -= FIXED_DT; n++; }
+      if (n >= MAX_SUBSTEPS) accumulator = 0;
+    };
+    const isSettled = () => !streaming && !critBoost && !fallingDrops.length && !bubbles.length && ab(targetFill - fill) < 0.001 && ab(tiltAngle) < 0.005 && ab(tiltVel) < 0.015 && computeEnergy() < 0.24 && wetLeft < 0.06 && wetRight < 0.06;
+    const readSnapshotInto = (out) => Object.assign(out, { fill, targetFill, fillError: ab(targetFill - fill), tiltAngle, tiltVel, waveEnergy: computeEnergy(), pendantSize: pendantProgress, fallingCount: fallingDrops.length, bubbleCount: bubbles.length, wetLeft, wetRight, streaming, critBoost });
+    const getSnapshot = () => { const s = readSnapshotInto({}); s.waveEnergy = Number(s.waveEnergy.toFixed(3)); return s; };
+    return {
+      waveH, fallingDrops, bubbles, readSnapshotInto,
+      setTargetFill(next) { targetFill = clampFillVal(next ?? 0.46); },
+      snapFillNow(next) { targetFill = fill = clampFillVal(next ?? targetFill); },
+      setStreaming(on) { streaming = Boolean(on); },
+      setCriticalBoost(on) { critBoost = Boolean(on); },
+      injectSlosh, injectTilt, injectFingerPoke, spawnDropletNow, getSurfacePixelY, isSettled, step, getSnapshot,
     };
   }
 
-  const api = { createSmoothCaretController, snapDevicePx };
+  const VERT_SRC = `#version 300 es
+precision highp float;
+in vec2 a_pos;out highp vec2 v_uv;
+void main(){v_uv=a_pos*.5+.5;gl_Position=vec4(a_pos,0.,1.);}`;
+
+  const FRAG_SRC = `#version 300 es
+precision mediump float;
+in highp vec2 v_uv;out vec4 outColor;
+uniform highp vec2 u_res;uniform highp float u_time;
+uniform float u_dark,u_fill,u_tilt,u_camp,u_accent,u_critical,u_pendant,u_wetL,u_wetR,u_hoverSlice,u_wpOn;
+uniform vec3 u_tiltTrig;uniform vec3 u_tint,u_ratios,u_wpBase,u_wpG0,u_wpG1,u_wpG2;
+uniform sampler2D u_waveTex;uniform sampler2D u_scaleTex;
+uniform vec4 u_drops[4],u_bubbles[8];uniform vec2 u_bubShape[8];
+const highp float CX=48.0,R_OUT=19.2,R_IN=17.3,TOP_OUT=18.5,TOP_IN=20.5,LIP_Y=18.5,HEM_Y=175.,FLOOR_OUT=198.,FLOOR_IN=195.,RC_OUT = 14.5,RC_IN=12.5,H_BO=89.75,Y_MO=108.25,H_BI=87.25,Y_MI=107.75;
+const vec3 ION_DEEP=vec3(.059,.090,.227),ION_SYS=vec3(.106,.286,.698),ION_CONV=vec3(.192,.525,1.),ION_TOOL=vec3(.361,.776,.988),ION_HAZE=vec3(.690,.875,1.);
+const vec3 DAY_AIR = vec3(0.880, 0.920, 0.980);
+const vec3 DAY_RIM_REF = vec3(0.118, 0.251, 0.686);
+const vec3 DAY_ROYAL = vec3(0.114, 0.306, 0.847);
+const vec3 DAY_COBALT=vec3(.145,.388,.922),DAY_CROWN=vec3(.055,.600,.885),DAY_MENISCUS=vec3(.016,.275,.635);
+const vec3 DAY_SKY = vec3(0.008, 0.518, 0.780);
+const vec3 DAY_VIOLET = vec3(0.486, 0.227, 0.929);
+const vec3 DAY_AMBER_RED = vec3(0.918, 0.345, 0.047);
+const vec3 CLD_CONV=vec3(.82,.49,.28),CAMP_IND=vec3(.165,.275,.725),CAMP_AST=vec3(.395,.545,.98),CRIT_D=vec3(.36,.145,.035),CRIT_S=vec3(.74,.33,.075),CRIT_C=vec3(.945,.6,.07),CRIT_T=vec3(.995,.835,.31);
+void layerOver(inout vec3 col,inout float alpha,vec3 sC,float sA){float a=clamp(sA,0.,1.);if(a<=1e-4)return;float oA=a+alpha*(1.-a);col=(sC*a+col*alpha*(1.-a))/max(oA,1e-4);alpha=oA;}
+highp float rBox(highp vec2 p,highp vec2 h,highp float r){highp vec2 d=abs(p)-(h-vec2(r));return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
+float wAt(int i){vec2 rg=texelFetch(u_waveTex,ivec2(i,0),0).rg;return(rg.r*65280.+rg.g*255.)*(32./65535.)-16.;}
+float sampleWave(float u){float t=clamp((u+1.)*.5,0.,1.)*23.;int i=int(clamp(floor(t),0.,22.));float f=t-float(i),f2=f*f,p0=wAt(max(i-1,0)),p1=wAt(i),p2=wAt(i+1),p3=wAt(min(i+2,23));return .5*(2.*p1+(-p0+p2)*f+(2.*p0-5.*p1+4.*p2-p3)*f2+(-p0+3.*p1-3.*p2+p3)*f2*f);}
+float fastAsin(float x){float a=abs(x),r=1.5707963-sqrt(max(0.,1.-a))*(1.5707288+a*(-.2121144+a*(.074261-.0187293*a)));return x<0.?-r:r;}
+float hash12(highp vec2 p){highp vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float vNoise(highp vec2 p){highp vec2 i=floor(p);vec2 f=fract(p),u=f*f*(3.-2.*f);return mix(mix(hash12(i),hash12(i+vec2(1.,0.)),u.x),mix(hash12(i+vec2(0.,1.)),hash12(i+vec2(1.,1.)),u.x),u.y);}
+float fbm3(highp vec2 p){float v=0.,a=.5;for(int i=0;i<3;i++){v+=a*vNoise(p);p=p*2.04+vec2(11.3,7.9);a*=.5;}return v;}
+highp float capHW(highp float y,highp float tY,highp float bY,highp float rS,highp float rc){if(y<tY||y>bY)return 0.;highp float cT=tY+rc;if(y<cT){highp float d=cT-y;return rS-rc+sqrt(max(0.,rc*rc-d*d));}highp float cB=bY-rc;if(y>cB){highp float d=y-cB;return rS-rc+sqrt(max(0.,rc*rc-d*d));}return rS;}
+vec3 wpPrismRamp(float t){float c=clamp(t,0.,1.);return c<.5?mix(u_wpG0,u_wpG1,c*2.):mix(u_wpG1,u_wpG2,(c-.5)*2.);}
+vec3 evalSpec(float hF){
+float h=clamp(hF,0.,1.);
+if(u_wpOn>.5){vec3 c=mix(mix(u_wpBase*.24,vec3(.024,.028,.044),.24),u_wpBase*.72,smoothstep(0.,.48,h));return mix(c,mix(u_wpBase,vec3(1.),.16),smoothstep(.42,1.,h));}
+if(u_dark>.5){
+vec3 cr=mix(mix(mix(CRIT_D,CRIT_S,smoothstep(0.,.36,h)),CRIT_C,smoothstep(.30,.76,h)),CRIT_T,smoothstep(.68,1.,h));
+if(u_accent>2.5){vec3 s=mix(mix(mix(vec3(.11,.115,.128),vec3(.31,.32,.345),smoothstep(0.,.4,h)),vec3(.58,.595,.625),smoothstep(.34,.78,h)),vec3(.865,.875,.895),smoothstep(.7,1.,h));return mix(s,cr,u_critical);}
+if(u_accent>1.5){vec3 s=mix(mix(mix(vec3(.215,.095,.025),vec3(.58,.27,.055),smoothstep(0.,.4,h)),vec3(.851,.467,.024),smoothstep(.34,.78,h)),vec3(.984,.749,.141),smoothstep(.7,1.,h));return mix(s,cr,u_critical);}
+if(u_accent>.5){vec3 s=mix(mix(mix(vec3(.11,.055,.255),vec3(.31,.165,.72),smoothstep(0.,.4,h)),vec3(.545,.361,.965),smoothstep(.34,.78,h)),vec3(.768,.62,.992),smoothstep(.7,1.,h));return mix(s,cr,u_critical);}
+vec3 s=mix(mix(mix(ION_DEEP,ION_SYS,smoothstep(0.,.38,h)),ION_CONV,smoothstep(.3,.78,h)),ION_TOOL,smoothstep(.68,1.,h));
+return mix(mix(s,mix(CAMP_IND,CAMP_AST,smoothstep(.22,.96,h)),u_camp*.22),cr,u_critical);}
+vec3 dc=mix(mix(mix(DAY_VIOLET*.86,DAY_VIOLET,smoothstep(0.,.34,h)),DAY_AMBER_RED,smoothstep(.28,.8,h)),vec3(.96,.56,.065),smoothstep(.76,1.,h));
+if(u_accent>2.5)return mix(mix(mix(vec3(.153,.153,.165),vec3(.322,.322,.357),smoothstep(0.,.5,h)),vec3(.455,.455,.49),smoothstep(.45,1.,h)),dc,u_critical);
+if(u_accent>1.5)return mix(mix(mix(vec3(.706,.325,.035),vec3(.851,.467,.024),smoothstep(0.,.5,h)),vec3(.961,.62,.043),smoothstep(.45,1.,h)),dc,u_critical);
+if(u_accent>.5)return mix(mix(mix(vec3(.357,.129,.714),vec3(.486,.227,.929),smoothstep(0.,.5,h)),vec3(.659,.333,.969),smoothstep(.45,1.,h)),dc,u_critical);
+vec3 ds=mix(mix(mix(DAY_ROYAL,DAY_COBALT,smoothstep(0.,.48,h)),DAY_SKY,smoothstep(.42,.88,h)),DAY_CROWN,smoothstep(.82,1.,h));
+ds=mix(ds,mix(DAY_VIOLET,CLD_CONV,.32*h),u_camp*.2);
+ds=mix(ds,mix(DAY_ROYAL,DAY_VIOLET,smoothstep(.1,.78,h)),smoothstep(.68,.85,u_fill)*.68);
+return mix(ds,dc,u_critical);}
+void drawDrop(inout vec3 col,inout float alpha,highp vec2 px,highp vec2 c,float r,vec3 dC,float dM){
+vec2 p=px-c;float rL=r*2.2+2.;if(dot(p,p)>rL*rL)return;
+float rn=length(vec2(p.x*1.15,(p.y+.35*r)*.68))/max(.7,r),hl=exp(-rn*rn*2.4),cD=length(vec2(p.x*1.05,p.y*.92))/max(.6,r),co=1.-smoothstep(.35,.88,cD);
+vec3 bT=u_wpOn>.5?mix(dC,vec3(.96,.98,1.),.32):(dM>.5?mix(dC,ION_HAZE,.45):mix(DAY_ROYAL,DAY_SKY,.55));
+layerOver(col,alpha,bT,hl*mix(.68,.62,max(dM,u_wpOn)));
+if(dM<=.5&&u_wpOn<.5)layerOver(col,alpha,DAY_MENISCUS,(1.-smoothstep(.62,1.02,cD))*smoothstep(.32,.68,cD)*.82);
+layerOver(col,alpha,mix(vec3(.96,.99,1.),dC,.28),co*.92);}
+void main(){
+highp vec2 sUv=vec2(v_uv.x,1.-v_uv.y),px=vec2(v_uv.x*96.,sUv.y*220.);highp float dx=px.x-CX;
+highp float dOut=-rBox(vec2(dx,px.y-Y_MO),vec2(R_OUT,H_BO),RC_OUT);
+if(dOut<=-.8){outColor=texture(u_scaleTex,sUv);return;}
+highp float dIn=-rBox(vec2(dx,px.y-Y_MI),vec2(R_IN,H_BI),RC_IN);
+highp float rOY=capHW(px.y,TOP_OUT,FLOOR_OUT,R_OUT,RC_OUT),rIY=capHW(px.y,TOP_IN,FLOOR_IN,R_IN,RC_IN);
+bool inB=dIn>-.6;float wpOn=step(.5,u_wpOn),wpCrit=wpOn*step(.5,u_critical),cw=.5+.5*sin(u_time*4.4),cB=wpCrit*(.45+.55*cw*cw),eDk=max(u_dark,wpOn);
+vec3 col=vec3(0.);float alpha=0.;
+highp float tCh=LIP_Y+8.,bCh=HEM_Y+14.,bSY=bCh-u_fill*(bCh-tCh);
+float uIn=rIY>.5?clamp(dx/rIY,-1.,1.):clamp(dx/R_IN,-1.,1.),au=abs(uIn),slT=u_tiltTrig.z*dx,wD=sampleWave(uIn);
+highp float sCY=bSY+slT+wD-1.55*(au*au*au);
+float pA=rIY>0.?(.205*rIY*sqrt(max(0.,1.-uIn*uIn))):0.;highp float sBY=sCY-pA,sFY=sCY+pA;
+float sumR=max(1e-3,u_ratios.x+u_ratios.y+u_ratios.z),colH=max(12.,FLOOR_IN-bSY),hF=clamp((FLOOR_IN-(px.y-slT*.72-wD*.45))/colH,0.,1.);
+vec3 iBase=evalSpec(hF),sTint=evalSpec(.96),wpMen=wpPrismRamp(clamp((uIn+1.)*.5,0.,1.));
+float bAA=smoothstep(-.55,.45,dOut),uOut=clamp(dx/max(1.,rOY),-1.,1.),aO=abs(uOut),aO2=aO*aO,aOS=sqrt(aO);
+vec3 aCol=wpOn>.5?mix(vec3(.036,.044,.066),u_wpBase*.26,.44):(u_dark>.5?vec3(.045,.068,.125):DAY_AIR);
+layerOver(col,alpha,aCol,(eDk>.5?.11*(.3+.7*aO2*aO*aOS):mix(.26,.42,aO2*aOS))*bAA);
+if(eDk<=.5){float rM=clamp(max(smoothstep(3.4,.8,dOut)*.85,smoothstep(.66,.98,aO)*.92)+(smoothstep(TOP_OUT+6.5,TOP_OUT+1.2,px.y)+smoothstep(FLOOR_OUT-7.5,FLOOR_OUT-1.2,px.y))*.42,0.,1.);layerOver(col,alpha,DAY_RIM_REF,rM*bAA*.28);}
+if(px.y<TOP_OUT+RC_OUT){float dDy=(px.y-(TOP_OUT+2.8))/2.2,dDx=(dx+5.)/10.5;vec3 dC=wpOn>.5?mix(u_wpG0,vec3(1.),.56):(u_dark>.5?mix(ION_HAZE,vec3(1.),.5):mix(DAY_COBALT,DAY_SKY,.45));layerOver(col,alpha,dC,exp(-dDy*dDy-dDx*dDx)*bAA*mix(.26,.32,eDk));}
+if(inB&&px.y>=sBY-.6){
+float bM=smoothstep(-.45,.55,dIn)*smoothstep(-.5,.5,px.y-sBY),dep=max(0.,px.y-sCY),nz=sqrt(max(0.,1.-uIn*uIn));
+float fld=smoothstep(.18,.84,fbm3(vec2(dx/25.,(px.y+u_time*(10.5+5.5*wpCrit))/38.)+vec2(sin(u_time*.38)*.22,0.)))*(.42+.58*nz);
+vec3 iB;
+if(wpOn>.5){
+iB=mix(mix(u_wpBase*.24,vec3(.024,.026,.042),.28),iBase,.38+.6*nz)*(.76+.24*nz)*(.88+.18*fld);
+iB+=mix(u_wpG0,wpMen,.5)*exp(-dep/6.8)*(.38+.62*nz)*(.32+.28*cB);
+float sR=smoothstep(2.4,.35,dIn)*smoothstep(-.2,.5,dIn);
+iB=mix(iB,mix(mix(u_wpBase,wpMen,.45+.4*cB),vec3(1.),.18+.36*cB),sR*(.3+.32*cB));
+float bx=dx/11.,by=(px.y-(FLOOR_IN-3.))/3.6;iB+=mix(u_wpBase,u_wpG0,.22+.45*cB)*exp(-bx*bx-by*by)*(.22+.12*cB);
+if(wpCrit>.01){
+highp float dCd=(dx*.88+(px.y-sCY)*.88-u_time*9.)*.58;float sw=fract(dCd);
+float dB=smoothstep(.06,.14,sw)*(1.-smoothstep(.46,.54,sw))*smoothstep(1.2,4.,dep)*smoothstep(.5,2.4,dIn)*(.48+.52*nz);
+iB=mix(iB,mix(vec3(.024,.028,.046),u_wpBase*.14,.35),dB*.46*wpCrit);
+float eH=(1.-smoothstep(0.,.075,abs(sw-.1)))*smoothstep(2.,5.,dep)*nz;
+iB+=mix(u_wpG0,u_wpG1,.5+.5*uIn)*eH*(.16+.18*cB)*wpCrit;}
+}else if(u_dark>.5){
+iB=mix(mix(ION_DEEP*.84,CRIT_D,u_critical),iBase,.28+.66*nz)*(.72+.26*nz)*(.88+.18*fld)+sTint*exp(-dep/7.5)*(.35+.65*nz)*.15;
+iB=mix(iB,mix(sTint,ION_HAZE,.3),smoothstep(2.4,.35,dIn)*smoothstep(-.2,.5,dIn)*.38);
+float bx=dx/11.,by=(px.y-(FLOOR_IN-3.))/3.6;iB+=mix(ION_CONV,CRIT_C,u_critical)*exp(-bx*bx-by*by)*.16;
+}else{
+iB=mix(mix(DAY_ROYAL*.72,DAY_VIOLET*.68,u_critical),iBase,.32+.68*nz)*(.88+.16*nz)*(.92+.14*fld);
+iB=mix(iB,mix(sTint,vec3(.75,.92,1.),.36),exp(-dep/8.5)*(.4+.6*nz)*.28);
+iB=mix(iB,mix(DAY_RIM_REF,DAY_MENISCUS,.45),smoothstep(2.6,.35,dIn)*smoothstep(-.2,.5,dIn)*.42);
+float bx=dx/11.5,by=(px.y-(FLOOR_IN-3.2))/3.8;iB+=mix(DAY_COBALT,DAY_AMBER_RED,u_critical)*exp(-bx*bx-by*by)*.18;}
+layerOver(col,alpha,clamp(iB,0.,1.),bM*mix(.93,.91,eDk));
+if(dep>1.8){
+highp vec2 sUv2=vec2(fastAsin(clamp(uIn,-.96,.96))*R_IN/6.,(px.y-slT*.85-wD*.75+u_time*(6.2+4.5*wpCrit))/6.);
+float rnd=hash12(floor(sUv2)+vec2(3.7,9.1)),dR=mix(.09,.2,smoothstep(.18,.95,rnd));
+vec2 sOff=fract(sUv2)-.5-vec2((rnd-.5)*.28,sin(rnd*6.283+u_time*1.2)*.12);
+float sV=(1.-smoothstep(dR-.07,dR+.03,length(sOff)))*step(.36,rnd)*(.32+.68*exp(-dep/54.))*(.65+.35*sin(u_time*(2.1+1.5*wpCrit)+rnd*12.566))*nz*smoothstep(.6,2.5,dIn)*bM;
+vec3 sC=wpOn>.5?mix(wpPrismRamp(rnd),vec3(.98,.99,1.),.3+.18*cB):mix(mix(u_dark>.5?mix(ION_TOOL,ION_HAZE,.62):vec3(.92,.98,1.),vec3(.68,.75,1.),u_camp*.42),CRIT_T,u_critical);
+layerOver(col,alpha,min(sC*1.22,1.),sV*mix(.62,.7,eDk));}
+if(px.y>=sCY+1.){
+float ca=u_tiltTrig.x,sa=u_tiltTrig.y;
+for(int i=0;i<8;i++){vec4 b=u_bubbles[i];if(b.w<=0.)continue;float bR=b.z,bL=bR*2.2+1.4;vec2 bp0=px-vec2(CX+b.x,b.y);if(dot(bp0,bp0)>bL*bL)continue;
+float asp=max(.65,u_bubShape[i].x);vec2 bpr=vec2(ca*bp0.x+sa*bp0.y,-sa*bp0.x+ca*bp0.y);float bd=length(vec2(bpr.x/asp,bpr.y*asp))/max(.6,bR);
+vec3 bhC=wpOn>.5?mix(mix(u_wpG0,u_wpG1,fract(float(i)*.37+.15)),vec3(1.),.24):mix(sTint,ION_HAZE,.45);
+layerOver(col,alpha,bhC,exp(-bd*bd*1.55)*b.w*bM*(wpOn>.5?.48+.18*cB:.4));
+if(eDk<=.5)layerOver(col,alpha,mix(DAY_MENISCUS,DAY_VIOLET,u_critical),(1.-smoothstep(.72,1.08,bd))*smoothstep(.42,.76,bd)*b.w*bM*.85);
+layerOver(col,alpha,vec3(.95,.99,1.),(1.-smoothstep(.22,.76,bd))*b.w*bM*.88);}}}
+if(inB){
+float bM=smoothstep(-.35,.55,dIn),dF=abs(px.y-sFY);bool inD=px.y>=sBY-.5&&px.y<=sFY+.5;
+float wS=0.,wC=0.;if(inD||(eDk>.5&&dF<5.)){float wR=sampleWave(min(1.,uIn+.06)),wL=sampleWave(max(-1.,uIn-.06));wS=abs(wR-wL);wC=abs(wL+wR-2.*wD);}
+if(inD){
+float dV=clamp((px.y-sBY)/max(.8,sFY-sBY),0.,1.),ex=smoothstep(.08,.4,wS+wC*.5+abs(u_tilt)*.6);
+vec3 dC=wpOn>.5?mix(mix(u_wpBase*.62,wpMen,.65),mix(wpMen,vec3(.96,.98,1.),.38+.18*cB),.3+.7*dV):(u_dark>.5?mix(sTint*.78,mix(sTint,ION_HAZE,.42),.32+.68*dV):mix(mix(DAY_ROYAL,DAY_SKY,.58),mix(DAY_SKY,vec3(.76,.93,1.),.52),.28+.72*dV));
+layerOver(col,alpha,mix(dC,vec3(.9,.96,1.),ex*.28),smoothstep(-.45,.45,px.y-sBY)*smoothstep(-.45,.45,sFY-px.y)*bM*mix(.68,.56,eDk));}
+layerOver(col,alpha,wpOn>.5?mix(wpMen,vec3(1.),.44):(u_dark>.5?mix(sTint,ION_HAZE,.55):mix(DAY_MENISCUS,DAY_SKY,.45)),(1.-smoothstep(.18,.82,abs(px.y-sBY)))*bM*mix(.64,.52,eDk));
+layerOver(col,alpha,wpOn>.5?mix(u_wpBase*.22,vec3(.02,.03,.05),.45):(u_dark>.5?ION_DEEP:DAY_ROYAL*.58),(1.-smoothstep(.2,.92,abs(px.y-(sFY+1.2))))*bM*step(px.y,FLOOR_IN-.5)*mix(.52,.46,eDk));
+float dfS=dF/2.1,lH=exp(-dfS*dfS)*bM,lB=(1.-smoothstep(.32,.95,dF))*bM;
+if(wpOn>.5){vec3 wB=mix(mix(u_wpG0,u_wpG1,clamp((uIn+1.)*.5,0.,1.)),vec3(1.,.99,.97),.22+.42*cB);layerOver(col,alpha,wB,lH*(.44+.28*cB));layerOver(col,alpha,mix(wB,vec3(.99,.99,1.),.42+.22*cB),lB*.95);}
+else if(u_dark>.5){vec3 bB=mix(mix(ION_TOOL,ION_HAZE,.68),vec3(.74,.82,1.),u_camp*.24),pB=mix(ION_CONV,mix(CAMP_AST,ION_TOOL,.5+.5*uIn),clamp((uIn+1.)*.5,0.,1.));vec3 lC=u_critical>.5?mix(CRIT_T,vec3(1.,.97,.86),.48):mix(bB,pB,smoothstep(.05,.32,wS+abs(u_tilt)*.7)*.58);layerOver(col,alpha,lC,lH*.36);layerOver(col,alpha,mix(lC,vec3(.97,.99,1.),.44),lB*.92);}
+else{vec3 dB=u_critical>.5?mix(vec3(.76,.25,.04),DAY_AMBER_RED,.5):DAY_MENISCUS;layerOver(col,alpha,dB,lH*.38);layerOver(col,alpha,dB,lB*.95);layerOver(col,alpha,vec3(.94,.99,1.),(1.-smoothstep(.15,.58,abs(px.y-(sFY-.55))))*bM*(1.-.45*au)*.72);}}
+if(inB&&px.y<sCY){vec3 wC=wpOn>.5?mix(u_wpG0,u_wpG1,.5):(u_dark>.5?mix(sTint,ION_HAZE,.48):mix(DAY_COBALT,DAY_SKY,.5));float wM=smoothstep(2.,.3,dIn)*smoothstep(-.2,.3,dIn);
+if(dx<0.&&u_wetL>.01&&px.y>sCY-u_wetL*54.)layerOver(col,alpha,wC,wM*(1.-clamp((sCY-px.y)/(u_wetL*54.),0.,1.))*.56);
+if(dx>0.&&u_wetR>.01&&px.y>sCY-u_wetR*54.)layerOver(col,alpha,wC,wM*(1.-clamp((sCY-px.y)/(u_wetR*54.),0.,1.))*.56);}
+for(int i=0;i<4;i++){vec4 dr=u_drops[i];if(dr.w>0.)drawDrop(col,alpha,px,vec2(CX+dr.x,dr.y),dr.z,wpOn>.5?mix(u_wpG0,u_wpG1,.45):sTint,eDk);}
+if(px.y>TOP_OUT+9.&&px.y<FLOOR_OUT-9.){bool sub=px.y>=sCY;float fT=(1.-smoothstep(.18,.85,abs(px.x-(CX-R_OUT*.72+(sub?1.:0.)))))*smoothstep(TOP_OUT+9.,TOP_OUT+22.,px.y)*(1.-smoothstep(FLOOR_OUT-22.,FLOOR_OUT-9.,px.y))*smoothstep(.8,1.8,dOut);
+vec3 tC=wpOn>.5?mix(vec3(.9,.94,1.),u_wpG0,.38):(u_dark>.5?vec3(.78,.89,1.):(sub?vec3(.95,.99,1.):mix(DAY_RIM_REF,DAY_COBALT,.42)));layerOver(col,alpha,tC,fT*(eDk>.5?.32+.14*cB:(sub?.56:.34)));}
+if(u_hoverSlice>-.5){float mF=u_hoverSlice<.5?(u_ratios.x*.5)/sumR:(u_hoverSlice<1.5?(u_ratios.x+u_ratios.y*.5)/sumR:(u_ratios.x+u_ratios.y+u_ratios.z*.5)/sumR);
+layerOver(col,alpha,wpOn>.5?mix(u_wpG0,vec3(1.),.48):(u_dark>.5?ION_HAZE:vec3(1.)),(1.-smoothstep(.25,1.15,abs(px.y-(FLOOR_IN-colH*mF+.14*max(0.,rOY-abs(dx))))))*bAA*.84);}
+float rM=smoothstep(1.65,.95,dOut)*smoothstep(-.35,.35,dOut),pG=.5+.5*sin(px.y*.032-u_time*.4+dx*.04);vec3 rC;
+if(wpOn>.5){vec3 wRS=wpPrismRamp(pG);rC=mix(mix(vec3(.86,.91,.98),mix(u_wpBase,wRS,.45),.56),mix(u_wpBase*.46,vec3(.18,.22,.3),.48),smoothstep(-.6,.7,uOut));rC=mix(rC,mix(wRS,vec3(1.),.5),cB*.64);}
+else{vec3 dRL=mix(vec3(.72,.85,.98),mix(vec3(.22,.48,.92),vec3(.48,.56,.92),pG),.3);rC=u_dark>.5?mix(dRL,vec3(.2,.3,.46),smoothstep(-.6,.7,uOut)):mix(DAY_RIM_REF,vec3(.118,.161,.231),.52+.25*smoothstep(-.6,.7,uOut));}
+layerOver(col,alpha,rC,rM*(mix(.82,.84,eDk)+.14*cB));
+if(wpOn<.5){if(u_accent>2.5&&u_critical<.5){float l=dot(col,vec3(.299,.587,.114));col=mix(col,vec3(l*.99,l,l*1.01),.94);}else if(u_accent>.5&&u_dark<=.5&&u_critical<.5){float l=dot(col,vec3(.299,.587,.114));col=mix(col,clamp(u_accent>1.5?vec3(l*1.24,l*.88,l*.52):vec3(l*.96,l*.78,l*1.28),0.,1.),.24*(1.-step(sBY,px.y)));}}
+float dith=(hash12(gl_FragCoord.xy+fract(u_time*7.)*31.)+hash12(gl_FragCoord.xy+vec2(17.31,41.7))-1.)/255.;
+vec3 vC=clamp(col+vec3(dith),0.,1.);float vA=clamp(alpha+dith*step(.01,alpha),0.,1.);vec4 sc=texture(u_scaleTex,sUv);
+outColor=clamp(vec4(sc.rgb+vC*vA*(1.-sc.a),sc.a+vA*(1.-sc.a)),0.,1.);}`;
+
+  function compileProgram(gl, vSrc, fSrc) {
+    const compile = (type, src) => {
+      const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(sh) || 'shader error'; gl.deleteShader(sh); throw new Error(log); }
+      return sh;
+    };
+    const vs = compile(gl.VERTEX_SHADER, vSrc), fs = compile(gl.FRAGMENT_SHADER, fSrc), prog = gl.createProgram();
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog); gl.deleteShader(vs); gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link error');
+    return prog;
+  }
+
+  function trCap(ctx, cx, rSide, topY, botY, rTop, rBot) {
+    const rt = cl(rTop, 0, rSide), rb = cl(rBot, 0, rSide), lX = cx - rSide, rX = cx + rSide;
+    ctx.beginPath(); ctx.moveTo(lX + rt, topY); ctx.lineTo(rX - rt, topY);
+    ctx.arcTo(rX, topY, rX, topY + rt, rt); ctx.lineTo(rX, botY - rb);
+    ctx.arcTo(rX, botY, rX - rb, botY, rb); ctx.lineTo(lX + rb, botY);
+    ctx.arcTo(lX, botY, lX, botY - rb, rb); ctx.lineTo(lX, topY + rt);
+    ctx.arcTo(lX, topY, lX + rt, topY, rt); ctx.closePath();
+  }
+
+  function trCol(ctx, cx, rSide, topLeftY, topRightY, floorY, rCorner) {
+    const rc = cl(rCorner, 0, rSide), lX = cx - rSide, rX = cx + rSide;
+    ctx.beginPath(); ctx.moveTo(lX, topLeftY); ctx.lineTo(lX, mx(topLeftY, floorY - rc));
+    ctx.arcTo(lX, floorY, lX + rc, floorY, rc); ctx.lineTo(rX - rc, floorY);
+    ctx.arcTo(rX, floorY, rX, mx(topRightY, floorY - rc), rc); ctx.lineTo(rX, topRightY); ctx.closePath();
+  }
+
+  function formatTickTokens(v) {
+    if (v >= 1e6) { const m = v / 1e6; return `${Number.isInteger(m) ? m : m.toFixed(1).replace(/\.0$/, '')}M`; }
+    if (v >= 1e3) { const k = R(v / 100) / 10; return `${Number.isInteger(k) ? k : k.toFixed(1)}k`; }
+    return String(R(v));
+  }
+
+  function mountPhysicalWaterVial(canvas, options = {}) {
+    const cssW = 96, cssH = 220, reduceMotion = B(options.reduceMotion);
+    let ctx2d = null, manualFill = clampFillVal(options.fill ?? 0.46), useManualFill = false;
+    let manualDark = options.isDark !== undefined ? B(options.isDark) : true;
+    let manualStreaming = options.streaming !== undefined ? B(options.streaming) : false;
+
+    const getSkin = () => (G && G.__agPrismCapsuleSkin) || (typeof window !== 'undefined' && window.__agPrismCapsuleSkin) || cjsSkin;
+    const getDoc = () => options.doc || canvas?.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    const getWin = () => options.win || getDoc()?.defaultView || (typeof window !== 'undefined' ? window : null);
+    const readWpState = () => { const sk = getSkin(); return sk?.readWpVialState ? sk.readWpVialState(getDoc(), getWin()) : WP_OFF; };
+
+    const phys = createWaterVialPhysics({ fill: manualFill, streaming: manualStreaming });
+    const userGetState = typeof options.getState === 'function' ? options.getState : null;
+    const readExternalState = () =>
+      userGetState ? userGetState() : { isDark: manualDark, camp: 'gemini', critical: manualFill >= 0.85, fill: manualFill, maxTokens: Number(options.maxTokens) > 0 ? Number(options.maxTokens) : 512000, hoveredSlice: -1, streaming: manualStreaming };
+
+    let lastExtFill = clampFillVal(readExternalState().fill ?? manualFill), lastDom = null, lastDomAt = -1, lastRaw = null;
+    const RK = 'isDark fill critical hoveredSlice accentTone palette motion'.split(' ');
+    const resSt = (forceDom) => {
+      const raw = readExternalState() || {}, extFill = clampFillVal(raw.fill ?? manualFill);
+      if (ab(extFill - lastExtFill) > 1e-6) { lastExtFill = extFill; useManualFill = false; }
+      const effFill = useManualFill ? manualFill : extFill, now = nowMs();
+      let d = !forceDom && lastDom && now >= lastDomAt && now - lastDomAt < 12 && (!userGetState || (lastRaw && RK.every((k) => raw[k] === lastRaw[k]))) ? lastDom : null;
+      if (!d) {
+        const docEl = getDoc()?.documentElement || null, mMode = raw.motion || gA(docEl, CS + 'motion') || gA(canvas?.getRootNode?.()?.host, 'data-pv-motion') || '';
+        const rm = reduceMotion || mMode === 'off' || B(docEl && gA(docEl, CS + 'ignore-rm') !== '1' && getWin()?.matchMedia?.('(prefers-reduced-motion:reduce)')?.matches);
+        d = lastDom = { rm: B(rm), subtle: mMode === 'subtle', tone: gA(docEl, CS + 'accent') || 'follow', pal: gA(docEl, CS + 'palette') || 'obsidian', wp: readWpState() };
+        lastDomAt = now; lastRaw = raw;
+      }
+      const rt = raw.accentTone || d.tone, rp = raw.palette || d.pal;
+      return {
+        isDark: raw.isDark !== undefined ? B(raw.isDark) : manualDark, lightPreset: raw.lightPreset || 'crystal',
+        accentTone: rt === 'iris' || rt === 'amber' || rt === 'mono' || rt === 'cobalt' ? rt : rp === 'warm' ? 'amber' : 'cobalt',
+        camp: raw.camp === 'claude' ? 'claude' : 'gemini', critical: raw.critical !== undefined ? B(raw.critical) : effFill >= 0.85, fill: effFill,
+        maxTokens: Number(raw.maxTokens) > 0 ? Number(raw.maxTokens) : 512000, hoveredSlice: typeof raw.hoveredSlice === 'number' ? raw.hoveredSlice : -1,
+        streaming: raw.streaming !== undefined ? B(raw.streaming) : manualStreaming, rm: d.rm, subtle: d.subtle,
+        ratios: Array.isArray(raw.ratios) ? raw.ratios : [0.08, 0.27, 0.12], wp: d.wp,
+      };
+    };
+
+    let glState = null, glContextLost = false, lastScaleSig = '', lastWpGradSig = '';
+    let scaleCanvas = null, scaleCtx = null, fbCanvas = null, ptrToggle = null;
+    let cr = null, crDirty = true, ro = null;
+    const glCanvas = canvas;
+    const readVialPerf = () => {
+      const rw = typeof globalThis !== 'undefined' && globalThis.__agPrismRippleWorker;
+      if (rw && typeof rw.getPerfMode === 'function') return rw.getPerfMode();
+      const h = getDoc()?.documentElement;
+      const v = String((h && ((h.dataset && h.dataset.agCsPerfMode) || gA(h, CS + 'perf-mode'))) || '').trim().toLowerCase();
+      return v === 'performance' || v === 'quality' || v === 'balanced' ? v : 'balanced';
+    };
+    const glOpts = () => ({ alpha: true, antialias: readVialPerf() === 'quality', premultipliedAlpha: true, preserveDrawingBuffer: false });
+
+    const makeTex = (gl, unit, filter) => {
+      if (typeof gl.createTexture !== 'function') return null;
+      const tex = gl.createTexture(), T2D = gl.TEXTURE_2D || 0x0de1;
+      gl.activeTexture?.((gl.TEXTURE0 || 0x84c0) + unit); gl.bindTexture?.(T2D, tex);
+      gl.texParameteri?.(T2D, gl.TEXTURE_MIN_FILTER || 0x2801, filter);
+      gl.texParameteri?.(T2D, gl.TEXTURE_MAG_FILTER || 0x2800, filter);
+      gl.texParameteri?.(T2D, gl.TEXTURE_WRAP_S || 0x2802, gl.CLAMP_TO_EDGE || 0x812f);
+      gl.texParameteri?.(T2D, gl.TEXTURE_WRAP_T || 0x2803, gl.CLAMP_TO_EDGE || 0x812f);
+      return tex;
+    };
+
+    const buildGlState = (gl) => {
+      const prog = compileProgram(gl, VERT_SRC, FRAG_SRC), buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const locPos = gl.getAttribLocation(prog, 'a_pos');
+      gl.enableVertexAttribArray(locPos); gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0); gl.useProgram(prog);
+      const waveTex = makeTex(gl, 0, gl.NEAREST || 0x2600), scaleTex = makeTex(gl, 1, gl.LINEAR || 0x2601);
+      const T2D = gl.TEXTURE_2D || 0x0de1, RGBA = gl.RGBA || 0x1908, UB = gl.UNSIGNED_BYTE || 0x1401;
+      if (waveTex && typeof gl.texImage2D === 'function') {
+        gl.activeTexture?.(gl.TEXTURE0 || 0x84c0); gl.bindTexture?.(T2D, waveTex);
+        gl.texImage2D(T2D, 0, RGBA, WAVE_NODES, 1, 0, RGBA, UB, new Uint8Array(WAVE_NODES * 4));
+      }
+      if (scaleTex && typeof gl.texImage2D === 'function') {
+        gl.activeTexture?.((gl.TEXTURE0 || 0x84c0) + 1); gl.bindTexture?.(T2D, scaleTex);
+        gl.texImage2D(T2D, 0, RGBA, 1, 1, 0, RGBA, UB, new Uint8Array(4));
+      }
+      const ul = (n) => gl.getUniformLocation(prog, n), uWT = ul('u_waveTex'), uST = ul('u_scaleTex');
+      if (uWT != null && typeof gl.uniform1i === 'function') gl.uniform1i(uWT, 0);
+      if (uST != null && typeof gl.uniform1i === 'function') gl.uniform1i(uST, 1);
+      const u = {};
+      for (const k of 'res,time,dark,fill,tilt,tiltTrig,tint,camp,accent,critical,pendant,wetL,wetR,hoverSlice,drops[0],bubbles[0],bubShape[0],ratios,wpOn,wpBase,wpG0,wpG1,wpG2'.split(',')) u[k.replace('[0]', '')] = ul('u_' + k);
+      return { gl, prog, buf, waveTex, scaleTex, u };
+    };
+
+    const swapCanvasFor2D = () => {
+      const docRef = getDoc(), par = canvas?.parentNode;
+      if (!docRef?.createElement || !par?.replaceChild) return null;
+      try {
+        const cv = docRef.createElement('canvas'), c2 = cv?.getContext?.('2d');
+        if (!c2) return null;
+        cv.width = canvas.width || 0; cv.height = canvas.height || 0;
+        if (typeof canvas.className === 'string') cv.className = canvas.className;
+        if (canvas.style && cv.style && typeof canvas.style.cssText === 'string') cv.style.cssText = canvas.style.cssText;
+        ptrToggle?.(canvas, false); ro?.unobserve?.(canvas); par.replaceChild(cv, canvas);
+        fbCanvas = canvas = cv; cr = null; crDirty = true; ptrToggle?.(canvas, true); ro?.observe?.(canvas);
+        return c2;
+      } catch { return null; }
+    };
+    const restoreGlCanvas = () => {
+      if (!fbCanvas || !glCanvas) return;
+      try { ptrToggle?.(fbCanvas, false); ro?.unobserve?.(fbCanvas); fbCanvas.parentNode?.replaceChild?.(glCanvas, fbCanvas); fbCanvas.width = fbCanvas.height = 0; } catch {}
+      fbCanvas = ctx2d = null; canvas = glCanvas; cr = null; crDirty = true; ptrToggle?.(canvas, true); ro?.observe?.(canvas);
+    };
+    const ensure2dFallback = () => {
+      if (!ctx2d && canvas?.getContext) {
+        try { ctx2d = canvas.getContext('2d'); } catch { ctx2d = null; }
+        if (!ctx2d && glContextLost) ctx2d = swapCanvasFor2D();
+      }
+      return ctx2d;
+    };
+
+    const onWake = () => { if (typeof options.onWake === 'function') try { options.onWake(); } catch {} };
+    const onGlLost = (ev) => {
+      ev?.preventDefault?.(); glContextLost = true; glState = null; dR = true; lastScaleSig = '';
+      ensure2dFallback(); onWake();
+    };
+    const onGlRestored = () => {
+      if (!glCanvas) return;
+      try {
+        const gl = glCanvas.getContext('webgl2', glOpts());
+        if (gl) { restoreGlCanvas(); glState = buildGlState(gl); glContextLost = false; dR = true; lastScaleSig = ''; onWake(); }
+      } catch { glState = null; }
+    };
+
+    if (canvas && typeof canvas.getContext === 'function') {
+      try {
+        const gl = canvas.getContext('webgl2', glOpts());
+        if (gl) {
+          glState = buildGlState(gl);
+          canvas.addEventListener?.('webglcontextlost', onGlLost);
+          canvas.addEventListener?.('webglcontextrestored', onGlRestored);
+          const docRef = getDoc();
+          if (docRef?.createElement) { scaleCanvas = docRef.createElement('canvas'); scaleCtx = scaleCanvas?.getContext?.('2d') || null; }
+        }
+      } catch (err) {
+        if (typeof console !== 'undefined') console.warn('[vial-core] WebGL2 unavailable, falling back to 2D:', err && err.message);
+        glState = null;
+      }
+      if (!glState) ensure2dFallback();
+    }
+
+    const getRendererMode = () => (glState && !glContextLost ? 'webgl2' : '2d');
+    let lPt = null, eT = 0, sCk = 0, dR = false, rSig = '', lastWpOn = false, lastWpCrit = false;
+    const TINT_HORIZON = new Float32Array([0.192, 0.525, 1.0]), TINT_ASTRAL = new Float32Array([0.325, 0.515, 0.98]), TINT_CRITICAL = new Float32Array([0.96, 0.62, 0.07]);
+    const dropArr = new Float32Array(16), bubArr = new Float32Array(32), bubShapeArr = new Float32Array(16), waveTexBuf = new Uint8Array(WAVE_NODES * 4), snapBuf = {}, gradCache = new Map();
+
+    const buildVisualSig = (st) =>
+      `${st.isDark ? 1 : 0}|${st.lightPreset}|${st.camp}|${st.critical ? 1 : 0}|${st.hoveredSlice}|${st.maxTokens}|${st.fill.toFixed(4)}|${st.accentTone}|${st.rm ? 1 : 0}${st.subtle ? 1 : 0}|${st.wp.sig}`;
+    const notifyWake = () => { dR = true; lastDom = null; onWake(); };
+
+    const wpWin = getWin();
+    const onWpVars = () => { getSkin()?.invalidateWpCache?.(getDoc()); gradCache.clear(); lastScaleSig = ''; notifyWake(); };
+    wpWin?.addEventListener?.('ag-prism-wp-vars-updated', onWpVars);
+
+    const markRectDirty = () => { crDirty = true; };
+    const readRect = () => {
+      if (!cr || crDirty) {
+        const r = canvas?.getBoundingClientRect?.();
+        if (r?.width > 0 && r?.height > 0) { cr = r; crDirty = false; }
+        else return r || null;
+      }
+      return cr;
+    };
+    const RoCtor = wpWin?.ResizeObserver || (typeof ResizeObserver === 'function' ? ResizeObserver : null);
+    if (RoCtor && canvas) { try { ro = new RoCtor(markRectDirty); ro.observe?.(canvas); } catch { ro = null; } }
+    wpWin?.addEventListener?.('resize', markRectDirty, { passive: true });
+    wpWin?.addEventListener?.('scroll', markRectDirty, { capture: true, passive: true });
+    const onPointerMove = (evt) => {
+      const r = readRect(); if (!r?.width || !r.height) return;
+      const rx = evt.clientX - r.left, ry = evt.clientY - r.top;
+      if (lPt) {
+        phys.injectFingerPoke((rx - TUBE_X) / TUBE_IN_R, (ry - (LIP_Y + 8)) / (HEM_Y - LIP_Y + 6), cl(evt.clientX - lPt.cx, -24, 24), cl(evt.clientY - lPt.cy, -24, 24));
+        notifyWake();
+      }
+      lPt = { x: rx, y: ry, cx: evt.clientX, cy: evt.clientY };
+    };
+    const onPointerDown = (evt) => {
+      const r = readRect(); if (!r?.width || !r.height) return;
+      const rx = evt.clientX - r.left, ry = evt.clientY - r.top, nx = (rx - TUBE_X) / TUBE_IN_R;
+      phys.injectFingerPoke(nx, (ry - (LIP_Y + 8)) / (HEM_Y - LIP_Y + 6), (R0() - 0.5) * 8, -4);
+      phys.injectSlosh(nx >= 0 ? 1.25 : -1.25); notifyWake();
+    };
+    const onPointerLeave = () => { lPt = null; crDirty = true; };
+    ptrToggle = (el, on) => {
+      const m = on ? 'addEventListener' : 'removeEventListener';
+      if (!el || typeof el[m] !== 'function') return;
+      el[m]('pointermove', onPointerMove); el[m]('pointerdown', onPointerDown); el[m]('pointerleave', onPointerLeave);
+    };
+    ptrToggle(canvas, true);
+
+    const T_IDX = { mono: 0, amber: 1, iris: 2, cobalt: 3 };
+    const tIx = (t) => T_IDX[t] ?? 3;
+    const addG = (g, s) => { for (let i = 0; i < s.length; i += 2) g.addColorStop(s[i], s[i + 1]); return g; };
+    const rgT = (s, a) => `rgba(${s}, ${a})`;
+    const D_TICK_HEX = [['#71717A', '#A1A1AA', '#E4E4E7'], ['#B45309', '#D97706', '#FBBF24'], ['#6D28D9', '#8B5CF6', '#C4B5FD'], ['#2A6EE8', '#3186FF', '#5CC6FC']];
+    const L_TICK_HEX = [['#3F3F46', '#52525B', '#71717A'], ['#92400E', '#B45309', '#D97706'], ['#5B21B6', '#7C3AED', '#9333EA'], ['#1D4ED8', '#2563EB', '#0284C7']];
+    const L_RIM = ['82, 82, 91', '146, 64, 14', '91, 33, 182', '30, 64, 175'];
+    const L_MID = ['63, 63, 70', '180, 83, 9', '109, 40, 217', '29, 78, 216'];
+    const L_TOP = ['82, 82, 91', '217, 119, 6', '124, 58, 237', '2, 132, 199'];
+    const D_TOP = ['212, 212, 216', '251, 191, 36', '196, 181, 253', '92, 198, 252'];
+    const D_BLD = ['244, 244, 245', '253, 224, 71', '221, 214, 254', '176, 224, 255'];
+
+    const dSc = (ctx, st, curFill) => {
+      const wp = st.wp, isDark = wp.on ? true : B(st.isDark), maxTok = Number(st.maxTokens) > 0 ? Number(st.maxTokens) : 512000;
+      const tickX = TUBE_X + TUBE_OUT_R + 1.8, topCh = LIP_Y + 8, botCh = HEM_Y + 14, hCh = botCh - topCh, ti = tIx(st.accentTone);
+      ctx.save(); ctx.font = '500 9px Inter, system-ui, "Segoe UI", sans-serif'; ctx.textBaseline = 'middle';
+      for (const sf of [0.125, 0.375, 0.625, 0.875]) {
+        ctx.fillStyle = isDark ? 'rgba(168, 190, 224, 0.18)' : 'rgba(30, 41, 59, 0.24)';
+        ctx.fillRect(tickX, R(botCh - sf * hCh) - 0.4, 1.8, 0.85);
+      }
+      const activeCols = wp.on ? wp.hex : (isDark ? D_TICK_HEX : L_TICK_HEX)[ti];
+      const glowCols = ['161, 161, 170, 0.20', '217, 119, 6, 0.18', '139, 92, 246, 0.18', isDark ? '92, 198, 252, 0.18' : '37, 99, 235, 0.16'];
+      for (let i = 0; i < 3; i++) {
+        const frac = [0.25, 0.5, 0.75][i], ty = R(botCh - frac * hCh), reached = curFill >= frac - 0.012;
+        if (reached) {
+          ctx.fillStyle = wp.on ? rgbaArr(i < 2 ? wp.base : wp.glow[0], st.critical ? 0.34 : 0.22) : `rgba(${st.critical ? '234, 88, 12, 0.20' : glowCols[ti]})`;
+          ctx.fillRect(tickX - 0.5, ty - 1.1, 4.0, 2.2);
+        }
+        ctx.fillStyle = reached ? (st.critical && !wp.on ? (isDark ? '#F59E0B' : '#EA580C') : activeCols[i]) : (isDark ? 'rgba(172, 194, 228, 0.28)' : 'rgba(30, 41, 59, 0.38)');
+        ctx.fillRect(tickX, ty - 0.5, 3.0, 1.0);
+        ctx.fillStyle = reached ? (isDark ? 'rgba(222, 236, 252, 0.88)' : 'rgba(15, 23, 42, 0.90)') : (isDark ? 'rgba(140, 154, 178, 0.58)' : 'rgba(30, 41, 59, 0.62)');
+        ctx.fillText(formatTickTokens(maxTok * frac), tickX + 4.2, ty + 0.3);
+      }
+      ctx.restore();
+    };
+
+    const getIonCylGrad = (ctx, isDark, tone = 'cobalt', wp = WP_OFF) => {
+      if (wp.on && wp.sig !== lastWpGradSig) { gradCache.clear(); lastWpGradSig = wp.sig; }
+      const key = wp.on ? `wp:${wp.sig}` : `${isDark ? 'd' : 'l'}:${tone}`;
+      let g = gradCache.get(key);
+      if (g) return g;
+      g = ctx.createLinearGradient(TUBE_X - TUBE_IN_R, 0, TUBE_X + TUBE_IN_R, 0);
+      if (wp.on) {
+        const b24 = scaleRgb(wp.base, 0.24);
+        addG(g, [0, rgbaArr(b24, '0.60'), 0.24, 'rgba(255, 255, 255, 0.09)', 0.5, rgbaArr(wp.base, 0.16), 0.82, rgbaArr(b24, '0.40'), 1, rgbaArr(scaleRgb(wp.base, 0.20), 0.64)]);
+      } else {
+        const ti = tIx(tone), eD = ti === 0 ? '24, 24, 27' : '15, 23, 58';
+        const eL = rgT(ti === 0 ? '63, 63, 70' : L_RIM[ti], ti === 3 ? 0.32 : '0.30');
+        addG(g, [0, isDark ? rgT(eD, 0.58) : eL, 0.24, 'rgba(255, 255, 255, 0.08)', 0.5, isDark ? (ti === 0 ? 'rgba(228, 228, 231, 0.14)' : 'rgba(168, 220, 255, 0.14)') : 'rgba(255, 255, 255, 0.22)', 0.82, isDark ? rgT(eD, 0.38) : (ti === 3 ? 'rgba(30, 64, 175, 0.20)' : eL), 1, isDark ? rgT(eD, 0.64) : (ti === 3 ? 'rgba(30, 64, 175, 0.34)' : eL)]);
+      }
+      gradCache.set(key, g); return g;
+    };
+
+    const getAirGlassGrad2D = (ctx, tone = 'cobalt') => {
+      const key = `airL:${tone}`; let g = gradCache.get(key); if (g) return g;
+      const ti = tIx(tone), rim = rgT(L_RIM[ti], ti === 0 || ti === 3 ? 0.28 : 0.26);
+      const mid = ti === 0 ? 'rgba(244, 244, 245, 0.34)' : ti === 1 ? 'rgba(254, 243, 199, 0.32)' : 'rgba(224, 235, 250, 0.36)';
+      g = addG(ctx.createLinearGradient(TUBE_X - TUBE_OUT_R, 0, TUBE_X + TUBE_OUT_R, 0), [0, rim, 0.14, mid, 0.5, ti === 0 ? 'rgba(244, 244, 245, 0.26)' : 'rgba(224, 235, 250, 0.28)', 0.86, mid, 1, rim]);
+      gradCache.set(key, g); return g;
+    };
+
+    const d2D = (ctx, st) => {
+      const wp = st.wp, wpOn = wp.on, isDark = wpOn ? true : B(st.isDark), W = [255, 255, 255];
+      const tone = st.accentTone || 'cobalt', ti = tIx(tone), snap = phys.readSnapshotInto(snapBuf), surfY = phys.getSurfacePixelY();
+      const tilt = snap.tiltAngle, slope = M.tan(tilt) * TUBE_IN_R, isCl = st.camp === 'claude', isCrit = B(st.critical), wpCrit = wpOn && isCrit, calm = B(st.rm || st.subtle);
+      const cw = 0.5 + 0.5 * M.sin(eT * 4.4), cB = (wpCrit && !calm) ? (0.45 + 0.55 * cw * cw) : 0;
+      const wMix = (i, t, a) => rgbaArr(mixRgb(wp.glow[i], W, t), a);
+      const bladeCol = wpOn ? wMix(0, 0.28 + 0.36 * cB, 0.96) : isCrit ? (isDark ? 'rgba(255, 236, 168, 0.94)' : 'rgba(234, 88, 12, 0.96)') : (isDark ? rgT(D_BLD[ti], 0.94) : rgT(['39, 39, 42', '180, 83, 9', '109, 40, 217', '3, 105, 161'][ti], 0.96));
+
+      ctx.save();
+      trCap(ctx, TUBE_X, TUBE_OUT_R, TOP_OUT, FLOOR_OUT, RC_OUT, RC_OUT);
+      ctx.fillStyle = wpOn ? rgbaArr(scaleRgb(wp.base, 0.24), 0.16) : (isDark ? (ti === 0 ? 'rgba(24, 24, 27, 0.14)' : 'rgba(11, 16, 30, 0.12)') : getAirGlassGrad2D(ctx, tone));
+      ctx.fill();
+
+      if (surfY < FLOOR_IN - 0.5) {
+        const lG = ctx.createLinearGradient(TUBE_X, FLOOR_IN, TUBE_X, mn(FLOOR_IN - 6, surfY));
+        const dBase = ['24, 24, 27', '69, 26, 3', '46, 16, 101', '15, 23, 58'][ti];
+        const lBase = ['39, 39, 42', '146, 64, 14', '91, 33, 182', '29, 78, 216'][ti];
+        const stops = wpOn
+          ? [0, rgbaArr(scaleRgb(wp.base, 0.28), 0.94), 0.48, rgbaArr(scaleRgb(wp.base, 0.76), 0.92), 1, rgbaArr(mixRgb(wp.base, W, 0.16), 0.92)]
+          : isCrit ? (isDark ? [0, 'rgba(92, 37, 9, 0.92)', 0.38, 'rgba(189, 84, 19, 0.90)', 0.75, 'rgba(241, 153, 18, 0.90)', 1, 'rgba(254, 213, 79, 0.90)'] : [0, 'rgba(124, 58, 237, 0.94)', 0.52, 'rgba(234, 88, 12, 0.93)', 1, 'rgba(245, 158, 11, 0.94)'])
+          : ti < 3 ? (isDark ? [0, rgT(dBase, 0.92), 0.45, rgT(['82, 82, 91', '180, 83, 9', '109, 40, 217'][ti], '0.90'), 1, rgT(D_TOP[ti], '0.90')] : [0, rgT(lBase, 0.94), 0.52, rgT(L_TOP[ti], 0.93), 1, rgT(['113, 113, 122', '245, 158, 11', '168, 85, 247'][ti], 0.94)])
+          : isDark ? [0, rgT(dBase, 0.92), 0.36, isCl ? 'rgba(32, 72, 180, 0.90)' : 'rgba(27, 73, 178, 0.90)', 0.74, isCl ? 'rgba(64, 132, 252, 0.90)' : 'rgba(49, 134, 255, 0.90)', 1, 'rgba(92, 198, 252, 0.90)']
+          : snap.fill >= 0.72 ? [0, '#1D4ED8', 0.55, '#4F46E5', 1, '#7C3AED']
+          : [0, rgT(lBase, 0.94), 0.52, isCl ? 'rgba(59, 102, 228, 0.93)' : 'rgba(37, 99, 235, 0.93)', 1, rgT(L_TOP[3], 0.94)];
+        addG(lG, stops);
+        const colPath = () => trCol(ctx, TUBE_X, TUBE_IN_R, surfY - slope, surfY + slope, FLOOR_IN, RC_IN);
+        colPath(); ctx.fillStyle = lG; ctx.fill();
+        colPath(); ctx.fillStyle = getIonCylGrad(ctx, isDark, tone, wp); ctx.fill();
+
+        if (wpCrit) {
+          ctx.save();
+          colPath();
+          ctx.clip?.();
+          const stP = 11.5, dr = calm ? 0 : (eT * 11.0) % stP, xL = TUBE_X - TUBE_IN_R - 4, xR = TUBE_X + TUBE_IN_R + 4;
+          for (const [cs, lw, dy] of [[rgbaArr(scaleRgb(wp.base, 0.16), 0.44), 4.2, 0], [rgbaArr(wp.glow[0], +(0.22 + 0.18 * cB).toFixed(2)), 0.85, -2]]) {
+            ctx.strokeStyle = cs; ctx.lineWidth = lw;
+            for (let y = surfY - 26 + dy + dr; y < FLOOR_IN + 44; y += stP) { ctx.beginPath(); ctx.moveTo(xL, y); ctx.lineTo(xR, y - 34); ctx.stroke(); }
+          }
+          ctx.restore();
+        }
+      }
+
+      const fDot = (x, y, rx, ry = rx) => { ctx.beginPath(); ctx.ellipse(TUBE_X + x, y, rx, ry, 0, 0, P2); ctx.fill(); };
+      if (!wpOn) ctx.fillStyle = isDark ? (isCl ? 'rgba(182, 198, 255, 0.50)' : 'rgba(176, 224, 255, 0.50)') : 'rgba(255, 255, 255, 0.68)';
+      let dI = 0;
+      for (let sy = surfY + 7; sy < FLOOR_IN - 6; sy += 7.5) {
+        const half = mx(4, TUBE_IN_R - 4);
+        for (let sx = -half + 3; sx <= half - 3; sx += 6.2) {
+          if (((R(sx + sy) * 37) & 3) === 0) continue;
+          if (wpOn) ctx.fillStyle = wMix(dI++ % 3, 0.35, '0.60');
+          fDot(sx, sy, 0.7);
+        }
+      }
+      for (let i = 0; i < mn(8, phys.bubbles.length); i++) {
+        const b = phys.bubbles[i]; if (b.y <= surfY + 2) continue;
+        ctx.fillStyle = wpOn ? wMix(i % 3, 0.52, '0.90') : (isDark ? 'rgba(220, 242, 255, 0.84)' : 'rgba(240, 249, 255, 0.92)');
+        fDot(b.x, b.y, mx(0.85, b.r * 0.7));
+        if (!isDark) { ctx.strokeStyle = isCrit ? 'rgba(194, 65, 12, 0.72)' : rgT(L_MID[ti], 0.68); ctx.lineWidth = 0.65; ctx.stroke(); }
+      }
+      for (let i = 0; i < mn(4, phys.fallingDrops.length); i++) {
+        const d = phys.fallingDrops[i]; ctx.fillStyle = bladeCol; fDot(d.x, d.y, d.r * 0.75, d.r * 1.15);
+      }
+
+      ctx.save(); ctx.translate(TUBE_X, surfY); ctx.rotate(tilt);
+      const eArc = (a, b, f) => { ctx.beginPath(); ctx.ellipse(0, 0, TUBE_IN_R - 0.3, 4, 0, a, b); f ? ctx.fill() : ctx.stroke(); };
+      if (wpOn) {
+        ctx.fillStyle = addG(ctx.createLinearGradient(-TUBE_IN_R, 0, TUBE_IN_R, 0), [0, rgbaArr(wp.glow[0], 0.54), 0.5, rgbaArr(wp.glow[1], 0.58), 1, rgbaArr(wp.glow[2], 0.54)]);
+        eArc(0, P2, 1);
+        ctx.strokeStyle = wMix(2, 0.45, 0.56); ctx.lineWidth = 0.75; eArc(M.PI, P2);
+        ctx.strokeStyle = addG(ctx.createLinearGradient(-TUBE_IN_R, 0, TUBE_IN_R, 0), [0, wMix(0, 0.25 + 0.35 * cB, 0.96), 0.5, wMix(1, 0.35 + 0.40 * cB, 0.98), 1, wMix(2, 0.25 + 0.35 * cB, 0.96)]);
+        ctx.lineWidth = wpCrit ? 1.45 + 0.45 * cB : 1.2; eArc(0, M.PI);
+      } else {
+        ctx.fillStyle = isCrit ? 'rgba(234, 88, 12, 0.44)' : (isDark ? rgT(D_TOP[ti], ti === 0 ? 0.32 : 0.36) : rgT(L_TOP[ti], ti === 0 ? 0.48 : ti === 3 ? 0.56 : '0.50'));
+        eArc(0, P2, 1);
+        ctx.strokeStyle = isDark ? rgT(ti === 0 ? '228, 228, 231' : D_BLD[ti], ti < 2 ? 0.42 : 0.44) : rgT(L_MID[ti], ti === 3 ? 0.58 : 0.56);
+        ctx.lineWidth = 0.75; eArc(M.PI, P2);
+        ctx.strokeStyle = bladeCol; ctx.lineWidth = 1.15; eArc(0, M.PI);
+      }
+      ctx.restore();
+
+      if (typeof st.hoveredSlice === 'number' && st.hoveredSlice >= 0 && surfY < FLOOR_IN - 2) {
+        const rt = Array.isArray(st.ratios) ? st.ratios : [0.08, 0.27, 0.12], r0 = Number(rt[0]) || 0, r1 = Number(rt[1]) || 0, r2 = Number(rt[2]) || 0;
+        const sumR = mx(1e-3, r0 + r1 + r2), midF = st.hoveredSlice < 0.5 ? (r0 * 0.5) / sumR : st.hoveredSlice < 1.5 ? (r0 + r1 * 0.5) / sumR : (r0 + r1 + r2 * 0.5) / sumR;
+        ctx.save(); ctx.strokeStyle = wpOn ? wMix(1, 0.45, '0.90') : (isDark ? 'rgba(176, 224, 255, 0.85)' : 'rgba(255, 255, 255, 0.92)');
+        ctx.lineWidth = 1.1; ctx.beginPath(); ctx.ellipse(TUBE_X, FLOOR_IN - mx(12, FLOOR_IN - surfY) * midF, TUBE_IN_R - 0.8, 2.8, 0, 0, M.PI); ctx.stroke(); ctx.restore();
+      }
+
+      const tx = TUBE_X - TUBE_OUT_R * 0.72, topTY = TOP_OUT + 16, botTY = FLOOR_OUT - 16;
+      if (isDark) {
+        ctx.fillStyle = wpOn ? wMix(2, 0.62, 0.34 + 0.14 * cB) : 'rgba(200, 226, 255, 0.32)';
+        ctx.fillRect(tx, topTY, 0.8, botTY - topTY);
+      } else {
+        const spY = cl(surfY, topTY, botTY);
+        if (spY > topTY) { ctx.fillStyle = rgT(['82, 82, 91', '180, 83, 9', '109, 40, 217', '30, 64, 175'][ti], ti === 0 || ti === 3 ? 0.34 : 0.32); ctx.fillRect(tx, topTY, 0.85, spY - topTY); }
+        if (botTY > spY) { ctx.fillStyle = 'rgba(255, 255, 255, 0.58)'; ctx.fillRect(tx + 1.0, spY, 0.85, botTY - spY); }
+      }
+
+      trCap(ctx, TUBE_X, TUBE_OUT_R, TOP_OUT, FLOOR_OUT, RC_OUT, RC_OUT);
+      ctx.strokeStyle = wpOn ? rgbaArr(mixRgb(wpCrit ? wp.glow[0] : mixRgb(wp.base, wp.glow[0], 0.45), W, 0.3 + 0.42 * cB), +(0.74 + 0.2 * cB).toFixed(2)) : (isDark ? rgT(ti === 3 ? '172, 204, 248' : D_TOP[ti], ti === 1 ? 0.62 : ti === 2 ? 0.64 : 0.68) : rgT(L_RIM[ti], 0.68));
+      ctx.lineWidth = wpCrit ? 1.25 : (isDark ? 1.0 : 1.15); ctx.stroke(); ctx.restore();
+    };
+
+    const stepInternal = (dtSec, isInitBoot) => {
+      if (!glState && !ctx2d) return;
+      const dt = cl(Number(dtSec || 0.016), 0.001, MAX_FRAME_DT), st = resSt(!isInitBoot), wp = st.wp;
+      const wpCrit = B(wp.on && st.critical && !st.rm && !st.subtle);
+      lastWpOn = wp.on; lastWpCrit = B(wp.on && st.critical);
+      phys.setStreaming(B(st.streaming)); phys.setCriticalBoost(wpCrit);
+      if (st.rm) phys.snapFillNow(st.fill);
+      else { phys.setTargetFill(st.fill); if (!isInitBoot) { eT += dt; sCk += dt; phys.step(dt); } }
+
+      const pm = readVialPerf(), maxDpr = pm === 'performance' ? 1 : pm === 'quality' ? 2 : 1.5;
+      const dpr = mn((typeof window !== 'undefined' && window.devicePixelRatio) || 1, maxDpr);
+      const targetW = R(cssW * dpr), targetH = R(cssH * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) { canvas.width = targetW; canvas.height = targetH; lastScaleSig = ''; }
+
+      const snap = phys.readSnapshotInto(snapBuf);
+      const glAlive = B(glState && !glContextLost) && (typeof glState.gl.isContextLost !== 'function' || !glState.gl.isContextLost());
+      if (glState && !glAlive) { glContextLost = true; glState = null; lastScaleSig = ''; ensure2dFallback(); }
+
+      if (glAlive && glState) {
+        const { gl, prog, u, waveTex, scaleTex } = glState, T2D = gl.TEXTURE_2D || 0x0de1, RGBA = gl.RGBA || 0x1908, UB = gl.UNSIGNED_BYTE || 0x1401;
+        gl.viewport(0, 0, targetW, targetH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(prog);
+        const tintVec = wp.on ? wp.f32.base : (st.critical ? TINT_CRITICAL : st.camp === 'claude' ? TINT_ASTRAL : TINT_HORIZON);
+        dropArr.fill(0);
+        for (let i = 0; i < mn(4, phys.fallingDrops.length); i++) { const d = phys.fallingDrops[i]; dropArr[i * 4] = d.x; dropArr[i * 4 + 1] = d.y; dropArr[i * 4 + 2] = d.r; dropArr[i * 4 + 3] = 1.0; }
+        bubArr.fill(0);
+        for (let i = 0; i < mn(8, phys.bubbles.length); i++) { const b = phys.bubbles[i]; bubArr[i * 4] = b.x; bubArr[i * 4 + 1] = b.y; bubArr[i * 4 + 2] = b.r; bubArr[i * 4 + 3] = b.alpha; bubShapeArr[i * 2] = b.aspect || 1.0; bubShapeArr[i * 2 + 1] = 0; }
+        for (let j = 0; j < WAVE_NODES; j++) { const q = (cl((phys.waveH[j] + 16) * (1 / 32), 0, 1) * 65535 + 0.5) | 0, o = j << 2; waveTexBuf[o] = (q >> 8) & 255; waveTexBuf[o + 1] = q & 255; waveTexBuf[o + 2] = 0; waveTexBuf[o + 3] = 255; }
+        if (waveTex) {
+          gl.activeTexture?.(gl.TEXTURE0 || 0x84c0); gl.bindTexture?.(T2D, waveTex);
+          if (typeof gl.texSubImage2D === 'function') gl.texSubImage2D(T2D, 0, 0, 0, WAVE_NODES, 1, RGBA, UB, waveTexBuf);
+          else if (typeof gl.texImage2D === 'function') gl.texImage2D(T2D, 0, RGBA, WAVE_NODES, 1, 0, RGBA, UB, waveTexBuf);
+        }
+        const sSig = `${st.isDark ? 1 : 0}|${st.accentTone}|${st.critical ? 1 : 0}|${st.maxTokens}|${snap.fill >= 0.238 ? 1 : 0}${snap.fill >= 0.488 ? 1 : 0}${snap.fill >= 0.738 ? 1 : 0}|${targetW}x${targetH}|${wp.sig}`;
+        if (sSig !== lastScaleSig && scaleTex && scaleCanvas && scaleCtx) {
+          if (scaleCanvas.width !== targetW || scaleCanvas.height !== targetH) { scaleCanvas.width = targetW; scaleCanvas.height = targetH; }
+          scaleCtx.setTransform(dpr, 0, 0, dpr, 0, 0); scaleCtx.clearRect(0, 0, cssW, cssH); dSc(scaleCtx, st, snap.fill);
+          gl.activeTexture?.((gl.TEXTURE0 || 0x84c0) + 1); gl.bindTexture?.(T2D, scaleTex);
+          gl.pixelStorei?.(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL || 0x9241, true);
+          gl.texImage2D?.(T2D, 0, RGBA, RGBA, UB, scaleCanvas);
+          gl.pixelStorei?.(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL || 0x9241, false);
+          lastScaleSig = sSig;
+        }
+        gl.uniform2f(u.res, targetW, targetH);
+        if (u.tiltTrig != null) gl.uniform3f(u.tiltTrig, M.cos(snap.tiltAngle), M.sin(snap.tiltAngle), M.tan(snap.tiltAngle));
+        gl.uniform3f(u.ratios, Number(st.ratios[0]) || 0, Number(st.ratios[1]) || 0, Number(st.ratios[2]) || 0);
+        gl.uniform3fv(u.tint, tintVec); gl.uniform4fv(u.drops, dropArr); gl.uniform4fv(u.bubbles, bubArr); gl.uniform2fv(u.bubShape, bubShapeArr);
+        for (const [k, v] of [['time', eT], ['dark', st.isDark ? 1 : 0], ['fill', snap.fill], ['tilt', snap.tiltAngle], ['camp', st.camp === 'claude' ? 1 : 0], ['accent', st.accentTone === 'mono' ? 3 : st.accentTone === 'amber' ? 2 : st.accentTone === 'iris' ? 1 : 0], ['critical', st.critical ? 1 : 0], ['pendant', snap.streaming ? snap.pendantSize : 0], ['wetL', snap.wetLeft], ['wetR', snap.wetRight], ['hoverSlice', st.hoveredSlice], ['wpOn', wp.on ? 1 : 0]]) if (u[k] != null) gl.uniform1f(u[k], v);
+        for (const [k, p] of [['wpBase', 'base'], ['wpG0', 'g0'], ['wpG1', 'g1'], ['wpG2', 'g2']]) if (u[k] != null) gl.uniform3fv(u[k], wp.on ? wp.f32[p] : WP_ZERO3);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      } else if (ctx2d) {
+        lastScaleSig = ''; ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0); ctx2d.clearRect(0, 0, cssW, cssH);
+        d2D(ctx2d, st); dSc(ctx2d, st, snap.fill);
+      }
+      rSig = buildVisualSig(st); dR = false;
+    };
+
+    const step = (dtSec) => stepInternal(dtSec, false);
+    const isSettled = () => {
+      if (dR) return false;
+      const st = resSt();
+      if (buildVisualSig(st) !== rSig) return false;
+      if (st.rm) return true;
+      if (st.streaming || (st.wp.on && st.critical && !st.subtle)) return false;
+      if (sCk < SETTLE_MIN_AGE_SEC) return false;
+      const snap = phys.readSnapshotInto(snapBuf);
+      return ab(st.fill - snap.fill) < 0.001 && phys.isSettled();
+    };
+
+    stepInternal(0.016, true);
+    return {
+      step, isSettled,
+      setLevel(nextFill) { manualFill = clampFillVal(nextFill); useManualFill = true; phys.setTargetFill(manualFill); notifyWake(); },
+      agitate(s = 1.6) { phys.injectSlosh(s); notifyWake(); },
+      impulse(s = 1.6) { phys.injectSlosh(s); notifyWake(); },
+      tilt(a = 0.18) { phys.injectTilt(a); notifyWake(); },
+      setTheme(isDark) { manualDark = Boolean(isDark); notifyWake(); },
+      wake() { notifyWake(); },
+      spawnDroplet() { phys.spawnDropletNow(); notifyWake(); },
+      getDebugState() {
+        return {
+          rendererMode: getRendererMode(), zeroCopy: Boolean(glState && !glContextLost), singleCanvas: true,
+          wallpaperActive: lastWpOn, wallpaperCritical: lastWpCrit,
+          settled: isSettled(), settleClock: Number(sCk.toFixed(3)), ...phys.getSnapshot(),
+        };
+      },
+      dispose() {
+        wpWin?.removeEventListener?.('ag-prism-wp-vars-updated', onWpVars);
+        wpWin?.removeEventListener?.('resize', markRectDirty);
+        wpWin?.removeEventListener?.('scroll', markRectDirty, { capture: true });
+        try { ro?.disconnect?.(); } catch {}
+        ro = null;
+        if (ptrToggle) { ptrToggle(canvas, false); if (glCanvas && glCanvas !== canvas) ptrToggle(glCanvas, false); }
+        glCanvas?.removeEventListener?.('webglcontextlost', onGlLost);
+        glCanvas?.removeEventListener?.('webglcontextrestored', onGlRestored);
+        if (fbCanvas) { try { fbCanvas.width = fbCanvas.height = 0; } catch {} fbCanvas = null; }
+        if (glState) {
+          const { gl, prog, buf, waveTex, scaleTex } = glState;
+          try { if (waveTex) gl.deleteTexture?.(waveTex); if (scaleTex) gl.deleteTexture?.(scaleTex); gl.deleteProgram(prog); gl.deleteBuffer(buf); gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+          glState = null;
+        }
+        if (scaleCanvas) { try { scaleCanvas.width = scaleCanvas.height = 0; } catch {} scaleCanvas = scaleCtx = null; }
+        ctx2d = null;
+      },
+    };
+  }
+
+  return { WAVE_NODES, TUBE_X, TUBE_OUT_R, TUBE_IN_R, RC_OUT, RC_IN, SETTLE_MIN_AGE_SEC, createWaterVialPhysics, mountPhysicalWaterVial };
+});
+;
+
+/* ===== module: pulse-vial-bridge.js ===== */
+(function(r,f){let q=p=>{try{return require('./vendor/pulse-dashboard/'+p)}catch{}},a=f(r,r.__agPrismCapsuleSkin||q('capsule-skin.js'),r.__agCsSideQuestionCid||q('side-question-cid.js'));if(typeof exports==='object'&&typeof module==='object')module.exports=a;r.__agCsPulseVialBridge=a})(globalThis,function(G,K0,S0){'use strict';let N=null,Z=s=>s.split('|'),[T1,SP,DV,V0,GM,C5,EM,ST,j,D,N1,T2,G1,TU,FC,CH,A3,A4,TC,D1,CX,QT,PT,FS,HD,CL,CP,WW,SK,BK,EB,MK,A1,QS,QC,CC,TT,PL0,QU,UF,RF,SQ,QE,QS0,QO]=Z('true|span|div|vial|gemini|claude|—|style|pv-|data-|conversationId|maxTokens|getMetrics|taskUsage|firstChild|childList|attributes|attributeFilter|textContent|getDebugState|context-|quota-|pointer|flex-shrink|hidden|click|/compact|weekly|agCs.pulseVialMode.v1|__agCsPulseBridgeInst|__agPulseExternalBridge|__agPrismMetrics|aria-|querySelector|quotaContext|connection|transport|__agCsPulseCardLayout|quotaUpdatedAt|usedFraction|restoredFromHistory|side-question-|quotaEpoch|quotaSince|quotaOwner'),H3='ag-prism-pulse-bar',A0='Attribute',P0='Property',[MB,MC,MR,MI,ML]=Z('Bridge|Call|Resolve|Inflight|Last').map(x=>MK+x),[DW,DT,H2,K,LY,P,CI]=Z('warn|dragging|has-quota|ag-cs-|layout|ag-pulse-|cascade-id').map(x=>D+x),VL=V0+'-',[PM,PD,PE]=Z('move|down|enter').map(x=>PT+x),FW=Z('five|week'),[SA,IA]=Z('pulse-style|pulse-injected').map(x=>K+x),S1=`[${SA}="1"]`,C1=`[${CI}]`,AC=P+'vial-mode',CW=P+'card-width',HA=Z('mode|motion|light|preset|crit|pal|accent|corners|warn|wp').map(x=>D+'pv-'+x),[AH,AM,AL,AP,AR,AK,AA,AO,AW,AV]=HA,KS=Z('motion|light-preset|telemetry|palette|accent|corners|code-font|target-fps|lang|ignore-rm|win-blur|theme|telemetry-speed-card|telemetry-card-order|telemetry-metrics|telemetry-vial-mode').map(x=>K+x),[MO,LP,TL,PL,AT,CN,,TF,LG,IR,WB]=KS,A2=A1+'pressed',TI=t=>`[${D}testid="${t}"]`,C3=/claude|anthropic|sonnet|opus|haiku|gpt|openai/i,GR=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i,AC0=/Account changed/i,I0=Z(CX+'percent|tps|'+CX+'tokens|'+CX+'model|'+CX+'summary|five-balance|week-balance'),PV='scheme:scm,page:pg,background:bg,card:cd,card-end:ce,foreground:f,chip:ch,muted:mu,subtle:mu,label:lb,hover:hv,hover-text:f,accent:ac,emphasis:em,border:b,separator:d,track:t,control:ct,control-text:ch,menu:mn,selected:sl,ring:ac,ring-track:rt,dot:dt,success:ok,warning:wn,danger:er,shadow:sh,font:ui,font-mono:mo'.replace(/([^,]+):([^,]+),?/g,'--pulse-$1:var(--$2)!;'),_X=(s,f="$&<?DGHKLNOPQTVWYZ^_",o='',i=0,g=c=>(c=s.charCodeAt(i++))-32-(c>34)-(c>39)-(c>92)-(c>96))=>{for(;i<s.length;){let k=f.indexOf(s[i++]),l,d;if(k<0)o+=s[i-1];else for(l=k<5?k+3:k<18?k-1:g()+4,d=k<5?g()+1:(k>17?k-18:0)*8281+g()*91+g()+1;l--;)o+=o[o.length-d]}return o},[CSS,U0]=Z((_X(":host{--scm:dark;--ez:cubic-bezier(.22,1,.36,1)$@ls^1 @$%P Cui:Inter,system$1,-apple-?2,\"Segoe UI\",sans-serif$Zmo:var(--ag-cs$0no-stack,\"JetBrains M$7\",\"Cascadia Code\",ui<Pspace,SFM&]Regular,O :G!ecr:10px$+d$+4<+bf:blur(22px) saturate(145%&Tpg:#0a0c12&M&.e1118&pd:#131722&.e$.71c2<;:linear-gradient(160deg,#12151ff5,#0b0d13fa)&z:#f< 14$/spO 0a&0:0 18px 46$%#000<7h:&,9$,f:#eef1f7$-tO ]1$/d:rgba(255,2D$.06H#v$bdae2f0db$0mu:#94a0b6b8$0lb:#b8c2d4d9$0hvO y2&^O!+0c$0ac:#3186ff$.em:#5cc6f&;g0:#1b49b&Wd$W64748b$.ok$U4d399$.wn$s59e0b&dr$.87171$.m$;0f121af8$0slN!02&YrtH!}3b836$0pulse-schemeH(IH)~)!O <pageD:pgQ 9backgroundD?bT ?cardD9cdY 9-enO =eQ =foreV ufT Zhip:DVhQ 9muteDQ$-Q :subtle^2 ;labelD:lbQ :hoverD:hvZ :-text^1!baccenD:$.Q ;emphasis?=$0T$OordO!3bT#!eparatorD=T$NtrackD9tT$-ontrolD;c^1 <P#(Z$PenuD9mnV!MlecP$mslQ =ring:Z#[D9V!lrT!PdotD8dtV%^ccessD<okQ <warnP!1wnT pangO$OerT shadow?;$.V(aO%]uiY 9H01?>$,$>}@supports(animation-timG#Nfunc&1L/2(0,1)){N3-lsP 9.38,.8G2_01&%28&&08$R}}<R([data-pv-light=\"1\"])L3u<3K18noneL1!f4f7fb&8gN./L1!F< L1!f6f9fc&.Q :bK/^15,23,42,.135)P0fL0a2px 6$$Y M07),0 14$;3&%-O E30,58,138$t4&F&!1Z eH0oK1QZ!L4&9fH/972aH1_Z ]85)H1jZ ]N1f1e293N1d475569L1b334155H1_?a37,99$d5&z<ctN$iL1h2563ebL1h0284c7N1hd4ed8L1Y05966N1Yea580cL1Ydc2626H1YN%4K1WZ!G12)K1cN$Y41,59,.22)^8&}O 4prese$5alabasterG(<L(%5f2eO(%af8f3^5(%3e^5(%42,32,20H%VY&xV BW&x2V&x68,5&HV&wZ dP&wW!@Q&w1c191H7WW DP&wW 9Q&w292524L&w57534eL&w44403cN&]6f4e&;rY!)T%C:no^4,GP%Ial=\"warmP%A110f0dL%A1614K8cdL#A6L%A211d19^:;HDQf5H;R00eP;H5efe6<ndO /0K$Kf2ede4L#ze5dddP:Ya89f91O:Ycbbba8L)]17G!rf8Z)-corners=\"sharpG#RH>Q6N>P9px^8 ToftDSG>{O?(8Y Ulayout=\"blocked&TposiH1Cfixed!;left:-9$ px!;topP .width:0!;heG%W&+min-<8<.axT .rgin&+padding&,G8Aflow:hidden!;visibilityD4$PoiGBw-eventsH1r!^=#0>.bar{disp$=T S,&:,.G;_,.pv-h?(tl<(ft{H4cfamilyP5$;<7$0ia$)numeric:tabGC+&1s}.quota-row-top strong,D7usage$cl,#cache-cG#e$5,#latest-r$({^A!,G&>b,?(>i<*btn,.H8_D(&9languG!;opG&%s^0 3 P 3button<ptrk<)seg<)cmp$)ac$Fadge<5$0?*qtabsO +?*bar?*O :s$uG#J-pill,#openG#~&pupd&:triggerN$>seH8F D0K#F#plugin-DTdialog footer K#,{K=w-G,bus:H)HT.,.icons-only)$2^8(=){flex-shrink:0!}H(Mgap:2px;align-items:ceG)>;&PH(g<K .GAd{O 6;wh$O-HI,$2wrap;QC=tran$=r$n!;L@&0&+xL<H<hO+R24pxP+0 5$/W#e&3G/Z-DR16pxK)gsize:11$0colorP?|;G#G3.$[P,#H+yle!^@*E;G#-L-nP#C .15s,H!/<,Q$+:is(:HCS,[&{-expanded=\"trueG.dO k^3Il5)!V#.f)^9=p ^T!?Y;AK!<P#0N,xK,HwK$}600T C.dim{H!pPFw;opacG/b.66Q%K9G%2T ^K#5i18n=\"H-n\"]{P ]2Q L<KHI6=\"speG)h>span:last-$Cld{^4!;10^8*l) G$=^7!&&>svg,.H$;s),Y KL!}P K:firN!U,.<>-total,G$6^2 conGGG$e.D,KJ;),Y&Emode=\"barG&F#DMHF|,#D/<v?RagLE?vial<^]H#U#DLK.LP [note),T.j .<(HL}cast^?!,T!j>G0<rail,G!;&.bwN15L0XP0a)[K5e]W5*^6%jT*3<>[Db)~.Z 5T87relativeL7L-G8@G9Z^f!.::beG$;{$dtGN?\"·\";O!BabsoluteL9Z4pxH9V50%K.3$[m:<+lGWB-$:,&%);^7+F32^29%L#8.narrow) O2D1pxZ =Q26P154px^2+)V$+Q z3^8 AD~K;WGYoN;uD0O2[2T2[;justify-L$XN47Z<$}^1*jZ*dT/j$9icP@{H$c&Ytint,LVy) ?8used-angle,GAD),OPG 0)L:6V)PL>O18O#AG4ZZ!|Q5pOS,T5binsetLF$1.5L[G6^2&AQ75^:-aK!s^9.&T%lK%g>Y#JinH6lG!6!}N<vO ?H9A;N7,00%L#wO$qpct,0%)Q&UH#ET#xZEM9HEL?eg0),^4%b)}ZC|riG5lV0Eperc$vL@|L5+<SHTk<PK4wPTs}HAR^E0},.G#0pHWBQ?Nguide{bZ&IGW(&6drop-filtPYGf)N;RG&Xsolid OYd^6(#0DDsp),D+Z9%^L#:{H!/izG+zL<Q$3!W<^D~cr,G-V)!K!(::-webkit-scrollbarL-35V*_^7 O-thumbQ$EObrd;^2@k#H7N-&qLD|<-L!;min(328px,calc(100vw - G?())}@keyframes pv-in{0%O900^21_XP-kcx,0&h s$}e(0.95)}10Q e1^L e1)}W!WGc)V!XY!$}}^E&(O!M-oriGK!N#y%G#x8GkO0%^E!uT@wH$u .2s ?Hez),L22H6[Y <L## .14s ease-in,O!<W 8K.6DMallow-$4crete^E#cY8NO_<:H&D .2O!dls) G(pw$rs^E!#[D|^[(.^02$G!i=\"KhZG/D^E&;K-~H2{^Q%~N%M120mL%7outL%8?8Z%9^@#$^b%Z$oY!YP%[^A!F^~%~;P%(^7#zoff^H!P,^< hLPn^9 GWI?P$[KAcQ&J-dur?;0ms!T#4!}^ECB&,\"]T1/96^41/PWH12G:j3$%?+1$SKX/N>-8$S}^HDkW!G04^G!G!^E,y>.hea$]NHnof-type{cursor:grab;userLoNH$SGP GDX^]!)?Qdragg$=H:8T!<b$6W!&O kOJ%heroN=&$Vid!;&&-tem$4tGY(lumnsG$NmaxGnAfr) auto^1TNH#BG?]8VSD0&1NGBbottom:7PSXD3Z:ed)^B#(>.&&KL8{H#%area:1/1T_BK;#Pvt;YPi^B!0H@dactsV!-2NE2G&9f:endNaE^D x#D/G&CL#-L%):1/-1;&2G^j:2PbOHAWNc#fitNFRO%(G)i7^3WM^0?7t^9>z^3$G:500 10.$r/1.35 Pb(ZEtH#DO 6ellipsis^Q$(:emptyVG?}N%D^2E,^6)@4pxVNMG)n}LP0{N.>0T)cK$XZ$1_$!l6bT$cD61f;WD/H$GH(h 9K$FQ$CL,CLHTN!RKY!{^0!!38}Ld?^5!w8HCO6G!.N+~^8&:^3&k^ADJWD@QP-9T&~Y#U^D%]Y#~^1b=N#n^0RT\";^2DNZ*O0%Z#dGvgT#dG/5Hsv_$)eb8PLvN!DH1HT3~L!UTHi_( qZ!!G0KLK)99}DvL_Q^6!&PC8N#=K%;L!m52T#BL!!1f}KY,N(-4G&u^TO~5,D9<!&8O(G}NkG{^IN%O$- 58%,O%=)!}KLYOj@K6=Yid6^t)~O+63K0jY!PG%VO!V?.{^2%@47Q!G_(+j}^9N}Y#I8px!T P^4lU5Yi^NLd-N! DQGq>^06fP#YK-n0L0A&OKY_G_Z^1pQstyle$GgglQol){O49^2(c^:4 }T vZ#xG%<^@qkO!N{V5fT$1P#?^@ rW#PZ!*)Hjh_!!osPjg^AsYW Y&X]^0-islY1,^B)_}NeH{^5b]7Kb[H@V;K<U?-N9F2Wp_K&oO0eKYFZ(BP2F^52?^1_nO5Gwell{P:kV:V0T(@P!N:0ZrjW!G&%-dirKv%:K<+^2!^LcH_>#k^3H5has-Hj8<E N#6W7W< 06P*=Z$JW4QKR~NWv)GEGpxO,4G/q&2}^3|wW**Q@QH72WuK.2V gT%5^8&$base&i;Z&&sK{7etweenD|{V(CD6 $Kn{Qr?pxZBC;letGct&w&b.06emP9M52}V_e{W/|Z q<NslotKmvvL#S9GJ6Ph>0NJDP ?<0T B;Pz@Vd&}D|Y=HL%IYtvQu54^8w4KskQ$B,?q)Kc0_.0u62);PY{KpR{^@*XK>COA#H([K=6}_$!X^0o~N$CH?)PL^pxV(4<}1.^^ig2Nie^89eL#XYfE N#*bZ |Df8$gNB}8f}LR={Qi)^:h^G,i4,_) a 78%)N1NcNha^3^ V]eHR[K}~Y@fN!YL9]?/Lhx<4G#SOY[bH1cness(1_!2<V QacG%p?RQph.5N&Bh^63@85%K3@Q3?P3>W8+N$_c^3skK.AP|@78NQf^:*NZ W92}VIaGLA{K)cK3B 4ZRZ .Z RP2:sum$_yT-{6.5^@.p-.02em^H!.tokens{^1Lg _&BRZwOH:7L|/Gj!GLM,#?1siblingsL9|){Q=6GRrZ=U^:>(G<Upot-dot{YEJ7$MNB[K!V_2.o){^KB=O5*K-WLK-W0LZ%6ZSl^9!SH(F<,=\"ok\"]VBV_%P#45T!bD614V!,ok^E!,tG!m^0rvVH8N*h57^3OG^D!/low\"],^C Lexhaust$PQ L<BHuCicalK@ Y#!erV#!_&S*61T#!D620}L)DdetailsT)+7LA~_93q_)4sKqGmeter_54*.D0progGAP?f){N4I^VKX4Z4[H!~_1(vG0oualK>MHCz*=\"_!N G{fW 8_$NT$9K#Os)^TL@62WL@Y-7{H7kW${D=,dl.stats-GZp>divH!j.G9?G.{),#_#;Xentry,.collK%X-$Iice^=%<vers$Ns&}){^=@73px)^MM{}W#:V!v{TA&9px^@FjZ rPXBZMsY*H<&-mix(in srgbQ%R4O%Rb))}.D~G1zN)93^6Rt}V%S{N5k^>%k^I%IP$4Kf-^8E-Y!<O!4O e5^43[dasheTfKtaskGqDagG8EW.4m^0en_(?mTN#^4_0^:%<34%T<o))}V(+ZQ4_)@~O!>4G(G^O!>6P&YT)j^;(313V!uZNZZ$5T!vL)X^E!/22V!/Y)}P8#.scopeG-,eVJ%WEZ85}^0-Z^69k7K$_}_-Dp{OX?^6)6Q!xZ _^2XPT-zZ,ZK7gL&eG)Nboard^4+.){_(L,_&B<Y@;Hgo_4(udr,1GsC!_:*x_3h@W&W_D+A0 28$480L4|a_%UrD14!^J#g::_%-3_/B>5,8,15GJC_0-Y_#p58_,p425%_;Cs^S!^_9C|3^6!_6px)^9|9^X!RO!4V{4^3 X_M14}^42J#D0icon^LB%YUSGRx^6!*Y<;G!dl^S:GQ:C}_AOUP3xL|=}KF ^FQ!7ZaBDdh{^K[hZVbLK#L!@wr$/&%L!eitQdH^Ks|LMDDg{Y2ZYfhY-R}N!8N&aZ^;YJ$Nw<Pss.2^<suqrows^E%/KTUO XV~U^5~T42G&>fr^;~O8pDxlbl{Y#<Y&D^2rsNDX^0VW?<s^1QPH12:0H!^G0p^2Sh4QShN#b^3Uqqs^@+$#d97706,OIl)!^3 w2^I w_$kp,NHcO wval^=b(_@Uc_.VT^1%/K}XH&/:r&}Q^q76N&/G>K{<F_##/H(_start;^L+4VnopxVg}8_M!Cd)Z+(ZPPYe935_AcL|.pageV4xaG0)P%p62% 20G7pat 50% 0%,^4=V_,|]) 7W=aV .V RP!D)!}H!WHUB{_5^%PSK8G_E4$%0$Ylive^:Tw_-zt)}.acKoiNpDyearN=N^45#_,~SL<+ZuUG1; TpVKvvNpW:afteOGt2Z}i&3Z|P${ ^D%)55W%*}._!X-GMWKDb!_-.B0Q$a4N[v!_,.{$;H#Dmetric{O QHPg<P^R$=10_<KV18G-m^<(m_!XM?c) 3%T <H]n))^0 4^9tHNozdN#W+D)NC4Gc$^=#Q}.value_0mPDI<9mono,Z 7)T,gGlM^1a=3em}.seg^C)CZ.=D@KU+Z%ETFoKexH!/ ^>xGZ!#O*7)!^?${14}H+e_$ !tip{^3AC16WC%40%)^B(u^B!I2,$36$440W-cDXG&,heatH<C,.char?-W*QGz!^2*+^<!oseparator)!^=MqZ)l 58Z- N%.TK}4Tor0N!p^I![ZB]H/cle tdHTL_*f[)^O*=TQqintro-done,O#5_9qv!")+'.spot-dot{vertical-align:middle;flex-shrink:0!}').replace('@PV@',PV).replace(/!/g,'!important')),L0=Z('实体试管,實體試管,Vial,試験管,시험관,Tubo,Fiole,Gefäß,Tüp|极简长条,極簡長條,Bar,スリムバー,슬림바,Barra,Barre,Leiste,Çubuk|指令与工具,指令與工具,Instructions & Tools,指示・ツール,지침·도구,Instr. y herr.,Instr. & outils,Anw. & Tools,Talimat ve Araçlar|对话消息,對話訊息,Messages,会話履歴,대화 기록,Mensajes,,Nachrichten,Mesajlar|工具输出,工具輸出,Tool Output,ツール出力,도구 출력,Salida,Outils,Ausgabe,Araç Çıktısı|配额,配額,Quota,枠,할당량,Cuota,Quota,Kontingent,Kota|模型配额,模型配額,Model Quota,モデル枠,모델 할당,Cuota,Quota,Kontingent,Model Kotası|即将刷新,即將刷新,Resetting soon,更新中,곧 갱신,Pronto,Bientôt,Bald,Yakında|已填入,,Inserted,入力済,입력됨,Insertado,Inséré,Eingefügt,Eklendi|已复制,已複製,Copied,コピー済,복사됨,Copiado,Copié,Kopiert,Kopyalandı|填入 ~,,Insert ~,~ を入力,~ 입력,Insertar ~,Insérer ~,~ einfügen,~ ekle|额度偏低,額度偏低,Low Quota,残枠少,할당 부족,Cuota baja,Quota bas,Knapp,Düşük Kota|余量偏紧,餘量偏緊,Running Low,残り少なめ,잔여 적음,Casi agotada,Presque épuisé,Wird knapp,Azalıyor|充裕,,Healthy,余裕あり,여유,Óptima,Optimal,Reichlich,Yeterli|待命,,Idle,待機中,대기 중,Inactivo,Inactif,Bereit,Boşta|周额度,週額度,Weekly,週間枠,주간,Semanal,Hebdo,Woche,Haftalık|5h窗口,5h視窗,5h Win,5h枠,5h 창,5h,,,5s|主会话,主會話,Main,メイン,메인,Principal,,Haupt,Ana|^子代理,,^Sub,^サブ,^서브,^Sub,^Sous,^Sub,^Alt'.replace(/~/g,CP).replace(/\^/g,'Swarm/')).map(r=>{let p='';return r.split(',').map(c=>(p=c||p))}),gL=(r,w)=>((!r||r==='auto')&&(r=(w||G).navigator?.language||''),/^zh[-_](tw|hant|hk|mo)/i.test(r)?1:/^zh|^yue/i.test(r)?0:{ja:3,ko:4,es:5,fr:6,de:7,tr:8}[r.slice(0,2).toLowerCase()]??2),M=Math,x0=M.max,n0=M.min,r0=M.round,a0=M.abs,fn=Number.isFinite,M5=512e3,QW6=216e5,pF=parseFloat,f0=(n,k=1)=>n.toFixed(k),HV=Z('g0|ac|em|sl|pv-tint|pv-pct').map(x=>'--'+x),F=Date.now,dp=Date.parse,P9=Promise,cp=(v,a,b)=>x0(a,n0(b,v)),S=f=>{try{return f()}catch{}},ok=(n,l=0)=>fn(n)&&n>=l,oN=v=>ok(v)?v:N,f1=x=>+f0(x),kS=n=>!ok(n)?EM:n>=1e6?f1(n/1e6)+'M':n>=1e3?f1(n/1e3)+'k':''+r0(n),fS=s=>ok(s)?f0(s,s<10?2:1)+'s':EM,fR=r=>ok(r,1e-6)?f0(r)+' tok/s':EM,cM=m=>/claude|anthropic/i.test(m||'')?C5:GM,cR=(u,x,p,t=cp(+u||0,0,1),s,r,m,w,l)=>t?(s=n0(t*.34,cp(14e3/(x>0?x:M5),.02,.12)),r=t-s,m=+p?.modelSeconds||0,w=+p?.toolSeconds||0,l=r*(m+w>.05?cp(w/(m+w),.16,.42):.24),[s,r-l,l]):[0,0,0],X=(e,m,v)=>{if(e)for(let k in m)ga(e,k)!==(v=''+m[k])&&e['set'+A0](k,v)},ra=(e,...k)=>e&&k.map(x=>e['remove'+A0](x)),ga=(e,k)=>e?.['get'+A0]?.(k),PX='--pv-cx',gp=(e,k)=>e?.[ST]?.['get'+P0+'Value']?.(k)||'',sp=(e,k,v)=>e&&gp(e,k)!==v&&e[ST]['set'+P0](k,v),rp=(e,...k)=>e&&k.map(x=>e[ST]['remove'+P0](x)),_=(e,v)=>v===void 0?e?.[TC]:e&&e[TC]!==v&&(e[TC]=v),$=(e,s)=>e?.[QS]?.(s),qa=(e,s)=>[...(e?.[QS+'All']?.(s)||[])],cl=(e,s)=>e?.closest?.(s),gR=e=>e?.getBoundingClientRect?.(),gi=(e,i)=>e?.getElementById?e.getElementById(i):$(e,'#'+i),ap=(p,c)=>p.appendChild(c),ib=(p,c,r)=>p.insertBefore(c,r),c6=e=>{for(;e?.[FC];)e[FC].remove()},s6=e=>(e.preventDefault(),e.stopPropagation()),sh=n=>n?.shadowRoot,ic=n=>n?.isConnected!==!1,uS=r=>(r=gi(r,'usage-dashboard'))&&sh(r.firstElementChild||r[FC]),rm=l=>l.forEach(e=>e.remove()),C0=r=>r&&rm(qa(uS(r),S1).concat(qa(r,`${S1},[${IA}="1"],`+Z('btn|acts|cmp|rail|bw|cb|qt').map(x=>'.'+j+x)))),qI=(g,f=['Quota','Quota'],w=g?.windows,n=g?.name||g?.id,s=[g?.id,n,w?.['5h']?.id,w?.[WW]?.id].join(' '))=>/argon|wtu/i.test(s)?['argon','Argon','Gemini (Argon)']:C3.test(s)?[C5,'Claude','Claude / GPT']:/gemini|google/i.test(s)?[GM,'Gemini','Gemini']:['other',(n||f[0]).slice(0,10),n||f[1]],qR0=(b,t=b?.resetAt??b?.resetTime,m=t==N?NaN:t>0?+t:dp(t))=>fn(m)?m:NaN,cQW=(r,n=F(),t=qR0(r&&typeof r==='object'?r:{resetAt:r}))=>fn(t)&&t-n>QW6?WW:'5h',qM=(b,v=+(b?.remaining??b?.remainingFraction),t=qR0(b))=>!b||b.available===!1||b.disabled?N:b.expired||(fn(t)&&t<=F())?1:ok(v)&&v<=1?v:N,qW=(g,n=F(),w=g?.windows,a=w?.['5h']||g?.fiveHour,b=w?.[WW]||g?.[WW],q=g?.quotaInfo||g)=>(a||b?[['5h',a],[WW,b]]:g?.buckets?.map?.(x=>[x?.window||cQW(x,n),x])||[[cQW(q,n),q]]).filter(([,x])=>qM(x)!==N),qp=(g,m,s,k=/argon/i.test(m)?'argon':C3.test(m)?C5:GM)=>G.__agCsUsageCore?.chooseQuotaGroup?.(g,m,s)||g.find(x=>s&&(x.id===s||x.name===s))||g.find(x=>qI(x)[0]===k)||g.find(x=>qI(x)[0]===GM)||g[0]||N,qt=(m,r,s,d,h,n)=>m>0&&fn(m)?(s=x0(1,r0(m/1e3)),d=s/86400|0,h=(s%86400)/3600|0,n=(s%3600)/60|0,d?`${d}d${h}h`:h?`${h}h${n}m`:`${x0(1,n)}m`):r,qF=(b,r=qM(b),t=qR0(b),m=fn(t)?t-F():NaN)=>r===N?N:[r,fn(m)?x0(0,m):-1],qOw=s=>String(s?.[QC]||s?.accountEmail||s?.email||s?.userStatus?.email||s?.identity||'').trim(),cQAG=()=>{let o='',e=1,s=0,r=0,a=0,g=()=>({[QO]:o,[QE]:e,[QS0]:s,statusReqSeq:r,acceptedStatusSeq:a}),no=k=>({ok:!1,reason:k,...g()}),w=(x='',n=F())=>(e++,s=n,o=x,a=r,g());return{beginRequest:()=>({[QE]:e,reqSeq:++r,[QO]:o,[QS0]:s}),switchAccount:(x,n)=>(x=String(x||'').trim())===o?g():w(x,n),onError:(x,n)=>AC0.test(x?.message||x)&&!!w('',n),acceptResponse:(p,m,n=F(),c=qOw(p),t=dp(p?.[QU]||'')||+p?.quotaSampledAt||0)=>!p||AC0.test(p.error)?(p?.error&&w('',n),no('account-changed-error')):m?.[QE]&&m[QE]-e?no('stale-epoch'):m?.reqSeq<a?no('stale-seq'):(c&&o&&c!==o&&w(c,n),o||=c,m?.reqSeq>a&&(a=m.reqSeq),s>0&&t>0&&t<s?no('before-quota-since'):{ok:!0,...g()}),getState:g}},i0=N,M1=(o={})=>{let W=o.win||G,aM=o.allowMultiple,JS=JSON.stringify,WE='__agPrismWriteEpoch';if(!aM){if(i0)return i0.sync(),i0;[W,G].map(x=>S(()=>x?.[BK]?.destroy?.()))}let Q=o.doc||W.document,aP=o.autoPoll===!1,c=clearTimeout,n=setTimeout,de=()=>Q?.documentElement,ms=x0(250,+o.pollIntervalMs||2e3),iM=x0(ms,3e3),AF='AnimationFrame',rA=W['request'+AF]?.bind(W),H=(t,a,k,v,e=Q.createElement(t))=>{for(let p in a)(v=a[p])!=N&&(p==='_'?_(e,''+v):p===HD?e[HD]=!!v:e['set'+A0](p==='c'?'class':p,v));k?.map(c=>c&&ap(e,c));return e},V=(c,k,a)=>H(DV,{c:j+c,...a},k),HS=(c,t,k)=>H(SP,{c:j+c,_:t},k),HB=(a,k)=>H('button',{type:'button',...a},k),sG=()=>o.storage||null,gw=k=>W[k]||G[k],pL=()=>o.cardLayout||gw(PL0),cW=()=>pL()?.getCardWidth?.(R,J)??(J===V0?396:304),MF=D+'pv-mf',wS=(k,v,a,e)=>(a&&X(de(),{[a]:v}),typeof W.__agPrismSetting==='function'&&(e=W[WE]=(+W[WE]||0)+1,S(()=>W.__agPrismSetting(JS({key:k,value:v,clientEpoch:e}))))),a=(v=b(KS[14])?.trim().toLowerCase())=>v?new Set(v.split(/\s*,\s*/)):N,lA=(c,s=a(),H=k=>s.has(k))=>({sr:R,cd:C,hd:Y,bw,qE,doc:Q,win:W,storage:sG(),lang:b(LG),st:z,rE,qK,kS,fS,T,cs:c,cfgOrder:b(KS[13])??'',cfgItems:s?{speed:H('speed'),ttft:H('ttft'),cache:H('cache')||H('tokens')}:N,onOrderChange:(o,v=''+(o??''))=>wS('telemetryCardOrder',v,KS[13]),onRelayout:h,onOpenDock:()=>gw('__agPrismDock')?.open?.({tab:'workspace',subtab:'telemetry'})}),b=k=>ga(de(),k),dH=()=>!!(Q?.hidden||wb||b(WB)==='1'),PI=(c,k,a)=>({c:j+c,[P+k]:1,[IA]:1,...a}),HP=(t,k,a)=>H(t,{[P+k]:1,...a}),v0=S(()=>sG()?.getItem(SK)),gE=(k,s,d,v=b(k))=>Z(s).includes(v)?v:d,T=i=>L0[i][gL(b(LG),W)],L1=v=>T(+!v),gM=()=>S(()=>W.__agPrismReducedMotion?.()??(b(IR)!=='1'&&W.matchMedia?.('(prefers-reduced-motion:reduce)')?.matches))?'off':gE(MO,'off|subtle|standard','ultra'),g1=()=>gE(PL,'warm','obsidian'),gP=()=>!z.d&&g1()==='warm'?'alabaster':gE(LP,'alabaster','crystal'),g2=()=>gE(AT,'cobalt|iris|amber|mono','follow'),sk=K0?.createStaticSkins?.(Q,g1,g2)||new Proxy({},{get:()=>S}),g4=()=>gE(TF,'60|120|native','180'),tZ=()=>b(TL)==='off',y=()=>t||tZ(),vO=()=>!!U?.isSettled?.(),vS=()=>S(()=>U?.step(.016)),vI=x=>S(()=>U?.impulse(x)),rVm=v=>/^(bar|vial)$/.test(v)?v:'',lVm=rVm(b(KS[15])),J=lVm||rVm(v0)||(o.defaultMode==='bar'?'bar':V0),t=!1,wb=!1,dg=!1,e=0,v,q=0,u=0,d=N,s=N,i=0,g=0,pT=0,E,pf,R,C,Y,bt,l,pE,rE,sl,bw,tL,tR,qE,qT,qP,qB,qR,qK,sg=[],ob,tO,o1=[],o2=[],U,sQ='',w,ci,k=0,rq=0,vSeq=0,vCid=N,vGn=0,lS='',qS=0,fr=()=>({d:!0,p:'crystal',c:GM,cr:!1,sr:!1,wp:!1,ak:!1,f:0,u:N,mx:N,m:'',rm:'',sm:'',me:'',mm:!1,lcr:N,acr:N,t:N,l:N,tf:N,hr:N,cb:0,chr:N,wt:N,st:N,rt:[0,0,0],hs:-1,gs:[],tu:N,g:''}),z=fr(),PR='ag-prism-',P3=PR+'pulse-bar',CV=TI('conversation-view'),FC0=TI('aux-pane-floating-composer'),BS=`[${D+P3}],[${D+PR}fallback="1"]`,BA=`#${P3},${BS}`,ED=`[${D}lexical-editor="${T1}"],[contenteditable="${T1}"],textarea`,cV=n=>cl(n,TI(SQ+'panel')+','+TI(SQ+'tab-content')+',[data-side-panel-body],'+FC0+',.agy-floating-composer-pill,'+CV+','+C1),bs=()=>[...qa(Q,BA)],iSP=n=>!!sqH()?.isSidePanelNode?.(n),mu=()=>bs().filter(b=>!iSP(b)).length>1,sqH=()=>W.__agCsSideQuestionCid||G.__agCsSideQuestionCid||S0,fCd=s=>{for(let n=s,d=0;n&&d<4;n=n.parentElement,d++)for(let k in n)if(k.startsWith('__react')&&n[k]?.return)for(let f=n[k],h=0,p,c;f&&h<24;f=f.return,h++)if(GR.test(c=(p=f.memoizedProps)?.cascadeId||p?.[N1]||p?.activeConversationId||''))return c;return N},rv=(h,v=cl(h,CV),q=sqH())=>q?.isSidePanelNode?.(h)?(q.resolveSideCascadeId?.(h,W,Q)||N):[cl(h,C1),v,$(v,C1)].map(n=>ga(n,CI)).find(x=>GR.test(x||''))||fCd(v||cl(h,C1)||h)||(!mu()&&(W.location?.href||W.location?.pathname||'').match(/\/c\/([\da-f-]{36})/i)?.[1])||N,rs=c=>{ci=c;k++;rq++;v=w=vCid=N;z=fr();sQ=''},sf=(c=rv(E))=>(ci!==c&&(rs(c),pt()),c),sm=(s,t=s?.speed?.context?.sampledAt)=>fn(t)?t:dp(t),lE=s=>!!(s&&(s[CC]==='local-estimate'||s.source==='local-estimate'||s.stale===!0||s[RF]===!0||s.speed?.[RF]===!0||s.speed?.['transcriptR'+RF.slice(1)]===!0)),fk=(s,c,pr)=>!((s?.speed?.[N1]&&s.speed[N1]!==c)||(pr&&typeof pr==='object'&&lE(s)!==lE(pr)?lE(s):s?.speed&&sm(s)<sm(pr))),iR=()=>!!(W[ML]?.remote||/^(ssh|remote):/i.test(w?.scopeKey||'')),bS=()=>cV(E)||Q,bk=n=>ga(n,LY)==='blocked',cO=(h,c)=>!!(c&&!c[HD]&&!bk(h)&&(ga(c,'popover')==N||S(()=>c.matches?.(':popover-open'))!==!1)),O=()=>cO(E,C),cN=()=>!y()&&J===V0&&U&&O()&&!dH(),B=i=>gi(R,i),lb=i=>_(B(i))||'',dS=()=>I0.map(lb).join('|'),K=(e,v,f,c,a=o1,q='EventListener')=>e?.['add'+q]&&(e['add'+q](v,f,c),a.push(()=>e['remove'+q](v,f,c))),o3=(e,v,f,c)=>K(e,v,f,c,o2),c5=a=>{while(a.length)S(a.pop())},xR=()=>(q&&W['cancel'+AF]?.(q),q=u=0),xP=()=>(d!==N&&(c(d),d=N),i=0),xC=()=>s!==N&&(c(s),s=N),sU=(u=uS(R))=>u&&!$(u,S1)&&ap(u,H(ST,{[SA]:1,_:U0})),y0=()=>(E&&(X(E,{[AH]:J,[AM]:gM(),[AL]:+!z.d,[AP]:gP(),[AR]:+z.cr,[AK]:g1(),[AA]:g2(),[AO]:gE(CN,'sharp|soft','balanced'),[AV]:+z.wp}),z.wn?X(E,{[AW]:1}):ra(E,AW),bk(E)||E.classList?.contains?.('icons-only')?rp(E,FS):sp(E,FS,'0')),sU()),k0=(n,fi,d)=>{q=0;if(!cN())return u=0;fi=({60:15.2,120:7.5,native:0})[g4()]??4.8;z.sr&&!dg&&z.hs<0&&F()-pT>650&&(fn((d=U?.[D1]?.())?.waveEnergy)?!d.fallingCount&&d.waveEnergy<.35:fi<15&&F()-g>1500)&&(fi=x0(fi,33));if(!(u>0&&fi>0&&n-u<fi)){d=u>0?cp((n-u)/1e3,.004,.05):.016;u=n;S(()=>U.step(d))}rA&&!vO()?q=rA(k0):u=0},I=w=>cN()?(w&&U.wake?.(),!q&&rA&&(w||!vO())&&(q=rA(k0))):xR(),s0=p=>{xP();if(y()||aP||dH())return;p=e||W.agPulseHost?.__prismFallback;i=iR()?(O()?15e3:2e4):O()?(p?x0(ms,2500):ms):p?(z.sr?x0(ms,3e3):6e3):iM;d=n(async()=>{d=N;y()||dH()||await m(1);s0()},i);d?.unref?.()},d0=()=>(xR(),U&&(S(()=>U.dispose()),U=N),c6(sl)),VC=D+VL+'canvas',m0=(c,r,v)=>{if(t||J!==V0||!sl)return d0();if(U&&$(sl,`canvas[${VC}]`))return I(0);d0();c=H('canvas',{c:j+'cv',[VC]:T1,width:96,height:220});r=o.vialCore||W.__agVialCore;v=f=>({isDark:z.d,streaming:z.sr,fill:cp(z.f||f,.06,.95)});ap(sl,c);U=r?.mountPhysicalWaterVial?.(c,{doc:Q,win:W,...v(.08),reduceMotion:gM()==='off',onWake:()=>I(0),getState:()=>({...v(.06),lightPreset:z.p,accentTone:g2(),palette:g1(),camp:z.c,critical:z.cr,[T2]:z.mx,hoveredSlice:z.hs,ratios:z.rt})})||N;I(0)},c9=()=>C&&rp(C,PX),rH=(cw=cW(),w=W.innerWidth)=>O()?S(()=>{let gm={cw,dx:N,cl:0};if(w>0){let tw=n0(cw,w-24),s=C[ST],pv=gp(C,PX),cu=pF(pv)||0,cr=gR(cl(E,'.surface-composer-card,'+TI('agent-input-box'))),mR=cr?.right>0?n0(w-12,cr.right):w-12,lx=pF(s.left),rx,rc,dx;fn(lx)||(fn(rx=pF(s.right))?lx=w-rx-tw:(rc=gR(C))?.width>0&&(rc.left||rc.top)&&(tw=rc.width,lx=rc.left-cu));fn(lx)&&(dx=r0(cp(lx,12,x0(12,mR-tw))-lx),dx?a0(dx-cu)>1&&(gm.dx=dx):pv&&(gm.cl=1))}return gm}):N,wH=gm=>gm?(X(C,{[CW]:gm.cw}),gm.dx!==N?sp(C,PX,gm.dx+'px'):gm.cl&&c9()):c9(),h=()=>wH(rH()),fC=(e=$(bS(),ED)||$(Q,ED),k=0)=>(e&&S(()=>{e.focus?.();k=/TEXT|INP/.test(e.tagName)?(e.value=CP,e.dispatchEvent?.(new(W.Event||Event)('input',{bubbles:!0})),1):Q.execCommand?.('insertText',!1,CP)||(e[TC]=CP)}),S(()=>W.navigator?.clipboard?.writeText?.(CP)),l&&(xC(),_(l,'✓ '+T(k?8:9)),s=n(()=>{s=N;l&&!t&&_(l,CP)},1400),s?.unref?.())),rQ=()=>{if(!qE||!R)return;let[a,b]=FW.map(k=>B(k+'-balance')),eD=a&&_(a)===EM&&(!b||_(b)===EM),ex=!eD&&(FW.some(k=>B(k+'-'+QT+'section'))||$(R,`.${QT}details,.${QT}bar-head,[${D+QT}section="1"]`)||B(QT+'siblings')),gs=z.gs.filter(g=>qW(g).length),tu=z.tu,sN=+(tu?.subagents||0),fb=[T(5),T(6)];if(ex||(!gs.length&&sN<=0))return qE[HD]=!0;qE[HD]=!1;let ag=qp(gs,z.m,sQ);[qB,qR].map(c6);if(ag){qT[HD]=qP[HD]=!1;_(qT,qI(ag,fb)[2]);let fs=qW(ag).map(([w,x])=>[w,qF(x)]).filter(a=>a[1]),m=n0(2,...fs.map(a=>a[1][0])),i=m>1?3:m<=.15?0:m<=.35?1:2;X(qP,{[D+'pace']:Z('low|tight|ok|idle')[i]});_(qP,T(11+i));if(!(qB[HD]=gs.length<=1))for(let g of gs){let d=g.id||g.name||'',u=HB({c:j+'qtab',[P+'qgroup']:d,[A2]:g===ag,_:qI(g,fb)[1]});K(u,CL,e=>(s6(e),sQ=d,rQ()));ap(qB,u)}for(let[w,[r,m0]]of fs){let p=cp(r*100,0,100),q=H('i',{c:j+'qs',[P+'quota-fill']:w});q[ST].width=f0(p)+'%';ap(qR,V('qrow',[HS('qlbl',T(w===WW?15:16)),V('qbar',[q]),HS('qval',r0(p)+'%'+(m0>=0?' · '+qt(m0,T(7)):''))],{[D+'window']:w,[DW]:r<=.15?2:r<=.35?1:0}))}}else qT[HD]=qP[HD]=qB[HD]=!0;if(!(qK[HD]=sN<=0)){let t=x=>x?.totalTokens??0,o=t(tu?.own),d=tu.delegated?t(tu.delegated):x0(0,t(tu.total)-o);_(qK,o+d>0?`${T(17)} ${kS(o)} · ${T(18)}(${sN}) ${kS(d)}`:`${T(18)} · ${sN}`)}},u0=({hs:h,mx:m,l,t,f,rt,u,tf}=z,p=r0(cp(f,0,9.99)*100),r=rt[h]||0)=>(_(tL,h>=0?`${T(2+h)} · ~${kS(r0(r*m))} (${f0(r*100)}%)`:`TTFT ${fS(tf)} · TPS ${fR(l??t)}`),_(tR,m>0?(u!==N?kS(u):p+'%')+' / '+kS(m):u!==N?kS(u):EM)),x=(s=a(),H=k=>s.has(k))=>R&&!ga(E,D+PR+'fallback')&&qa(R,'.bar>.chip['+D+'card]').forEach(e=>{let k=ga(e,D+'card'),h=s&&!(H(k)||(k==='cache'?H('tokens'):FW.includes(k)&&H('auto')));h?(X(e,{[MF]:1}),e[HD]=!0):ga(e,MF)&&(ra(e,MF),e[HD]=!1)}),pt=()=>{if(t||!E||!R||!C)return;let vM=rVm(b(KS[15]));vM&&vM!==lVm&&(lVm=vM,J!==vM&&(J=vM,S(()=>sG()?.setItem(SK,J))));let cw=cW(),gm=rH(cw),d=z.d=K0?.isDark?.(E,Q)??!0;$(C,'.'+QT+'details')?X(C,{[H2]:1}):ra(C,H2);z.p=gP();let p=g1(),a=g2(),{f,cr}=z,pc=r0(cp(f,0,9.99)*100),w=+cr,vb=J===V0,K1=Z('#1b49b2|#3186ff|#5cc6fc'),[cs,hv,wp]=K0?.hostPal?.(d,p,a,cr,f,Q,W)||[K1,[...K1,K1[1]+'29',K1[1],'0%'],0];z.wp=!!wp;y0();x();hv.map((v,i)=>sp(E,HV[i],v));X(C,{[AC]:J,[CW]:cw});let p2=$(R,`[${D}card="context"]`),mE=B(CX+'route-mm'),rT0=z.mm?(K0?.routeTip?.(z.rm,z.sm,z.me,z.m||EM)||''):'';if(!mE&&p2&&z.mm)ap(p2,mE=H(SP,{c:'route-mm',id:CX+'route-mm',[IA]:1,[A1+HD]:T1,_:'\u26a1'}));let sTi=(e,v)=>v?X(e,{title:v}):ra(e,'title');if(z.mm||z.g||ga(E,D+PR+'fallback')!=='1'){mE&&(mE[HD]=!z.mm,sTi(mE,rT0));p2&&(z.mm?(X(p2,{[D+'route-mismatch']:1}),sTi(p2,!O()&&rT0)):ra(p2,D+'route-mismatch','title'))}let nE=B(CX+'note');nE&&(z.ak?(nE[HD]=!1,_(nE,K0?.FB_I18N?.[b(LG)]?.apiKeyHint||'Using local Gemini API Key'),X(nE,{[D+'ag-ak']:1})):ga(nE,D+'ag-ak')&&(nE[HD]=!0,_(nE,''),ra(nE,D+'ag-ak')));if(!O())return xR(),c9();bt&&(_(bt,L1(vb)),X(bt,{[D+'mode']:J,[A2]:vb}));l&&(l[HD]=f<.8,X(l,{title:T(10)}));_(pE,(z.u!==N||z.mx>0||f>0||!!(w?.speed?.context&&fn(w.speed.context[UF])))?pc+'%':EM);X(pE,{[DW]:w});_(rE,fR(z.l??z.t));bw&&(bw[HD]=!1,X(bw,{[DW]:w,[D+'camp']:z.c}));sg.map((s,i)=>{let r=z.rt[i]||0;s[ST].width=f0(r*100,2)+'%';sp(s,'--sc',cs[i]);X(s,{[D+'active']:+(r>.002),[D+'hover']:+(z.hs===i)})});u0();rQ();m0();pL()?.sync?.(lA(cs));U&&!q&&!vO()&&vS();I(0);wH(gm)},lM=()=>{let m=W[ML]||=new Map();m.ag||=cQAG();return m},cQ=(m,z0)=>(m.clear(),delete m.qg,m[QC]='',z0&&(z.gs=[]),S(()=>{delete W.__agPrismLazyQuota;W[MI]?.clear?.()})),qS0=(s,fr,mt,m=lM(),c,g,q,k)=>{if(!s||lE(s))return s;c=qOw(s);if(!(k=m.ag.acceptResponse(s,mt)).ok)return k.reason[0]==='a'?(cQ(m,1),N):{...s,groups:[],[QU]:N};c&&m[QC]&&c!==m[QC]&&cQ(m);if(c)m[QC]=c;g=m.qg;q=dp(s[QU]||'')||0;let rs=()=>s.groups===g.gs&&s[QU]===g.iso?s:{...s,groups:g.gs,...(g.iso?{[QU]:g.iso}:{})},sv=i=>m.qg={qt:i?q:0,iso:i?s[QU]||N:N,gs:s.groups};return s.groups?.length?(g?q>0?g.qt<=0||q>=g.qt?sv(1):s=rs():g.qt>0&&g.gs?.length?s=rs():fr&&sv():sv(1),s):g&&(!c||c===m[QC])?rs():s},ig=(pl,wp=e,tr,ts)=>{if(pl&&(pl=qS0(pl),!pl))return z.gs=[],pt();pl&&(qOw(pl)!==qOw(w)&&(z.gs=[],z.tu=N,sQ=''),w=pl,tr=pl[TT]||pl[CC],tr==='renderer-proxy'?e=1:tr==='live'&&!pl[TT]&&(e=0));let x=pl||w,s=x?.speed,c=s?.context,sc=bS(),MT=TI('model-selector-trigger'),re=/(\d+(?:\.\d+)?)\s*%/,pm=lb(CX+'percent').match(re)||(B(CX+'fill')?.[ST]?.width||'').match(re),okS=v=>typeof v==='string'&&(v=v.trim())&&v!==EM?v:'',mb=$(sc,MT)||$(Q,MT),nm=(i,m=lb(i).match(/\d+(?:\.\d+)?/))=>m?+m[0]:N,pk=(a,b)=>pl?(a??b):(b??a),dP=pm?+pm[1]/100:N,e0=oN(c?.[UF]),uf=pk(e0,dP)??z.f,okR=k=>okS(c?.[k])||okS(s?.[k]),rm=okR('routedModel'),sm=okR('selectedModel'),me=okR('modelEnum'),mm=!!(c?.routeMismatch===!0||s?.routeMismatch===!0),ml=okR('model')||okS(lb(CX+'model'))||ga(mb,A1+'label')||_(mb)?.trim()||sm||rm||z.m,cMx=c?.[T2]>0?c[T2]:(!pl&&dP!==N?(z.mx>0?z.mx:M5):N),mx=cMx,u0=oN(c?.usedTokens),u=pl&&u0!==N?u0:((pl?e0:dP)!=N&&mx>0?r0(uf*mx):u0),pN=(v,i)=>pk(oN(v),nm(i)),t=pN(s?.tps,'tps'),l=pN(s?.latestTps,'latest-rate')??t,tf=pN(s?.latestTtftSeconds??s?.ttftSeconds,'ttft'),ca=s?.cache,lcr=oN(s?.latestCacheRate??ca?.latestHitRate),acr=oN(s?.avgCacheRate??ca?.hitRate),chr=acr??oN(s?.cacheHitRate),hr=lcr??chr,cb=ca?.latestBreak?(hr!=N&&hr<.45?2:1):0,wt=oN(s?.windowTps),st=oN(s?.sessionTps),gs=x?.groups??z.gs,tu=s?.[TU]||z.tu,p=c?.sampledAt||s?.savedAt||N,g0=[p||'',u,s?.rounds,f0(uf,4),t].join('|'),cg=!!(z.g&&z.g!==g0),wC=z.cr,wS0=z.sr,akK='isUsingLocalGeminiApiKey';z.g=g0;cg&&(g=F());let rc=fn(ts=p?+p||dp(p):NaN)&&a0(F()-ts)<=12e3,s9=Z('stop|cancel|input-cancel').some(k=>$(sc,TI(k+'-button')));Object.assign(z,{f:uf,u,mx,m:ml,rm,sm,me,mm,ak:!!(x?.[akK]||x?.userStatus?.[akK]),lcr,acr,c:cM(ml),cr:uf>=.85,wn:z.wn?uf>.78:uf>=.8,t,l,tf,hr,cb,chr,wt,st,cache:ca||N,cacheWarn:cb,cacheHitRate:chr,gs,tu,sr:!!((l>0&&(rc||cg))||s9),rt:cR(uf,mx,s)});pt();d!==N&&(wp!==e||wS0!==z.sr)&&s0();U&&(z.sr&&cg?(vI(.22),I(0)):!wC&&z.cr?(vI(.85),I(0)):cg&&I(1))},oH=n=>sh(n)&&ic(n)&&!/^ag-pulse-status-bar(?:-|$)/.test(n.id||'')&&!n['has'+A0]?.(D+P+'bar')&&ga(n,D+PR+HD)!=='1'&&!bk(n)&&n[ST]?.display!=='none',rB=(t,h=t&&(t.matches?.(BA)?t:cl(t,BA)),v)=>oH(h)?h:(v=cV(t))?bs().find(n=>oH(n)&&cV(n)===v)||N:N,fH=(p=W.location?.pathname,a,v,p0,mB=n=>n.matches?.('#'+P3+','+BS))=>$(Q,'.agy-home,'+TI('home-greeting'))||(p&&!/\/c\/[\da-f-]{8,}/i.test(p)&&!$(Q,CV+','+C1+','+FC0))?N:(a=bs(),v=a.filter(oH),p0=v.includes(pf)?pf:rB(Q.activeElement)||v.find(n=>cO(n,gi(sh(n),CX+'card')))||(v.includes(E)&&!iSP(E)&&E)||v.find(n=>!iSP(n)&&mB(n))||(v.includes(E)&&E)||v.find(mB)||v.find(n=>ga(n,D+'scope')==='main')||v[0]||a.find(sh),sk.reconcile(a,p0,E,oH),p0),dt=()=>(d0(),!y()&&oH(E)&&sk.paint(E,z.f,z.wn),x(N),xC(),ob?.disconnect(),tO?.disconnect(),ob=tO=N,c5(o1),pL()?.detach?.(R),C0(R),ra(Y,DT),ra(C,AC,CW,H2),c9(),ra(E,...HA),rp(E,...HV,FS),E=R=C=Y=bt=l=pE=rE=sl=bw=tL=tR=qE=qT=qP=qB=qR=qK=N,dg=!1,sg=[],rs(N)),p=tg=>{if(y()||!Q)return!1;let f=oH(tg)?tg:fH(),r=sh(f);if(!r)return E&&dt(),!1;if(f===E&&R===r&&ic(C))return sU(),!0;dt();let c=gi(r,CX+'card'),H1={[A1+HD]:T1},ins=(n,x,a)=>x?.parentNode===c?ib(c,n,a?x.nextSibling:x):ap(c,n);if(!c)return!1;let pr=sk.remove(f);C0(r);E=f;ci=rv(f);R=r;C=c;z.f=pr?.fraction??pr?.f??(pF(lb(CX+'percent'))||0)/100;z.wn=pr?.warn??pr?.w??z.f>=.8;z.cr=z.f>=.85;Y=$(c,'.heading');ap(r,H(ST,{[SA]:1,_:CSS+(K0?.wpCss||'')+(K0?.rmCss||'')}));sU();K(c,PE,()=>(pT=F(),U&&O()&&(vI(.08),I(1))));K(c,PM,()=>pT=F());K(c,'toggle',()=>(O()?(pt(),g=F(),I(1),m()):(y0(),xR(),c9()),s0()));let p2=$(r,`[${D}card="context"]`);p2&&(ib(p2,H(SP,PI('cb','chip-minibar',H1),[H('i')]),B(CX+'ring')?.nextSibling||p2[FC]),[PE,CL].map(k=>K(p2,k,()=>(g=F(),m()))));if(Y){l=HB(PI('cmp','compact',{[HD]:1,title:T(10),_:CP}));K(l,CL,e=>(s6(e),fC()));bt=HB(PI('btn',VL+'toggle',{[D+'mode']:J,[A2]:J===V0,_:L1(J===V0)}));K(bt,CL,e=>(s6(e),sV(J!==V0)));ap(Y,H(SP,{c:j+'acts',[IA]:1},[l,bt]));let lx=0;K(Y,PD,e=>(pT=F(),J===V0&&!cl(e.target,'button,a,select,input')&&(dg=!0,lx=+e.clientX||0,X(Y,{[DT]:1}),I(1))));K(W,PM,(e,x,d)=>dg&&(x=+e.clientX||0,d=x-lx,lx=x,a0(d)>=1&&U&&(vI(cp(d*.16,-3.2,3.2)),!q&&vS(),I(0))),!0);Z('up|cancel').map(k=>K(W,PT+k,()=>dg&&(dg=!1,ra(Y,DT)),!0))}pE=HP('strong',VL+'pct');sl=V('slot');rE=HP(DV,VL+'rate',{c:j+'ft'});ib(c,H('aside',PI('rail',VL+'rail'),[V('well',[V('hd',[H(SP,{_:'CTX'}),pE]),sl,rE])]),c[FC]);let hS=v=>z.hs!==v&&(z.hs=v,sg.map((x,k)=>X(x,{[D+'hover']:+(k===v)})),u0(),O()&&pL()?.sync?.(lA()),U&&O()&&(vS(),I(0)));sg=[0,1,2].map((i,s)=>(s=H(SP,{c:j+'seg',[D+'layer-slice']:i}),K(s,PE,()=>hS(i)),K(s,PT+'leave',()=>z.hs===i&&hS(-1)),s));tL=HP(SP,'telemetry');tR=HP(SP,'capacity');bw=H(DV,PI('bw','minibar'),[V('trk',[...sg,H('i',{c:j+'th',[P+'threshold']:85,...H1})]),V('tl',[tL,tR])]);ins(bw,B(CX+'track'),1);let HQ=(k,h)=>HP(DV,k,{c:j+k,[HD]:h});qT=HP(SP,QT+'title');qP=HP(SP,'pace',{c:j+'pace'});qB=HQ('qtabs',1);qR=HQ('qrows');qK=HQ('qtask',1);qE=H('section',PI('qt','quotas',{[HD]:1}),[V('qh',[HS('qtitle',N,[qT,qP]),qB]),qR,qK]);ins(qE,$(c,'.card-language')||B(CX+'note'));pL()?.attach?.(lA());let M0=W.MutationObserver;if(M0){let ws=O(),wO=tZ(),lk=0,cb=(tz,n)=>lk||(lk=1,S(()=>{sU();!y()&&E&&((n=fH())&&n!==E||sf()!==ci)&&m();b(WB)!=='1'&&(wb=!1);(tz=tZ())?(sk.clear(),d0()):sk.refresh();if(tz||dH())return xR(),xP(),wO=!0;pt();((n=O())&&!ws)||wO?(g=F(),I(1),m()):I(0);ws=n;wO=!1;s0()}),lk=0);ob=new M0(cb);let oA=(t,u,h)=>t&&S(()=>ob.observe(t,u?{[A3]:1,[A4]:u,[CH]:!!h}:{[CH]:!0})),kT=[...KS,...(K0?.WP_ATTRS||[]),...(pL()?.ATTRS||[])],db=W.__agDomBus,cvEl=cV(E),aF=[CI,...Z('tab-id|active-tab-id|side-panel-maximized|mode').map(x=>D+x)],chkC=()=>{if(!y()&&E){let pr=ci,nh=fH();(nh&&nh!==E||sf()!==pr)&&m()}},AS=TI('aux-pane-split');[[c,[HD],1],[cvEl,[CI]],[cvEl&&cl(cvEl,C1),[CI]],[$(cl(cvEl,AS)||Q,'[data-side-panel-strip]'),aF,1],[cl(cvEl,'.agy-sheet')||$(Q,'.agy-sheet,'+AS),aF,1],[f,[D+'pulse-theme',LY,D+'collection','class']],[r]].map(x=>oA(...x));if(db?.subscribe){o1.push(db.subscribe('pv-attr',cb,{doc:Q,win:W,observeOptions:{[CH]:0,subtree:0,[A3]:1,[A4]:kT}}));o1.push(db.subscribe('pv-cid',chkC,{doc:Q,win:W,priority:'high',throttleMs:0,observeOptions:{[CH]:0,subtree:1,[A3]:1,[A4]:aF},filter:mt=>mt?.type===A3&&aF.includes(mt?.attributeName)}))}else oA(de(),[...kT,'class']);tO=new M0(n=>{if(!y()&&E&&(sf(),(n=dS())!==lS))lS=n,ig(N)});I0.map(i=>(i=B(i))&&S(()=>tO.observe(i,{[CH]:1,characterData:1,subtree:1})))}pt();lS=dS();return!0},L=(c,s,i,mt,m,k)=>{if(s&&!lE(s)&&(s=qS0(s,!0,mt))){m=lM();m.delete(k=c||'');m.set(k,{at:F(),snap:s,inc:!!i,sig:s.sig||''});m.size>16&&m.delete(m.keys().next().value)}},rT=(p,t=2e3)=>new P9((r,u,k=n(r,t,0),d=v=>(c(k),r(v||0)))=>P9.resolve(p).then(d,()=>d(0))),ip=(c,q,mt)=>({[N1]:c,force:!1,includeConversations:q,...(mt?{[QE]:mt[QE],reqSeq:mt.reqSeq}:{}),...(c?{}:{selectLatest:!1})}),fM=(c,q,mt,m=W[MB],c0=c||'',l=W[ML]?.get(c0),i=ip(c,q,mt),f=W[MC],t=c&&!l?.snap?16e3:2e3,s,k,h,p,u,n0=0)=>(l?.sig&&(!q||l.inc)&&(i.lastSig=l.sig,i[QC]=l.snap[QC]),m?.[G1]?rT(S(()=>m[G1](i)),t):f?.call?(s=W[MI]||=new Map(),k=c0+':'+ +q,(h=s.get(c0+':1')||s.get(k))?rT(h,t):(p=rT(new P9(r=>{let d=9e8+(++qS),o=W[MR],b=(x,v)=>x-d?o?.(x,v):(n0=1,u(),r(v?.unchanged?(l=W[ML]?.get(c0))&&v.sig===l.sig&&v[QC]===l.snap[QC]?(l.at=F(),l.snap):0:v));u=()=>W[MR]===b&&(o?W[MR]=o:delete W[MR]);W[MR]=b;try{f(JS({id:d,input:i}))}catch{b(d,0)}}),t).finally(()=>(u?.(),s.get(k)===p&&s.delete(k))),n0||s.set(k,p),p)):0),m=async bg=>{if(y())return sk.clear(),d0(),xP(),dG();if(!p())return dG();let c=sf(),ho=E,gn=k,a=W.agPulseHost,q=O(),mm=lM(),h=bg===1&&c&&mm.get(c);if(h?.snap&&(!q||h.inc)&&F()-h.at<(iR()?(q||z.sr?14e3:18e3):(q||z.sr?2500:4800))){let hs=qS0(h.snap);return hs&&hs!==w&&fk(hs,c,w)&&ig(hs),dG()}if(v&&vCid===c&&vGn===gn)return v;let my=++rq,qM0=mm.ag.beginRequest(),dd=()=>my!==rq||gn!==k;vSeq=my;vCid=c;vGn=gn;let rq0=ip(c,q),run=(async(r,e,er)=>{try{if(a?.[G1]){r=await rT((async()=>a[G1](rq0))().catch(x=>(er=x,e=1,0)),(a.__prismFallback||(!W[MB]&&!W[MC]))&&c&&!mm.get(c)?.snap?16e3:1800);if(er&&mm.ag.onError(er))return cQ(mm,1),pt(),dG();if(dd())return dG();!r&&e&&!mu()&&(r=await rT(S(()=>a[G1](rq0)),600))}if(dd())return dG();if(!r?.[QC]&&!a?.__prismFallback){let b=await fM(c,q,qM0);if(dd())return dG();if(b&&fk(b,c,w)){let u=r?.speed;r=u&&fk(r,c,b)&&r[QC]===b[QC]?{...b,speed:{...b.speed,...u,[TU]:u[TU]||b.speed?.[TU]}}:b}}if(!dd()&&!y()&&E===ho&&ic(ho)&&sf()===c&&(c||!mu())){let rC=r?.speed?.[N1];if((!c||!rC||rC===c)&&(!r||fk(r,c,w))){r&&(r=qS0(r,!0,qM0),r&&L(c,r,q,qM0));(r||!w)&&ig(r)}}return dG()}finally{if(vSeq===my)v=N}})();v=run;return run},sV=v=>t||(J=v?V0:'bar',lVm=J,S(()=>sG()?.setItem(SK,J)),wS('telemetryVialMode',J,KS[15]),p(),pt(),v&&I(1),o.onModeChange?.(J)),sA=(t,h=!y()&&rB(t))=>(h&&(pf=h,(h!==E||ci!==rv(h))&&m()),E||N),dG=()=>({attached:!!(E&&R&&ic(E)),mode:J,motionTier:gM(),targetFps:g4(),lightPreset:gP(),vialMounted:!!U,vialSettled:vO(),rafActive:!!q,pollSuspended:!!(dH()||tZ()||aP),pollIntervalMs:i,cardOpen:O(),camp:z.c,critical:z.cr,streaming:z.sr,[UF]:z.f,usedTokens:z.u,[T2]:z.mx,model:z.m,routedModel:z.rm||N,selectedModel:z.sm||N,routeMismatch:z.mm,tps:z.t,latestTps:z.l,ttftSeconds:z.tf,hoveredSlice:z.hs,ratios:[...z.rt],quotaGroups:z.gs.length,quotaAccount:W[ML]?.ag?.getState?.()||N,vialDebug:U?.[D1]?.()||N}),oV=()=>t||(dH()?(xR(),xP()):tZ()||(g=F(),O()&&I(1),m(),s0())),oI=e=>sA(e.target);o3(Q,'visibilitychange',oV);[PD,'focusin'].map(e=>o3(Q,e,oI,!0));[1,0].map(b=>o3(W,b?'blur':'focus',()=>(wb=!!b,oV())));o3(Q,'keydown',()=>(wb=!1,g=F()),!0);let onNav=()=>{if(!y()&&E){let pr=ci;sf()!==pr&&m()}};['popstate','hashchange'].map(e=>o3(W,e,onNav));let hU=K0?.hookHistory?.(W,onNav);hU&&o2.push(hU);K0?.bindWp&&o2.push(K0.bindWp(W,Q,()=>!y()&&(sk.refresh(),pt(),O()&&U&&(vS(),I(1)))));let pH=W[EB],xH=e=>{S(()=>pH?.(e));if(y()||!e)return;let{host:h,event:v,data:s}=e,d=h&&h!==E;if(v==='dispose')return d?(sk.remove(h),pf===h&&(pf=N)):(dt(),p());if(h&&!oH(h))return;if(/focus|card/.test(v))h&&(pf=h);else if(/mount|render/.test(v)){if(d&&E&&ic(E))return fk(s,rv(h))&&sk.paint(h,s?.speed?.context?.[UF]);g=F()}else return;if(!p(h))return;let c=sf();if(s&&(h||s.speed?.[N1]||!mu())&&(!(N1 in e)||e[N1]===c)&&fk(s,c,w)){ig(s);lS=dS()}if(v==='card'){pt();I(O());s0()}};S(()=>{xH.__agPrismOwned=1;W[EB]=xH});let ds=()=>t||(t=!0,xP(),c5(o2),S(()=>{W[EB]===xH&&(pH?W[EB]=pH:delete W[EB]);[W,G].map(x=>x?.[BK]===A&&delete x[BK])}),dt(),sk.clear(),pf=N,e=0,i0===A&&(i0=N)),A={sync:m,setVialEnabled:sV,setActiveHost:sA,getActiveHost:()=>E||N,[D1]:dG,destroy:ds};aM||(i0=A,S(()=>{W[BK]=G[BK]=A}));tZ()||m();s0();return A};return{STORAGE_KEY:SK,HOST_ID:H3,QUOTA_WEEKLY_THRESHOLD_MS:QW6,classifyQuotaWindow:cQW,createQuotaAccountGuard:cQAG,computeLayerRatios:cR,detectCamp:cM,mountPulseVialBridge:M1}});
+;
+
+/* ===== module: model-picker-enhanced.js ===== */
+(function (root, factory) {
+  var api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  G.__agPrismSmoothCaret = api;
-})(typeof globalThis !== 'undefined' ? globalThis : window);
+  if (root) root.__dsModelPickerEnhanced = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  var PERIODIC_I18N_9LOC = {
+    'en': { off: 'Off', minimal: 'Min', low: 'Low', medium: 'Med', high: 'High', xhigh: 'Max', max: 'Max', hidden: 'Hidden', restore: 'Restore' },
+    'zh-CN': { off: '关闭', minimal: '极简', low: '轻思', medium: '均衡', high: '深度', xhigh: '极深', max: '极限', hidden: '已隐藏', restore: '恢复显示' },
+    'zh-TW': { off: '關閉', minimal: '極簡', low: '輕思', medium: '均衡', high: '深度', xhigh: '極深', max: '極限', hidden: '已隱藏', restore: '恢復顯示' },
+    'ja': { off: 'オフ', minimal: '最小', low: '低', medium: '中', high: '高', xhigh: '最高', max: '最大', hidden: '非表示', restore: '復元' },
+    'ko': { off: '끔', minimal: '최소', low: '낮음', medium: '보통', high: '높음', xhigh: '최대', max: '최고', hidden: '숨김', restore: '복원' },
+    'de': { off: 'Aus', minimal: 'Min', low: 'Niedrig', medium: 'Mittel', high: 'Hoch', xhigh: 'Max', max: 'Max', hidden: 'Versteckt', restore: 'Wiederherstellen' },
+    'fr': { off: 'Désact', minimal: 'Min', low: 'Bas', medium: 'Moyen', high: 'Élevé', xhigh: 'Max', max: 'Max', hidden: 'Masqué', restore: 'Restaurer' },
+    'es': { off: 'Apagado', minimal: 'Mín', low: 'Bajo', medium: 'Medio', high: 'Alto', xhigh: 'Máx', max: 'Máx', hidden: 'Oculto', restore: 'Restaurar' },
+    'ru': { off: 'Выкл', minimal: 'Мин', low: 'Низк', medium: 'Сред', high: 'Выс', xhigh: 'Макс', max: 'Макс', hidden: 'Скрыто', restore: 'Вернуть' },
+  };
+
+  var NOISE_BADGE_RE = /^(?:new|notice|beta|preview)$/i;
+
+  function stripPickerBadges(badges) {
+    if (!Array.isArray(badges)) return [];
+    return badges.filter(function (b) { return !NOISE_BADGE_RE.test(String(b || '').trim()); });
+  }
+
+  function classifyModelDotColor(modelId) {
+    var lower = String(modelId || '').toLowerCase();
+    if (lower.indexOf('claude') >= 0 || lower.indexOf('sonnet') >= 0 || lower.indexOf('opus') >= 0) return '#d97757';
+    if (lower.indexOf('gemini') >= 0) return '#4285f4';
+    if (lower.indexOf('gpt') >= 0 || lower.indexOf('codex') >= 0) return '#10a37f';
+    if (lower.indexOf('deepseek') >= 0) return '#4d6bfe';
+    return '#94a3b8';
+  }
+
+  function resolveModelEffort(model) {
+    if (!model) return 'medium';
+    var explicit = String(model.effort || model.effortLevel || '').toLowerCase().trim();
+    if (explicit && PERIODIC_I18N_9LOC.en[explicit]) return explicit;
+    var text = (String(model.label || '') + ' ' + String(model.id || '')).toLowerCase();
+    if (/\b(?:xhigh|extra\s*high|max)\b|极高|超高/.test(text)) return 'xhigh';
+    if (/\b(?:high)\b|高思考|深度/.test(text)) return 'high';
+    if (/\b(?:medium|med)\b|中等|均衡/.test(text)) return 'medium';
+    if (/\b(?:low|flash|mini|haiku)\b|轻思|低思考/.test(text)) return 'low';
+    if (/\b(?:minimal|nano)\b|极简/.test(text)) return 'minimal';
+    if (/\b(?:off|none)\b|关闭/.test(text)) return 'off';
+    if (text.indexOf('opus') >= 0 || text.indexOf('codex') >= 0) return 'xhigh';
+    if (text.indexOf('pro') >= 0 || text.indexOf('sonnet') >= 0) return 'high';
+    return 'medium';
+  }
+
+  function createEnhancedModelPicker(options) {
+    var opts = options || {};
+    var doc = opts.document || (typeof document !== 'undefined' ? document : null);
+    var onChange = typeof opts.onChange === 'function' ? opts.onChange : function () {};
+    var locale = PERIODIC_I18N_9LOC[opts.locale] ? opts.locale : 'zh-CN';
+    var hiddenSet = new Set(Array.isArray(opts.hiddenModels) ? opts.hiddenModels : []);
+    var models = (Array.isArray(opts.models) ? opts.models : []).map(function (m) {
+      return Object.assign({}, m, {
+        badges: stripPickerBadges(m.badges),
+        dotColor: m.dotColor || classifyModelDotColor(m.id),
+        effort: resolveModelEffort(m),
+      });
+    });
+    var hoverExpandedId = null;
+
+    function getVisibleModels() {
+      return models.filter(function (m) { return !hiddenSet.has(m.id); });
+    }
+
+    function hideModel(id) {
+      if (id) hiddenSet.add(String(id));
+      onChange({ action: 'hide', modelId: id, hiddenModels: Array.from(hiddenSet) });
+      render();
+    }
+
+    function restoreModel(id) {
+      if (id) hiddenSet.delete(String(id));
+      onChange({ action: 'restore', modelId: id, hiddenModels: Array.from(hiddenSet) });
+      render();
+    }
+
+    function restoreAll() {
+      hiddenSet.clear();
+      onChange({ action: 'restore-all', hiddenModels: [] });
+      render();
+    }
+
+    function selectModel(id) {
+      for (var i = 0; i < models.length; i++) {
+        models[i].active = models[i].id === id;
+      }
+      onChange({ action: 'select', modelId: id });
+      render();
+    }
+
+    function bindHostEvents(host) {
+      if (!host || host.__dsPickerBound || !host.addEventListener) return;
+      host.__dsPickerBound = true;
+      host.addEventListener('click', function (ev) {
+        var tgt = ev && ev.target;
+        if (!tgt || !tgt.closest) return;
+        var hideBtn = tgt.closest('[data-hide-model]');
+        if (hideBtn) {
+          hideModel(hideBtn.getAttribute('data-hide-model'));
+          return;
+        }
+        var restoreBtn = tgt.closest('[data-restore-model]');
+        if (restoreBtn) {
+          restoreModel(restoreBtn.getAttribute('data-restore-model'));
+          return;
+        }
+        if (tgt.closest('[data-restore-all]')) {
+          restoreAll();
+          return;
+        }
+        var row = tgt.closest('[data-model-id]');
+        if (row) {
+          selectModel(row.getAttribute('data-model-id'));
+        }
+      });
+      host.addEventListener('pointerenter', function (ev) {
+        var row = ev && ev.target && ev.target.closest ? ev.target.closest('[data-model-id]') : null;
+        if (!row) return;
+        var id = row.getAttribute('data-model-id');
+        if (id && hoverExpandedId !== id) {
+          hoverExpandedId = id;
+          row.classList?.add?.('is-expanded');
+          row.setAttribute?.('data-expanded', 'true');
+        }
+      });
+      host.addEventListener('pointerleave', function (ev) {
+        var row = ev && ev.target && ev.target.closest ? ev.target.closest('[data-model-id]') : null;
+        if (row) {
+          hoverExpandedId = null;
+          row.classList?.remove?.('is-expanded');
+          row.removeAttribute?.('data-expanded');
+        }
+      });
+    }
+
+    function render() {
+      if (!doc || !doc.body) return null;
+      var host = doc.getElementById('ds-model-picker-enhanced');
+      if (!host) {
+        host = doc.createElement('div');
+        host.setAttribute('id', 'ds-model-picker-enhanced');
+        host.setAttribute('class', 'ds-model-picker-enhanced');
+        doc.body.appendChild(host);
+      }
+      bindHostEvents(host);
+      var visible = getVisibleModels();
+      var locMap = PERIODIC_I18N_9LOC[locale] || PERIODIC_I18N_9LOC['zh-CN'];
+      host.setAttribute('data-locale', locale);
+      var rowsHtml = visible.map(function (m) {
+        var activeCls = m.active ? ' is-active' : '';
+        var expCls = hoverExpandedId === m.id ? ' is-expanded' : '';
+        var effKey = m.effort || resolveModelEffort(m);
+        var effText = locMap[effKey] || locMap.medium;
+        return (
+          '<div class="ds-mp-item' + activeCls + expCls + '" data-model-id="' + m.id + '" data-effort="' + effKey + '">' +
+          '<span class="ds-mp-dot" style="background:' + m.dotColor + '"></span>' +
+          '<span class="ds-mp-label">' + (m.label || m.id) + '</span>' +
+          '<span class="ds-mp-periodic">' + effText + '</span>' +
+          '<button type="button" class="ds-mp-hide" data-hide-model="' + m.id + '">' + locMap.hidden + '</button>' +
+          '</div>'
+        );
+      }).join('');
+
+      var hiddenIds = Array.from(hiddenSet);
+      var restoreHtml = hiddenIds.length
+        ? '<div class="ds-mp-hidden-bar">' +
+          hiddenIds.map(function (hid) {
+            return '<button type="button" class="ds-mp-restore" data-restore-model="' + hid + '">' + locMap.restore + ': ' + hid + '</button>';
+          }).join('') +
+          '<button type="button" class="ds-mp-restore-all" data-restore-all="1">' + locMap.restore + '</button>' +
+          '</div>'
+        : '';
+
+      host.innerHTML = rowsHtml + restoreHtml;
+      return host;
+    }
+
+    return {
+      getVisibleModels: getVisibleModels,
+      getHiddenModels: function () { return Array.from(hiddenSet); },
+      hideModel: hideModel,
+      restoreModel: restoreModel,
+      restoreAll: restoreAll,
+      selectModel: selectModel,
+      setHoverModel: function (id) { hoverExpandedId = id || null; render(); },
+      setLocale: function (loc) { if (PERIODIC_I18N_9LOC[loc]) locale = loc; render(); },
+      render: render,
+      destroy: function () {
+        var host = doc && doc.getElementById ? doc.getElementById('ds-model-picker-enhanced') : null;
+        if (host) host.remove();
+      },
+    };
+  }
+
+  return {
+    PERIODIC_I18N_9LOC: PERIODIC_I18N_9LOC,
+    stripPickerBadges: stripPickerBadges,
+    classifyModelDotColor: classifyModelDotColor,
+    resolveModelEffort: resolveModelEffort,
+    createEnhancedModelPicker: createEnhancedModelPicker,
+  };
+});
 ;
 
 /* ===== module: effort-slider.js ===== */
@@ -10346,7 +14152,13 @@ if (!raw.motion && raw.reducedMotion === true) base.motion = "quick";
 return base;
 }
 function _win(w) { return w || (typeof window !== "undefined" ? window : globalRoot); }
-function resolveStorage(win) { try { var w = _win(win); return null; } catch (e) { return null; } }
+var _injectedStorage = null;
+function setSliderStorage(storageObj) { _injectedStorage = storageObj || null; _invCfg(); }
+function resolveStorage(win, opts) {
+  if (opts && opts.storage) return opts.storage;
+  if (_injectedStorage) return _injectedStorage;
+  try { var w = _win(win); return (w && w.__dsEffortSliderStorage) || null; } catch (e) { return null; }
+}
 var _cfgCache = null, _cfgStorage = null;
 function _invCfg() { _cfgCache = _cfgStorage = null; }
 function readSettings(win) {
@@ -10739,7 +14551,7 @@ if (isClaude && n === 3 && idx === 1) return "#a78bfa";
 return mixHex(lo, hi, clamp01((idx - first) / Math.max(1, n - 1 - first)));
 }
 // ── 样式表注入（对齐 dsh-codex-effort-slider 右向左星尘横穿 + 星云扫光 + Antigravity 面板适配） ──
-var SLIDER_CSS = "@keyframes ces-sweep{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}@keyframes ces-star-sweep{0%{transform:translate3d(0,0,0);opacity:0}6%,94%{opacity:1}100%{transform:translate3d(-100%,0,0);opacity:0}}.ces-inline,.ces-root,.ces-track,.ces-ag-section,.ces-ag-effort-row{box-sizing:border-box}.ces-inline,.ces-root,.ces-ag-section,.ces-ag-section *{user-select:none!important;-webkit-user-select:none!important;-webkit-tap-highlight-color:transparent!important}.ces-inline{width:100%;padding-top:6px}.ces-root{position:relative;width:100%;outline:none!important;box-shadow:none!important}.ces-track{position:relative;width:100%;height:28px;border-radius:999px;background:rgba(128,128,145,.18);box-shadow:inset 0 1px 2px rgba(0,0,0,.24),inset 0 0 0 1px rgba(255,255,255,.06);cursor:pointer;touch-action:none;transition:opacity .15s,box-shadow .2s}.ces-root[data-energy='1'] .ces-track{box-shadow:0 0 calc(var(--ces-energy,0) * 16px) rgba(168,85,247,.5),inset 0 1px 2px rgba(0,0,0,.24)}.ces-root[data-energy='0'] .ces-star,.ces-root[data-energy='0'] .ces-energy__sweep{animation-play-state:paused}.ces-track.is-locked{opacity:.45;cursor:not-allowed;filter:saturate(.25)}.ces-fill,.ces-energy,.ces-stars{position:absolute;top:0;left:0;bottom:0;width:var(--ces-fill,14px);border-radius:14px 0 0 14px;pointer-events:none}.ces-fill{background:var(--ces-fill-bg,#4d93f8);overflow:hidden}.ces-energy{overflow:hidden;opacity:var(--ces-energy,0);transition:opacity .2s;background:linear-gradient(90deg,#3b1178,#6d28d9 30%,#9333ea 62%,#c084fc)}.ces-energy__sweep{position:absolute;inset:0;background:linear-gradient(100deg,transparent 18%,rgba(255,255,255,.3) 50%,transparent 82%);transform:translateX(100%);animation:ces-sweep 2.4s linear infinite;pointer-events:none}.ces-stars{opacity:var(--ces-star-opacity,0);transition:opacity .2s;overflow:hidden}.ces-star{position:absolute;left:0;right:0;height:3px;margin-top:-1.5px;pointer-events:none;animation:ces-star-sweep linear infinite}.ces-star__dot{position:absolute;left:100%;top:0;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:#f5f3ff;box-shadow:0 0 5px rgba(216,180,254,.95);opacity:var(--ces-b,1);transform:scale(var(--ces-b,1))}.ces-ticks{position:absolute;inset:0;pointer-events:none}.ces-tick{position:absolute;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;background:rgba(255,255,255,.28);pointer-events:none;transition:background-color .12s}.ces-tick.is-on{background:rgba(255,255,255,.65)}.ces-tick.is-dim{background:rgba(255,255,255,.28)}.ces-knob{position:absolute;top:50%;left:var(--ces-fill,14px);width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.34),0 0 0 .5px rgba(0,0,0,.06);pointer-events:none;will-change:transform}.ces-root[data-theme='claude'] .ces-stars,.ces-root[data-theme='claude'] .ces-energy{display:none!important}.ces-root[data-theme='claude'] .ces-track{background:rgba(128,128,145,.16);box-shadow:inset 0 1px 2px rgba(0,0,0,.22),inset 0 0 0 1px rgba(255,255,255,.08)}.ces-root[data-theme='claude'][data-energy='1'] .ces-track{box-shadow:0 0 16px rgba(167,139,250,.45),inset 0 1px 2px rgba(0,0,0,.22)}.ces-root[data-theme='claude'] .ces-knob{width:24px;height:30px;margin:-15px 0 0 -12px;border-radius:7px;box-shadow:0 2px 6px rgba(0,0,0,.4),0 0 0 .5px rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center}.ces-knob-notch{display:none;width:2px;height:10px;border-radius:999px;background:rgba(0,0,0,.28)}.ces-root[data-theme='claude'] .ces-knob-notch{display:block}.ces-claude-canvas{position:absolute;left:0;top:0;border-radius:14px 0 0 14px;display:none;pointer-events:none}.ces-root[data-theme='claude'][data-energy='1'] .ces-claude-canvas{display:block}@keyframes ces-claude-rise{0%{transform:translateY(20%) scale(.98);opacity:.15}60%{opacity:1}85%{transform:translateY(-2%) scale(1.01)}100%{transform:none;opacity:1}}.ces-ag-effort-value:is(.is-claude-changing,.ces-text-rise){animation:ces-claude-rise .24s cubic-bezier(.2,.85,.25,1)}.ces-ag-effort-value.is-glowing:is(.is-claude-changing,.ces-text-rise){animation:ces-claude-rise .24s cubic-bezier(.2,.85,.25,1),ces-text-bloom .4s cubic-bezier(.16,1,.3,1) forwards}[data-testid='model-selector-panel'].ces-ag-panel-enhanced{max-height:26rem!important}.ces-ag-section,.ces-ag-section *{outline:none!important}.ces-ag-section,.ces-ag-effort-row{display:flex;flex-direction:column;width:100%}.ces-ag-section{flex-shrink:0}.ces-ag-effort-row{padding:6px 8px 8px;border-radius:6px;transition:box-shadow .2s,background-color .2s}.ces-ag-effort-row:hover{background:rgba(128,128,145,.08)}.ces-ag-effort-row[data-ces-max='true'],[data-ces-effort-row='true'][data-ces-max='true']{box-shadow:inset 0 0 0 1px rgba(139,92,246,.42),0 0 14px -4px rgba(139,92,246,.45)!important;background:rgba(139,92,246,.06)}.ces-ag-effort-head{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:18px;padding:1px 0;font-size:12px;line-height:16px;overflow-y:clip;overflow-clip-margin:10px}.ces-ag-effort-title{display:inline-flex;align-items:center;gap:6px;color:inherit;font-weight:500;opacity:.9}.ces-ag-effort-value{position:relative;z-index:1;display:inline-block;font-size:12px;font-weight:600;transition:color .15s}.ces-ag-effort-value::after{content:'';position:absolute;top:50%;left:50%;width:52px;height:26px;border-radius:999px;transform:translate(-50%,-50%) scale(.6);background:radial-gradient(ellipse,var(--ces-glow-color,rgba(168,85,247,.85)),var(--ces-glow-color,rgba(168,85,247,.45)) 45%,rgba(168,85,247,0) 75%);filter:blur(8px);pointer-events:none;opacity:0;z-index:-1}@keyframes ces-glow-flash{0%{opacity:.95;transform:translate(-50%,-50%) scale(.65);filter:blur(6px)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15);filter:blur(8px)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5);filter:blur(14px)}}@keyframes ces-text-bloom{0%{text-shadow:0 0 8px var(--ces-glow-color,#c084fc)}30%{text-shadow:0 0 14px var(--ces-glow-color,#c084fc),0 0 3px #fff}100%{text-shadow:none}}.ces-ag-effort-value.is-glowing{animation:ces-text-bloom .4s cubic-bezier(.16,1,.3,1) forwards}.ces-ag-effort-value.is-glowing::after{animation:ces-glow-flash .4s cubic-bezier(.16,1,.3,1) forwards}@media (prefers-reduced-motion:reduce){.ces-panel-shaking,.ces-ag-effort-value.is-glowing,.ces-ag-effort-value.is-glowing::after,.ces-ag-effort-value.ces-text-rise,.ces-ag-effort-value.is-claude-changing{animation:none!important}}html[data-ces-slider-ready='1'] [role='menu']:has([data-testid='model-selector-effort-option']):not(:has([data-testid='model-selector-panel'])),html[data-ces-slider-ready='1'] div[role='presentation']:has(>[role='menu'] [data-testid='model-selector-effort-option']):not(:has([data-testid='model-selector-panel'])),html[data-ces-slider-ready='1'] [role='menu']:has([data-testid='orchestrator-picker-effort']):not(:has([data-testid='model-selector-panel'])),html[data-ces-slider-ready='1'] div[role='presentation']:has([data-testid='orchestrator-picker-effort']):not(:has([data-testid='model-selector-panel'])),html[data-ces-slider-ready='1'] [data-testid='orchestrator-picker-effort']:not(:has([data-testid='model-selector-panel'])),html[data-ces-slider-ready='1'] [data-ag-cs-orch-l3='1']{display:none!important;visibility:hidden!important;pointer-events:none!important;opacity:0!important}html[data-ces-slider-ready='1'] [role='menuitem']:has([data-testid='model-selector-effort-group'])>span.shrink-0:last-child,html[data-ces-slider-ready='1'] [data-ces-orch-row='1']>svg:last-child:not(:first-child):not(.lucide-check),html[data-ces-slider-ready='1'] [data-ces-orch-row='1']>span:last-child:not(:first-child):has(>svg:only-child:not(.lucide-check)),html[data-ces-slider-ready='1'] [data-ces-orch-row='1']>*:last-child>svg:last-child:not(.lucide-check){display:none!important}html[data-ces-slider-ready='1'] [role='menuitem']:has([data-testid='model-selector-effort-group'])>.group-hover\\:hidden{display:flex!important}[role='menuitem'][data-ces-model-selected='true'],[data-ces-orch-row='1'][data-ces-model-selected='true']{background:rgba(128,128,145,.14)}.ces-set{position:fixed;z-index:2147483646;width:268px;padding:12px;border-radius:10px;background:rgba(24,24,28,.96);color:#f4f4f6;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 32px rgba(0,0,0,.55);backdrop-filter:blur(12px);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12px;box-sizing:border-box;user-select:none}.ces-set-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.08);font-weight:600;font-size:12.5px}.ces-set-ver{font-size:11px;font-weight:400;opacity:.55}.ces-set-group{margin-bottom:10px}.ces-set-label{margin-bottom:5px;font-size:11px;opacity:.72}.ces-set-opts{display:flex;gap:4px}.ces-set-opt{flex:1;padding:5px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#d4d4d8;font-size:11.5px;cursor:pointer;text-align:center;transition:all .12s ease}.ces-set-opt:hover{background:rgba(255,255,255,.1);color:#fff}.ces-set-opt.is-on{background:rgba(139,92,246,.28);border-color:rgba(139,92,246,.75);color:#fff;font-weight:600}.ces-set-actions{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}.ces-set-btn{flex:1;padding:5px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#e4e4e7;font-size:11px;cursor:pointer}.ces-set-btn:hover{background:rgba(255,255,255,.14)}[data-testid='model-selector-panel'] .ces-ag-section[data-effort-slot='true']{grid-template-rows:auto auto}[data-testid='model-selector-panel'] .ces-ag-section[data-effort-slot='true']>[role='separator']{grid-row:1;grid-column:1}[data-testid='model-selector-panel'] .ces-ag-section[data-effort-slot='true']>:is(.ces-ag-effort-row,[data-testid='orchestrator-effort-bar']){grid-row:2!important;grid-column:1!important}";
+var SLIDER_CSS = "@keyframes ces-sweep{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}@keyframes ces-star-sweep{0%{transform:translate3d(0,0,0);opacity:0}6%,94%{opacity:1}100%{transform:translate3d(-100%,0,0);opacity:0}}.ces-inline,.ces-root,.ces-track,.ces-ag-section,.ces-ag-effort-row{box-sizing:border-box}.ces-inline,.ces-root,.ces-ag-section,.ces-ag-section *{user-select:none!important;-webkit-user-select:none!important;-webkit-tap-highlight-color:transparent!important}.ces-inline{width:100%;padding-top:6px}.ces-root{position:relative;width:100%;outline:none!important;box-shadow:none!important}.ces-track{position:relative;width:100%;height:28px;border-radius:999px;background:rgba(128,128,145,.18);box-shadow:inset 0 1px 2px rgba(0,0,0,.24),inset 0 0 0 1px rgba(255,255,255,.06);cursor:pointer;touch-action:none;transition:opacity .15s,box-shadow .2s}.ces-root[data-energy='1'] .ces-track{box-shadow:0 0 calc(var(--ces-energy,0) * 16px) rgba(168,85,247,.5),inset 0 1px 2px rgba(0,0,0,.24)}.ces-root[data-energy='0'] .ces-star,.ces-root[data-energy='0'] .ces-energy__sweep{animation-play-state:paused}.ces-track.is-locked{opacity:.45;cursor:not-allowed;filter:saturate(.25)}.ces-fill,.ces-energy,.ces-stars{position:absolute;top:0;left:0;bottom:0;width:var(--ces-fill,14px);border-radius:14px 0 0 14px;pointer-events:none}.ces-fill{background:var(--ces-fill-bg,#4d93f8);overflow:hidden}.ces-energy{overflow:hidden;opacity:var(--ces-energy,0);transition:opacity .2s;background:linear-gradient(90deg,#3b1178,#6d28d9 30%,#9333ea 62%,#c084fc)}.ces-energy__sweep{position:absolute;inset:0;background:linear-gradient(100deg,transparent 18%,rgba(255,255,255,.3) 50%,transparent 82%);transform:translateX(100%);animation:ces-sweep 2.4s linear infinite;pointer-events:none}.ces-stars{opacity:var(--ces-star-opacity,0);transition:opacity .2s;overflow:hidden}.ces-star{position:absolute;left:0;right:0;height:3px;margin-top:-1.5px;pointer-events:none;animation:ces-star-sweep linear infinite}.ces-star__dot{position:absolute;left:100%;top:0;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:#f5f3ff;box-shadow:0 0 5px rgba(216,180,254,.95);opacity:var(--ces-b,1);transform:scale(var(--ces-b,1))}.ces-ticks{position:absolute;inset:0;pointer-events:none}.ces-tick{position:absolute;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;background:rgba(255,255,255,.28);pointer-events:none;transition:background-color .12s}.ces-tick.is-on{background:rgba(255,255,255,.65)}.ces-tick.is-dim{background:rgba(255,255,255,.28)}.ces-knob{position:absolute;top:50%;left:var(--ces-fill,14px);width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.34),0 0 0 .5px rgba(0,0,0,.06);pointer-events:none;will-change:transform}.ces-root[data-theme='claude'] .ces-stars,.ces-root[data-theme='claude'] .ces-energy{display:none!important}.ces-root[data-theme='claude'] .ces-track{background:rgba(128,128,145,.16);box-shadow:inset 0 1px 2px rgba(0,0,0,.22),inset 0 0 0 1px rgba(255,255,255,.08)}.ces-root[data-theme='claude'][data-energy='1'] .ces-track{box-shadow:0 0 16px rgba(167,139,250,.45),inset 0 1px 2px rgba(0,0,0,.22)}.ces-root[data-theme='claude'] .ces-knob{width:24px;height:30px;margin:-15px 0 0 -12px;border-radius:7px;box-shadow:0 2px 6px rgba(0,0,0,.4),0 0 0 .5px rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center}.ces-knob-notch{display:none;width:2px;height:10px;border-radius:999px;background:rgba(0,0,0,.28)}.ces-root[data-theme='claude'] .ces-knob-notch{display:block}.ces-claude-canvas{position:absolute;left:0;top:0;border-radius:14px 0 0 14px;display:none;pointer-events:none}.ces-root[data-theme='claude'][data-energy='1'] .ces-claude-canvas{display:block}@keyframes ces-claude-rise{0%{transform:translateY(20%) scale(.98);opacity:.15}60%{opacity:1}85%{transform:translateY(-2%) scale(1.01)}100%{transform:none;opacity:1}}.ces-ag-effort-value:is(.is-claude-changing,.ces-text-rise){animation:ces-claude-rise .24s cubic-bezier(.2,.85,.25,1)}.ces-ag-effort-value.is-glowing:is(.is-claude-changing,.ces-text-rise){animation:ces-claude-rise .24s cubic-bezier(.2,.85,.25,1),ces-text-bloom .4s cubic-bezier(.16,1,.3,1) forwards}[data-testid='model-selector-panel'].ces-ag-panel-enhanced{max-height:26rem!important}.ces-ag-section,.ces-ag-section *{outline:none!important}.ces-ag-section,.ces-ag-effort-row{display:flex;flex-direction:column;width:100%}.ces-ag-section{flex-shrink:0}.ces-ag-effort-row{padding:6px 8px 8px;border-radius:6px;transition:box-shadow .2s,background-color .2s}.ces-ag-effort-row:hover{background:rgba(128,128,145,.08)}.ces-ag-effort-row[data-ces-max='true'],[data-ces-effort-row='true'][data-ces-max='true']{box-shadow:inset 0 0 0 1px rgba(139,92,246,.42),0 0 14px -4px rgba(139,92,246,.45)!important;background:rgba(139,92,246,.06)}.ces-ag-effort-head{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:18px;padding:1px 0;font-size:12px;line-height:16px;overflow-y:clip;overflow-clip-margin:10px}.ces-ag-effort-title{display:inline-flex;align-items:center;gap:6px;color:inherit;font-weight:500;opacity:.9}.ces-ag-effort-value{position:relative;z-index:1;display:inline-block;font-size:12px;font-weight:600;transition:color .15s}.ces-ag-effort-value::after{content:'';position:absolute;top:50%;left:50%;width:52px;height:26px;border-radius:999px;transform:translate(-50%,-50%) scale(.6);background:radial-gradient(ellipse,var(--ces-glow-color,rgba(168,85,247,.85)),var(--ces-glow-color,rgba(168,85,247,.45)) 45%,rgba(168,85,247,0) 75%);filter:blur(8px);pointer-events:none;opacity:0;z-index:-1}@keyframes ces-glow-flash{0%{opacity:.95;transform:translate(-50%,-50%) scale(.65);filter:blur(6px)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15);filter:blur(8px)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5);filter:blur(14px)}}@keyframes ces-text-bloom{0%{text-shadow:0 0 8px var(--ces-glow-color,#c084fc)}30%{text-shadow:0 0 14px var(--ces-glow-color,#c084fc),0 0 3px #fff}100%{text-shadow:none}}.ces-ag-effort-value.is-glowing{animation:ces-text-bloom .4s cubic-bezier(.16,1,.3,1) forwards}.ces-ag-effort-value.is-glowing::after{animation:ces-glow-flash .4s cubic-bezier(.16,1,.3,1) forwards}@media (prefers-reduced-motion:reduce){.ces-panel-shaking,.ces-ag-effort-value.is-glowing,.ces-ag-effort-value.is-glowing::after,.ces-ag-effort-value.ces-text-rise,.ces-ag-effort-value.is-claude-changing{animation:none!important}}html[data-ces-slider-ready='1'] [role='menu']:has([data-testid='model-selector-effort-option']):not(:has([data-testid='model-selector-panel'])),html[data-ces-slider-ready='1'] div[role='presentation']:has(>[role='menu'] [data-testid='model-selector-effort-option']):not(:has([data-testid='model-selector-panel'])),html[data-ces-slider-ready='1'] [role='menu']:has([data-testid='orchestrator-picker-effort']):not(:has([data-testid='model-selector-panel'])),html[data-ces-slider-ready='1'] div[role='presentation']:has([data-testid='orchestrator-picker-effort']):not(:has([data-testid='model-selector-panel'])),html[data-ces-slider-ready='1'] [data-testid='orchestrator-picker-effort']:not(:has([data-testid='model-selector-panel'])),html[data-ces-slider-ready='1'] [data-ag-cs-orch-l3='1']{display:none!important;visibility:hidden!important;pointer-events:none!important;opacity:0!important}html[data-ces-slider-ready='1'] [role='menuitem']:has([data-testid='model-selector-effort-group'])>span.shrink-0:last-child,html[data-ces-slider-ready='1'] [data-ces-orch-row='1']>svg:last-child:not(:first-child):not(.lucide-check),html[data-ces-slider-ready='1'] [data-ces-orch-row='1']>span:last-child:not(:first-child):has(>svg:only-child:not(.lucide-check)),html[data-ces-slider-ready='1'] [data-ces-orch-row='1']>*:last-child>svg:last-child:not(.lucide-check){display:none!important}html[data-ces-slider-ready='1'] [role='menuitem']:has([data-testid='model-selector-effort-group'])>.group-hover\\:hidden{display:flex!important}[role='menuitem'][data-ces-model-selected='true'],[data-ces-orch-row='1'][data-ces-model-selected='true']{background:rgba(128,128,145,.14)}.ces-set{position:fixed;z-index:2147483646;width:268px;padding:12px;border-radius:10px;background:rgba(24,24,28,.96);color:#f4f4f6;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 32px rgba(0,0,0,.55);backdrop-filter:blur(12px);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:12px;box-sizing:border-box;user-select:none}.ces-set-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.08);font-weight:600;font-size:12.5px}.ces-set-ver{font-size:11px;font-weight:400;opacity:.55}.ces-set-group{margin-bottom:10px}.ces-set-label{margin-bottom:5px;font-size:11px;opacity:.72}.ces-set-opts{display:flex;gap:4px}.ces-set-opt{flex:1;padding:5px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#d4d4d8;font-size:11.5px;cursor:pointer;text-align:center;transition:background-color .12s ease,border-color .12s ease,color .12s ease}.ces-set-opt:hover{background:rgba(255,255,255,.1);color:#fff}.ces-set-opt.is-on{background:rgba(139,92,246,.28);border-color:rgba(139,92,246,.75);color:#fff;font-weight:600}.ces-set-actions{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}.ces-set-btn{flex:1;padding:5px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#e4e4e7;font-size:11px;cursor:pointer}.ces-set-btn:hover{background:rgba(255,255,255,.14)}[data-testid='model-selector-panel'] .ces-ag-section[data-effort-slot='true']{grid-template-rows:auto auto}[data-testid='model-selector-panel'] .ces-ag-section[data-effort-slot='true']>[role='separator']{grid-row:1;grid-column:1}[data-testid='model-selector-panel'] .ces-ag-section[data-effort-slot='true']>:is(.ces-ag-effort-row,[data-testid='orchestrator-effort-bar']){grid-row:2!important;grid-column:1!important}";
 function installStyles(doc) {
 var d = doc || (typeof document !== "undefined" ? document : null);
 if (!d || !d.head) return null;
@@ -10775,6 +14587,7 @@ function _isZhLang(lk) { var n = _normSliderLang(lk); return n === "zh-CN" || n 
 function openSettingsPanel(options) {
 var o = options || {}, d = o.document || (typeof document !== "undefined" ? document : null);
 var w = o.window || d?.defaultView || (typeof window !== "undefined" ? window : globalRoot);
+if (o.storage) setSliderStorage(o.storage);
 if (!d?.body) return () => {};
 installStyles(d);
 var lk = _normSliderLang(getPrismRootAttr(d, w, "data-ag-cs-lang"), w);
@@ -10826,6 +14639,22 @@ mb(zh ? "复制诊断" : "Copy Debug", (b) => { try { w?.navigator?.clipboard?.w
 mb(zh ? "恢复默认" : "Reset", () => { resetSettings(w); ref(); });
 mb(zh ? "关闭" : "Close", () => cls());
 p.appendChild(acts);
+var m9 = w?.__dsMotionThemes9 || globalRoot?.__dsMotionThemes9;
+var themeIds = (m9 && Array.isArray(m9.MOTION_THEMES_9)) ? m9.MOTION_THEMES_9.map((t) => t.id) : ["chamber", "helix", "orbital", "c-matrix", "c-louver", "c-spark", "nebula", "beam", "orb"];
+var tg = mk("div", "ces-set-group");
+tg.appendChild(mk("div", "ces-set-label", zh ? "3D 风格与模型系主题" : "3D Motion & Family Themes"));
+var tr = mk("div", "ces-set-opts");
+themeIds.forEach((tid) => {
+  var tb = mk("button", "ces-set-opt", tid);
+  tb.type = "button";
+  tb.setAttribute("data-motion-theme", tid);
+  tb.addEventListener("click", (ev) => { ev.stopPropagation(); applyMotionThemePreset(tid); });
+  tr.appendChild(tb);
+});
+tg.appendChild(tr);
+p.appendChild(tg);
+var creditTxt = (m9?.CREDIT_NOTICE || (zh ? "致谢 @小月月horiuchi（3D 推理调参灵感）" : "Credit @小月月horiuchi"));
+p.appendChild(mk("div", "ces-set-credit", creditTxt));
 ref();
 var offS = onSettingsChange(ref, w);
 var onPd = (ev) => { if (!p.contains(ev.target)) cls(); };
@@ -12760,7 +16589,15 @@ document.addEventListener("DOMContentLoaded", boot, { once: true });
 boot();
 }
 }
-return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,installEffortMemoryGuard,installCodexEffortSlider,findAntigravityTrigger,findAntigravityPanel,resolveModelEffortProfile,normalizeEffortIndex,motionMode,openSettingsPanel,fillColorFor,fillBackgroundFor,valueColorFor,paintDither,surfaceIsDark,markNoTranslate};
+function applyMotionThemePreset(themeId, overrides) {
+var m9 = (typeof window !== "undefined" && window.__dsMotionThemes9) || (globalRoot && globalRoot.__dsMotionThemes9);
+if (m9 && m9.createOrchestratorDock) {
+var dock = m9.createOrchestratorDock({ document: typeof document !== "undefined" ? document : null, themeId: themeId });
+return dock.setTheme(themeId, overrides);
+}
+return null;
+}
+return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,installEffortMemoryGuard,installCodexEffortSlider,findAntigravityTrigger,findAntigravityPanel,resolveModelEffortProfile,normalizeEffortIndex,motionMode,openSettingsPanel,applyMotionThemePreset,setSliderStorage,fillColorFor,fillBackgroundFor,valueColorFor,paintDither,surfaceIsDark,markNoTranslate};
 });
 ;
 
@@ -12793,9 +16630,12 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
     if (win?.AntigravityCodexEffortSlider) return win.AntigravityCodexEffortSlider;
     if (globalRoot?.AntigravityCodexEffortSlider) return globalRoot.AntigravityCodexEffortSlider;
     if (typeof require === 'function') {
+      globalRoot.__agCodexEffortSliderDisableAutoBoot = true;
+      if (win) win.__agCodexEffortSliderDisableAutoBoot = true;
       try {
-        globalRoot.__agCodexEffortSliderDisableAutoBoot = true;
-        if (win) win.__agCodexEffortSliderDisableAutoBoot = true;
+        return require('./effort-slider.js');
+      } catch {}
+      try {
         return require('./upstream-client.js');
       } catch {}
     }
@@ -13168,560 +17008,6 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
 });
 ;
 
-/* ===== module: context-vial.js ===== */
-// DreamSkin Prism — Cross-Platform Dynamic Context Vial (liquid telemetry column)
-// Mirrors the DSH NEXT smoked-glass 512K context vial and estimates usage from the live
-// conversation DOM (chars / 2.4 ≈ tokens) plus a 1.5s sliding-window tok/s rate.
-// Zero external URLs, zero host storage access. License: GPL-3.0-only.
-(function (root) {
-  'use strict';
-  var G = root || (typeof globalThis !== 'undefined' ? globalThis : null);
-  if (!G) return;
-
-  var STYLE_ID = 'dreamskin-context-vial-css';
-  var ROOT_ID = 'dreamskin-context-vial';
-  var CONFLICT_SELECTORS = ['#op-vial', '[data-obsidian-vial]', '#ds-telemetry-pop'];
-  // Full 14-client conversation main container coverage (aligned with optical-suite MAIN_STAGE_SELECTORS).
-  // Ordered from the most precise chat view down to coarse fallbacks so we scan the smallest subtree.
-  var MAIN_SELECTORS = [
-    '[data-testid="conversation-view"]',
-    '[data-ui="chat.view"]',
-    '[data-ui="agents.agent-chat-main"]',
-    '[data-workspace-conversation-frame]',
-    '[data-testid="chat-view"]',
-    '[data-testid="conversation-shell"]',
-    '[data-workspace-pane="chat"]',
-    '[data-main-content-body]',
-    '[data-slot="main"]',
-    '[role="log"]',
-    'main',
-  ];
-  // Subtracted from the token estimate only when we had to fall back to <body>.
-  var EXCLUDE_SELECTORS = ['aside', 'nav', '[data-dreamskin-control-panel]', '#' + ROOT_ID];
-  var MAX_TOKENS = 512000;
-  var CHARS_PER_TOKEN = 2.4;
-  var HIGH_WATER = 0.8;
-  var TICK_MS = 500;
-  var WINDOW_MS = 1500;
-  var DRAG_THRESHOLD = 5;
-
-  var started = false;
-  var mounted = false;
-  var high = false;
-  var collapsed = false;
-
-  var styleEl = null;
-  var rootEl = null;
-  var fillEl = null;
-  var pctEl = null;
-  var rateEl = null;
-  var capsulePctEl = null;
-  var scaleTicks = [];
-
-  var mo = null;
-  var tickTimer = 0;
-  var debounceTimer = 0;
-  var samples = [];
-
-  var dragging = false;
-  var dragged = false;
-  var pressed = false;
-  var dragStartX = 0;
-  var dragStartY = 0;
-  var dragLeft = 0;
-  var dragTop = 0;
-  var onRootPointerDown = null;
-  var onRootPointerMove = null;
-  var onRootPointerUp = null;
-
-  function getDoc() {
-    return G.document || null;
-  }
-
-  function makeEl(D, tag, cls, id) {
-    var el = D.createElement(tag);
-    if (cls) el.className = cls;
-    if (id) el.id = id;
-    return el;
-  }
-
-  function buildCss() {
-    return [
-      '@keyframes ds-vial-rise { from { background-position: 0 26px, 8px 16px; } to { background-position: 0 0, 8px -10px; } }',
-      '.ds-vial { position: fixed; right: 18px; bottom: 92px; z-index: 2147483200; display: flex; flex-direction: column; align-items: center; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; color: #eef2ff; user-select: none; -webkit-user-select: none; cursor: pointer; touch-action: none; }',
-      '.ds-vial[data-ds-vial-dragging="1"] { cursor: grabbing; }',
-      '.ds-vial-body { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 9px 9px 8px; border-radius: 16px; background: linear-gradient(180deg, rgba(16,20,32,.72), rgba(9,12,20,.82)); border: 1px solid color-mix(in srgb, var(--prism-accent-1, #6EA8FF) 26%, transparent); box-shadow: inset 0 1px 0 rgba(235,243,255,.12), 0 18px 40px -12px rgba(0,0,0,.62); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); }',
-      'html[data-prism-theme="light"] .ds-vial-body { background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(238,244,252,.9)); border-color: rgba(37,99,235,.18); box-shadow: inset 0 1px 0 #fff, 0 16px 34px -14px rgba(15,23,42,.24); color: #1e293b; }',
-      '.ds-vial-head { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 10px; letter-spacing: .04em; }',
-      '.ds-vial-cap { color: rgba(158,168,190,.9); }',
-      'html[data-prism-theme="light"] .ds-vial-cap { color: #64748b; }',
-      '.ds-vial-pct { font-size: 12px; font-weight: 700; color: var(--prism-accent-1, #cfe3ff); font-variant-numeric: tabular-nums; }',
-      'html[data-prism-theme="light"] .ds-vial-pct { color: #1d4ed8; }',
-      '.ds-vial-stage { display: flex; align-items: center; gap: 6px; }',
-      '.ds-vial-glass { position: relative; width: 34px; height: 168px; border-radius: 999px; overflow: hidden; background: linear-gradient(90deg, rgba(255,255,255,.07) 0%, rgba(10,13,22,.72) 48%, rgba(255,255,255,.04) 100%); border: 1px solid rgba(196,218,255,.18); box-shadow: inset 0 0 16px rgba(0,0,0,.62), inset 2px 0 6px rgba(255,255,255,.06); }',
-      'html[data-prism-theme="light"] .ds-vial-glass { background: linear-gradient(90deg, rgba(255,255,255,.92) 0%, rgba(226,236,250,.85) 55%, rgba(255,255,255,.88) 100%); border-color: rgba(37,99,235,.22); box-shadow: inset 0 0 10px rgba(30,58,138,.09); }',
-      '.ds-vial-fill { position: absolute; left: 2px; right: 2px; bottom: 2px; border-radius: 0 0 999px 999px; overflow: hidden; background: var(--st-vial-grad, linear-gradient(180deg, #7CE2FF 0%, #3B82F6 54%, #4F46E5 100%)); box-shadow: 0 -2px 14px color-mix(in srgb, var(--st-accent-2, #64D2FF) 60%, transparent); transition: height 420ms cubic-bezier(.22,1,.36,1), background 320ms ease; }',
-      '.ds-vial-fill::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; border-radius: 999px; background: radial-gradient(58% 100% at 50% 50%, rgba(235,248,255,.98) 0%, rgba(125,211,252,.55) 68%, transparent 100%); box-shadow: 0 0 12px rgba(186,230,253,.82); }',
-      '.ds-vial-fill::after { content: ""; position: absolute; inset: 5px 0 0 0; pointer-events: none; opacity: var(--ds-vial-bubble-opacity, .65); background-image: radial-gradient(1.2px 1.2px at 8px 10px, rgba(255,255,255,.85), transparent), radial-gradient(1px 1px at 20px 20px, rgba(186,230,253,.75), transparent), radial-gradient(1px 1px at 14px 4px, rgba(255,255,255,.65), transparent); background-size: 28px 28px; animation: ds-vial-rise var(--ds-vial-bubble-dur, 3.2s) linear infinite; }',
-      '[data-ds-vial-high="1"] .ds-vial-fill { background: linear-gradient(180deg, #FDE68A 0%, #E8845F 56%, #A84423 100%); box-shadow: 0 -2px 16px rgba(234,120,60,.6); }',
-      '[data-ds-vial-high="1"] .ds-vial-pct { color: #fca5a5; }',
-      '.ds-vial-scale { height: 140px; display: flex; flex-direction: column; justify-content: space-between; font-size: 9px; color: rgba(148,158,180,.85); }',
-      'html[data-prism-theme="light"] .ds-vial-scale { color: #64748b; }',
-      '.ds-vial-scale-tick { position: relative; padding-left: 9px; line-height: 1; transition: color 220ms ease; }',
-      '.ds-vial-scale-tick::before { content: ""; position: absolute; left: 0; top: 50%; width: 5px; height: 1px; margin-top: -.5px; border-radius: 999px; background: currentColor; opacity: .55; }',
-      '.ds-vial-scale-tick[data-active="1"] { color: #e6f1ff; font-weight: 700; }',
-      'html[data-prism-theme="light"] .ds-vial-scale-tick[data-active="1"] { color: #1d4ed8; }',
-      '.ds-vial-scale-tick[data-active="1"]::before { width: 7px; opacity: 1; background: var(--prism-accent-1, #6EA8FF); box-shadow: 0 0 6px color-mix(in srgb, var(--prism-accent-1, #6EA8FF) 70%, transparent); }',
-      '.ds-vial-rate { font-size: 10px; font-variant-numeric: tabular-nums; color: rgba(158,168,190,.9); }',
-      'html[data-prism-theme="light"] .ds-vial-rate { color: #475569; }',
-      '.ds-vial-capsule { display: none; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: linear-gradient(180deg, rgba(16,20,32,.78), rgba(9,12,20,.86)); border: 1px solid color-mix(in srgb, var(--prism-accent-1, #6EA8FF) 30%, transparent); box-shadow: 0 10px 24px -10px rgba(0,0,0,.6); }',
-      'html[data-prism-theme="light"] .ds-vial-capsule { background: linear-gradient(180deg, rgba(255,255,255,.94), rgba(238,244,252,.92)); border-color: rgba(37,99,235,.2); color: #1e293b; }',
-      '.ds-vial-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--prism-accent-1, #6EA8FF); box-shadow: 0 0 8px color-mix(in srgb, var(--prism-accent-1, #6EA8FF) 70%, transparent); }',
-      '.ds-vial-capsule-pct { font-size: 11px; font-weight: 700; }',
-      '[data-ds-vial-collapsed="1"] .ds-vial-body { display: none; }',
-      '[data-ds-vial-collapsed="1"] .ds-vial-capsule { display: inline-flex; }',
-      '@media (prefers-reduced-motion: reduce) { .ds-vial-fill { transition: none; } .ds-vial-fill::after { animation: none; } }',
-    ].join('\n');
-  }
-
-  function ensureStyle(D) {
-    var head = D.head || D.documentElement;
-    if (!head) return;
-    if (!styleEl || !styleEl.parentNode) {
-      styleEl = D.getElementById(STYLE_ID) || D.createElement('style');
-      styleEl.id = STYLE_ID;
-    }
-    var css = buildCss();
-    if (styleEl.textContent !== css) styleEl.textContent = css;
-    if (!styleEl.parentNode) head.appendChild(styleEl);
-  }
-
-  function bindRootEvents() {
-    if (!rootEl || typeof rootEl.addEventListener !== 'function') return;
-    var pointerActive = false;
-
-    onRootPointerDown = function (ev) {
-      if (!rootEl) return;
-      try {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-      } catch (_) {}
-      if (ev && ev.button !== undefined && ev.button !== 0) return;
-      pointerActive = true;
-      dragged = false;
-      dragging = false;
-      dragStartX = Number(ev && ev.clientX) || 0;
-      dragStartY = Number(ev && ev.clientY) || 0;
-      dragLeft = 0;
-      dragTop = 0;
-      try {
-        if (ev && ev.pointerId != null && typeof rootEl.setPointerCapture === 'function') {
-          rootEl.setPointerCapture(ev.pointerId);
-        }
-      } catch (_) {}
-    };
-
-    onRootPointerMove = function (ev) {
-      if (!rootEl || !pointerActive) return;
-      var x = Number(ev && ev.clientX) || 0;
-      var y = Number(ev && ev.clientY) || 0;
-      var dx = x - dragStartX;
-      var dy = y - dragStartY;
-      if (!dragging) {
-        // Only enter drag mode past a 5px displacement so a short tap still toggles collapse.
-        if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-        if (typeof rootEl.getBoundingClientRect !== 'function') return;
-        var rect = rootEl.getBoundingClientRect();
-        dragLeft = rect.left;
-        dragTop = rect.top;
-        dragging = true;
-        dragged = true;
-        if (typeof rootEl.setAttribute === 'function') rootEl.setAttribute('data-ds-vial-dragging', '1');
-        if (rootEl.style) {
-          rootEl.style.right = 'auto';
-          rootEl.style.bottom = 'auto';
-          rootEl.style.left = dragLeft + 'px';
-          rootEl.style.top = dragTop + 'px';
-        }
-      }
-      if (!rootEl.style) return;
-      var vw = Number(G.innerWidth) || 0;
-      var vh = Number(G.innerHeight) || 0;
-      var w = Number(rootEl.offsetWidth) || 34;
-      var h = Number(rootEl.offsetHeight) || 220;
-      var nextLeft = dragLeft + dx;
-      var nextTop = dragTop + dy;
-      if (vw > 0) nextLeft = Math.max(0, Math.min(vw - w, nextLeft));
-      if (vh > 0) nextTop = Math.max(0, Math.min(vh - h, nextTop));
-      rootEl.style.left = nextLeft + 'px';
-      rootEl.style.top = nextTop + 'px';
-      try {
-        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-      } catch (_) {}
-    };
-
-    onRootPointerUp = function (ev) {
-      if (!pointerActive) return;
-      pointerActive = false;
-      try {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        if (rootEl && ev && ev.pointerId != null && typeof rootEl.releasePointerCapture === 'function') {
-          rootEl.releasePointerCapture(ev.pointerId);
-        }
-      } catch (_) {}
-      var wasDragging = dragging;
-      dragging = false;
-      dragStartX = 0;
-      dragStartY = 0;
-      if (rootEl && typeof rootEl.removeAttribute === 'function') rootEl.removeAttribute('data-ds-vial-dragging');
-      if (!wasDragging) {
-        collapsed = !collapsed;
-        if (rootEl && typeof rootEl.setAttribute === 'function') {
-          rootEl.setAttribute('data-ds-vial-collapsed', collapsed ? '1' : '0');
-        }
-      }
-    };
-
-    rootEl.addEventListener('pointerdown', onRootPointerDown);
-    rootEl.addEventListener('pointermove', onRootPointerMove);
-    rootEl.addEventListener('pointerup', onRootPointerUp);
-    rootEl.addEventListener('pointercancel', onRootPointerUp);
-  }
-
-  function unbindRootEvents() {
-    if (!rootEl || typeof rootEl.removeEventListener !== 'function') return;
-    if (onRootPointerDown) rootEl.removeEventListener('pointerdown', onRootPointerDown);
-    if (onRootPointerMove) rootEl.removeEventListener('pointermove', onRootPointerMove);
-    if (onRootPointerUp) {
-      rootEl.removeEventListener('pointerup', onRootPointerUp);
-      rootEl.removeEventListener('pointercancel', onRootPointerUp);
-    }
-    onRootPointerDown = null;
-    onRootPointerMove = null;
-    onRootPointerUp = null;
-    dragging = false;
-    dragged = false;
-  }
-
-  function ensureDom(D) {
-    var body = D.body || D.documentElement;
-    if (!body) return;
-    var stale = D.getElementById(ROOT_ID);
-    if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
-
-    rootEl = makeEl(D, 'div', 'ds-vial', ROOT_ID);
-    rootEl.setAttribute('data-ds-vial', '1');
-    rootEl.setAttribute('data-ds-vial-collapsed', collapsed ? '1' : '0');
-    rootEl.setAttribute('data-ds-vial-high', high ? '1' : '0');
-    rootEl.setAttribute('role', 'status');
-    rootEl.setAttribute('aria-live', 'polite');
-
-    var capsule = makeEl(D, 'div', 'ds-vial-capsule');
-    capsule.appendChild(makeEl(D, 'span', 'ds-vial-dot'));
-    capsulePctEl = makeEl(D, 'span', 'ds-vial-capsule-pct');
-    capsulePctEl.textContent = '0%';
-    capsule.appendChild(capsulePctEl);
-
-    var panel = makeEl(D, 'div', 'ds-vial-body');
-    var head = makeEl(D, 'div', 'ds-vial-head');
-    var cap = makeEl(D, 'span', 'ds-vial-cap');
-    cap.textContent = 'CTX';
-    pctEl = makeEl(D, 'span', 'ds-vial-pct');
-    pctEl.textContent = '0%';
-    head.appendChild(cap);
-    head.appendChild(pctEl);
-
-    var stage = makeEl(D, 'div', 'ds-vial-stage');
-    var glass = makeEl(D, 'div', 'ds-vial-glass');
-    fillEl = makeEl(D, 'div', 'ds-vial-fill');
-    fillEl.style.height = '4%';
-    glass.appendChild(fillEl);
-    var scale = makeEl(D, 'div', 'ds-vial-scale');
-    var labels = [
-      { text: '384k', threshold: 75 },
-      { text: '256k', threshold: 50 },
-      { text: '128k', threshold: 25 },
-    ];
-    scaleTicks = [];
-    for (var i = 0; i < labels.length; i += 1) {
-      var s = makeEl(D, 'span', 'ds-vial-scale-tick');
-      s.textContent = labels[i].text;
-      s.setAttribute('data-threshold', String(labels[i].threshold));
-      s.setAttribute('data-active', '0');
-      scale.appendChild(s);
-      scaleTicks.push({ el: s, threshold: labels[i].threshold });
-    }
-    stage.appendChild(glass);
-    stage.appendChild(scale);
-
-    rateEl = makeEl(D, 'div', 'ds-vial-rate');
-    rateEl.textContent = '0.0 tok/s';
-
-    panel.appendChild(head);
-    panel.appendChild(stage);
-    panel.appendChild(rateEl);
-
-    rootEl.appendChild(capsule);
-    rootEl.appendChild(panel);
-
-    bindRootEvents();
-    body.appendChild(rootEl);
-  }
-
-  function pickConversationRoot(D) {
-    for (var i = 0; i < MAIN_SELECTORS.length; i += 1) {
-      try {
-        var found = D.querySelector(MAIN_SELECTORS[i]);
-        if (found) return found;
-      } catch (_) {}
-    }
-    return D.body || null;
-  }
-
-  function readText(el) {
-    if (!el) return '';
-    // textContent only — never innerText, which forces a synchronous layout reflow every tick.
-    var t = el.textContent;
-    return typeof t === 'string' ? t : '';
-  }
-
-  function measureChars(D) {
-    var el = pickConversationRoot(D);
-    var chars = readText(el).length;
-    var isFallback = !el || el === D.body;
-    if (!isFallback) {
-      // Subtract the vial's own rendered text if the host somehow wraps it inside the chat subtree.
-      if (rootEl && typeof el.contains === 'function' && el.contains(rootEl)) {
-        chars -= readText(rootEl).length;
-      }
-    } else {
-      // Body fallback: discount sidebars / nav / control panel / the vial itself.
-      for (var i = 0; i < EXCLUDE_SELECTORS.length; i += 1) {
-        try {
-          var skip = D.querySelector(EXCLUDE_SELECTORS[i]);
-          if (skip) chars -= readText(skip).length;
-        } catch (_) {}
-      }
-    }
-    return Math.max(0, chars);
-  }
-
-  function formatPct(pct) {
-    if (pct > 0 && pct < 1) return '<1%';
-    return Math.round(pct) + '%';
-  }
-
-  function render(pct, rate) {
-    var pctText = formatPct(pct);
-    if (pctEl && pctEl.textContent !== pctText) pctEl.textContent = pctText;
-    if (capsulePctEl && capsulePctEl.textContent !== pctText) capsulePctEl.textContent = pctText;
-    if (fillEl) fillEl.style.height = Math.max(4, Math.min(100, pct)).toFixed(1) + '%';
-    var rateText = rate.toFixed(1) + ' tok/s';
-    if (rateEl && rateEl.textContent !== rateText) rateEl.textContent = rateText;
-
-    // Scale ticks light up (active = bold white + glowing accent dash) at or above their threshold.
-    for (var i = 0; i < scaleTicks.length; i += 1) {
-      var tick = scaleTicks[i];
-      var active = pct >= tick.threshold ? '1' : '0';
-      if (tick.el.getAttribute && tick.el.getAttribute('data-active') !== active) {
-        tick.el.setAttribute('data-active', active);
-      }
-    }
-
-    // Rising micro-bubble cadence tracks live tok/s: brisk while streaming, calm when idle.
-    if (fillEl && fillEl.style && typeof fillEl.style.setProperty === 'function') {
-      var streaming = rate > 5;
-      fillEl.style.setProperty('--ds-vial-bubble-dur', streaming ? '1.4s' : '3.2s');
-      fillEl.style.setProperty('--ds-vial-bubble-opacity', streaming ? '0.9' : '0.65');
-    }
-  }
-
-  function notifyHigh() {
-    try {
-      var notify = G.__obsidianPrismNotify;
-      if (notify && typeof notify.vialHigh === 'function') notify.vialHigh();
-    } catch (_) {}
-  }
-
-  function measure() {
-    var D = getDoc();
-    if (!D) return;
-    var chars = measureChars(D);
-    var tokens = chars / CHARS_PER_TOKEN;
-    if (tokens > MAX_TOKENS) tokens = MAX_TOKENS;
-    var pct = (tokens / MAX_TOKENS) * 100;
-    if (pct > 100) pct = 100;
-
-    var now = Date.now();
-    samples.push({ t: now, tokens: tokens });
-    while (samples.length && now - samples[0].t > WINDOW_MS) samples.shift();
-    var rate = 0;
-    if (samples.length >= 2) {
-      var first = samples[0];
-      var last = samples[samples.length - 1];
-      var dt = (last.t - first.t) / 1000;
-      if (dt > 0) rate = Math.max(0, (last.tokens - first.tokens) / dt);
-    }
-
-    if (pct >= HIGH_WATER * 100) {
-      if (!high) {
-        high = true;
-        if (rootEl) rootEl.setAttribute('data-ds-vial-high', '1');
-        notifyHigh();
-      }
-    } else if (high) {
-      high = false;
-      if (rootEl) rootEl.setAttribute('data-ds-vial-high', '0');
-    }
-
-    render(pct, rate);
-  }
-
-  function isOwnNode(node) {
-    if (!rootEl || !node) return false;
-    var el = node.nodeType === 1 ? node : node.parentNode;
-    if (!el) return false;
-    if (el === rootEl) return true;
-    try {
-      return typeof rootEl.contains === 'function' && rootEl.contains(el);
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function scheduleMeasure() {
-    if (debounceTimer) {
-      try { G.clearTimeout(debounceTimer); } catch (_) {}
-    }
-    if (typeof G.setTimeout !== 'function') return;
-    debounceTimer = G.setTimeout(function () {
-      debounceTimer = 0;
-      if (started) measure();
-    }, 120);
-  }
-
-  function startObserver(D) {
-    if (mo || typeof G.MutationObserver !== 'function') return;
-    var target = pickConversationRoot(D) || D.body;
-    if (!target) return;
-    try {
-      mo = new G.MutationObserver(function (mutations) {
-        if (!started) return;
-        for (var i = 0; i < mutations.length; i += 1) {
-          if (!isOwnNode(mutations[i].target)) {
-            scheduleMeasure();
-            return;
-          }
-        }
-      });
-      mo.observe(target, { childList: true, subtree: true, characterData: true });
-    } catch (_) {
-      mo = null;
-    }
-  }
-
-  function startTick() {
-    if (tickTimer || typeof G.setInterval !== 'function') return;
-    tickTimer = G.setInterval(function () {
-      if (started) measure();
-    }, TICK_MS);
-  }
-
-  function hasConflict(D) {
-    for (var i = 0; i < CONFLICT_SELECTORS.length; i += 1) {
-      try {
-        if (D.querySelector(CONFLICT_SELECTORS[i])) return true;
-      } catch (_) {}
-    }
-    return false;
-  }
-
-  function syncMount() {
-    if (!started) return false;
-    var D = getDoc();
-    if (!D) return false;
-    if (hasConflict(D)) {
-      unmount();
-      mounted = false;
-      return false;
-    }
-    ensureStyle(D);
-    // Reuse the live DOM node on repeated apply()/start() calls — only refresh styles + measure(),
-    // never tear down and rebuild (which caused a visible flicker on every module re-apply).
-    if (mounted && rootEl && rootEl.isConnected) {
-      measure();
-      return true;
-    }
-    ensureDom(D);
-    if (!mounted) {
-      startObserver(D);
-      startTick();
-    }
-    mounted = true;
-    measure();
-    return true;
-  }
-
-  function unmount() {
-    if (mo) {
-      try { mo.disconnect(); } catch (_) {}
-      mo = null;
-    }
-    if (tickTimer) {
-      try { G.clearInterval(tickTimer); } catch (_) {}
-      tickTimer = 0;
-    }
-    if (debounceTimer) {
-      try { G.clearTimeout(debounceTimer); } catch (_) {}
-      debounceTimer = 0;
-    }
-    samples = [];
-    unbindRootEvents();
-    if (rootEl && rootEl.parentNode) {
-      try { rootEl.parentNode.removeChild(rootEl); } catch (_) {}
-    }
-    if (styleEl && styleEl.parentNode) {
-      try { styleEl.parentNode.removeChild(styleEl); } catch (_) {}
-    }
-    styleEl = null;
-    rootEl = null;
-    fillEl = null;
-    pctEl = null;
-    rateEl = null;
-    capsulePctEl = null;
-    scaleTicks = [];
-    high = false;
-  }
-
-  function start() {
-    started = true;
-    return syncMount();
-  }
-
-  function stop() {
-    started = false;
-    mounted = false;
-    unbindRootEvents();
-    unmount();
-  }
-
-  function update() {
-    if (!started) return false;
-    return syncMount();
-  }
-
-  function isRunning() {
-    return mounted;
-  }
-
-  G.__dreamSkinContextVial = {
-    start: start,
-    stop: stop,
-    update: update,
-    isRunning: isRunning,
-  };
-})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this);
-;
-
 /* ===== module: optical-suite.js ===== */
 // DreamSkin Prism — Cross-Platform Obsidian Optical & Pixel Companion Runtime Orchestrator
 // Runs the authentic Obsidian Prism engines (motion-engine, animated-icons, prism-rim-canvas,
@@ -13797,29 +17083,16 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
     '[data-testid="step-plan"]',
   ];
 
-  // Compact composer ancestor scope generated from COMPOSER_SELECTORS: only simple selectors
-  // are safe inside a single :is() list (descendant combinators and :has() are dropped).
-  var COMPOSER_SCOPE_SELECTORS = COMPOSER_SELECTORS.filter(function (sel) {
-    return sel.indexOf('>') < 0 && sel.indexOf(':has(') < 0;
-  });
-  function buildComposerScope() {
-    return ':is(' + COMPOSER_SCOPE_SELECTORS.join(', ') + ')';
-  }
-
-  // Full cross-client Stop / Cancel generation orb coverage.
-  // Precise streaming cancel markers may match globally, but every generic stop/cancel button is
-  // strictly scoped inside the composer ancestor so settings / terminal / sidebar / modal rectangular
-  // text buttons are NEVER collapsed into the 8.5px orb (and never mis-detected as streaming).
-  var STOP_ORB_SEL =
-    ':is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"], button[data-streaming="1"], button[data-chat-streaming="1"], ' +
-    buildComposerScope() +
-    ' :is(button[data-testid*="stop" i], button[aria-label*="停止"], button[aria-label*="中止"], button[aria-label*="Stop generating" i], button[aria-label*="Stop response" i], button[aria-label*="Cancel generation" i]):not(:has(> span:not(:empty))))' +
-    ':not([data-dreamskin-control-panel] *)';
-
   function resolvePaletteAttr(scheme) {
-    if (scheme === 'warm-carbon' || scheme === 'gruvbox') return 'warm';
+    if (scheme === 'warm-carbon' || scheme === 'gruvbox' || scheme === 'warm-alabaster') return 'warm';
     if (scheme === 'host-native') return 'host';
     return 'obsidian';
+  }
+
+  function resolveLightPresetAttr(cfg) {
+    var scheme = String((cfg && cfg.colorScheme) || '');
+    if (scheme === 'warm-alabaster' || (cfg && cfg.lightPreset === 'alabaster')) return 'alabaster';
+    return 'crystal';
   }
 
   function resolveAccentAttr(cfg) {
@@ -13877,6 +17150,8 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
     }
   }
 
+  var UPSTREAM_REFINED_CSS = "html[data-ag-cs-style]{\n--ag-ease-out:cubic-bezier(.16,1,.3,1);--ag-ease-standard:cubic-bezier(.2,0,0,1);\n--ag-ease-spring:cubic-bezier(.34,1.4,.64,1);--ag-spring-sidebar:cubic-bezier(.22,1.08,.36,1);--_t1:background-color .12s ease,color .12s ease;--_t2:background-color .12s ease,border-color .12s ease,color .12s ease;--_t3:background-color .14s,border-color .14s,color .14s;--_t4:background-color .13s,border-color .13s,color .13s;--_ts:transform .12s var(--ag-ease-spring);\n--ag-cs-r-sm:4px;--ag-cs-r-md:6px;--ag-cs-r-lg:10px;\n--font-sans:'Google Sans Flex','Google Sans','Google Sans Text','Inter','Segoe UI Variable','PingFang SC','Noto Sans SC','Microsoft YaHei UI',system-ui,sans-serif;\n--ag-cs-mono-stack:var(--editor-font-family,'Google Sans Code','Cascadia Code',Consolas,ui-monospace,monospace);\n--ag-cs-tonal-0:#08090C;--ag-cs-tonal-1:#0D0F14;--ag-cs-tonal-2:#13161E;--ag-cs-tonal-3:#1A1E29;--ag-cs-tonal-4:#202534;\n--_tw:color-mix(in srgb,var(--primary,#669DF6) 8%,#0000);--ag-prism-b38:color-mix(in srgb,var(--primary) 38%,var(--ag-cs-border-2));--ag-prism-b42:color-mix(in srgb,var(--primary) 42%,var(--ag-cs-border-2));--ag-prism-g42:color-mix(in srgb,var(--primary) 42%,#0000);--ag-stream-f0:#F2F2F52E;--ag-stream-f1:#F2F2F56B;--ag-stream-f2:#F2F2F5A8;--ag-stream-f3:#F2F2F5D9;--ag-stream-f4:#F2F2F5F0;\n--_fh2:0 0 0 2px var(--_fr),0 0 0 4px var(--_fh);\n--_al:#34A8531F;--_aw2:#34A85338;\n--_dl:#EA43351F;--_dw2:#EA433538;\n--_gs:0 16px 40px -12px #00000094,0 2px 8px -2px #00000061;--_cp:0 4px 14px -4px #0000007A,0 1px 2px #00000047;\n--ag-prism-cobalt:#4285F4;--ag-prism-iris:#9B72CB;--ag-prism-coral:#EA4335;--ag-prism-amber:#FBBC04;--ag-ambient-mul:1;--ag-accent-prism-mul:1;--ag-prism-strength:calc(var(--ag-ambient-mul,1) * var(--ag-accent-prism-mul,1));--_lm:1;--_ps:#FFFFFFF0,var(--ag-prism-cobalt) 24%,var(--ag-prism-iris) 50%,var(--ag-prism-coral) 75%,var(--ag-prism-amber) 92%,#0000;\n--ag-cs-specular:#FFFFFF18;--_sp:inset 0 1px 0 #FFFFFF18;--_sh:linear-gradient(172deg,#FFFFFF0C,#A0B9F504 36%,#0A0B1033);\n--_sv:#FFFFFF0E;--_sr:#FFFFFF0B;--ag-cs-accent:var(--primary,#669DF6);--_ss:rgba(255,255,255,.068);--_sy:inset 0 1px 0 rgba(255,255,255,.15),inset 0 0 0 1px rgba(255,255,255,.085),0 2px 10px -4px rgba(0,0,0,.52);--_sb:linear-gradient(#5CC6FC,#3186FF);--_sg:0 0 9px #5CC6FCA6,0 0 3px #FFFFFF59;\n--_g0:#F2F3F7;--_g1:#0E0F14;--_g2:#FFFFFFAD;--_g3:inset 0 1px 0 #FFF,0 2px 8px #0000006B,0 0 0 1px #FFFFFF1F;--_g4:#FFFFFF12;--_g5:#F2F3F747;\n--_x0:#121319;--_kc:radial-gradient(120% 120% at 50% 0,#1C1E28,#101117);--_x1:#F4F5F8;--_x2:#FFF;--_x3:0 0 6px #FFFFFF52;--_x4:conic-gradient(#4285F4,#9B72CB 95deg,#EA4335 185deg,#FBBC04 275deg,#34A853 325deg,#4285F4);\n--_ks:0 0 12px -2px #4285F46B,0 2px 6px #00000066;--ag-cs-run-core:#0F131D;--ag-cs-run-star:#DCEEFF;--_rs:0 0 5px #5CC6FCC7;--ag-cs-run-wash:linear-gradient(90deg,#3186FF13,#5CC6FC06 55%,#0000);--_rb:linear-gradient(#FBBC04,#EA4335 16%,#9B72CB 34%,#5CC6FC 58%,#3186FF);--_rr:conic-gradient(#1B49B2,#3186FF 150deg,#5CC6FC 232deg,#9B72CB 276deg,#EA4335 308deg,#FBBC04 334deg,#EAF4FF 350deg,#1B49B2);--_ro:0 0 7px #3186FF4D;\n--_fs:#FFFFFF24;--_wh:#FFFFFF08;--ag-cs-thought-rule:#5CC6FC42;--_tf:color-mix(in srgb,var(--secondary-foreground) 72%,#0000);--_cb:#7CE2FF;--_cs:0 0 8px #5CC6FCD9;\n--_nd:color-mix(in srgb,#8AB4F8 28%,var(--muted-foreground));--_na:#5CC6FC;--_ng:0 0 7px #5CC6FC8C;\n--_s1:#5CC6FC6B;--_s2:#5CC6FC38;--_s3:#5CC6FC0B;\n--_h1:#58C4F6;--_h2:#8CE0FF;\n--_cw:color-mix(in srgb,var(--background,#0B0B0E) 74%,var(--card,#141418));\n--ag-cs-surface-sh:inset 0 1px 0 var(--ag-cs-specular),0 12px 32px -8px #0000005C;--_bs:inset 0 1px 0 var(--ag-cs-specular);\n--_d0:#4F8BFF;--_d1:#58C4F6;--_d2:#4CC39A;--_d3:#8E84F5;--_d4:#7AA2D4;\n--_d5:#E2B354;--_d6:#3B9EE8;--_d7:#6B93D6;--_d8:#5BC4BE;--_d9:#8C99B0;\n--_cm:max(30vw,var(--max-conversation-width,48rem));\n--_k0:#131418;--_k1:#090A0D;--_k2:#22232A;--_kh:#18191E;--_kb:#FFFFFF0D;--_kd:#FFFFFF10;--_ks2:inset 0 1px 0 #FFFFFF16,0 1px 4px #00000073;--_kw:inset 0 1px 2px #00000075;--ag-cs-menu-sheen:linear-gradient(#B6CEFF0C,#FFFFFF03 22%,#0000 52%);--ag-cs-menu-bd:#DCE6FF1B;--_fvl:none;--_ffs:\"calt\" 0,\"liga\" 0;\n&[data-ag-cs-theme=\"light\"]{--_fl:linear-gradient(#FFFFFFEB,#FFFFFF52 32%,#0000 60%);--_fs2:inset 0 1px 0 #FFFFFFF5,0 0 0 1px #0F172A0F,0 18px 38px -12px #0F172A24;--_ps:var(--ag-prism-cobalt),var(--ag-prism-iris) 32%,var(--ag-prism-coral) 65%,var(--ag-prism-amber) 89%,#0000;--_k0:#FFF;--_k1:#0F172A0D;--_k2:#FFF;--_kh:#FAFBFD;--_kb:#0F172A18;--_kd:#0F172A12;--_ks2:0 1px 3px #0F172A1A,0 0 0 1px #0F172A0D;--_kw:inset 0 1px 2px #0F172A0F;--_gs:0 12px 32px -10px #0F172A24,0 2px 6px -2px #0F172A0F;--_cp:0 4px 12px -4px #0F172A26,0 1px 2px #0F172A0F;--ag-cs-specular:#FFFFFFF0;--_sp:inset 0 1px 0 #FFFFFFF0;--_fs:#2563EB24;--_wh:#0F172A0C;--ag-cs-thought-rule:rgba(37,99,235,.45);--_tf:color-mix(in srgb,var(--foreground) 82%,#0000);--_cb:#2563EB;--_cs:0 0 8px #2563EBA6;--_sh:linear-gradient(176deg,#FFFFFFF5,#F1F6FF8C);--_sv:#0F172A0F;--_sr:#0F172A0C;--_ss:#FFF;--_sy:inset 0 1px 0 #FFF,inset 0 0 0 1px #0F172A1C,0 3px 10px -4px #0F172A22;--_sb:linear-gradient(#2563EB,#4F46E5);--_sg:0 0 8px #2563EB7A;--_g0:#0F172A;--_g1:#F8FAFC;--_g2:#FFFFFF2E;--_g3:inset 0 1px 0 #FFFFFF2E,0 2px 8px #0F172A38,0 0 0 1px #0F172A1F;--_g4:#0F172A11;--_g5:#0F172A4D;--_x0:#FFF;--_kc:radial-gradient(120% 120% at 50% 0,#FFF,#EEF3FA);--_x1:#0F172A;--_x2:#1E293B;--_x3:0 1px 2px #0F172A3D;--_ks:0 0 12px -2px #2563EB57,0 2px 6px #0F172A2E;--ag-cs-run-core:#FFFFFF;--_si:#000;--ag-cs-run-star:#2563EB;--_rs:0 0 6px #2563EBA6;--ag-cs-run-wash:linear-gradient(90deg,#D9770616,#7C3AED09 55%,#0000);--_rb:linear-gradient(#D97706,#EA4335 28%,#7C3AED 62%,#2563EB);--_rr:conic-gradient(#2563EB,#7C3AED 108deg,#EA4335 212deg,#D97706 304deg,#2563EB);--_ro:0 1px 3px #0F172A1A,0 0 8px #2563EB3D;--_nd:color-mix(in srgb,#2563EB 38%,var(--muted-foreground));--_na:#2563EB;--_ng:0 0 0 2px #2563EB33,0 0 8px #2563EB7A;--_s1:#2563EB7A;--_s2:#2563EB2E;--_s3:rgba(37,99,235,.065);--_h1:#38BDF8;--_h2:#60A5FA;--_cw:color-mix(in srgb,var(--muted,#ECF1F9) 68%,#FFF);--_s8:#0F172A30;--_s9:#0F172A52;--ag-cs-surface-sh:0 1px 3px #0F172A0F,0 10px 28px -6px #1E3A8A1A,0 0 0 1px #0F172A0F;--_bs:0 1px 2px #0F172A0B,inset 0 1px 0 #FFFFFFD1;--_d0:#2563EB;--_d1:#0284C7;--_d2:#059669;--_d3:#7C3AED;--_d4:#3B66A8;--_d5:#D97706;--_d6:#1D4ED8;--_d7:#4361EE;--_d8:#0D9488;--_d9:#475569;--ag-stream-f0:#0F172A2E;--ag-stream-f1:#0F172A6B;--ag-stream-f2:#0F172AA8;--ag-stream-f3:#0F172AD9;--ag-stream-f4:#0F172AF0}\n&[data-ag-cs-palette=\"obsidian\"]:not([data-ag-cs-theme=\"light\"]){\ncolor-scheme:dark!important;--background:#0B0B0E!important;--content:#0E0E11!important;--shell:#0B0B0E!important;--body-background:#0B0B0E!important;\n--sidebar:#09090B!important;--sidebar-muted:#FFFFFF0B!important;--sidebar-secondary:#FFFFFF12!important;\n--card:#141418!important;--card-border:#DAE4FF11!important;--border:#DAE4FF0D!important;\n--secondary:#1C1C22!important;--muted:#141418!important;--foreground:#F2F2F5!important;--secondary-foreground:#C4C4CE!important;\n--muted-foreground:#8A8A98!important;--placeholder:#626270!important;--primary:#669DF6!important;--primary-foreground:#FFF!important;\n--link:#8AB4F8!important;--error:#E5534B!important;--warning:#F2B84B!important;--success:#50A37B!important;--scrim:#09090BBD!important;\n--_cg:#14151AF7;--ag-cs-panel-bg:#131419F6;--ag-cs-popover-bg:#17181EED;--ag-cs-pill-bg:#1C1D24C7;--ag-cs-menu-bg:rgba(13,14,18,.94);\n--ag-cs-bubble:#FFFFFF0D;--ag-cs-ripple-ink:#92949C;--ag-cs-ripple-wave:#D6DAE4;--_cx:0 1px 2px #00000070,0 8px 20px -6px #0000007A,0 20px 44px -14px #0000009E;\n}\n&:is([data-ag-cs-palette=\"obsidian\"],[data-ag-cs-palette=\"warm\"]):not([data-ag-cs-light-preset=\"alabaster\"])[data-ag-cs-theme=\"light\"]{\ncolor-scheme:light!important;--background:#F4F7FB !important;--content:#F4F7FB!important;--shell:#F4F7FB!important;--body-background:#F4F7FB!important;\n--sidebar:#E8EEF6 !important;--sidebar-muted:#0F172A0D!important;--sidebar-secondary:#0F172A16!important;\n--card:#FFF!important;--card-border:#0F172A26!important;--border:#0F172A1C!important;\n--ag-cs-tonal-0:#E6EDF7;--ag-cs-tonal-1:#F4F7FB;--ag-cs-tonal-2:#FFF;--ag-cs-tonal-3:#EDF3FB;--ag-cs-tonal-4:#FFF;\n--_al:#34A8531C;--_dl:#EA43351A;--_dw2:#EA433533;\n--secondary:#E9EFF8!important;--muted:#ECF1F9!important;--foreground:#0F172A!important;--secondary-foreground:#334155!important;\n--muted-foreground:#4B5B73 !important;--placeholder:#596880!important;--primary:#2563EB!important;--primary-foreground:#FFF!important;\n--link:#1D4ED8!important;--error:#DC2626!important;--warning:#D97706!important;--success:#059669!important;--scrim:#0F172A5C!important;\n--_cg:#FFF;--ag-cs-panel-bg:#FFFFFFF9;--ag-cs-popover-bg:#FFFFFFF5;--ag-cs-pill-bg:#EEF3FA;--ag-cs-menu-bg-l:rgba(252,253,254,.975);\n--ag-cs-bubble:#EAF1FB;--ag-cs-ripple-ink:#556682;--ag-cs-ripple-wave:#2563EB;--_cx:0 1px 3px #0F172A0F,0 10px 28px -6px #1E3A8A1A,0 0 0 1px #0F172A14;\n}\n&[data-ag-cs-palette=\"warm\"]{\n&:not([data-ag-cs-theme=\"light\"]){\ncolor-scheme:dark!important;--background:#141413!important;--content:#141413!important;--shell:#141413!important;--body-background:#141413!important;\n--sidebar:#10100F!important;--sidebar-muted:#F5F0E60B!important;--sidebar-secondary:#F5F0E613!important;\n--card:#1B1A18!important;--card-border:#F5F0E614!important;--border:#F5F0E60E!important;\n--ag-cs-tonal-0:#0E0D0C;--ag-cs-tonal-1:#141312;--ag-cs-tonal-2:#1B1917;--ag-cs-tonal-3:#23201D;--ag-cs-tonal-4:#2B2723;\n--secondary:#22201D!important;--muted:#1B1A18!important;--foreground:#F2EFE9!important;--secondary-foreground:#CEC8BC!important;\n--muted-foreground:#A39E93!important;--placeholder:#6E6A61!important;--primary:#D97757!important;--primary-foreground:#FFF!important;--link:#E59377!important;\n--error:#E5534B!important;--warning:#E5A93B!important;--success:#56A87E!important;--scrim:#000000A3!important;\n--_sh:linear-gradient(172deg,#FFF8EC0B,#D9775704 38%,#100F0D33);\n--_sb:linear-gradient(#F0A37E,#D97757);--_sg:0 0 9px #D977579E,0 0 3px #FFFFFF47;\n--ag-cs-thought-rule:#E593775C;--_cb:#F0A37E;--_cs:0 0 8px #D97757CC;\n--_x0:#191715;--_kc:radial-gradient(120% 120% at 50% 0,#24211E,#151412);--_ks:0 0 12px -2px #D9775761,0 2px 6px #0000006B;\n--ag-cs-run-core:#191715;--ag-cs-run-star:#FCE8DC;--_rs:0 0 5px #F0A37EC7;--ag-cs-run-wash:linear-gradient(90deg,#D9775714,#F0A37E06 55%,#0000);--_rb:linear-gradient(#F6BD60,#E59377 45%,#D97757);--_rr:conic-gradient(#8C3F27,#D97757 150deg,#F0A37E 240deg,#F6BD60 315deg,#FFF3EA 348deg,#8C3F27);--_ro:0 0 7px #D977574D;\n--_nd:color-mix(in srgb,#E59377 32%,var(--muted-foreground));--_na:#E59377;--_ng:0 0 7px #D9775785;\n--_s1:#E5937773;--_s2:#D977573D;--_s3:#D977570D;\n--_h1:#EE9B7A;--_h2:#F6C2A8;--_cw:color-mix(in srgb,#0F0E0D 72%,#1B1A18);\n--_cg:#1C1B19F7;--ag-cs-panel-bg:#1A1917F6;--ag-cs-popover-bg:#191816ED;--ag-cs-pill-bg:#23211ECC;\n--ag-cs-menu-bg:#181614F2;--ag-cs-menu-sheen:linear-gradient(#F0B48C0E,#FFF8EC03 24%,#0000 52%);--ag-cs-menu-bd:#F5EBDC1C;--ag-cs-dlg-bg:#151412;--ag-cs-dlg-nav-bg:#100F0D;--ag-cs-dlg-nav-hov:#1D1B18;--ag-cs-dlg-nav-act:#24211D;\n--ag-cs-bubble:#F5F0E60E;--ag-cs-ripple-ink:#B4AEA2;--ag-cs-ripple-wave:#D97757;--_cx:0 1px 2px #00000070,0 10px 28px -6px #00000080;--ag-stream-f0:#F2EFE92E;--ag-stream-f1:#F2EFE96B;--ag-stream-f2:#F2EFE9A8;--ag-stream-f3:#F2EFE9D9;--ag-stream-f4:#F2EFE9F0;--_k0:#1F1D1A;--_kb:#F5EBDA1B;\n}\n}\n&:is([data-ag-cs-palette=\"obsidian\"],[data-ag-cs-palette=\"warm\"])[data-ag-cs-light-preset=\"alabaster\"][data-ag-cs-theme=\"light\"]{\ncolor-scheme:light!important;--background:#F6F4EE !important;--content:#F6F4EE!important;--shell:#F6F4EE!important;--body-background:#F6F4EE!important;\n--sidebar:#EBE6DC !important;--sidebar-muted:#2A20140E!important;--sidebar-secondary:#2A201416!important;\n--card:#FFF!important;--card-border:#2A201428!important;--border:#2A20141D!important;\n--ag-cs-tonal-0:#EAE4D8;--ag-cs-tonal-1:#F6F4EE;--ag-cs-tonal-2:#FFF;--ag-cs-tonal-3:#F1ECE2;--ag-cs-tonal-4:#FFF;\n--_al:#34A8531C;--_dl:#EA43351A;--_dw2:#EA433533;\n--secondary:#EFECE3!important;--muted:#F1EEE6!important;--foreground:#1C1814!important;--secondary-foreground:#3F3830!important;\n--muted-foreground:#574F45 !important;--placeholder:#645B50!important;--primary:#C25934!important;--primary-foreground:#FFF!important;--link:#B54D28!important;--error:#DC2626!important;--warning:#D97706!important;--success:#15803D!important;--scrim:#20181057!important;\n--_sh:linear-gradient(176deg,#FFFFFFF7,#FAF6EE94);\n--_fs:#C2593424;--_sv:#2A20140F;--_sr:#2A20140C;--_ss:#FFFDF9;--_sy:inset 0 1px 0 #FFFDF9,inset 0 0 0 1px #2A20141D,0 3px 10px -4px #2A201420;--_s8:#2A201430;--_s9:#2A201452;\n--_sb:linear-gradient(#D97757,#B54D28);--_sg:0 0 8px #C2593475;\n--ag-cs-thought-rule:#C259346B;--_cb:#C25934;--_cs:0 0 8px #C2593494;\n--_g0:#1C1814;--_g1:#FAF8F5;--_x0:#FFF;--_kc:radial-gradient(120% 120% at 50% 0,#FFF,#F4EFE6);--_x1:#1C1814;--_x2:#2F2821;--_ks:0 0 12px -2px #C2593452,0 2px 6px #2A201429;\n--ag-cs-run-core:#FFF;--ag-cs-run-star:#C25934;--_rs:0 0 6px #C2593494;--ag-cs-run-wash:linear-gradient(90deg,#C2593413,#D9770608 55%,#0000);--_rb:linear-gradient(#D97706,#C25934 55%,#9A3412);--_rr:conic-gradient(#C25934,#EA580C 120deg,#D97706 245deg,#9A3412 325deg,#C25934);--_ro:0 1px 3px #2A20141A,0 0 8px #C2593438;\n--_nd:color-mix(in srgb,#C25934 38%,var(--muted-foreground));--_na:#C25934;--_ng:0 0 0 2px #C2593433,0 0 8px #C259346B;\n--_s1:#C2593475;--_s2:#C259342E;--_s3:#C259340F;\n--_h1:#E07A56;--_h2:#EA9A78;--_cw:color-mix(in srgb,#EDE8DD 68%,#FFF);\n--_cg:#FFF;--ag-cs-panel-bg:#FFFFFFF9;--ag-cs-popover-bg:#FFFFFFF5;--ag-cs-pill-bg:#F2EFE7;\n--ag-cs-menu-bg-l:#FDFBF7F9;--ag-cs-dlg-bg:#F5F2EA;--ag-cs-dlg-nav-bg:#ECE7DC;--ag-cs-dlg-nav-hov:#2A20140D;--ag-cs-dlg-nav-act:#FFF;\n--ag-cs-bubble:#EFECE2;--ag-cs-ripple-ink:#665C4E;--ag-cs-ripple-wave:#C25934;--_cx:0 1px 3px #2A20140F,0 10px 26px -6px #4434201A,0 0 0 1px #2A201413;\n--ag-cs-surface-sh:0 1px 3px #2A20140F,0 10px 26px -6px #4434201A,0 0 0 1px #2A201411;--_bs:0 1px 2px #2A20140D,inset 0 1px 0 #FFFFFFD6;--ag-stream-f0:#1C18142E;--ag-stream-f1:#1C18146B;--ag-stream-f2:#1C1814A8;--ag-stream-f3:#1C1814D9;--ag-stream-f4:#1C1814F0;--_k0:#FFFDF9;--_kb:#3E302021;\n}\n&:is([data-ag-cs-palette=\"obsidian\"],[data-ag-cs-palette=\"warm\"]),&:is([data-ag-cs-palette=\"obsidian\"],[data-ag-cs-palette=\"warm\"])>body{\n--glass:var(--ag-cs-popover-bg,var(--card))!important;--glass-border:var(--card-border)!important;--home-glow:#0000!important;--glass-highlight:var(--ag-cs-specular) !important;--glass-shadow:var(--_gs)!important;--nux-chip-shadow:var(--_cp)!important;\n--onyx-frame:var(--sidebar)!important;--onyx-well:var(--content)!important;--onyx-raised:var(--card)!important;--onyx-selected:var(--_ss)!important;--onyx-key:var(--ag-cs-tonal-3)!important;--shell-canvas:var(--sidebar)!important;--card-edge:var(--card-border)!important;\n--fg-cursor:var(--primary)!important;--focus-ring-color:var(--ag-prism-g42)!important;--nux-focus-ring:color-mix(in srgb,var(--primary) 52%,#0000)!important;--focus-ring-offset-color:var(--background)!important;--bg-selection:color-mix(in srgb,var(--primary) 24%,#0000)!important;\n--rt-color-dark:var(--ag-cs-tonal-4)!important;--rt-color-white:var(--foreground)!important;--rt-color-info:#4285F4!important;--rt-color-success:#34A853!important;--rt-color-warning:#FBBC04!important;--rt-color-error:#EA4335!important;\n--_cv:var(--content);--ag-cs-sidebar:var(--sidebar);--_tb:color-mix(in srgb,var(--foreground) 3.4%,var(--card));--_td:color-mix(in srgb,var(--foreground) 9.5%,#0000);\n--_pd:var(--card-border);--ag-cs-border-1:var(--border);--ag-cs-border-2:var(--card-border);\n--ag-cs-hover-wash:var(--_sv);--_aw:var(--_td);\n--_fr:color-mix(in srgb,var(--primary) 38%,#0000);--_fh:color-mix(in srgb,var(--primary) 14%,#0000);\n--ag-cs-accent:var(--primary);--_di:var(--primary);--_he:color-mix(in srgb,var(--foreground) 5.5%,#0000);\n--_tg:var(--foreground);--_tc:var(--background);--_s8:color-mix(in srgb,var(--foreground) 16%,#0000);--_s9:color-mix(in srgb,var(--foreground) 30%,#0000);\n--vscode-editor-background:var(--content)!important;--vscode-editorGutter-background:var(--content)!important;--vscode-sideBar-background:var(--sidebar)!important;\n--vscode-panel-background:var(--background)!important;--vscode-titleBar-activeBackground:var(--sidebar)!important;--vscode-button-background:var(--primary)!important;--vscode-textLink-foreground:var(--link)!important;\n--editor-diff-inserted-line-background:var(--_al)!important;--editor-diff-inserted-text-background:var(--_aw2)!important;--editor-diff-removed-line-background:var(--_dl)!important;--editor-diff-removed-text-background:var(--_dw2)!important;\n--vscode-diffEditor-insertedLineBackground:var(--_al)!important;--vscode-diffEditor-insertedTextBackground:var(--_aw2)!important;--vscode-diffEditor-removedLineBackground:var(--_dl)!important;--vscode-diffEditor-removedTextBackground:var(--_dw2)!important;--vscode-diffEditor-diagonalFill:#94A3B81A!important;\n--sash-line:var(--ag-cs-border-1)!important;--sash-glow:var(--ag-prism-g42)!important;\n--sdk-color-surface:var(--ag-cs-tonal-2)!important;--sdk-color-canvas:var(--ag-cs-tonal-0)!important;--sdk-toolbar-bg:var(--ag-cs-tonal-2)!important;--sdk-sidebar-bg:var(--sidebar)!important;--sdk-primary:var(--primary)!important;--sdk-border:var(--ag-cs-border-1)!important;\n}\n&:is([data-ag-cs-palette=\"obsidian\"],[data-ag-cs-palette=\"warm\"])>body:not([data-has-browser-hole=\"true\"]){background:var(--body-background,var(--background))!important;color:var(--foreground)!important;font-family:var(--font-sans)!important}\n&>body[data-has-browser-hole=\"true\"],&:is([data-ag-cs-palette=\"obsidian\"],[data-ag-cs-palette=\"warm\"])>body[data-has-browser-hole=\"true\"]{--body-background:0 0!important;background:0 0!important;color:var(--foreground)!important}\n&[data-ag-cs-home=\"off\"],&[data-ag-cs-home=\"off\"]>body{--home-glow:color-mix(in srgb,var(--primary,#669DF6) 11%,#0000)!important}\n&[data-ag-cs-palette=\"host\"],&[data-ag-cs-palette=\"host\"]>body{\n--_cv:var(--background,#0E0E11);--ag-cs-sidebar:var(--sidebar,#09090B);\n--ag-cs-tonal-0:color-mix(in srgb,var(--background,#0E0E11) 88%,#000);--ag-cs-tonal-1:var(--background,#0E0E11);--ag-cs-tonal-2:var(--card,#141418);--ag-cs-tonal-3:color-mix(in srgb,var(--foreground,#FFF) 6%,var(--card,#141418));--ag-cs-tonal-4:color-mix(in srgb,var(--foreground,#FFF) 9%,var(--card,#18181D));\n--onyx-key:var(--ag-cs-tonal-3);--nux-focus-ring:color-mix(in srgb,var(--primary,#669DF6) 52%,#0000);\n--editor-diff-inserted-line-background:var(--_al);--editor-diff-inserted-text-background:var(--_aw2);--editor-diff-removed-line-background:var(--_dl);--editor-diff-removed-text-background:var(--_dw2);\n--vscode-diffEditor-insertedLineBackground:var(--_al);--vscode-diffEditor-insertedTextBackground:var(--_aw2);--vscode-diffEditor-removedLineBackground:var(--_dl);--vscode-diffEditor-removedTextBackground:var(--_dw2);\n--_cg:color-mix(in srgb,var(--vscode-editorWidget-background,var(--card,#141418)) 97%,#0000);\n--ag-cs-panel-bg:color-mix(in srgb,var(--vscode-editorWidget-background,var(--card,#141418)) 96%,#0000);\n--ag-cs-popover-bg:color-mix(in srgb,var(--vscode-editorWidget-background,var(--card,#18181D)) 94%,#0000);\n--_tb:color-mix(in srgb,var(--foreground,#FFF) 3.8%,#0000);--_td:color-mix(in srgb,var(--foreground,#FFF) 9.5%,#0000);\n--ag-cs-pill-bg:color-mix(in srgb,var(--foreground,#FFF) 5.5%,#0000);--_pd:color-mix(in srgb,var(--foreground,#FFF) 10.5%,#0000);\n--ag-cs-bubble:color-mix(in srgb,var(--foreground,#FFF) 5.8%,#0000);\n--ag-cs-border-1:color-mix(in srgb,var(--foreground,#FFF) 9%,#0000);--ag-cs-border-2:color-mix(in srgb,var(--foreground,#FFF) 13.5%,#0000);\n--ag-cs-hover-wash:var(--ag-cs-pill-bg);--_aw:var(--_td);\n--_fr:color-mix(in srgb,var(--primary,#669DF6) 38%,#0000);--_fh:color-mix(in srgb,var(--primary,#669DF6) 14%,#0000);\n--_cx:0 8px 24px -6px #0000003D;--ag-cs-accent:var(--primary,#669DF6);--_di:var(--primary,#669DF6);--_he:var(--ag-cs-pill-bg);\n--_sb:linear-gradient(color-mix(in srgb,var(--primary,#669DF6) 82%,#FFF),var(--primary,#669DF6));--_sg:0 0 6px color-mix(in srgb,var(--primary,#669DF6) 40%,#0000);\n--ag-cs-thought-rule:color-mix(in srgb,var(--primary,#669DF6) 36%,#0000);--_cb:var(--primary,#669DF6);--_cs:0 0 8px color-mix(in srgb,var(--primary,#669DF6) 68%,#0000);\n--_nd:color-mix(in srgb,var(--primary,#669DF6) 30%,var(--muted-foreground));--_na:var(--primary,#669DF6);--_ng:0 0 7px color-mix(in srgb,var(--primary,#669DF6) 48%,#0000);\n--_s1:color-mix(in srgb,var(--primary,#669DF6) 44%,#0000);--_s2:color-mix(in srgb,var(--primary,#669DF6) 20%,#0000);--_s3:color-mix(in srgb,var(--primary,#669DF6) 5%,#0000);\n--_h1:color-mix(in srgb,var(--primary,#669DF6) 78%,#FFF);--_h2:color-mix(in srgb,var(--primary,#669DF6) 56%,#FFF);\n--ag-cs-ripple-ink:var(--muted-foreground,#92949C);--ag-cs-ripple-wave:var(--primary,#8AB4F8);--_tg:var(--foreground,#F2F2F5);--_tc:var(--background,#0B0B0E);\n--_s8:#80808847;--_s9:#8080887A;\n--sash-line:var(--ag-cs-border-1);--sash-glow:color-mix(in srgb,var(--primary,#669DF6) 42%,#0000);\n--sdk-color-surface:var(--ag-cs-tonal-2);--sdk-color-canvas:var(--ag-cs-tonal-0);--sdk-toolbar-bg:var(--ag-cs-tonal-2);--sdk-sidebar-bg:var(--ag-cs-sidebar);--sdk-primary:var(--primary,#669DF6);--sdk-border:var(--ag-cs-border-1);--ag-stream-f0:color-mix(in srgb,var(--foreground,currentColor) 18%,#0000);--ag-stream-f1:color-mix(in srgb,var(--foreground,currentColor) 42%,#0000);--ag-stream-f2:color-mix(in srgb,var(--foreground,currentColor) 66%,#0000);--ag-stream-f3:color-mix(in srgb,var(--foreground,currentColor) 85%,#0000);--ag-stream-f4:color-mix(in srgb,var(--foreground,currentColor) 94%,#0000);\n}\n&[data-ag-cs-palette=\"host\"]{color-scheme:dark;&[data-ag-cs-theme=\"light\"]{color-scheme:light;--ag-cs-tonal-0:color-mix(in srgb,var(--background,#F8FAFC) 94%,#FFF);--ag-cs-tonal-1:var(--background,#F8FAFC);--ag-cs-tonal-2:var(--card,#FFF);--ag-cs-tonal-3:color-mix(in srgb,var(--foreground,#0F172A) 4%,var(--card,#FFF));--ag-cs-tonal-4:color-mix(in srgb,var(--foreground,#0F172A) 6%,var(--card,#FFF));--ag-cs-panel-bg:color-mix(in srgb,var(--vscode-editorWidget-background,var(--card,#FFF)) 96%,transparent);--ag-cs-popover-bg:color-mix(in srgb,var(--vscode-editorWidget-background,var(--card,#FCFDFF)) 94%,transparent)}}\n&[data-ag-cs-style]{\n&[data-ag-cs-accent]:not([data-ag-cs-accent=\"follow\"]),&[data-ag-cs-accent]:not([data-ag-cs-accent=\"follow\"])>body{--_di:var(--ag-cs-accent);--ag-cs-ripple-wave:var(--ag-cs-accent);--ag-cs-thought-rule:color-mix(in srgb,var(--ag-cs-accent) 36%,#0000);--_nd:color-mix(in srgb,var(--ag-cs-accent) 34%,var(--muted-foreground));--_s1:color-mix(in srgb,var(--ag-cs-accent) 46%,#0000);--_s2:color-mix(in srgb,var(--ag-cs-accent) 22%,#0000);--_s3:color-mix(in srgb,var(--ag-cs-accent) 5%,#0000)}\n&[data-ag-cs-accent]:not([data-ag-cs-accent=\"follow\"]):not([data-ag-cs-accent=\"mono\"]){--ag-cs-run-star:var(--ag-cs-accent);--_rs:var(--_sg);--ag-cs-run-wash:linear-gradient(90deg,var(--_s3),#0000);--_rb:var(--_sb);--_ro:0 0 7px var(--_s2)}\n&[data-ag-cs-accent=\"cobalt\"],&[data-ag-cs-accent=\"cobalt\"]>body{--primary:#669DF6!important;--link:#8AB4F8!important;--ag-prism-cobalt:#3B82F6;--ag-prism-iris:#60A5FA;--ag-prism-coral:#38BDF8;--ag-prism-amber:#93C5FD;--ag-cs-accent:#669DF6;--_sb:linear-gradient(#5CC6FC,#3186FF);--_sg:0 0 6px #5CC6FC6B;--_cb:#7CE2FF;--_cs:0 0 8px #5CC6FCD1;--_na:#5CC6FC;--_ng:0 0 7px #5CC6FC8C;--_h1:#58C4F6;--_h2:#8CE0FF}\n&[data-ag-cs-accent=\"iris\"],&[data-ag-cs-accent=\"iris\"]>body{--primary:#A58AF8!important;--link:#BBA6FF!important;--ag-prism-cobalt:#8B5CF6;--ag-prism-iris:#A78BFA;--ag-prism-coral:#C084FC;--ag-prism-amber:#DDD6FE;--ag-cs-accent:#A58AF8;--_sb:linear-gradient(#C4B5FD,#8B5CF6);--_sg:0 0 6px #A58AF870;--_cb:#C4B5FD;--_cs:0 0 8px #A58AF8CC;--_na:#B79DFB;--_ng:0 0 7px #A58AF88C;--_h1:#B79DFB;--_h2:#DDD6FE}\n&[data-ag-cs-accent=\"amber\"],&[data-ag-cs-accent=\"amber\"]>body{--primary:#F2B84B!important;--primary-foreground:#14120E!important;--link:#F6CB75!important;--ag-prism-cobalt:#F59E0B;--ag-prism-iris:#FBBF24;--ag-prism-coral:#EA580C;--ag-prism-amber:#FDE68A;--ag-cs-accent:#F2B84B;--_sb:linear-gradient(#FDE68A,#F59E0B);--_sg:0 0 6px #F2B84B6B;--_cb:#FCD34D;--_cs:0 0 8px #F2B84BC7;--_na:#FBBF24;--_ng:0 0 7px #F2B84B85;--_h1:#FBBF24;--_h2:#FDE68A}\n&[data-ag-cs-accent=\"mono\"],&[data-ag-cs-accent=\"mono\"]>body{--primary:#D4D7E0!important;--primary-foreground:#0E0F14!important;--link:#E2E5EE!important;--ag-accent-prism-mul:.32;--ag-prism-cobalt:#E2E8F0;--ag-prism-iris:#94A3B8;--ag-prism-coral:#CBD5E1;--ag-prism-amber:#F8FAFC;--ag-cs-accent:#D4D7E0;--_di:#B8BECB;--ag-cs-ripple-wave:#CBD5E1;--_sb:linear-gradient(#F2F4F8,#9BA3B4);--_sg:0 0 5px #D4D7E047;--_cb:#E5E7EB;--_cs:0 0 6px #E5E7EB8C;--_x4:conic-gradient(#525866,#9BA3B4 120deg,#F2F4F8 220deg,#7A8294 310deg,#525866);--_ks:0 0 10px -2px #D4D7E047,0 2px 6px #00000066;--ag-cs-run-star:#F2F4F8;--_rs:0 0 5px #F2F4F899;--ag-cs-run-wash:linear-gradient(90deg,#D4D7E017,#D4D7E008 55%,#0000);--_rb:var(--_sb);--_rr:var(--_x4);--_ro:0 0 6px #D4D7E038;--_na:#E2E5EE;--_ng:0 0 6px #E2E5EE73;--_h1:#CBD5E1;--_h2:#F1F5F9}\n}\n&[data-ag-cs-theme=\"light\"]{\n&[data-ag-cs-accent]:not([data-ag-cs-accent=\"follow\"]){--ag-cs-run-star:var(--ag-cs-accent);--_ro:0 1px 3px #0F172A1A,0 0 8px var(--_s2)}\n&[data-ag-cs-accent=\"cobalt\"],&[data-ag-cs-accent=\"cobalt\"]>body{--primary:#2563EB!important;--link:#1D4ED8!important;--ag-prism-cobalt:#2563EB;--ag-prism-iris:#3B82F6;--ag-prism-coral:#0284C7;--ag-prism-amber:#60A5FA;--ag-cs-accent:#2563EB;--_sb:linear-gradient(#2563EB,#4F46E5);--_sg:0 0 6px #2563EB57;--_cb:#2563EB;--_cs:0 0 8px #2563EB9E;--_na:#2563EB;--_ng:0 0 0 2px #2563EB33,0 0 8px #2563EB7A;--_h1:#38BDF8;--_h2:#60A5FA}\n&[data-ag-cs-accent=\"iris\"],&[data-ag-cs-accent=\"iris\"]>body{--primary:#7C3AED!important;--link:#6D28D9!important;--ag-prism-cobalt:#7C3AED;--ag-prism-iris:#8B5CF6;--ag-prism-coral:#9333EA;--ag-prism-amber:#A78BFA;--ag-cs-accent:#7C3AED;--_sb:linear-gradient(#8B5CF6,#6D28D9);--_sg:0 0 6px #7C3AED52;--_cb:#7C3AED;--_cs:0 0 8px #7C3AED94;--_na:#7C3AED;--_ng:0 0 0 2px #7C3AED33,0 0 8px #7C3AED70;--_h1:#8B5CF6;--_h2:#A78BFA}\n&[data-ag-cs-accent=\"amber\"],&[data-ag-cs-accent=\"amber\"]>body{--primary:#D97706!important;--primary-foreground:#FFF!important;--link:#B45309!important;--ag-prism-cobalt:#D97706;--ag-prism-iris:#F59E0B;--ag-prism-coral:#EA580C;--ag-prism-amber:#B45309;--ag-cs-accent:#D97706;--_sb:linear-gradient(#F59E0B,#B45309);--_sg:0 0 6px #D9770652;--_cb:#D97706;--_cs:0 0 8px #D977068F;--_na:#D97706;--_ng:0 0 0 2px #D9770633,0 0 8px #D977066B;--_h1:#F59E0B;--_h2:#FBBF24}\n&[data-ag-cs-accent=\"mono\"],&[data-ag-cs-accent=\"mono\"]>body{--primary:#334155!important;--primary-foreground:#F8FAFC!important;--link:#1E293B!important;--ag-prism-cobalt:#334155;--ag-prism-iris:#64748B;--ag-prism-coral:#475569;--ag-prism-amber:#0F172A;--ag-cs-accent:#334155;--_di:#475569;--_sb:linear-gradient(#475569,#0F172A);--_sg:0 0 5px #3341553D;--_cb:#334155;--_cs:0 0 6px #3341556B;--_x4:conic-gradient(#94A3B8,#475569 140deg,#0F172A 240deg,#64748B 320deg,#94A3B8);--_rs:var(--_sg);--ag-cs-run-wash:linear-gradient(90deg,#33415514,#0000);--_rb:var(--_sb);--_rr:var(--_x4);--_na:#1E293B;--_ng:0 0 0 2px #1E293B29,0 0 6px #1E293B52;--_h1:#64748B;--_h2:#334155}\n}\n&[data-ag-cs-corners=\"sharp\"],&[data-ag-cs-corners=\"sharp\"]>body{--ag-cs-r-sm:2px;--ag-cs-r-md:4px;--ag-cs-r-lg:6px;--nux-radius-md:8px!important;--nux-radius-lg:10px!important;--nux-radius-xl:14px!important;--nux-radius-2xl:16px!important;--nux-overlay-inset:4px!important}\n&[data-ag-cs-corners=\"balanced\"],&[data-ag-cs-corners=\"balanced\"]>body{--ag-cs-r-sm:4px;--ag-cs-r-md:6px;--ag-cs-r-lg:10px;--nux-radius-md:10px!important;--nux-radius-lg:13px!important;--nux-radius-xl:16px!important;--nux-radius-2xl:18px!important;--nux-overlay-inset:4px!important}\n&[data-ag-cs-corners=\"soft\"],&[data-ag-cs-corners=\"soft\"]>body{--ag-cs-r-sm:6px;--ag-cs-r-md:10px;--ag-cs-r-lg:14px;--nux-radius-md:12px!important;--nux-radius-lg:16px!important;--nux-radius-xl:20px!important;--nux-radius-2xl:22px!important;--nux-overlay-inset:5px!important}\n&:is([data-ag-cs-code-font=\"default\"],:not([data-ag-cs-code-font]))[data-ag-cs-ligatures=\"1\"]{--ag-cs-mono-stack:'JetBrains Mono','Cascadia Code','Fira Code','Google Sans Code',Consolas,ui-monospace,monospace}\n&[data-ag-cs-code-font=\"jetbrains\"]{--ag-cs-mono-stack:'JetBrains Mono','Cascadia Code','Fira Code',Consolas,ui-monospace,monospace}\n&[data-ag-cs-code-font=\"cascadia\"]{--ag-cs-mono-stack:'Cascadia Code','Cascadia Mono','Fira Code',Consolas,ui-monospace,monospace}\n&[data-ag-cs-code-font=\"sfmono\"]{--ag-cs-mono-stack:'SF Mono',SFMono-Regular,Menlo,Monaco,Consolas,ui-monospace,monospace}\n&:is([data-ag-cs-code-font=\"jetbrains\"],[data-ag-cs-code-font=\"cascadia\"],[data-ag-cs-code-font=\"sfmono\"],:is([data-ag-cs-code-font=\"default\"],:not([data-ag-cs-code-font]))[data-ag-cs-ligatures=\"1\"]){--font-mono:var(--ag-cs-mono-stack)!important;--editor-font-family:var(--ag-cs-mono-stack)!important}\n&[data-ag-cs-ligatures=\"1\"]{--_fvl:contextual common-ligatures;--_ffs:\"calt\" 1,\"liga\" 1}\n& :is(pre,code,.code-block,.code-line,kbd,[data-lexical-editor=\"true\"] code,.monaco-editor .view-lines,[data-testid=\"background-task-command\"],.ag-prism-thought-code,.ag-prism-thought-pre){font-family:var(--ag-cs-mono-stack) !important;tab-size:2;font-variant-ligatures:var(--_fvl) !important;font-feature-settings:var(--_ffs) !important;}\n&[data-ag-cs-telemetry=\"off\"] :is(#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],[data-ag-prism-fallback=\"1\"]),&[data-ag-cs-telemetry=\"off\"] :is(#ag-pulse-status-bar,[data-ag-pulse-bar=\"true\"]){display:none !important;}\n&[data-ag-cs-ambient=\"0\"]{--ag-ambient-mul:0;--ag-prism-strength:0;& :is(.ag-cs-conv-aura-host,.ag-cs-brand-glow,.ag-cs-ripple-canvas,.ag-cs-prism-rim-cv,.ag-cs-orch-canvas){opacity:0!important;visibility:hidden!important}& :is([data-ag-overview-running=\"1\"],[data-ag-sp-running=\"1\"])::after{opacity:0!important}}\n&[data-ag-cs-ambient=\"0.35\"]{--ag-ambient-mul:.45;& :is(.ag-cs-conv-aura-host,.ag-cs-brand-glow,.ag-cs-ripple-canvas,.ag-cs-orch-canvas){opacity:.38}}\n&[data-ag-cs-ambient=\"0.7\"]{--ag-ambient-mul:.78;& :is(.ag-cs-conv-aura-host,.ag-cs-brand-glow,.ag-cs-ripple-canvas,.ag-cs-orch-canvas){opacity:.72}}\n&[data-ag-cs-ambient=\"1\"]{--ag-ambient-mul:1}\n&[data-ag-cs-cjk=\"1\"] :is([data-testid=\"planner-response-text\"],[data-testid=\"agent-response\"],[data-testid=\"artifact-view\"]) :is(p,li,blockquote){line-height:1.7;letter-spacing:.005em}\n& ::selection{background:var(--bg-selection,color-mix(in srgb,var(--primary,#669DF6) 25%,#0000))}\n&:not([data-ag-cs-palette=\"host\"]){& :is(.agy-sheet,.agy-shell,[data-ag-cs-home-sheet=\"1\"]):not([data-has-browser-hole=\"true\"]){background:var(--_cv)!important;--shell-canvas:var(--ag-cs-tonal-0,var(--sidebar))!important}& .agy-shell :is(div,aside).bg-sidebar{background-color:var(--sidebar)!important}}\n& .browser-hole-ancestor[data-has-browser-hole=\"true\"],&[data-ag-cs-palette] .browser-hole-ancestor[data-has-browser-hole=\"true\"],& :is([data-pane-id],[data-main-content-body],[data-side-panel-body])[data-has-browser-hole=\"true\"],&>body[data-has-drawer-browser-hole=\"true\"] :is([data-testid=\"mobile-layout\"].browser-hole-ancestor,[data-testid=\"mobile-layout\"] .browser-hole-ancestor,.aux-drawer-backdrop){background-color:transparent!important;background-image:none!important}\n& .agy-sheet[data-sheet-inset]:not([data-has-browser-hole=\"true\"]) [data-main-content-body]:not([data-has-browser-hole=\"true\"]),& .agy-inset-shell:not([data-has-browser-hole=\"true\"]) [data-side-panel-body]:not([data-has-browser-hole=\"true\"]){--card-gap:0!important;--card-gap-right:0!important;margin:0!important;border-radius:0!important;&::after{display:none!important;box-shadow:none!important}}\n& :is([data-testid=\"sidecar-iframe-slot\"],iframe[data-testid=\"sidecar-iframe\"]):not([data-has-browser-hole=\"true\"]){background:var(--_cv,var(--background,#0B0B0E))!important;color-scheme:inherit}\n& iframe[src^=\"plugin://\"]{contain:strict;&:is([hidden],[aria-hidden=\"true\"]){content-visibility:hidden}}\n& :is([data-testid=\"sidebar-split\"],[data-testid=\"aux-pane-split\"][data-ag-cs-aux-dual=\"1\"])>div:nth-child(2):not([data-sash-handle]){background:var(--border,var(--ag-cs-border-1))!important;width:1px!important;opacity:.82}\n& [data-testid=\"aux-pane-split\"][data-ag-cs-aux-dual=\"1\"]{&>div:first-child:not([data-split-overlaid=\"true\"]){min-width:min(332px,46%)!important}&>div:last-child:not([data-split-overlaid=\"true\"]){max-width:calc(100% - min(332px,46%) - 1px)!important}&>div:last-child>[data-split-sized]{max-width:100%!important}}\n& :is(pre,aside,[role=\"dialog\"],.agy-overlay,.aux-drawer-popup,.pdf-sidebar,.ag-cs-home-panel-body,.ag-cs-thought-textarea,[data-lexical-editor=\"true\"],.md-table-scroll,.md-math-display,.ag-cs-nav-outline-list){&::-webkit-scrollbar{width:6px;height:6px;display:block}&::-webkit-scrollbar-track{background:#0000}&::-webkit-scrollbar-thumb{background:var(--_s8);border-radius:999px;&:hover{background:var(--_s9)}}}\n& :is([data-testid=\"overlay-scrollbar-thumb\"],[data-testid=\"vertical-scrollbar-thumb\"],[data-testid=\"horizontal-scrollbar-thumb\"]){background:var(--_s8)!important;border-radius:999px!important;transition:background-color .14s ease,width .14s ease,opacity .14s ease!important}\n& :is([data-testid=\"overlay-scrollbar\"]:hover [data-testid=\"overlay-scrollbar-thumb\"],[data-testid=\"overlay-scrollbar\"][data-expanded=\"true\"] [data-testid=\"overlay-scrollbar-thumb\"],[data-testid=\"vertical-scrollbar-thumb\"]:hover,[data-testid=\"horizontal-scrollbar-thumb\"]:hover){background:var(--_s9)!important}\n& pre{&::-webkit-scrollbar{width:4px;height:4px;}&::-webkit-scrollbar-thumb{background:transparent;}&:hover::-webkit-scrollbar-thumb{background:var(--_s8);&:hover{background:var(--_s9);}}}\n& [data-testid=\"overlay-scrollbar\"].fixed[data-orientation=\"vertical\"]{width:9px!important;&:not(:hover):not([data-hovered=\"true\"]):not([data-dragging=\"true\"]):not([data-expanded=\"true\"]) [data-testid=\"overlay-scrollbar-thumb\"]{width:3.5px!important;opacity:.38!important}&:is(:hover,[data-hovered=\"true\"],[data-dragging=\"true\"],[data-expanded=\"true\"]) [data-testid=\"overlay-scrollbar-thumb\"]{width:4.5px!important;opacity:.95!important;background:var(--_s9)!important}}\n& :is([data-testid=\"horizontal-scrollbar-thumb\"],[data-orientation=\"horizontal\"] [data-testid=\"overlay-scrollbar-thumb\"]){min-width:28px;height:3.5px!important}\n& [data-testid=\"overlay-scrollbar\"][data-orientation=\"horizontal\"]{height:9px!important;&:is(:hover,[data-hovered=\"true\"],[data-dragging=\"true\"],[data-expanded=\"true\"]) [data-testid=\"overlay-scrollbar-thumb\"]{height:4.5px!important;opacity:.95!important;background:var(--_s9)!important}}\n& [data-testid=\"autoscroll-viewport\"] .bleed-contain{&.overflow-y-auto{margin-right:10px!important;padding-right:8px!important;overscroll-behavior-y:auto!important}& .overflow-y-auto{margin-right:14px!important;padding-right:8px!important;overscroll-behavior-y:auto!important;& :is(.overflow-y-auto,pre){margin-right:12px!important;overscroll-behavior-y:auto!important}}}\n& :is([data-testid=\"pane-titlebar-toolbar\"] button,[data-testid=\"toggle-aux-sidebar\"],[data-testid=\"toggle-maximize-pane\"],[data-testid=\"title-menu-bar\"] button,.agy-aux-tab){border-radius:var(--ag-cs-r-sm)!important}&[data-ag-custom-win-controls=\"1\"]{& :is([data-testid=\"custom-window-controls\"] button,[data-testid=\"window-controls\"] button,[data-testid^=\"window-control-\"],.agy-window-controls button){color:var(--secondary-foreground);background:0 0;border-radius:4px;&:hover{background:var(--ag-cs-hover-wash);color:var(--foreground)}}& :is([data-testid=\"window-control-close\"],[data-testid=\"pane-titlebar-toolbar\"] [aria-label*=\"Close\" i]):hover{background:#EA433529;color:#F28B82}}\n&:not([data-ag-cs-home=\"off\"]) .agy-home{position:relative!important;isolation:isolate!important;background:0 0!important}\n&[data-ag-cs-palette=obsidian][data-ag-cs-home=classic]:not([data-ag-prism-wallpaper=on]){\n&>body:not([data-has-browser-hole=true]):not([data-has-drawer-browser-hole=true]) .agy-home:not([data-has-browser-hole=true]){background-color:var(--_cv)!important}\n& .agy-home>img[data-testid=plugin-theme-home-wallpaper]{display:none!important}\n}\n&:not([data-ag-cs-home=\"off\"]) .agy-home::before,&:not([data-ag-cs-home=\"off\"]) .agy-home::after{background:none!important}\n& .agy-home>div:not(.ag-cs-ripple-host):not([data-testid*=\"home-wallpaper\"]):not(.home-wallpaper):not(.plugin-theme-home-wallpaper){position:relative;z-index:1}\n&:not([data-ag-cs-palette=\"host\"]) [data-ag-cs-conv-seat=\"1\"]:not([data-has-browser-hole=\"true\"]){background:var(--background,#0B0B0E)!important}\n& [data-ag-cs-conv-seat=\"1\"]{position:relative!important;isolation:isolate!important}\n& [data-testid=\"conversation-view\"]{position:relative!important;z-index:1!important;background:0 0!important;&>div.self-stretch.min-h-0{display:flex!important;flex-flow:column!important}}\n& :is([data-testid=\"overview-panel-host\"],[data-testid=\"conversation-view\"],[data-testid=\"autoscroll-viewport\"]):not(#_){&:is(:focus,:focus-visible){outline:none !important;box-shadow:none !important;}}\n& :is([data-testid=\"conversation-view\"],[data-side-panel-body]) div.pointer-events-none.bottom-0:not([data-testid=\"conversation-navigator\"]):not(.inset-y-0):not(.top-0),& [data-testid=\"conversation-view\"] :is([data-testid=\"autoscroll-viewport\"],[data-ag-cs-vp-wrap=\"1\"])~div.pointer-events-none.bottom-0:not([data-testid=\"conversation-navigator\"]):not(.inset-y-0):not(.top-0){background:0 0!important;opacity:0!important}\n& [data-testid=\"conversation-view\"]::before{content:\"\";position:absolute;inset:0 6px auto 0;height:22px;z-index:2;pointer-events:none;background:linear-gradient(var(--background,#0B0B0E),#0000)}\n&:is([data-ag-cs-palette=\"host\"],[data-astra-engine=\"on\"]) [data-testid=\"conversation-view\"]::before{content:none!important;display:none!important}\n&[data-ag-cs-conv-ripple=\"1\"]:not([data-ag-prism-wallpaper=\"on\"]):not([data-has-browser-hole=\"true\"]):not([data-has-drawer-browser-hole=\"true\"])>body:not([data-has-browser-hole=\"true\"]):not([data-has-drawer-browser-hole=\"true\"]){\n& [data-ag-cs-conv-ripple-host=\"1\"]:not([data-has-browser-hole=\"true\"]){position:relative!important;isolation:isolate!important;&>:is(div.flex-1.min-h-0,div.flex-1.min-w-0.h-full),& :is([data-split-panes],[data-split-root],[data-tiling-pane],[data-pane-id],[data-testid=\"overview-panel-host\"]):not([data-has-browser-hole=\"true\"]),& [data-testid=\"overview-panel-host\"]>div.flex-1.min-w-0.h-full:not([data-has-browser-hole=\"true\"]){background:0 0!important}}\n& :is(.agy-inset-shell,.agy-sheet,[data-ag-cs-conv-ripple-host=\"1\"]):not([data-has-browser-hole=\"true\"])>div.flex-1.min-h-0.flex.flex-col{background:0 0!important;&>div.flex-1.min-w-0.h-full{background:0 0!important}}\n& :is([data-tiling-pane]>div.flex-1,[data-ag-cs-conv-seat=\"1\"]):not([data-has-browser-hole=\"true\"]){background:0 0!important}\n& [data-testid=\"conversation-view\"]::before{background:none!important;opacity:0!important}\n}\n&>body:is([data-has-browser-hole=\"true\"],[data-has-drawer-browser-hole=\"true\"]) .ag-cs-ripple-host[data-ripple-mode=\"conv\"],&[data-ag-prism-wallpaper=\"on\"] .ag-cs-ripple-host[data-ripple-mode=\"conv\"]{display:none!important;visibility:hidden!important;opacity:0!important}\n& [data-testid=\"conversation-view\"] [data-testid=\"autoscroll-viewport\"]{-webkit-mask-image:none !important;mask-image:none !important;}\n&[data-ag-cs-has-crab=\"1\"] [data-testid=\"conversation-view\"] [data-testid=\"autoscroll-viewport\"]>div.mx-auto.w-full{padding-bottom:76px !important;}\n&[data-ag-cs-has-crab=\"1\"]:not([data-ag-prism-mode=\"chat\"]) [data-testid=\"conversation-view\"] [data-testid=\"autoscroll-viewport\"] .relative.flex.flex-col+.h-px+div:not([data-testid])[style*=\"height: 48px\"]{height:0 !important;}\n&[data-ag-cs-has-crab=\"1\"]:not([data-ag-prism-mode=\"chat\"]) [data-testid=\"conversation-view\"] [data-testid=\"autoscroll-viewport\"] .relative.flex.flex-col>div.flex.items-start[style*=\"75cqh\"]{min-height:max(0px,calc(75cqh - 77px)) !important;}\n& [data-testid=\"user-input-step\"]{--card:var(--ag-cs-bubble)!important;--color-card:var(--ag-cs-bubble)!important;--card-border:#0000!important;--color-card-border:#0000!important}\n& .agy-user-bubble-frame{background:0 0!important;border:0!important;padding:0!important;box-shadow:none!important;border-radius:16px!important}\n& :is([data-testid=\"user-message-bubble\"],.agy-user-bubble){border-radius:16px!important;padding:10px 15px!important;background-color:var(--_k0)!important;background-image:linear-gradient(#FFFFFF06,#0000 55%)!important;border:1px solid var(--_kb)!important;box-shadow:inset 0 1px 0 #FFFFFF0F,0 6px 20px -10px #00000070!important}\n& [data-testid=\"user-message-media-scroll\"]{&>:is(div,button,a){border-radius:12px!important;border:1px solid var(--_kb)!important;box-shadow:0 6px 18px -8px #00000073!important;overflow:hidden!important}& :is(img,video){border-radius:12px!important}}\n& :is([data-testid=\"changed-files-card\"],[data-testid=\"changed-files-card-header\"]){background:0 0!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding-inline:2px!important}\n& [data-testid=\"changed-files-card\"]{overflow:visible}\n& [data-testid=\"changed-files-card-header\"]{font-variant-numeric:tabular-nums!important;font-weight:500;&+div>div{border-radius:10px!important;border:1px solid var(--_kb)!important;background:var(--_k0)!important}}\n& [data-testid=\"changed-files-card-review\"]{height:26px!important;min-height:26px!important;padding:0 9px!important;border-radius:7px!important;font-size:11.5px!important;font-weight:500!important;background:0 0!important;border:1px solid #0000!important;box-shadow:none!important;color:var(--secondary-foreground)!important;transition:var(--_t4)!important;&:hover{background:#FFFFFF0F!important;border-color:#FFFFFF16!important;color:var(--foreground)!important}&:active{transform:scale(.97)!important}}\n& :is([data-testid=\"worked-for-collapsible\"],[data-testid=\"thinking-collapsible-trigger\"],[data-testid=\"tool-group-collapsible\"]){background:0 0!important;border:0!important;box-shadow:none!important;min-height:24px!important;padding:2px 6px!important;border-radius:var(--ag-cs-r-sm)!important;font-size:12.5px!important;line-height:18px!important;font-weight:450!important;color:color-mix(in srgb,var(--muted-foreground) 90%,#0000)!important;display:inline-flex!important;align-items:center!important;gap:6px!important;font-variant-numeric:tabular-nums;transition:var(--_t1),var(--_ts)!important;& span:not(.ag-cs-thinking-spark){font-size:12.5px!important;line-height:18px!important}&:hover{background:var(--_wh)!important;color:var(--foreground)!important}&:active{transform:scale(.97)!important}}\n& [data-testid=\"thinking-collapsible-trigger\"]:is([data-op-thought-state=\"streaming\"],[data-ag-cs-spark-streaming=\"1\"]){color:var(--secondary-foreground)!important}\n&[data-ag-cs-style][data-ag-cs-style] [data-testid=\"thinking-collapsible-trigger\"]+div{background:0 0!important;border:0!important;border-radius:0!important;box-shadow:none!important;font-size:12.5px!important;line-height:1.56!important;color:var(--_tf)!important;& :is(div,p,li,.ag-prism-thought-overlay,span.ag-prism-thought-body){font-size:12.5px!important;line-height:1.56!important;color:var(--_tf)!important}& div{background:0 0!important;border-left:0!important;box-shadow:none!important;padding-left:0!important;margin-left:0!important}& p{margin-block:0!important}& :is(p+p,ul+p,p+ul,ol+p,p+ol,li+li){margin-top:5px!important}& :is(ul,ol){margin:4px 0!important;padding-left:16px!important}}\n&[data-ag-cs-style][data-ag-cs-style] [data-testid=\"thinking-collapsible-trigger\"][aria-expanded=\"true\"]+div{\nborder-left:1px solid var(--ag-cs-thought-rule)!important;padding:2px 0 2px 11px!important;margin:2px 0 6px 8px!important;contain:layout style;\n&[data-op-thought-panel=\"1\"]>div,&[data-op-thought-panel=\"1\"]>.ag-prism-thought-overlay{max-height:none!important;height:auto!important;overflow:visible!important}\n&[data-op-zh-ready=\"1\"]:not([data-op-show-raw=\"1\"]):not([data-op-zh-failed=\"1\"]):not([data-op-bilingual=\"1\"])>:not(.ag-prism-thought-overlay){display:none!important}\n&[data-op-zh-failed=\"1\"]>:not(.ag-prism-thought-overlay){display:block!important;opacity:.92;margin-top:6px!important}\n&[data-op-zh-pending=\"1\"] .ag-prism-thought-raw-toggle{display:none!important}\n}\n&[data-ag-cs-style][data-ag-cs-style] [data-testid=\"thinking-collapsible-trigger\"][aria-expanded=\"true\"]+div[data-op-zh-ready=\"1\"]:is([data-op-show-raw=\"1\"],[data-op-bilingual=\"1\"]),&[data-ag-prism-thought-view=\"bilingual\"][data-ag-cs-style] [data-testid=\"thinking-collapsible-trigger\"][aria-expanded=\"true\"]+div[data-op-zh-ready=\"1\"]:not([data-op-manual-raw=\"0\"]){&>:not(.ag-prism-thought-overlay){display:block!important;opacity:.68}&>.ag-prism-thought-overlay+:not(.ag-prism-thought-overlay){margin-top:8px!important;padding-top:7px!important;border-top:1px dashed var(--ag-cs-border-2)!important}}\n& .ag-prism-thought-overlay{display:block;position:relative;contain:layout style}\n& .ag-prism-thought-body{display:inline}\n& .ag-prism-thought-body>p.ag-prism-thought-p:first-child:last-child{display:inline}\n& :is(.ag-prism-thought-pending-hint,.ag-prism-thought-fallback-badge,.ag-prism-thought-retranslate-btn,.ag-prism-thought-error-bar)[hidden]{display:none!important}\n& .ag-prism-thought-code{font-family:var(--ag-cs-mono-stack);font-size:11.5px!important;padding:1px 5px;border-radius:var(--ag-cs-r-sm);background:color-mix(in srgb,var(--foreground) 6.5%,#0000);border:1px solid var(--ag-cs-border-1);color:var(--foreground)!important}\n& .ag-prism-thought-file-pill{display:inline-flex;align-items:center;gap:3px;font-family:var(--ag-cs-mono-stack);font-size:11.5px!important;line-height:17px!important;padding:0 6px;margin:0 1px;border-radius:var(--ag-cs-r-sm);background:var(--ag-cs-pill-bg);border:1px solid var(--ag-cs-border-1);color:var(--foreground)!important;text-decoration:none!important;cursor:pointer;transition:var(--_t2);&:hover{background:var(--ag-cs-hover-wash);border-color:var(--ag-prism-b42);color:var(--primary)!important}}\n& .ag-prism-thought-pre{margin:6px 0!important;padding:8px 10px!important;border-radius:var(--ag-cs-r-md)!important;border:1px solid var(--ag-cs-border-1)!important;background:var(--_cw)!important;font-family:var(--ag-cs-mono-stack);font-size:11.5px!important;line-height:1.5!important;overflow-x:auto;white-space:pre-wrap;word-break:break-word}\n& .ag-prism-thought-fallback-badge:not([hidden]){display:inline-flex;align-items:center;padding:1px 7px;margin-left:6px;border-radius:999px;font-size:10.5px!important;line-height:16px!important;font-weight:500;color:var(--warning,#E5A93B)!important;background:color-mix(in srgb,var(--warning,#E5A93B) 12%,var(--ag-cs-pill-bg));border:1px solid color-mix(in srgb,var(--warning,#E5A93B) 34%,var(--ag-cs-border-1));vertical-align:baseline}\n& .ag-prism-thought-retranslate-btn:not([hidden]){appearance:none;display:inline-flex;align-items:center;justify-content:center;padding:1px 6px;margin-left:5px;border-radius:999px;border:1px solid #0000;background:0 0;color:var(--muted-foreground);font-size:11px!important;line-height:16px!important;cursor:pointer;opacity:.58;vertical-align:baseline;box-shadow:none!important;animation:none!important;transform:none!important;transition:var(--_t2),opacity .12s;&:hover:not(:disabled){opacity:1;background:var(--ag-cs-hover-wash);border-color:var(--ag-cs-border-1);color:var(--foreground)}&:disabled{opacity:.35;cursor:progress}}\n& .ag-prism-thought-error-bar:not([hidden]){display:inline-flex;align-items:center;gap:8px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--warning,#E5A93B) 10%,var(--ag-cs-pill-bg));border:1px solid color-mix(in srgb,var(--warning,#E5A93B) 28%,var(--ag-cs-border-1));font-size:11.5px!important;line-height:17px!important;color:var(--secondary-foreground)!important}\n& .ag-prism-thought-retry-btn{appearance:none;padding:0 6px;border-radius:999px;border:1px solid var(--ag-cs-border-2);background:var(--ag-cs-pill-bg);color:var(--foreground);font-size:11px!important;line-height:16px!important;font-weight:500;text-decoration:none!important;cursor:pointer;animation:none!important;transform:none!important;transition:var(--_t2);&:hover{background:var(--ag-cs-hover-wash);border-color:var(--ag-prism-b42)}}\n& .ag-prism-thought-raw-toggle{appearance:none;display:inline-flex;align-items:center;justify-content:center;padding:1px 7px;margin-left:6px;border-radius:999px;border:1px solid var(--ag-cs-border-1);background:var(--ag-cs-pill-bg);color:var(--secondary-foreground);font-size:11px!important;line-height:16px!important;font-weight:500;cursor:pointer;vertical-align:baseline;box-shadow:none!important;animation:none!important;filter:none!important;transform:none!important;transition:var(--_t2);&:hover{background:var(--ag-cs-hover-wash);border-color:var(--ag-cs-border-2);color:var(--foreground)}}\n& :is([data-testid=\"tool-group-collapsible\"],[data-testid=\"worked-for-collapsible\"])+div{background:0 0!important;border:0!important;box-shadow:none!important;& :is(div[aria-expanded],button[aria-expanded]:not([data-testid])){background:0 0!important;border:0!important;box-shadow:none!important;border-radius:var(--ag-cs-r-sm)!important;min-height:22px!important;padding:1.5px 6px!important;font-size:12.5px!important;line-height:18px!important;font-weight:400!important;color:color-mix(in srgb,var(--muted-foreground) 88%,#0000)!important;transition:var(--_t1)!important;&>:is(span,div){font-size:12.5px!important;line-height:18px!important}&:hover{background:var(--_wh)!important;color:var(--secondary-foreground)!important}}& .flex.flex-row{min-width:0;max-width:100%}}\n& [data-testid=\"conversation-row-history\"]:not([data-ag-cs-bleed=\"1\"]){content-visibility:auto;contain-intrinsic-size:auto 44px;}\n& [data-testid=\"changed-files-card\"] [role=\"listitem\"]:not([data-ag-cs-bleed=\"1\"]){content-visibility:auto;contain-intrinsic-size:auto 32px}\n& [data-testid=\"worked-for-collapsible\"]+div{padding-left:2px!important;margin-left:0!important}\n& :is([data-testid=\"planner-response-text\"],[data-testid=\"agent-response\"],[data-testid=\"artifact-view\"]){\n& pre{background:0 0!important;border:0!important;box-shadow:none!important;padding:0;overflow:visible}\n& :is(pre:not([data-ag-cs-rich-pre=\"1\"]),pre>div:is(.border,.bg-muted)){border-radius:var(--ag-cs-r-md)!important;border:1px solid var(--ag-cs-border-1)!important;background:var(--_cw)!important;box-shadow:var(--_bs)!important}& pre:not([data-ag-cs-rich-pre=\"1\"]){padding:10px 12px!important;overflow-x:auto}& pre>div:is(.border,.bg-muted){overflow:visible}\n& :is(pre:not([data-ag-cs-rich-pre=\"1\"]),pre>div:is(.border,.bg-muted)>div:nth-child(2),.agy-md-table.md-table-frame){contain:layout style}\n& pre>div>:is([data-ag-cs-code-sticky=\"1\"],div.border-b:first-child){position:sticky;top:0;z-index:3;border-radius:calc(var(--ag-cs-r-md) - 1px) calc(var(--ag-cs-r-md) - 1px) 0 0;border-bottom:1px solid var(--ag-cs-border-1)!important;background:color-mix(in srgb,var(--card,#141418) 90%,var(--background,#0B0B0E))}\n& .agy-md-table.md-table-frame,& .md-table-host>.md-table-scroll{border-radius:var(--ag-cs-r-md)!important;border:1px solid var(--ag-cs-border-1)!important;background:color-mix(in srgb,var(--card,#141418) 65%,#0000);box-shadow:var(--_bs)!important}\n& table.md-table-el{border:0!important;border-radius:0!important;box-shadow:none!important}\n& table:not(.md-table-el){border-collapse:separate!important;border-spacing:0!important;border:1px solid var(--ag-cs-border-1)!important;border-radius:var(--ag-cs-r-md)!important;overflow:visible}\n& :is(th,td){font-variant-numeric:tabular-nums}\n& thead th{background:var(--ag-cs-tonal-3)!important;border-bottom:1px solid var(--ag-cs-border-2)!important;font-weight:500;color:var(--foreground)}\n& tbody tr+tr td{border-top:1px solid var(--ag-cs-border-1)}\n& tbody tr:hover td{background:var(--_tw)!important;transition:background-color .1s ease}\n& .task-list-item{& input[type=\"checkbox\"]{appearance:none;width:14px;height:14px;margin:0 6px 0 0;vertical-align:-2px;border-radius:4px;border:1.25px solid color-mix(in srgb,var(--foreground) 28%,#0000);background:var(--ag-cs-tonal-2);box-shadow:inset 0 1px 2px #00000038;position:relative;cursor:default;transition:var(--_t2);&:checked{background:color-mix(in srgb,var(--primary) 86%,#FFF);border-color:var(--primary);box-shadow:inset 0 1px 0 #FFFFFF52;&::after{content:\"\";position:absolute;left:3.8px;top:1.2px;width:3.5px;height:7px;border:solid var(--primary-foreground,#FFF);border-width:0 1.6px 1.6px 0;transform:rotate(42deg)}}}}\n& li.task-list-item.task-checked>.task-checked-content{opacity:.56!important;text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted-foreground) 60%,#0000)}\n& .context-scope-mention{display:inline;padding:0!important;border:0!important;background:0 0!important;box-shadow:none!important}\n& .md-divider-spacing hr{border:0!important;height:1px!important;background:linear-gradient(90deg,#0000,var(--ag-cs-border-2) 16%,var(--ag-cs-border-2) 84%,#0000)!important}\n& :is(blockquote,.markdown-alert){position:relative;margin:10px 0!important;border-radius:2px 0 0 2px!important;border:0!important;background:0 0!important;box-shadow:none!important;&::before{content:\"\";position:absolute;inset:2px auto 2px 0;width:1.5px;border-radius:999px;pointer-events:none}}\n& blockquote{padding:7px 16px 7px 15px!important;background-image:linear-gradient(90deg,color-mix(in srgb,var(--primary,#7AA2F7) 3.5%,#FFFFFF07) 0,#FFFFFF06 76%,transparent 98%)!important;color:var(--secondary-foreground);& code{background:#FFFFFF0B!important;border-color:#FFFFFF11!important}&::before{background:linear-gradient(color-mix(in srgb,var(--primary,#8AB4F8) 68%,#FFFFFF47),color-mix(in srgb,var(--primary,#669DF6) 42%,#A78BFA7A));box-shadow:0 0 4px color-mix(in srgb,var(--primary,#669DF6) 24%,#0000)}}\n& .markdown-alert{padding:8px 16px 8px 15px!important;background-image:linear-gradient(90deg,color-mix(in srgb,var(--_ma) 4.2%,#FFFFFF07),color-mix(in srgb,var(--_ma) 1.5%,#FFFFFF05) 76%,#0000 98%)!important;&::before{background:linear-gradient(color-mix(in srgb,var(--_ma) 68%,#FFFFFF3D),color-mix(in srgb,var(--_ma) 52%,#0000));box-shadow:0 0 4px color-mix(in srgb,var(--_ma) 24%,#0000)}&>.markdown-alert-title{color:var(--_ma)!important}}\n& a:not([data-testid=\"entity-pill\"]):not(.inline-pill):not([data-testid=\"resource-link\"]):not(.ag-prism-thought-file-pill){color:var(--link)!important;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--link) 55%,#0000);text-underline-offset:2px}\n}& .markdown-alert{--_ma:#60A5FA}& .markdown-alert-tip{--_ma:#4ADE80}& .markdown-alert-important{--_ma:#A78BFA}& .markdown-alert-warning{--_ma:#FBBF24}& .markdown-alert-caution{--_ma:#F87171}\n& :is(.ag-cs-code-fold-btn,.ag-cs-nav-fold-steps-btn){appearance:none;padding:0 7px;border-radius:999px;border:1px solid var(--ag-cs-border-1);background:var(--ag-cs-pill-bg);color:var(--secondary-foreground);font-weight:500;cursor:pointer;white-space:nowrap;transition:var(--_t2);&:hover{background:var(--ag-cs-hover-wash);border-color:var(--ag-prism-b38);color:var(--foreground)}}& .ag-cs-code-fold-btn{display:inline-flex;align-items:center;height:20px;font-family:var(--font-sans);font-size:11px;line-height:1;font-variant-numeric:tabular-nums}\n& pre>div[data-ag-cs-code-folded=\"1\"]>div:nth-child(2){max-height:156px!important;overflow:hidden!important;mask-image:linear-gradient(#000 56%,#0000)}\n& .md-math-display{padding:6px 4px;border-radius:var(--ag-cs-r-sm)}\n& :is([data-testid=\"entity-pill\"],.inline-pill){text-decoration:none!important;color:var(--foreground)!important;background:#FFFFFF0B!important;border:1px solid var(--_kb)!important;border-radius:6px!important;padding:1.5px 6px!important;max-width:100%!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap;vertical-align:middle;box-shadow:inset 0 1px 0 #FFFFFF0A!important;transition:var(--_t2)!important;&>:is(span,a,div){min-width:0;overflow:hidden;text-overflow:ellipsis}& :is(svg,img){flex-shrink:0}&:hover{background:#FFFFFF14!important;border-color:#FFFFFF21!important}}\n& :is([data-testid=\"attached-context-pill\"],[data-testid=\"input-attachment\"],[data-testid=\"user-message-document-chip\"]){border-radius:var(--ag-cs-r-sm)!important;background:var(--ag-cs-pill-bg)!important;border:1px solid var(--ag-cs-border-1)!important;box-shadow:var(--_sp)!important}\n& [data-testid=\"running-items-panel\"]{border-radius:var(--ag-cs-r-md)!important;background-color:var(--ag-cs-panel-bg)!important;background-image:var(--_sh)!important;border:1px solid var(--ag-cs-border-1)!important;box-shadow:var(--_bs)!important;font-variant-numeric:tabular-nums}\n& :is([data-testid=\"conversation-view\"],[data-testid=\"running-items-panel\"]) [data-ag-cs-bg-cmd-wrap=\"1\"]{background:var(--_cw)!important;border-bottom:1px solid var(--ag-cs-border-1)!important}\n& [data-testid=\"background-task-command\"]{font-family:var(--ag-cs-mono-stack)!important;font-size:12px!important;line-height:1.5!important;color:var(--foreground)!important}\n& [data-testid=\"bottom-terminal-panel\"]{background:var(--ag-cs-tonal-0)!important;border-top:1px solid var(--ag-cs-border-1)!important}\n& [data-testid=\"bottom-terminal-panel-resize-handle\"]{background:0 0;&:hover{background:color-mix(in srgb,var(--primary) 38%,#0000)!important}}\n& :is([data-testid=\"artifact-card\"],[data-testid=\"bubble-artifact-card\"],.artifact-card,[data-testid=\"cleared-step-notice\"]){border-radius:var(--ag-cs-r-lg)!important;background-color:var(--_k0)!important;border:1px solid var(--_kb)!important;box-shadow:var(--_ks2)!important;transition:var(--_t3),box-shadow .14s ease!important}\n& [data-testid=\"artifact-card\"]{border-radius:14px!important;padding:10px 12px!important;gap:6px!important}\n& [data-testid=\"bubble-artifact-card\"]{border-radius:16px!important}\n& :is([data-testid=\"artifact-card\"],[data-testid=\"bubble-artifact-card\"],.artifact-card):hover{background-color:var(--_kh,#FFFFFF06)!important;border-color:#FFFFFF16!important}\n& :is([data-testid=\"artifact-card\"],[data-testid=\"bubble-artifact-card\"]) button:not(.proceed-button){background:0 0!important;border-color:transparent!important;box-shadow:none!important;color:var(--muted-foreground)!important;border-radius:8px!important;height:27px!important;transition:var(--_t1)!important;&:hover{background:#FFFFFF0E!important;color:var(--foreground)!important}}\n& [data-testid=\"artifact-card-header\"]{height:auto!important;background:0 0!important;border:0!important;box-shadow:none!important}\n& [data-testid=\"artifact-card-header\"]>:first-child,& [data-testid=\"artifact-card-header\"]>:first-child :is(a,button,span,div){background:0 0!important;border-color:transparent!important;box-shadow:none!important;padding-inline:0!important;border-radius:0!important;height:auto!important;font-weight:500!important;color:var(--foreground)!important;font-size:13.5px!important}\n& [data-testid=\"artifact-card-header\"]>span.line-clamp-3{font-size:13px!important;line-height:1.52!important;color:var(--muted-foreground)!important}\n& [data-testid=\"artifact-card\"]>div.mt-1{position:relative!important;width:100%!important;margin-top:4px!important;padding-top:8px!important;&::before{content:\"\";position:absolute;inset:0 2px auto;height:1px;background:linear-gradient(90deg,transparent,var(--_kd) 12%,var(--_kd) 88%,transparent);pointer-events:none}}\n& [data-testid=\"artifact-editor-header\"]{border-bottom:1px solid var(--ag-cs-border-1)!important;background:var(--ag-cs-tonal-3)!important}\n& [data-ag-cs-overview-shell=\"1\"]{height:auto!important;bottom:auto!important;align-self:flex-start!important;max-height:calc(100% - 54px)!important;isolation:isolate;contain:layout style;transform-origin:top right!important;transition:opacity .22s var(--ag-ease-out),transform .22s var(--ag-ease-out),border-color .26s ease,box-shadow .26s ease!important;&:is([data-starting-style],[data-ending-style]){opacity:0!important;transform:translate3d(0,-6px,0) scale(.965)!important}&[data-ag-overview-running=\"1\"]{border-color:#7EC4FF38!important;box-shadow:inset 0 1px 0 #A4DCFF57,inset 0 2px 10px -4px #48AEFF38,0 22px 48px -14px #000000B8!important;&::before{background-image:radial-gradient(114% 76px at 50% 0,#38B0FF26 0,#9168EC15 48%,#0000 80%),linear-gradient(#C4E2FF0B,#0000 38%)!important}}}\n& [data-ag-cs-overview-shell=\"1\"][data-ag-overview-running=\"1\"]::after,& [data-testid=\"step-plan\"][data-ag-sp-running=\"1\"]::after{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;contain:paint;transform:translateZ(0);will-change:opacity;background:radial-gradient(96% 64px at 50% 0,#5CCCFF24,#A78BFA13 50%,#0000 82%);animation:ag-ov-br 4s ease-in-out infinite}\n& [data-ag-cs-prism-mirror=\"1\"]>.ag-cs-prism-rim-cv,& [data-testid=\"step-plan\"]>.ag-cs-prism-rim-cv,& .ag-cs-home-panel>.ag-cs-prism-rim-cv{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;box-sizing:border-box!important;border-radius:inherit!important;pointer-events:none!important;z-index:20!important;contain:strict;transform:translateZ(0);opacity:calc(var(--ag-prism-strength) * var(--_lm));transition:opacity .22s ease}\n& [data-ag-cs-prism-mirror=\"1\"]:not([data-ag-cs-prism-cv=\"1\"]):not(.agy-overlay):not([data-testid=\"permissions-menu\"]):not([data-ag-cs-overview-shell=\"1\"]):not(.animate-overview-panel)::before{content:\"\";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:7;opacity:calc(var(--ag-prism-strength) * var(--_lm));background:radial-gradient(220px circle at var(--ag-px,-9999px) var(--ag-py,-9999px),#FFFFFFEB,#E2ECFA7A 28%,#B0C2DE24 60%,#0000);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}\n& [data-testid=\"overview-panel\"]{flex:0 1 auto!important;height:auto!important;contain:layout style;padding:3px 2px 4px!important;background:0 0!important;border:0!important;box-shadow:none!important;&>div:first-child{padding:4px 5px 3px!important}& .divide-y{flex:0 1 auto!important;height:auto!important}& .divide-y>div:not([hidden])~div:not([hidden]){position:relative;border-top:0!important;margin-top:2px!important;padding-top:5px!important;&::before{content:\"\";position:absolute;left:10px;right:10px;top:0;height:1px;background:linear-gradient(90deg,#0000,#D6E2FF13 14%,#D6E2FF13 86%,#0000);pointer-events:none}}& .p-1>button{position:relative;min-height:30px!important;padding:4px 8px!important;border-radius:8px!important;gap:6px!important;transition:var(--_t4)!important;&:hover{background:#BAD2FF0F!important;box-shadow:inset 0 1px 0 #EEF5FF0D!important}&[data-ag-sub-sec-running=\"1\"]{background-image:radial-gradient(80px 140% at 14px 50%,#4C98FF11,#0000)!important;&>span:first-child{color:var(--foreground)!important;opacity:.92!important}&>span.rounded-full{opacity:.88!important;text-shadow:0 0 4px #FFFFFF29}}&>span.rounded-full{border-radius:0!important;opacity:.76!important}&:hover>span.rounded-full{color:var(--foreground)!important;opacity:.96!important}&>svg{width:13px!important;height:13px!important;opacity:.42!important;flex-shrink:0}&:hover>svg{opacity:.82!important}}}\n& [data-testid=\"overview-panel\"] [data-ag-ov-sec-anim=\"open\"]{animation:ag-cs-diff-unfold .155s var(--ag-ease-out) both;transform-origin:50% 0}\n& [data-testid=\"overview-panel\"] [data-ag-ov-sec-anim=\"closing\"]{animation:ag-cs-diff-fold .125s cubic-bezier(.32,0,.67,0) forwards;transform-origin:50% 0;pointer-events:none}\n& :is([data-testid^=\"overview-panel-row-\"],[data-testid=\"subagent-node\"],[data-testid=\"artifact-row\"]){contain:layout style;border-radius:8px!important;padding-inline:9px!important;gap:8px!important;font-variant-numeric:tabular-nums!important;transition:var(--_t4),box-shadow .13s ease!important;&>svg:first-child{opacity:.68;transition:opacity .13s ease}&:hover{background:#BAD2FF11!important;box-shadow:inset 0 1px 0 #EEF5FF0E!important;&>svg:first-child{opacity:.96}}}& :is([data-testid=\"overview-panel\"] .p-1>button>span.rounded-full,:is([data-testid^=\"overview-panel-row-\"],[data-testid=\"subagent-node\"],[data-testid=\"artifact-row\"]) .rounded-full:not([data-agent-state-dot]):not([data-testid=\"status-loading-spinner\"])){margin-left:auto!important;background:0 0!important;border:0!important;box-shadow:none!important;padding:0 2px!important;min-width:0!important;height:auto!important;font-family:var(--ag-cs-mono-stack)!important;font-size:11.5px!important;font-weight:500!important;font-variant-numeric:tabular-nums!important;color:var(--muted-foreground)!important}\n& :is([data-testid=\"subagent-node\"],[data-testid=\"running-row\"],[data-testid=\"background-task-row\"])[data-ag-sub-running=\"1\"]{position:relative!important;contain:layout style;color:var(--foreground)!important;background-image:radial-gradient(92px 150% at 18px 50%,#4898FF1B,#9B72CB0D 48%,#0000),linear-gradient(90deg,#4285F40C,#9B72CB05 56%,#0000)!important;box-shadow:inset 0 1px 0 #C4E0FF0E!important;& [data-testid=\"status-loading-spinner\"]{box-shadow:0 0 6px #428EFF42,0 0 12px -2px #9B72CB2E!important}&::before{content:\"\";position:absolute;left:2px;top:6px;bottom:6px;width:1.5px;border-radius:999px;contain:paint;transform:translateZ(0);will-change:opacity;background:linear-gradient(#0000,#5CC6FC9E 30%,#A78BFA8F 70%,#0000);box-shadow:none;animation:ag-cs-pulse 2.8s ease-in-out infinite;pointer-events:none}}\n& [data-testid=\"conversation-navigator\"]{pointer-events:auto !important;}\n& :is([data-testid=\"conversation-navigator-turn\"],[data-testid=\"conversation-navigator-group\"])>span{border-radius:999px!important;background:var(--_nd)!important;opacity:.58;transition:background-color .15s ease,box-shadow .15s ease,opacity .15s ease,transform .15s var(--ag-ease-spring)!important}\n& [data-testid=\"conversation-navigator-group\"]>span{width:4.5px!important;opacity:.68}\n& :is([data-testid=\"conversation-navigator-turn\"],[data-testid=\"conversation-navigator-group\"]):is(:hover,[aria-current=\"true\"],[data-active=\"true\"],[data-selected=\"true\"],[data-state=\"active\"])>span,& :is([data-testid=\"conversation-navigator-turn\"],[data-testid=\"conversation-navigator-group\"])>span:is([data-active=\"true\"],.bg-primary,.bg-foreground){background:var(--_na)!important;opacity:1!important;box-shadow:var(--_ng)!important}\n& .ag-cs-nav-outline-trigger{appearance:none;position:absolute;top:10px;left:4px;z-index:20;width:20px;height:20px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid var(--ag-cs-border-1);background:var(--ag-cs-pill-bg);color:var(--muted-foreground);font-size:11px;line-height:1;pointer-events:auto;cursor:pointer;opacity:.76;transition:var(--_t2),opacity .12s;&:hover{opacity:1;background:var(--ag-cs-hover-wash);color:var(--foreground);border-color:var(--ag-cs-border-2)}}\n& .ag-cs-nav-outline-popover{position:absolute;left:30px;top:10px;z-index:35;width:268px;max-height:min(368px,calc(100% - 28px));display:flex;flex-direction:column;gap:6px;padding:8px;box-sizing:border-box;border-radius:var(--ag-cs-r-lg);background-color:var(--ag-cs-popover-bg,var(--ag-cs-panel-bg));background-image:var(--_sh);backdrop-filter:blur(16px) saturate(135%);border:1px solid var(--ag-cs-border-2);box-shadow:var(--ag-cs-surface-sh);pointer-events:auto;user-select:none;font-family:var(--font-sans)}\n& .ag-cs-nav-outline-popover::before{content:\"\";position:absolute;left:-6px;top:0;bottom:0;width:8px;background:0 0}\n& :is([data-ag-cs-caret-host=\"1\"],[data-ag-cs-crab-anchor=\"composer\"]){position:relative!important}\n& [data-ag-cs-crab-anchor=\"queued\"]{position:relative !important;overflow:visible !important;}\n& [contenteditable=\"true\"][data-ag-cs-smooth-caret=\"1\"]{caret-color:#0000!important}\n& :is(.ag-cs-home-ws-select,.ag-cs-thought-select){color-scheme:inherit;& :is(option,optgroup){background-color:color-mix(in srgb,var(--background,#141418) 68%,var(--card,#141418));color:var(--foreground,#F2F2F5)}}\n&[data-ag-cs-home=\"studio\"] .agy-home{\n&>div:not(.ag-cs-ripple-host)>div:first-child{justify-content:flex-start!important;padding-block:68px 16px!important;gap:10px!important}\n&>div:not(.ag-cs-ripple-host)>div:first-child>div[style*=\"flex-basis\"]{display:none!important}\n&>div:not(.ag-cs-ripple-host)>div:first-child>div.mt-auto{width:100%!important;max-width:var(--_cm)!important;margin-inline:auto!important}\n& [data-testid=\"home-greeting\"]{width:100%!important;max-width:var(--_cm)!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;margin:0 auto!important;padding:4px 0 0!important}\n& [data-testid=\"home-greeting\"] .home-greeting-mark{display:block!important;width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;opacity:1!important;mask-image:none!important;flex-shrink:0!important;transition:color .15s ease!important}\n& [data-testid=\"home-greeting\"] .home-greeting-title{margin-top:0!important;font-family:'Newsreader','Noto Serif SC',var(--font-sans)!important;font-size:21px!important;line-height:28px!important;font-weight:450!important;letter-spacing:-.016em!important;text-align:left!important;color:var(--foreground)!important}\n}\n&[data-ag-cs-home=\"studio\"][data-ag-cs-has-crab=\"1\"] .agy-home>div:not(.ag-cs-ripple-host)>div:first-child{padding-bottom:72px !important;}\n&[data-ag-cs-home=\"classic\"] .agy-home [data-testid=\"home-greeting\"] .home-greeting-mark{width:44px!important;height:44px!important;opacity:.92!important;mask-image:none!important}\n&[data-ag-cs-logo-ink=\"accent\"] :is(.agy-home [data-testid=\"home-greeting\"] .home-greeting-mark,[data-testid=\"app-icon-new-conversation-button\"]){color:var(--ag-cs-accent)!important;opacity:.95!important}\n&[data-ag-cs-logo-ink=\"foreground\"] :is(.agy-home [data-testid=\"home-greeting\"] .home-greeting-mark,[data-testid=\"app-icon-new-conversation-button\"]){color:var(--foreground)!important;opacity:.9!important}\n}\n.ag-cs-ripple-host{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}\n.ag-cs-ripple-host[data-ripple-mode=\"conv\"]{z-index:-1}\n.ag-cs-brand-glow{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:0}\n.ag-cs-ripple-canvas{position:relative;display:block;pointer-events:none;z-index:1}\n.ag-cs-conv-aura-host{position:absolute;inset:auto 0 0;height:32%;z-index:0;overflow:hidden;pointer-events:none}\n.ag-cs-conv-glow{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}\n.ag-cs-nav-outline-popover[hidden]{display:none!important}\n.ag-cs-nav-outline-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px}\n.ag-cs-nav-outline-title{font-size:11.5px;font-weight:600;color:var(--secondary-foreground);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.ag-cs-nav-fold-steps-btn{height:21px;font-size:10.5px}\n.ag-cs-nav-outline-search{box-sizing:border-box;width:100%;height:26px;padding:0 8px;border-radius:var(--ag-cs-r-sm);border:1px solid var(--ag-cs-border-1);background:color-mix(in srgb,var(--background) 62%,var(--card));color:var(--foreground);font-size:11.5px;outline:0!important;transition:border-color .12s ease;&::placeholder{color:var(--placeholder)}&:focus{border-color:color-mix(in srgb,var(--primary) 52%,var(--ag-cs-border-2))}}\n.ag-cs-nav-outline-list{display:flex;flex-direction:column;gap:2px;overflow:hidden auto;min-height:0;max-height:276px}\n:is(.ag-cs-nav-outline-item,.ag-cs-nav-outline-chapter){appearance:none;width:100%;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:5px 6px;border:0;border-radius:var(--ag-cs-r-sm);background:0 0;color:var(--secondary-foreground);font-size:11.5px;line-height:16px;text-align:left;cursor:pointer;transition:var(--_t1);&:hover{background:var(--ag-cs-hover-wash);color:var(--foreground)}}\n.ag-cs-nav-outline-item[data-active=\"1\"]{background:var(--_ss);color:var(--foreground);font-weight:500}\n.ag-cs-nav-outline-num{flex:none;font-family:var(--ag-cs-mono-stack);font-size:10.5px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}\n.ag-cs-nav-outline-item[data-active=\"1\"] .ag-cs-nav-outline-num{color:var(--primary)}\n.ag-cs-nav-outline-badge{flex:none;padding:0 5px;border-radius:999px;font-size:10px;line-height:15px;background:var(--ag-cs-pill-bg);border:1px solid var(--ag-cs-border-1);color:var(--muted-foreground)}\n.ag-cs-nav-outline-text{flex:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.ag-cs-nav-outline-empty{padding:10px 4px;font-size:11.5px;color:var(--muted-foreground);text-align:center}\n.ag-cs-home-panel-seat{width:100%;max-width:var(--_cm);margin:0 auto;display:flex;flex-direction:column;align-items:flex-start;flex:0 1 auto;min-height:0}\n.ag-cs-home-panel{position:relative;isolation:isolate;contain:layout style;display:flex;flex-direction:column;box-sizing:border-box;width:520px;max-width:100%;margin-right:auto;border-radius:13px;border:1px solid var(--ag-cs-menu-bd);background-color:var(--ag-cs-menu-bg,var(--ag-cs-panel-bg,#0E1016F0));background-image:radial-gradient(108% 52px at 50% 0,#A8C8FF0C,#0000 74%),var(--ag-cs-menu-sheen);backdrop-filter:none;box-shadow:inset 0 1px 0 #EBF3FF24,inset 0 0 0 1px #FFFFFF05,0 20px 46px -14px #000000B3,0 2px 8px -2px #00000066;overflow:hidden;user-select:none;font-family:var(--font-sans)}\nhtml[data-ag-cs-style][data-ag-cs-accent=\"mono\"] :is(.ag-cs-settings-brand-svg,.ag-cs-settings-brand-mark svg){filter:grayscale(1);}\n.ag-cs-home-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;row-gap:8px}\n.ag-cs-home-head-left,.ag-cs-home-head-right{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}\n.ag-cs-home-tab,.ag-cs-home-range,.ag-cs-home-models-more{appearance:none;margin:0;border:1px solid #0000;background:0 0;color:var(--muted-foreground);font-family:inherit;font-size:12px;line-height:18px;cursor:pointer;transition:var(--_t2),box-shadow .12s ease}\n.ag-cs-home-tab,.ag-cs-home-range{padding:2px 9px;border-radius:999px;white-space:nowrap}\n:is(.ag-cs-home-tab,.ag-cs-home-range):hover:not([data-active]){background:var(--ag-cs-hover-wash);color:var(--foreground)}\n:is(.ag-cs-home-tab,.ag-cs-home-range)[data-active]{background:var(--_k2);border-color:var(--_td);box-shadow:var(--_ks2);color:var(--foreground);font-weight:600}\n.ag-cs-home-stat{display:flex;flex-direction:column;gap:3px;box-sizing:border-box;min-width:0;padding:9px 11px;border-radius:var(--ag-cs-r-md);background:var(--_tb);border:1px solid var(--_kb);box-shadow:var(--_sp);transition:var(--_t3),box-shadow .14s ease;&:hover{border-color:var(--ag-cs-border-2);background:color-mix(in srgb,var(--foreground) 4.8%,var(--card));box-shadow:var(--_sp),0 2px 8px -4px #0000003D}}\n.ag-cs-home-stat-value{color:var(--foreground);font-family:var(--ag-cs-mono-stack);font-size:14.5px;font-weight:600;line-height:20px;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}\n.ag-cs-home-stat[data-stat=\"model\"] .ag-cs-home-stat-value{font-family:var(--font-sans);font-size:12.5px;font-weight:500;letter-spacing:-.005em}\n.ag-cs-home-heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);grid-auto-columns:1fr;gap:3px;align-content:start;position:relative;contain:layout style}\n.ag-cs-home-heat-cell{position:relative;aspect-ratio:1;border-radius:2px;background:var(--_he);transition:background-color .2s ease}\n.ag-cs-home-heat-cell[data-level=\"1\"]{background:color-mix(in srgb,var(--_di) 22%,var(--_he))}\n.ag-cs-home-heat-cell[data-level=\"2\"]{background:color-mix(in srgb,var(--_di) 42%,var(--_he))}\n.ag-cs-home-heat-cell[data-level=\"3\"]{background:color-mix(in srgb,var(--_di) 64%,var(--_he))}\n.ag-cs-home-heat-cell[data-level=\"4\"]{background:color-mix(in srgb,var(--_h1) 34%,color-mix(in srgb,var(--_di) 86%,var(--_he)))}\n.ag-cs-home-heat-cell[data-level=\"5\"]{background:color-mix(in srgb,var(--_h2) 38%,var(--_di))}\n.ag-cs-home-heat-hint{position:absolute;inset:0 auto auto 0;z-index:4;pointer-events:none;padding:3px 8px;border-radius:999px;border:1px solid var(--ag-cs-border-1);background:var(--_tg);color:var(--_tc);font-size:11.5px;font-weight:500;line-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 4px 12px #00000047;opacity:0;transition:opacity .1s ease}\n.ag-cs-home-heat-hint[data-shown=\"true\"]{opacity:1;will-change:transform,opacity}\n@supports (anchor-name:--a){.ag-cs-home-heat-hint[data-ag-anchor=\"1\"]{position:fixed;inset:auto;margin:0;transform:none;position-anchor:--ag-heat-cell;bottom:anchor(top);left:anchor(center);translate:-50% -6px;position-try-fallbacks:flip-block,flip-inline}}\n.ag-cs-home-stat[data-skeleton] .ag-cs-home-stat-value{display:block;width:44px;height:14px;margin:2px 0;border-radius:2px;background:var(--ag-cs-hover-wash);animation:ag-cs-pulse 1.5s ease-in-out infinite}\n.ag-cs-home-heat[data-skeleton]{animation:ag-cs-pulse 1.5s ease-in-out infinite}\n@keyframes ag-cs-pulse{0%,to{opacity:1}50%{opacity:.45}}\n.ag-cs-home-chart{--_ax:36px;display:flex;flex-direction:column;gap:6px;contain:layout style}\n.ag-cs-home-chart-svg{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none;overflow:visible;color:var(--ag-cs-accent)}\n.ag-cs-home-chart-grid{stroke:var(--_kd);stroke-width:1;stroke-dasharray:2 4}\n.ag-cs-home-chart-line{stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}\n.ag-cs-home-chart-peak{position:absolute;z-index:4;width:7px;height:7px;margin:0 0 -3.5px -3.5px;border-radius:999px;background:var(--ag-cs-accent);box-shadow:0 0 0 2px var(--ag-cs-panel-bg),0 0 0 3.5px color-mix(in srgb,var(--ag-cs-accent) 34%,#0000);pointer-events:none}\n.ag-cs-home-chart-seg{display:block;width:100%}\n:is(.ag-cs-home-chart-seg,.ag-cs-home-model-swatch){&[data-color=\"0\"]{background:var(--_d0)}&[data-color=\"1\"]{background:var(--_d1)}&[data-color=\"2\"]{background:var(--_d2)}&[data-color=\"3\"]{background:var(--_d3)}&[data-color=\"4\"]{background:var(--_d4)}&[data-color=\"5\"]{background:var(--_d5)}&[data-color=\"6\"]{background:var(--_d6)}&[data-color=\"7\"]{background:var(--_d7)}&[data-color=\"8\"]{background:var(--_d8)}&[data-color=\"9\"]{background:var(--_d9)}}\n.ag-cs-home-models{display:flex;flex-direction:column;gap:0}\n.ag-cs-home-model{position:relative;display:flex;align-items:center;gap:8px;min-width:0;padding:5px 4px;border-radius:var(--ag-cs-r-sm);transition:background-color .12s ease;&:hover{background:var(--ag-cs-hover-wash)}&+.ag-cs-home-model::before{content:\"\";position:absolute;left:4px;right:4px;top:0;height:1px;background:linear-gradient(90deg,#0000,var(--_kd) 10%,var(--_kd) 90%,#0000);pointer-events:none}}\n.ag-cs-home-model-swatch{flex:none;width:8px;height:8px;border-radius:2px}\n.ag-cs-home-models-empty{padding:18px 0;color:var(--muted-foreground);font-size:12px;text-align:center}\n.ag-cs-home-scope-badge,.ag-cs-home-stat-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.ag-cs-home-scope-badge,.ag-cs-quota-pace,.ag-cs-quota-bar,.ag-cs-qbar-solid{border-radius:999px}\n.ag-cs-home-ws-select,.ag-cs-quota-refresh,.ag-cs-quota-card{border:1px solid var(--_kb);background:var(--_tb);box-shadow:var(--_sp)}\n.ag-cs-home-ws-select,.ag-cs-quota-refresh{border-radius:var(--ag-cs-r-sm);cursor:pointer;color:var(--foreground);font-size:11px;transition:var(--_t2);&:hover{border-color:var(--ag-cs-border-2);background:var(--ag-cs-hover-wash)}}\n.ag-cs-home-ws-select{height:24px;max-width:156px;padding:0 20px 0 8px;color-scheme:inherit;font-weight:500;outline:0;text-overflow:ellipsis}\n.ag-cs-home-scope-badge{display:inline-flex;align-items:center;height:20px;max-width:168px;padding:0 7px;font-size:10.5px;font-weight:600;color:var(--ag-cs-accent);border:1px solid color-mix(in srgb,currentColor 26%,var(--_kb));background:color-mix(in srgb,currentColor 9%,#0000)}\n.ag-cs-home-stat-sub,.ag-cs-quota-foot{font-size:10px;color:var(--muted-foreground);opacity:.82;font-variant-numeric:tabular-nums}\n.ag-cs-home-stat-sub{display:block;margin-top:2px;line-height:1.25}\n.ag-cs-quota-wrap,.ag-cs-quota-card,.ag-cs-quota-win{display:flex;flex-direction:column}\n.ag-cs-quota-refresh{height:23px;padding:0 9px}\n.ag-cs-quota-card{padding:11px 12px;border-radius:var(--ag-cs-r-md);gap:8px;font-variant-numeric:tabular-nums;transition:border-color .14s ease;&:hover{border-color:var(--ag-cs-border-2)}}\n[data-ag-cs-prism-box=\"1\"]{--ag-px:-9999px;--ag-py:-9999px}\nhtml[data-ag-cs-style][data-ag-cs-composer=\"on\"]{\n& [data-testid=\"agent-input-box\"]{background:0 0!important;border:0!important;outline:0!important;box-shadow:none!important;&:is(:focus,:focus-within,:focus-visible){border:0!important;outline:0!important;box-shadow:none!important}}\n& #antigravity\\.agentSidePanelInputBox{\nbackground:0 0!important;border:0!important;outline:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important;overflow:visible!important;&:is(:focus,:focus-within,:focus-visible){border:0!important;outline:0!important;box-shadow:none!important}\n& [data-testid=\"holiday-snow-overlay\"]{top:var(--ag-cs-snow-top,0px)!important;&>canvas{contain:strict;transform:translateY(4px) translateZ(0)!important}& [data-testid=\"holiday-snow-ridge-hit\"]{transform:translateY(4px)!important}& [data-testid=\"holiday-frost-dismiss-button\"]{top:-30px!important;left:8px!important;right:auto!important;border-color:var(--ag-cs-border-1)!important;background:var(--ag-cs-pill-bg)!important;backdrop-filter:blur(10px)!important}}&[data-ag-cs-snow-off=\"1\"] [data-testid=\"holiday-snow-overlay\"] [data-testid=\"holiday-frost-dismiss-button\"]{top:-72px!important}\n& [data-testid=\"input-box-bottom-toolbar\"]{padding:0 0 12px!important;gap:8px!important;justify-content:flex-start!important;& .ml-auto{margin-left:0!important}&>div>div>div{gap:8px!important}& button{box-sizing:border-box!important;height:28px!important;padding:0 11px!important;font-size:12.5px!important;font-weight:450!important;gap:6px!important;transition:var(--_t3),var(--_ts)!important;&:active{transform:scale(.96)!important}}}\n}\n& .surface-composer-card{\nposition:relative!important;z-index:auto!important;contain:style;display:flex!important;flex-direction:column!important;gap:6px!important;padding:10px 8px 7px!important;border-radius:var(--ag-cs-r-lg)!important;background-color:var(--_cg)!important;background-image:var(--_sh)!important;backdrop-filter:none !important;border:1px solid var(--border,var(--ag-cs-border-2))!important;box-shadow:var(--_sp),var(--_cx)!important;overflow:visible!important;transition:border-color .18s ease,box-shadow .18s ease!important;\n&>[data-testid=\"holiday-frost-overlay\"]{z-index:0!important;border-radius:inherit!important;overflow:hidden!important;opacity:1!important;filter:brightness(1.22) contrast(1.14);contain:layout style;transform:translateZ(0)}\n&:focus-within{border-color:var(--ag-prism-b38) !important;box-shadow:inset 0 1px 0 var(--_fs),var(--_cx)!important}\n&>div.relative.w-full{position:relative!important;background:0 0!important;backdrop-filter:none!important;border:0!important;padding:2px 0!important;box-sizing:border-box!important;box-shadow:none!important;& :is([data-lexical-editor=\"true\"],p.pointer-events-none){padding-inline:6px!important}& p.pointer-events-none{inset-inline:0!important}}\n& p[data-ag-cs-placeholder]{font-size:0!important;line-height:0!important;color:transparent!important;text-shadow:none!important;opacity:1!important}\n& p[data-ag-cs-placeholder]::before{display:block;font-size:14px;line-height:24px;content:attr(data-ag-cs-placeholder);color:var(--placeholder);font-family:var(--font-sans)}\n& [data-lexical-editor=\"true\"]{min-height:40px!important;font-size:14px!important;line-height:22px!important;transition:none!important}\n& :is([data-testid=\"send-button\"],[data-testid=\"input-cancel-button\"]){position:relative!important;inset:auto!important;width:28px!important;height:28px!important;min-width:28px!important;padding:0!important;border-radius:999px!important;border:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex-shrink:0!important;cursor:pointer!important;transition:transform .14s var(--ag-ease-spring),background-color .16s ease,box-shadow .16s ease,opacity .12s ease!important}\n& [data-testid=\"send-button\"]:not(:disabled){background-color:var(--_g0)!important;background-image:linear-gradient(var(--_g2),#0000 58%)!important;box-shadow:var(--_g3)!important;color:var(--_g1)!important}\n& [data-testid=\"send-button\"] svg{display:none!important}\n& [data-testid=\"send-button\"]::after{content:\"\"!important;display:block!important;position:static!important;width:15px!important;height:15px!important;flex-shrink:0!important;border:0!important;border-radius:0!important;background:currentColor!important;mask:url(\"data:image/svg+xml,%3Csvg xmlns='http:/" + "/www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5.5M6 11.5l6-6 6 6'/%3E%3C/svg%3E\") center/contain no-repeat!important;pointer-events:none!important}\n& [data-testid=\"send-button\"]:disabled{background:var(--_g4)!important;color:var(--_g5)!important;box-shadow:none!important;opacity:1!important;cursor:default!important}\n& [data-testid=\"input-cancel-button\"]{overflow:hidden!important;background-color:var(--_x0)!important;background-image:none!important;box-shadow:var(--_ks)!important;&::before{content:\"\";position:absolute;inset:-38%;background:var(--_x4);will-change:transform;animation:ag-cs-orbit-spin 1.9s linear infinite;pointer-events:none}&::after{content:\"\";position:absolute;inset:2px;border-radius:999px;background:var(--_kc);z-index:1;pointer-events:none}&>:is(div,span){position:relative!important;z-index:2!important;width:8.5px!important;height:8.5px!important;border-radius:2.2px!important;background-color:var(--_x1)!important;box-shadow:var(--_x3)!important;transition:transform .14s var(--ag-ease-spring),background-color .14s ease,box-shadow .14s ease!important}&:hover>:is(div,span){transform:scale(1.08);background-color:var(--_x2)!important}}\n& :is([data-testid=\"send-button\"]:not(:disabled),[data-testid=\"input-cancel-button\"]){&:hover{transform:translateY(-1px)}&:active{transform:scale(.92)!important}}\n}\n& .agy-floating-composer-pill{border-radius:22px!important;&[data-has-status=\"true\"]{border-radius:18px!important}&>.surface-composer-card{flex-direction:row!important;align-items:center!important;gap:8px!important;padding:0 14px!important;border-radius:21px!important;box-shadow:var(--_sp)!important;&.pr-1\\.5{padding-right:6px!important}}&[data-has-status=\"true\"]>.surface-composer-card{border-radius:17px!important}}\n& :is([data-ag-cs-prism-box=\"1\"]:not([data-ag-cs-prism-mirror=\"1\"],[data-ag-cs-prism-reflect=\"bottom\"],[data-ag-cs-prism-reflect=\"top\"]),[data-ag-cs-prism-box=\"1\"]:not([data-ag-cs-prism-mirror=\"1\"],[data-ag-cs-prism-reflect=\"bottom\"],[data-ag-cs-prism-reflect=\"top\"]) .surface-composer-card):not([data-ag-cs-prism-cv=\"1\"])::before{content:\"\";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;z-index:7;opacity:calc(var(--ag-prism-strength) * var(--_lm));background:radial-gradient(240px circle at var(--ag-px,-9999px) var(--ag-py,-9999px),var(--_ps));mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);transition:opacity .22s ease}\n& [data-ag-cs-prism-reflect]:not([data-ag-cs-prism-cv=\"1\"])::before{content:\"\";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;z-index:7;opacity:calc(var(--ag-prism-strength) * var(--_lm) * .45);mask-clip:border-box,content-box,border-box;mask-composite:intersect,exclude;transition:opacity .22s ease}& [data-ag-cs-prism-reflect=\"bottom\"]:not([data-ag-cs-prism-cv=\"1\"])::before{clip-path:inset(52% 0 0 0);background:radial-gradient(240px circle at var(--ag-px,-9999px) calc(100% + 16px),var(--_ps));mask-image:linear-gradient(0deg,#000,#000000AD 22%,#0000 48%),linear-gradient(#000 0 0),linear-gradient(#000 0 0)}\n& [data-ag-cs-prism-reflect=\"top\"]:not([data-ag-cs-prism-cv=\"1\"])::before{clip-path:inset(0 0 52% 0);background:radial-gradient(240px circle at var(--ag-px,-9999px) -16px,var(--_ps));mask-image:linear-gradient(180deg,#000,#000000AD 22%,#0000 48%),linear-gradient(#000 0 0),linear-gradient(#000 0 0)}\n& .agy-composer-footer{\nmin-height:30px!important;height:auto!important;padding:0 2px!important;gap:6px!important;background:0 0!important;display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;transition:opacity .17s ease-out,transform .22s var(--ag-ease-out)!important;\n&>div:nth-child(1){display:inline-flex!important;align-items:center!important;gap:6px!important;flex:auto!important;min-width:0!important;overflow:hidden!important;transition:opacity .17s ease-out,transform .22s var(--ag-ease-out)!important}\n&>div:nth-child(1)>div.flex,&>div:nth-child(1)>div.flex>div.flex{display:inline-flex!important;align-items:center!important;gap:6px!important;flex:0 1 auto !important;min-width:0!important;max-width:100%!important}\n&>div:not(:first-child):not(#ag-prism-pulse-bar):not([data-ag-prism-pulse-bar]):not(#ag-pulse-status-bar):not(#ag-usage-monitor-capsule):not(#ag-usage-monitor-portal){display:inline-flex!important;align-items:center!important;gap:6px!important;flex:0 0 auto!important}\n& [data-testid=\"model-selector-trigger\"]{height:28px!important;min-height:28px!important;padding:0 10px 0 8px!important;flex:0 1 auto !important;max-width:100%!important;min-width:28px!important;overflow:hidden!important;border-radius:999px!important;border:1px solid var(--_pd)!important;background:var(--ag-cs-pill-bg)!important;box-shadow:var(--_sp)!important;color:var(--secondary-foreground)!important;font-size:12.5px!important;font-weight:500!important;display:flex!important;align-items:center!important;gap:6px!important;white-space:nowrap!important;transition:background-color .14s var(--ag-ease-standard),border-color .14s ease,color .14s ease,opacity .17s ease-out,var(--_ts)!important;&>svg,&>[data-testid=\"model-selector-icon\"]{flex-shrink:0!important}&:not(:disabled,[aria-disabled=\"true\"],[data-disabled=\"\"],[data-disabled=\"true\"]):hover{background:var(--ag-cs-hover-wash)!important;border-color:var(--ag-cs-border-2)!important;color:var(--foreground)!important}&[aria-expanded=\"true\"]{background:var(--_aw)!important;border-color:var(--ag-cs-border-2)!important;color:var(--foreground)!important}&:active{transform:scale(.95)!important}}\n& [data-testid=\"permissions-selector-trigger\"]{height:28px!important;min-height:28px!important;padding:0 9px!important;border-radius:8px!important;border:1px solid #0000!important;background:0 0!important;box-shadow:none!important;color:var(--muted-foreground)!important;font-size:12.5px!important;font-weight:450!important;display:inline-flex!important;align-items:center!important;gap:5px!important;flex-shrink:0!important;white-space:nowrap!important;transition:var(--_t3),box-shadow .14s,opacity .17s ease-out,var(--_ts)!important;& svg{color:currentColor!important;opacity:.72;transition:opacity .14s}&:not(:disabled,[aria-disabled=\"true\"],[data-disabled=\"\"],[data-disabled=\"true\"]):is(:hover,[aria-expanded=\"true\"]){background:#BAD2FF11!important;border-color:#D6E2FF18!important;box-shadow:inset 0 1px 0 #EEF5FF1A!important;color:var(--foreground)!important;& svg{opacity:.96}}&:active{transform:scale(.96)!important}}\n& :is([data-testid=\"model-selector-trigger\"],[data-testid=\"permissions-selector-trigger\"]):is(:disabled,[aria-disabled=\"true\"],[data-disabled]:not([data-disabled=\"false\"])){opacity:.58!important;cursor:not-allowed!important;transform:none!important}\n&>div:nth-child(1)>button[aria-haspopup=\"menu\"]{width:28px!important;height:28px!important;min-width:28px!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex-shrink:0!important;transition:var(--_t3),var(--_ts)!important;&:active{transform:scale(.94)!important}}\n&>div:nth-child(1)>div.flex>div.flex>div.no-focus-agent-input{flex:0 1 auto !important;min-width:0 !important;max-width:100% !important;overflow:hidden !important;}\n& [data-testid=\"model-selector-trigger\"]>span:not([data-testid=\"model-selector-icon\"]):not(.ag-pp-mini-keycap){flex:0 1 auto !important;max-width:100% !important;min-width:0 !important;overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap!important;opacity:1;transform-origin:right;transition:opacity .17s ease-out,transform .22s cubic-bezier(.22,1,.36,1)!important}\n& [data-testid=\"permissions-selector-trigger\"]>span{max-width:128px;color:inherit!important;overflow:hidden;white-space:nowrap;opacity:1;transform-origin:right;transition:opacity .17s ease-out,transform .22s cubic-bezier(.22,1,.36,1)!important}\n&[data-t~=\"1\"] [data-testid=\"model-selector-trigger\"]{gap:4px!important;padding:0 7px!important}\n&[data-t~=\"2\"] [data-testid=\"model-selector-trigger\"]{gap:3px!important;padding:0 6px!important;&>svg:last-of-type{display:none!important}}\n&[data-t~=\"2\"] [data-testid=\"permissions-selector-trigger\"]{gap:0!important;width:28px!important;min-width:28px!important;padding:0!important;justify-content:center!important}\n&[data-t~=\"1\"] [data-testid=\"model-selector-trigger\"]>span:not([data-testid=\"model-selector-icon\"]):not(.ag-pp-mini-keycap),&[data-t~=\"2\"] [data-testid=\"permissions-selector-trigger\"]>span{max-width:0!important;opacity:0!important;margin:0!important;transform:scale(.9) translateX(4px)!important;pointer-events:none!important}\n&[data-t~=\"1\"] [data-testid=\"model-selector-trigger\"]>span:not([data-testid=\"model-selector-icon\"]):not(.ag-pp-mini-keycap){margin-inline:-2px!important}\n&[data-t~=\"2\"] [data-testid=\"model-selector-trigger\"]{min-width:28px!important;padding:0 4px!important;justify-content:center!important;&>span:not([data-testid=\"model-selector-icon\"]):not(.ag-pp-mini-keycap){display:none!important;margin:0!important}&>.ag-pp-mini-keycap{margin-right:0!important}}\n& [data-testid=\"side-question-toolbar-button\"]{flex:0 0 auto !important;height:26px !important;min-height:26px!important;max-width:100%!important;display:inline-flex!important;align-items:center!important;gap:4px!important;white-space:nowrap!important}\n&[data-t~=\"2\"] [data-testid=\"side-question-toolbar-button\"]{gap:0!important;padding-inline:6px!important;&>span{max-width:0!important;opacity:0!important;margin:0!important;overflow:hidden!important;pointer-events:none!important}}\n&[data-t~=\"2\"]{gap:4px!important;&>div,&>div>div.flex{gap:4px!important}}\n&>div:not(:first-child):not(#ag-prism-pulse-bar):not([data-ag-prism-pulse-bar]):not(#ag-pulse-status-bar):not(#ag-usage-monitor-capsule):not(#ag-usage-monitor-portal)>div.flex{display:inline-flex!important;align-items:center!important;gap:7px!important}\n& :is([data-testid=\"voice-live-pill\"],[data-tooltip-id=\"input-send-button-record-tooltip\"]){display:inline-flex!important;align-items:center!important;justify-content:center!important;flex-shrink:0!important;height:28px!important;width:28px!important;border-radius:999px!important;transition:var(--_t1),var(--_ts)!important;&:not(.bg-red-500,.bg-red-600){background:0 0!important;color:var(--muted-foreground)!important;&:hover{background:var(--ag-cs-hover-wash)!important;color:var(--foreground)!important}}}\n& [data-testid=\"voice-live-pill\"].bg-red-600{width:auto!important}\n& :is([data-testid=\"voice-live-pill\"]:not(.bg-red-600)>span:nth-child(2),[data-testid=\"voice-start-button\"]){width:28px!important;height:28px!important}\n&:not(#_) :is([data-testid=\"model-selector-trigger\"],[data-testid=\"permissions-selector-trigger\"],button[aria-haspopup=\"menu\"],[data-testid=\"voice-live-pill\"],[data-testid=\"send-button\"],[data-testid=\"input-cancel-button\"]):focus-visible{outline:none !important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--primary) 62%,#0000)!important}\n}\n& :is(#antigravity\\.agentSidePanelInputBox [data-testid=\"input-box-bottom-toolbar\"] button,.agy-composer-footer>div:nth-child(1)>button[aria-haspopup=\"menu\"]){border-radius:999px!important;border:1px solid var(--_pd)!important;background:var(--ag-cs-pill-bg)!important;box-shadow:var(--_sp)!important;color:var(--secondary-foreground)!important;&:hover{background:var(--ag-cs-hover-wash)!important;border-color:var(--ag-cs-border-2)!important;color:var(--foreground)!important}}\n}\nhtml[data-ag-cs-style]{& .z-10[data-ag-cs-input-layer=\"1\"]{z-index:25!important}& .surface-composer-card{z-index:auto!important}& :is(.agy-composer-footer,[data-testid=\"input-box-bottom-toolbar\"]){position:relative !important;z-index:32 !important;}& [data-testid=\"input-box-bottom-toolbar\"]{pointer-events:none !important;& :is(button,[role=\"button\"],a,input,select,[tabindex],[role=\"menu\"],[role=\"listbox\"]){pointer-events:auto!important}}& :is(#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],#ag-pulse-status-bar):not([data-layout=\"blocked\"]){z-index:36 !important;}& [data-ag-prism-hidden=\"1\"],& .agy-composer-footer>div:nth-child(1)>input[type=\"file\"],& [data-ag-sb-more-hidden=\"1\"],& .agy-home:not(#_) :is(#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],[data-ag-prism-fallback=\"1\"]),&[data-ag-cs-telemetry=\"on\"] .agy-home:not(#_) :is(#ag-pulse-status-bar,[data-ag-pulse-bar]){display:none!important}&[data-ag-cs-palette=\"warm\"] .surface-composer-card>[data-testid=\"holiday-frost-overlay\"]{opacity:.92!important;filter:brightness(1.14) contrast(1.08) saturate(.84) sepia(.1)}&[data-ag-cs-composer=\"off\"] [data-testid=\"holiday-snow-overlay\"]>canvas{contain:strict;transform:translateZ(0)}&[data-ag-cs-composer=\"off\"] .surface-composer-card>[data-testid=\"holiday-frost-overlay\"]{opacity:1!important;contain:layout style;transform:translateZ(0)}& .ag-cs-snow-shed-cv{position:absolute!important;left:0!important;top:var(--ag-cs-snow-top,0px)!important;margin-top:-16px!important;width:100%!important;height:112px!important;pointer-events:none!important;z-index:6!important;contain:strict;transform:translateZ(0)}}\nhtml[data-ag-cs-style][data-ag-cs-composer=\"on\"]:not([data-ag-cs-telemetry=\"off\"]) .agy-composer-footer>:is(#ag-pulse-status-bar,:is(#ag-prism-pulse-bar,[data-ag-prism-pulse-bar]):not([hidden]):not([data-ag-prism-hidden=\"1\"])){display:inline-flex!important;align-items:center!important;flex:0 0 auto!important;min-width:0!important;margin-left:auto!important;overflow:visible!important}\nhtml[data-ag-cs-style][data-ag-cs-composer=\"off\"] [data-ag-cs-prism-reflect=\"bottom\"]>.ag-cs-prism-rim-cv,html[data-ag-cs-style][data-ag-cs-composer=\"off\"] [data-ag-cs-prism-reflect=\"top\"]>.ag-cs-prism-rim-cv,html[data-ag-cs-style][data-ag-cs-composer=\"off\"] .agy-scroll-bottom>.ag-cs-prism-rim-cv,html[data-ag-cs-style][data-ag-cs-composer=\"off\"] .surface-composer-card>.ag-cs-prism-rim-cv{display:none !important;opacity:0!important}\nhtml[data-ag-cs-style]{\n&:not([data-ag-cs-palette=\"host\"]) :is(.agy-overlay:not([data-hover-card-popup]):not([data-testid=\"model-selector-panel\"]),.surface-glass:not([data-hover-card-popup]),[role=\"menu\"]:not([data-testid=\"model-selector-panel\"]):not(.ag-cs-ctx-menu):not(.ag-cs-diff-ctx-menu),[data-testid=\"permissions-menu\"],[data-testid=\"context-menu-popup\"],[data-testid=\"context-menu-submenu-popup\"],[data-ag-cs-overview-shell=\"1\"],.animate-overview-panel,.aux-drawer-popup,.agy-toast,.toast-root){border-radius:var(--nux-radius-lg,13px)!important;background-color:var(--ag-cs-menu-bg,#0E1016F0)!important;background-image:var(--ag-cs-menu-sheen)!important;backdrop-filter:blur(16px) saturate(140%)!important;border:1px solid var(--ag-cs-menu-bd)!important;box-shadow:inset 0 1px 0 #EBF3FF1D,0 20px 46px -14px #000000B3!important}\n& .agy-overlay:not([data-hover-card-popup]):not(.absolute):not(.fixed){position:relative}\n&:not([data-ag-cs-palette=\"host\"]) :is([data-ag-cs-overview-shell=\"1\"],.animate-overview-panel){background:0 0!important;backdrop-filter:none!important;isolation:isolate;&::before{content:\"\";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;contain:layout style paint;transform:translateZ(0);background-color:var(--ag-cs-menu-bg,rgba(14,16,22,.94))!important;background-image:var(--ag-cs-menu-sheen)!important;backdrop-filter:blur(16px) saturate(140%)!important}}&:not([data-ag-cs-palette=\"host\"]) :is(.agy-overlay:not([data-hover-card-popup]):not([data-testid=\"model-selector-panel\"]),[data-testid=\"permissions-menu\"],[data-testid=\"context-menu-popup\"],[data-testid=\"context-menu-submenu-popup\"]){background:0 0!important;backdrop-filter:none!important;isolation:isolate;&::before{content:\"\";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;contain:layout style paint;transform:translateZ(0);background-color:var(--ag-cs-menu-bg,rgba(14,16,22,.94))!important;background-image:var(--ag-cs-menu-sheen)!important;backdrop-filter:blur(16px) saturate(140%)!important}}\n& :is(.agy-overlay:not([data-hover-card-popup]):not([data-testid=\"model-selector-panel\"]),[data-testid=\"context-menu-popup\"],[data-testid=\"context-menu-submenu-popup\"]){padding:5px!important;transition:opacity .18s var(--ag-ease-out),transform .18s var(--ag-ease-out)!important;&:is([data-starting-style],[data-ending-style]){opacity:0!important;transform:scale(.965)!important;animation:none!important}}\n&:not([data-ag-cs-palette=\"host\"]) .agy-overlay:not([data-hover-card-popup]):not([data-testid=\"model-selector-panel\"]):not([data-ag-cs-model-overlay=\"1\"],[data-testid=\"permissions-menu\"]):not([data-testid=\"agy-context-popup\"]):not([data-testid=\"agy-subagent-popover\"]):not([data-testid=\"agy-stats-popup\"]){& :is(.agy-overlay-item,[role=\"menuitem\"],[role=\"menuitemcheckbox\"],[role=\"menuitemradio\"],button:not(.ces-knob):not([data-testid^=\"permissions-\"]):not([data-testid^=\"agy-subagent-ctx-\"]):not([data-testid=\"agy-subagent-open-btn\"]):not([role=\"switch\"]):not([role=\"checkbox\"],[aria-checked],[data-state],.rounded-full)):not(.ag-cs-ctx-item):not(.ag-cs-diff-ctx-item):not([data-ces-orch-row=\"1\"]):not([data-testid=\"orchestrator-picker-row\"]):not(:is([data-testid=\"agy-context-popup\"],[data-testid=\"agy-subagent-popover\"],[data-testid=\"agy-stats-popup\"]) :is(.agy-overlay-item,[role],button)){font-size:13px!important;line-height:18px!important;min-height:30px!important;padding:4px 9px!important;border-radius:calc(var(--nux-radius-lg,13px) - 5px)!important;gap:8px!important}& .divide-y>:not([hidden])~:not([hidden]){border-color:#0000!important}}\n& .agy-overlay [role=\"menu\"]:not(.agy-overlay):not(.ag-cs-ctx-menu):not(.ag-cs-diff-ctx-menu){background:transparent!important;backdrop-filter:none!important;border:0!important;box-shadow:none!important;&::before{display:none!important}}\n& :is(.agy-dialog,div[role=\"dialog\"]:not(.agy-overlay):not(.ces-set)){border-radius:16px!important;background-color:var(--ag-cs-panel-bg,var(--card))!important;background-image:radial-gradient(120% 72px at 50% 0,#FFFFFF08,#0000 74%),linear-gradient(#FFFFFF04,#0000 36%)!important;border:1px solid var(--_kb)!important;box-shadow:inset 0 1px 0 #FFFFFF14,0 24px 60px -16px #000000B8!important}\n&:not([data-ag-cs-palette=\"host\"]) div[role=\"dialog\"][data-ag-cs-settings-dlg=\"1\"]{background:var(--ag-cs-dlg-bg,#0C0D10)!important;border:1px solid var(--_kb)!important;& [data-ag-cs-settings-nav=\"1\"]{background:var(--ag-cs-dlg-nav-bg,#07080A)!important;border-right:1px solid var(--_kd)!important;& :is(button,[role=\"tab\"],a,[data-ag-cs-nav-active=\"1\"]){border-radius:8px!important;color:var(--foreground)!important}& :is(button,[role=\"tab\"],a){transition:var(--_t1)!important;&:hover:not([data-ag-cs-nav-active=\"1\"]){background:var(--ag-cs-dlg-nav-hov,#121318)!important}}& [data-ag-cs-nav-active=\"1\"]{background:var(--ag-cs-dlg-nav-act,#16171C)!important;box-shadow:inset 0 1px 0 #FFFFFF0F!important;font-weight:500!important}}}\n& div[role=\"dialog\"][data-ag-cs-settings-dlg=\"1\"] select{color-scheme:inherit;& :is(option,optgroup){background:var(--_k0);color:var(--foreground)}}\n& [data-testid=\"side-question-panel\"]{border-radius:14px!important;background-color:#0E1016EB!important;background-image:linear-gradient(#FFFFFF08,#0000 32%)!important;backdrop-filter:blur(16px) saturate(135%)!important;border:1px solid #DAE4FF17!important;box-shadow:inset 0 1px 0 #FFFFFF16,0 18px 42px -16px #00000094!important;& .agy-card{background:#FFFFFF05!important;border-color:#DAE4FF0F!important;box-shadow:none!important}}\n& :is([data-testid=\"ask-question-option\"],label[for$=\"-__write_in__\"]){--_q0:var(--primary,#669DF6);--_q5:color-mix(in srgb,var(--_q0) 17%,var(--_k0));position:relative;padding-left:11px!important;border-radius:9px!important;background:color-mix(in srgb,var(--foreground) 2%,#0000)!important;border:1px solid color-mix(in srgb,var(--foreground) 8%,#0000)!important;color:var(--secondary-foreground)!important;box-shadow:none!important;transition:var(--_t4)!important;&:hover:where(:not(.cursor-not-allowed)){background:color-mix(in srgb,var(--foreground) 6%,#0000)!important;border-color:color-mix(in srgb,var(--foreground) 16%,#0000)!important;color:var(--foreground)!important}&:is(.bg-secondary.border-border,[aria-selected=\"true\"],[aria-checked=\"true\"],[data-selected=\"true\"],[data-pressed]){background:var(--_q5)!important;border-color:color-mix(in srgb,var(--_q0) 56%,var(--_kb))!important;color:var(--foreground)!important;box-shadow:var(--_sp),inset 0 0 0 1px color-mix(in srgb,var(--_q0) 20%,#0000),0 2px 12px -4px color-mix(in srgb,var(--_q0) 34%,#0000)!important;&::before{content:\"\";position:absolute;left:3.5px;top:6px;bottom:6px;width:2.5px;border-radius:999px;background:var(--_q0);box-shadow:0 0 8px color-mix(in srgb,var(--_q0) 64%,#0000);pointer-events:none}}}& [data-testid=\"ask-question-option\"]{& [data-testid$=\"-option-text\"]{color:inherit!important;opacity:.82}& [data-testid$=\"-shortcut-badge\"]{background:color-mix(in srgb,var(--foreground) 6%,#0000)!important;border:1px solid color-mix(in srgb,var(--foreground) 10%,#0000)!important;color:var(--muted-foreground)!important;& span{color:inherit!important;font-weight:inherit!important}}&:hover:where(:not(.cursor-not-allowed)) [data-testid$=\"-option-text\"]{opacity:.95}&:is(.bg-secondary.border-border,[aria-selected=\"true\"],[aria-checked=\"true\"],[data-selected=\"true\"],[data-pressed]){& [data-testid$=\"-option-text\"]{opacity:1!important;font-weight:500}& [data-testid$=\"-shortcut-badge\"]{background:var(--_q0)!important;border-color:var(--_q0)!important;color:var(--primary-foreground,#FFF)!important;box-shadow:0 0 7px color-mix(in srgb,var(--_q0) 46%,#0000)!important;font-weight:600!important}}}\n& [data-testid=\"model-selector-panel\"] :is(.agy-overlay-item,[role=\"menuitem\"]) .rounded-full:not(:empty):not([role=\"switch\"]):not([role=\"switch\"] .rounded-full){height:18px!important;min-height:18px!important;padding:0 6px!important;border-radius:999px!important;font-size:10.5px!important;line-height:16px!important;font-weight:500!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;background:#FFFFFF0B!important;border:1px solid #FFFFFF14!important;color:var(--secondary-foreground)!important;box-shadow:none!important}\n& [data-testid=\"model-selector-panel\"]{\nbackground:0 0!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;\n&>[role=\"separator\"]{background:var(--ag-cs-border-1)!important}\n& [role=\"menuitem\"]:not([data-testid=\"orchestrator-picker-row\"]):not([data-ces-orch-row=\"1\"]){min-height:30px!important;padding:4px 9px!important;border-radius:8px!important;gap:8px!important}\n& [data-row-hidden=\"true\"],&[data-ag-cs-orch-active=\"1\"] .ces-ag-effort-row:not([data-testid=\"orchestrator-effort-bar\"]){display:none!important}\n& [data-testid=\"orchestrator-effort-bar\"]{box-sizing:border-box;min-height:64px;padding:8px 10px 9px;border-radius:var(--ag-cs-r-md);display:flex;flex-direction:column;justify-content:space-between;gap:6px;background:linear-gradient(112deg,#FFFFFF09,#D8E2F506 55%,#FFFFFF05)!important;box-shadow:inset 0 1px 0 #FFFFFF17,inset 0 0 0 1px #B0C0E438!important;animation:ag-cs-subtle-in .15s var(--ag-ease-out)}\n}}\n[data-testid=\"orchestrator-effort-bar\"] .ag-cs-orch-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:16px;color:var(--secondary-foreground)}\n.ag-cs-orch-value,.ces-ag-effort-row[data-ag-orch-p] .ces-ag-effort-value{font-family:var(--font-mono,ui-monospace,Consolas,monospace);font-size:11.5px;font-weight:600;letter-spacing:.03em;background:linear-gradient(90deg,#E7EDF8,#C8D6EE 52%,#AEBFD8);background-clip:text;color:#0000!important}\n.ces-ag-effort-row[data-ag-orch-p]{background:0 0!important;box-shadow:none!important;border:0!important;& :is(.ces-fill,.ces-energy,.ces-stars,.ces-claude-canvas,.ces-knob-notch){display:none!important}& .ces-track{cursor:pointer!important;overflow:hidden!important}& .ces-ticks{z-index:4}& .ces-tick{width:2px!important;height:8px!important;margin:-4px 0 0 -1px!important;border-radius:999px!important;background:#D6E4FCAD!important;box-shadow:0 0 4px #96BEFF4D,0 0 0 .5px #080C1673!important}& .ces-tick.is-on{background:#0F172A4D!important;box-shadow:0 0 0 .5px #FFFFFF7A!important}& .ces-knob{z-index:5;width:26px!important;height:26px!important;margin:-13px 0 0 -13px!important;border-radius:999px!important;overflow:visible!important;background:linear-gradient(#3B465E,#2A3346 54%,#202738)!important;box-shadow:0 2px 7px #0000008C,0 0 0 1px #0A0E1894,inset 0 1px 0 #FFFFFF42!important;&::after{content:\"\";position:absolute;inset:0;border-radius:inherit;padding:1.6px;pointer-events:none;background:radial-gradient(32px circle at var(--knob-px,-9999px) var(--knob-py,-9999px),#FFFFFFF0,var(--ag-prism-cobalt) 26%,var(--ag-prism-iris) 52%,var(--ag-prism-coral) 76%,var(--ag-prism-amber) 94%,#0000),linear-gradient(#E2ECFF85,#94A3C43D);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}}}\n.ag-cs-orch-track{--orch-px:-9999px;--orch-py:-9999px;position:relative;isolation:isolate;width:100%;height:28px;border-radius:999px;overflow:hidden;cursor:default;box-sizing:border-box;background:radial-gradient(120% 140% at 50% 0,#1C212EF0,#0B0D14FA);box-shadow:inset 0 1px 2px #0000009E,inset 0 0 0 1px #D4E0F81A,0 1px 6px #00000057}\n.ag-cs-orch-track:not([data-ag-cs-prism-cv=\"1\"])::after{content:\"\";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:3;contain:paint;transform:translateZ(0);opacity:calc(var(--ag-prism-strength) * var(--_lm));background:radial-gradient(96px circle at var(--orch-px,-9999px) var(--orch-py,-9999px),var(--_ps));mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}\n.ag-cs-orch-track>.ag-cs-prism-rim-cv{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;border-radius:inherit;pointer-events:none;z-index:3;opacity:calc(var(--ag-prism-strength) * var(--_lm))}\n.ag-cs-orch-canvas,.ag-cs-orch-track canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2}\n.ag-cs-crab{position:absolute;right:6px;bottom:100%;z-index:8;width:104px;height:72px;pointer-events:none;user-select:none;transition:opacity .15s ease}\n.ag-cs-crab:not(.ag-cs-dual-stage,[data-ready]){visibility:hidden}\n.ag-cs-dual-stage{\nposition:absolute;inset-inline:0;width:auto;bottom:calc(100% - 9px);height:84px;z-index:22;visibility:visible;pointer-events:none;user-select:none;overflow:visible;\n& .ag-v2-mascot-actor{position:absolute;inset:auto auto 0 0;width:96px;height:84px;pointer-events:auto;cursor:grab;touch-action:none;transition:transform .22s cubic-bezier(.22,1,.36,1);outline:0;&:is(:focus,:focus-visible){outline:none !important;box-shadow:none !important;}&::after{content:\"\";position:absolute;left:50%;bottom:5px;width:44px;height:8px;transform:translateX(-50%);border-radius:999px;background:radial-gradient(50% 50% at 50% 50%,#0000006B,#00000029 58%,#0000);pointer-events:none;z-index:0}}\n& .ag-v2-mascot-canvas{position:relative;z-index:1;width:96px;height:84px;display:block;image-rendering:pixelated;pointer-events:none}\n& .ag-v2-mini-pile{position:absolute;left:12px;bottom:1px;height:32px;display:none;align-items:flex-end;pointer-events:none;z-index:20}\n& .ag-v2-mini-crab-canvas{position:absolute;inset:auto auto 0 0;width:40px;height:32px;image-rendering:pixelated;pointer-events:none;transition:transform .1s linear;}& :is(.ag-v2-mascot-actor,.ag-v2-mini-crab-canvas){&:is(:active,[data-direct=\"1\"]){transition:none!important;will-change:transform}&:is(:active,[data-dragging=\"1\"]){cursor:grabbing!important}}\n}\n.ag-cs-crab[data-ag-mascot-peek=\"1\"],[data-testid=\"agent-input-box\"][data-ag-cs-menu-open=\"1\"] .ag-cs-crab,html[data-ag-cs-model-menu=\"1\"] .ag-cs-crab,html[data-ag-pp-open=\"1\"] .ag-cs-crab,html[data-ag-cs-takeover-open=\"1\"] .ag-cs-crab{z-index:8 !important;pointer-events:none !important;user-select:none !important;clip-path:inset(-48px -24px 8px -24px)!important;& :is(.ag-v2-mascot-actor,.ag-v2-mini-pile,.ag-v2-mini-crab-canvas,canvas){pointer-events:none !important;cursor:default !important;}}\n.ag-cs-crab[data-ag-mascot-peek=\"1\"] .ag-v2-mascot-actor::after{opacity:0 !important;}\n.ag-cs-crab[data-ag-mascot-sb-yield=\"1\"]{z-index:8!important;pointer-events:none!important;opacity:.34!important;& :is(.ag-v2-mascot-actor,.ag-v2-mini-pile,.ag-v2-mini-crab-canvas,canvas){pointer-events:none!important;cursor:default!important}}\n.agy-overlay[data-ag-cs-model-overlay=\"1\"]{z-index:60!important;contain:layout style}\nhtml[data-ag-cs-model-menu=\"1\"] :is([data-ag-cs-model-submenu=\"1\"],[data-testid=\"context-menu-submenu-popup\"]){z-index:65 !important;}\nhtml[data-ag-cs-model-menu=\"1\"] :is([role=\"presentation\"],[data-nested],[data-side]):is([data-ag-cs-model-submenu=\"1\"],[data-testid=\"context-menu-submenu-popup\"]){z-index:6010 !important;}\nhtml[data-ag-cs-style][data-ag-cs-model-menu=\"1\"] :is([data-ag-cs-model-submenu=\"1\"],[data-ag-cs-model-submenu=\"1\"] .agy-overlay,[data-ag-cs-orch-l2=\"1\"],[data-testid=\"context-menu-submenu-popup\"]):not(#_){animation:none !important;transition:opacity 100ms ease-out !important;&:is([data-starting-style],[data-ending-style]){opacity:0 !important;transform:none !important;}}\nhtml[data-ag-cs-style]{\n&[data-ag-cs-has-crab=\"1\"] :is([data-testid=\"interaction-takeover-card\"],[data-testid=\"side-question-panel\"],.agy-takeover-frame){position:relative!important;z-index:12!important}\n& [data-ag-cs-queued=\"1\"]{margin-bottom:46px!important;position:relative!important;z-index:12!important}\n&[data-ag-cs-has-crab=\"1\"] [data-ag-cs-top-toolbar=\"1\"]{position:relative!important;z-index:26!important;pointer-events:none!important;& :is(button,[role=\"button\"],a){pointer-events:auto!important}}\n&[data-ag-cs-has-crab=\"1\"] :is([data-ag-cs-top-toolbar=\"1\"] [data-testid=\"input-box-bottom-toolbar\"],[data-testid=\"input-box-bottom-toolbar\"][data-ag-cs-top-toolbar=\"1\"]){z-index:26!important}\n& [data-testid=\"agent-input-box\"]>div[data-ag-cs-queued=\"1\"]{padding-bottom:14px !important;}\n& [data-ag-cs-takeover=\"1\"]{margin-bottom:52px !important;position:relative !important;z-index:12 !important;&:not([data-testid=\"interaction-takeover-card\"]):not([data-testid=\"side-question-panel\"]){padding-bottom:6px !important;}}\n& [data-ag-cs-prism-reflect=\"top\"]>.ag-cs-prism-rim-cv,& .surface-composer-card>.ag-cs-prism-rim-cv,& [data-ag-cs-prism-reflect=\"bottom\"]>.ag-cs-prism-rim-cv{position:absolute!important;inset:-1px!important;width:calc(100% + 2px)!important;height:calc(100% + 2px)!important;box-sizing:border-box!important;border-radius:inherit!important;pointer-events:none!important;z-index:7 !important;contain:strict;transform:translateZ(0);opacity:calc(var(--ag-prism-strength) * var(--_lm));transition:opacity .22s ease}\n& [data-ag-cs-top-card=\"1\"],& :is([data-testid=\"queued-messages-card\"],[data-testid=\"interaction-takeover-card\"],.agy-takeover-frame){position:relative!important;overflow:visible!important;border-radius:var(--ag-cs-r-lg)!important;background-color:var(--_k0)!important;background-image:linear-gradient(#FFFFFF05,#0000 48%)!important;border:1px solid var(--_kb)!important;box-shadow:var(--_sp),0 10px 26px -12px #0000008F!important;backdrop-filter:none!important;transform-origin:50% 100%;animation:ag-cs-queued-in .26s cubic-bezier(.22,1,.36,1) both!important}\n& :is([data-testid=\"interaction-takeover-card\"],.agy-takeover-frame){border-color:var(--border,var(--ag-cs-border-2))!important}& :is([data-testid=\"interaction-takeover-card\"],.agy-takeover-frame){padding:0!important}\n& [data-testid=\"queued-messages-card\"]{padding:9px 12px!important;& span.rounded-full{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:19px!important;height:19px!important;padding:0 6px!important;border-radius:7px!important;background:#FFFFFF0F!important;border:1px solid #FFFFFF17!important;box-shadow:inset 0 1px 0 #FFFFFF14!important;color:var(--foreground)!important;font-family:var(--ag-cs-mono-stack)!important;font-size:11px!important;font-weight:500!important;font-variant-numeric:tabular-nums!important}& button{border-radius:7px!important;border:1px solid #0000!important;background:0 0!important;color:var(--muted-foreground)!important;transition:var(--_t4),var(--_ts)!important;&:hover{background:#FFFFFF13!important;border-color:#FFFFFF1A!important;box-shadow:inset 0 1px 0 #FFFFFF17!important;color:var(--foreground)!important}&:active{transform:scale(.94)!important}}& .grid{transition:grid-template-rows .24s cubic-bezier(.22,1,.36,1),opacity .19s ease-out,transform .24s cubic-bezier(.22,1,.36,1)!important}& [data-ag-queued-act=\"1\"]{pointer-events:none!important;animation:ag-q-o .18s cubic-bezier(.32,0,.67,0) forwards!important}}\n& .agy-takeover-card{background:0 0!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;border-radius:calc(var(--ag-cs-r-lg) - 1px)!important}\n&[data-ag-cs-sidebar=\"on\"]{\n& [data-testid=\"app-icon-new-conversation-button\"] svg{width:17px!important;height:17px!important;background:currentColor!important;-webkit-mask:url(\"data:image/svg+xml,%3Csvg xmlns='http:/" + "/www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1c0 7 4 11 11 11-7 0-11 4-11 11 0-7-4-11-11-11 7 0 11-4 11-11Z'/%3E%3C/svg%3E\") center/contain no-repeat!important;&>:is(path,g,circle,rect,line,polyline,polygon){display:none!important}}\n& [data-testid=\"sidebar-split\"]>div:first-child{contain:style;background:var(--sidebar,var(--ag-cs-sidebar))!important;transition:width .28s var(--ag-spring-sidebar),min-width .28s var(--ag-spring-sidebar),max-width .28s var(--ag-spring-sidebar),flex-basis .28s var(--ag-spring-sidebar),padding .22s var(--ag-ease-out)}\n& :is([data-testid=\"new-conversation-button\"],[data-testid=\"automations-button\"],[data-testid=\"sidebar-navigation-items\"] :is(button,a):not(.ag-cs-sb-more-btn)){height:31px!important;min-height:31px!important;border:0!important;background:0 0!important;box-shadow:none!important;outline:none!important;border-radius:var(--ag-cs-r-md)!important;font-size:13px!important;font-weight:450!important;color:var(--secondary-foreground)!important;transition:var(--_t1),var(--_ts)!important;&:hover{background:var(--_sv)!important;color:var(--foreground)!important}&:active{transform:scale(.985)!important}}\n& [data-testid=\"conversation-row-sidebar\"]{min-height:30px!important;height:auto!important;padding-block:4px!important;padding-left:30px!important;border:0!important;background:0 0!important;box-shadow:none!important;border-radius:var(--ag-cs-r-sm)!important;font-size:13px!important;font-weight:400!important;color:var(--muted-foreground)!important;transition:background-color .15s cubic-bezier(.22,1,.36,1),color .14s ease,box-shadow .16s ease!important;&:hover:not([data-selected=\"true\"]){background-color:var(--_sr)!important;color:var(--foreground)!important}}\n& .pl-5 [data-testid=\"conversation-row-sidebar\"]{padding-left:10px!important}\n& :is([data-testid=\"conversation-row-sidebar\"],.agy-sidebar-row){&::before{content:none!important;display:none!important}&[data-selected=\"true\"]{position:relative!important;border-radius:var(--ag-cs-r-md)!important;background-color:var(--_ss)!important;background-image:radial-gradient(58% 130% at 0% 50%,color-mix(in srgb,var(--ag-cs-accent) 13%,#0000),#0000 68%)!important;box-shadow:var(--_sy)!important;color:var(--foreground)!important;font-weight:500!important;&:not([data-ag-cs-row-running=\"1\"])::after{content:\"\"!important;display:block!important;position:absolute!important;inset:6px auto 6px 4px!important;width:2.5px!important;border-radius:999px!important;background:var(--_sb)!important;box-shadow:var(--_sg)!important;pointer-events:none!important}}&[data-ag-cs-row-running=\"1\"]{color:var(--foreground)!important;font-weight:500!important;& .truncate{color:var(--foreground)!important;font-weight:500!important}&[data-selected=\"true\"]{background-image:radial-gradient(58% 130% at 0% 50%,color-mix(in srgb,var(--ag-cs-accent) 13%,transparent),transparent 68%),var(--ag-cs-run-wash)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.11),0 4px 12px -4px rgba(0,0,0,.58)!important}&[data-selected=\"true\"]::before{content:\"\"!important;display:block!important;position:absolute!important;inset:6px auto 6px 4px!important;width:2.5px!important;border-radius:999px!important;background:var(--_rb) !important;box-shadow:0 0 8px #3186FF73!important;pointer-events:none!important}}}\n& button[data-testid=\"project-header\"]{min-height:28px!important;height:28px!important;border:0!important;background:0 0!important;box-shadow:none!important;border-radius:var(--ag-cs-r-sm)!important;font-size:12.5px!important;font-weight:500!important;color:var(--secondary-foreground)!important;transition:var(--_t1)!important;&:hover{background:var(--_sr)!important;color:var(--foreground)!important}}\n& [data-testid=\"pinned-section-header\"]{background:0 0!important}\n& :is([data-testid=\"section-header\"],[data-testid=\"pinned-section-header\"],[data-testid=\"coordinator-section-header\"]){opacity:1!important;color:color-mix(in srgb,var(--foreground) 72%,#0000)!important;& :is(h2,button){font-size:11.5px!important;font-weight:600!important;letter-spacing:.02em!important;text-transform:none!important;color:color-mix(in srgb,var(--foreground) 74%,#0000)!important;opacity:1!important;transition:color .14s ease!important}& button:hover{color:var(--foreground)!important}}\n}\n&[data-ag-cs-sidebar=\"on\"][data-ag-cs-sidebar-compact=\"on\"]{\n& [data-testid=\"conversation-row-sidebar\"]{min-height:24px!important;height:auto!important;padding-block:1.5px!important;font-size:12.5px!important;line-height:16px!important;& .truncate{line-height:16px!important}& span.text-sm{font-size:11px!important;line-height:13px!important;gap:3px!important}& svg[data-project-glyph]{width:12px!important;height:12px!important}}\n& button[data-testid=\"project-header\"]{min-height:24px!important;height:24px!important;padding-block:1px!important}\n& :is([data-testid=\"section-header\"],[data-testid=\"pinned-section-header\"]){min-height:20px!important;padding-block:2px 1px!important}\n}\n&[data-ag-cs-sidebar=\"on\"][data-ag-cs-sidebar-collapsed=\"1\"] [data-testid=\"sidebar-split\"]{\n&>div:first-child{width:52px!important;min-width:52px!important;max-width:52px!important;flex:0 0 52px!important;overflow-x:hidden!important}\n& :is([data-testid=\"new-conversation-button\"],[data-testid=\"automations-button\"],[data-testid=\"sidebar-navigation-items\"] :is(button,a,.ag-cs-sb-more-btn)){width:36px!important;min-width:36px!important;max-width:36px!important;height:36px!important;min-height:36px!important;margin-inline:auto!important;padding:0!important;justify-content:center!important;gap:0!important;font-size:0!important;overflow:hidden!important;& svg{width:16px!important;height:16px!important;flex-shrink:0!important}& :is(span:not(.ag-cs-sb-more-lead),kbd,.ag-cs-sb-more-lbl,.ag-cs-sb-more-chev){display:none !important;}}\n& .ag-cs-sb-more-btn .ag-cs-sb-more-lead{gap:0!important;justify-content:center!important}\n& [data-ag-sb-more-item=\"1\"]{margin-left:0!important;padding-left:0!important;&::before{display:none!important}}\n& [data-testid=\"sidebar-navigation-items\"] :is(button,a,.ag-cs-sb-more-btn)[data-ag-sb-more-item=\"1\"]{margin-inline:auto!important}\n& :is([data-testid=\"section-header\"],[data-testid=\"project-header\"],[data-testid=\"conversation-row-sidebar\"]){opacity:0!important;visibility:hidden!important;pointer-events:none!important}\n& [data-testid=\"status-loading-spinner\"]{&::before,& [data-agent-state-dot]{animation-play-state:paused!important}}\n}\n}\n.ag-cs-thinking-spark{\ndisplay:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;color:var(--muted-foreground);opacity:.82;transition:color .18s,opacity .18s,transform .18s;\n&[data-brand=\"gemini\"]{color:#669DF6}&[data-brand=\"claude\"]{color:#E07D5B}&[data-brand=\"antigravity\"]{color:#78A9FF}&[data-brand=\"openai\"]{color:#74AA9C}&[data-brand=\"deepseek\"]{color:#4D6BFE}&[data-brand=\"zcode\"]{color:#5B7CFF}\n&[data-state=\"streaming\"]{opacity:1;animation:ag-cs-spark-orbit 2.4s ease-in-out infinite}\n& .ag-cs-thought-cache-badge{height:22px;padding:0 8px;line-height:1;white-space:nowrap}\n}\n.ag-cs-smooth-caret{position:absolute;inset:0 auto auto 0;width:2px;height:20px;border-radius:1px;contain:layout style;will-change:transform,opacity;background:var(--ag-cs-accent,#669DF6);box-shadow:0 0 6px color-mix(in srgb,var(--ag-cs-accent,#669DF6) 55%,#0000);pointer-events:none;z-index:12;opacity:0;visibility:hidden;transition:transform 55ms cubic-bezier(.22,1,.36,1),opacity 70ms ease}\n.ag-cs-smooth-caret[data-ag-cs-caret-visible=\"1\"]{opacity:1;visibility:visible;animation:ag-cs-caret-blink 1.05s step-end infinite}\n.ag-cs-smooth-caret[data-ag-cs-caret-visible=\"1\"][data-ag-cs-caret-typing=\"1\"]{animation:none;opacity:1}\nhtml[data-ag-cs-style] [data-testid=\"status-loading-spinner\"]{contain:strict;width:16px!important;height:16px!important;min-width:16px!important;border-radius:999px!important;position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;opacity:1!important;overflow:hidden!important;background:var(--ag-cs-run-core)!important;box-shadow:var(--_ro)!important;flex-shrink:0!important;&::before{content:\"\";position:absolute;inset:-38%;background:var(--_rr);will-change:transform;animation:ag-cs-orbit-spin 2.4s linear infinite;pointer-events:none}&::after{content:\"\";position:absolute;inset:1.75px;border-radius:999px;background:var(--ag-cs-run-core);z-index:1;pointer-events:none}& [data-agent-state-dot]:nth-child(n+2){display:none !important;animation:none !important;}& [data-agent-state-dot]:first-child{display:block !important;position:relative !important;z-index:2 !important;width:4px !important;height:4px !important;min-width:4px !important;min-height:4px !important;margin:0 !important;border-radius:999px !important;background:var(--ag-cs-run-star) !important;box-shadow:var(--_rs) !important;opacity:1;will-change:transform,opacity;animation:ag-st-p 2.2s ease-in-out infinite !important;}}\nhtml[data-ag-cs-style] :is([data-testid=\"subagent-node\"],[data-testid=\"running-row\"],[data-testid=\"background-task-row\"],[data-ag-sub-running=\"1\"]) [data-testid=\"status-loading-spinner\"] [data-agent-state-dot]:first-child{width:7px !important;height:2px !important;min-width:7px !important;min-height:2px !important;border-radius:999px !important;}\nhtml[data-ag-cs-style]{& [data-testid=\"step-plan\"]{position:relative!important;isolation:isolate;margin:8px 0!important;padding:10px 12px!important;border-radius:13px!important;background-color:var(--ag-cs-menu-bg,var(--ag-cs-panel-bg,rgba(14,16,22,.94)))!important;background-image:radial-gradient(108% 52px at 50% 0,rgba(168,200,255,.048),transparent 74%),var(--ag-cs-menu-sheen)!important;border:1px solid var(--ag-cs-menu-bd)!important;box-shadow:inset 0 1px 0 rgba(235,243,255,.14),0 4px 12px -6px #00000061,0 1px 2px #00000038!important;&[data-ag-sp-running=\"1\"]{border-color:#7EC4FF38!important;background-image:radial-gradient(114% 76px at 50% 0,rgba(56,176,255,.15),#9168EC15 48%,#0000 80%),linear-gradient(#C4E2FF0B,#0000 38%)!important;box-shadow:inset 0 1px 0 #A4DCFF57,0 4px 12px -6px #00000061,0 1px 2px #00000038!important}}& [data-testid=\"step-plan-item\"]{gap:10px!important;&>:first-child{position:relative;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:16px!important;height:16px!important;min-width:16px!important;flex-shrink:0!important;box-sizing:border-box!important;border-radius:999px!important;border:1.5px solid var(--_sb2,color-mix(in srgb,var(--_sc,var(--muted-foreground)) 72%,#0000))!important;background:var(--_bg2,var(--ag-cs-run-core))!important;box-shadow:var(--_sh2,none)!important;color:var(--muted-foreground);&>svg{display:none!important}&::before,&::after{position:absolute;top:50%;left:50%;translate:-50% -50%}}&>:last-child{font-weight:var(--_fw,400)!important;color:var(--_st,var(--muted-foreground))!important}&:is([data-status=\"done\"],[data-status=\"failed\"])>:first-child,&[data-status=\"in_progress\"]>:first-child>:is([data-testid=\"status-loading-spinner\"],svg){color:color-mix(in srgb,var(--_sc) 82%,var(--_si,#FFF))!important;animation:var(--_sa,ag-sp-in .2s var(--ag-ease-out) both)}&[data-status=\"in_progress\"]{--_sc:var(--warning);--_st:var(--foreground);--_fw:500;&>:first-child{border:0!important;background:0 0!important;box-shadow:none!important;&>svg{display:block!important;width:16px!important;height:16px!important;padding:0!important;border-radius:999px!important;border:1.5px solid color-mix(in srgb,var(--_sc) 80%,#0000)!important;background:radial-gradient(circle,color-mix(in srgb,var(--_sc) 80%,var(--_si,#FFF)) 0 2px,color-mix(in srgb,var(--_sc) 40%,#0000) 2.2px 3.6px,#0000 4.5px),var(--ag-cs-run-core)!important;box-shadow:0 0 7px color-mix(in srgb,var(--_sc) 36%,#0000),inset 0 0 3px color-mix(in srgb,var(--_sc) 20%,#0000)!important;& :is(path,circle,rect,line,polyline,polygon){display:none!important}}}}&:is([data-status=\"done\"],[data-status=\"failed\"]){--_bg2:radial-gradient(circle,color-mix(in srgb,var(--_sc) 14%,#0000),#0000 72%),var(--ag-cs-run-core);--_sh2:0 0 7px color-mix(in srgb,var(--_sc) 34%,#0000)}&[data-status=\"done\"]{--_sc:var(--success);--_st:color-mix(in srgb,var(--foreground) 32%,var(--muted-foreground));&>:first-child::after{content:\"\";top:45%;width:3.8px;height:6.8px;border:solid color-mix(in srgb,var(--_sc) 88%,var(--_si,#FFF));border-width:0 1.6px 1.6px 0;rotate:45deg;box-shadow:1px 1px 0 color-mix(in srgb,var(--_sc) 24%,#0000)}}&[data-status=\"pending\"]{--_st:var(--secondary-foreground);--_sb2:color-mix(in srgb,var(--muted-foreground) 44%,#0000);--_sh2:inset 0 1px 2px color-mix(in srgb,var(--foreground) 12%,#0000);&>:first-child{border-width:1.25px!important;&::after{content:\"\";width:3.5px;height:3.5px;border-radius:999px;background:color-mix(in srgb,var(--muted-foreground) 68%,var(--_si,#FFF));box-shadow:0 0 3px color-mix(in srgb,var(--muted-foreground) 32%,#0000)}}}&[data-status=\"failed\"]{--_sc:var(--error);--_st:color-mix(in srgb,var(--_sc) 82%,var(--_si,#FFF));--_fw:500;&>:first-child{&::before,&::after{content:\"\";width:7px;height:1.5px;border-radius:999px;background:currentColor;box-shadow:0 0 3px color-mix(in srgb,var(--_sc) 55%,#0000)}&::before{rotate:45deg}&::after{rotate:-45deg}}}&[data-status=\"skipped\"]{--_sb2:color-mix(in srgb,var(--muted-foreground) 46%,#0000);--_bg2:color-mix(in srgb,var(--ag-cs-run-core) 65%,#0000);&>:last-child{text-decoration:line-through}&>:first-child{border-width:1.25px!important;border-style:dashed!important;&::after{content:\"\";width:6px;height:1.5px;border-radius:999px;background:color-mix(in srgb,var(--muted-foreground) 68%,#0000)}}}}& [data-testid=\"step-plan-chip\"]{border-radius:var(--ag-cs-r-sm)!important}}\n@keyframes ag-sp-in{0%{opacity:0;scale:.72}}@keyframes ag-cs-orbit-spin{0%{transform:rotate(0deg)}to{transform:rotate(360deg)}}@keyframes ag-st-p{0%,to{transform:scale(.82);opacity:.78}50%{transform:scale(1.16);opacity:1}}@keyframes ag-ov-br{0%,to{opacity:.35}50%{opacity:1}}@keyframes ag-cs-caret-blink{0%,to{opacity:1}50%{opacity:0}}\n@media (forced-colors:active){[data-testid=\"step-plan-item\"]>:first-child{&>svg{display:block!important;border:0!important;background:0 0!important;box-shadow:none!important;& :is(path,circle,rect,line,polyline,polygon){display:revert!important}}&::before,&::after{display:none!important}}}\nhtml[data-ag-cs-style]:not(#_):is([data-ag-cs-perf-mode=\"performance\"],[data-ag-cs-motion=\"off\"]){:is(.agy-overlay,.surface-glass,[data-ag-cs-overview-shell=\"1\"],.animate-overview-panel,.ag-cs-nav-outline-popover,.ag-cs-ctx-menu,.ag-cs-ctx-toast,[data-testid=\"context-menu-popup\"],[data-testid=\"context-menu-submenu-popup\"],[data-testid=\"conversation-navigator-group-card\"],.aux-drawer-popup,.floating-comment-card,.agy-toast,.toast-root,[data-hover-card-popup],[data-peek-surface],[data-testid=\"side-question-panel\"],[role=\"menu\"],[role=\"listbox\"],[role=\"tooltip\"],div[role=\"dialog\"],.agy-fastpick,[data-testid=\"fastpick\"],[data-testid=\"slash-command-menu\"],.quick-input-widget,.agy-scroll-bottom,.agy-selection-pill){backdrop-filter:none!important}& :is(.agy-overlay,[data-testid=\"permissions-menu\"],[data-testid=\"context-menu-popup\"],[data-testid=\"context-menu-submenu-popup\"])::before,& :is([data-ag-cs-overview-shell=\"1\"],.animate-overview-panel)::before{backdrop-filter:none!important}& :is([data-testid=\"holiday-snow-overlay\"],.ag-cs-snow-shed-cv){display:none!important}}html[data-ag-cs-style]:is([data-ag-cs-perf-mode=\"performance\"],[data-ag-cs-motion=\"off\"]){--ag-cs-panel-bg:color-mix(in srgb,var(--vscode-editorWidget-background,var(--card,#18181D)) 96%,var(--background,#0D0F14));--ag-cs-popover-bg:color-mix(in srgb,var(--vscode-editorWidget-background,var(--card,#18181D)) 98%,var(--background,#0D0F14))}html[data-ag-cs-style][data-ag-cs-perf-mode=\"performance\"]{& :is([data-ag-overview-running=\"1\"],[data-ag-sp-running=\"1\"],[data-ag-cs-caustic=\"1\"],[data-ag-cs-fiber-camp])::after{animation:none!important}& [data-ag-cs-sonar=\"1\"]::after{animation:none!important}& [data-testid=\"conversation-view\"]::before{animation:none!important;animation-timeline:auto!important;opacity:0!important}& [data-ag-cs-sonar=\"1\"]{filter:none!important;animation:none!important}& .ag-cs-liftoff-veil{display:none!important}}\nhtml[data-ag-cs-style][data-ag-cs-blur-p=\"1\"]{& [data-testid=\"status-loading-spinner\"]::before,& [data-testid=\"input-cancel-button\"]::before,& [data-ag-cs-thought-streaming=\"1\"]::after,& [data-ag-cs-row-running=\"1\"]::before,& [data-ag-sub-running=\"1\"]::before,& [data-ag-overview-running=\"1\"]::after,& [data-ag-sp-running=\"1\"]::after,& [data-ag-cs-sonar=\"1\"]::after,& :is([data-agent-state-dot],[data-agent-state-caret],.agentStateCaret,.shimmer-text-mask,.shimmer-text-track,.shimmer-text-content,.skeleton-shimmer,.animate-spin,.animate-pulse,.animate-bounce,[data-ag-cs-sonar=\"1\"],.ag-cs-thinking-spark,.ag-cs-smooth-caret,[data-skeleton],[data-skeleton] .ag-cs-home-stat-value,[data-ag-cs-row-running=\"1\"]){animation-play-state:paused !important;}}\nhtml[data-ag-cs-style][data-ag-cs-doc-hidden=\"1\"] :is([data-testid=\"holiday-snow-overlay\"],[data-testid=\"holiday-frost-overlay\"],.ag-cs-snow-shed-cv){display:none!important}\nhtml[data-ag-cs-style] [data-ag-offscreen=\"1\"]{&,&::before,&::after,& [data-testid=\"status-loading-spinner\"]::before,& [data-agent-state-dot]:first-child{animation-play-state:paused!important}}\n@property --ag-origin-x{syntax:\"<length-percentage>\";inherits:false;initial-value:50%}@property --ag-origin-y{syntax:\"<length-percentage>\";inherits:false;initial-value:0%}@property --ag-row-i{syntax:\"<number>\";inherits:false;initial-value:0}@keyframes ag-cs-top-fade{0%{opacity:0}to{opacity:1}}@supports (animation-timeline:scroll()){html[data-ag-cs-style] [data-testid=\"conversation-view\"]::before{opacity:0;animation:ag-cs-top-fade linear both;animation-timeline:scroll(nearest block);animation-range:0px 28px}}\nhtml[data-ag-cs-style]{\n& svg[data-ag-cs-orig-svg]{display:none!important}\n& .ag-anim-icon{display:inline-block;flex-shrink:0;overflow:visible;vertical-align:middle;pointer-events:none;transform-origin:50% 50%;& :is(g,path,circle,rect,ellipse,line,polyline){transform-box:view-box}&.ag-icon-copy-check[data-icon-state=\"check\"] .ai-part-check{stroke:var(--success,#50A37B)}}\n&[data-ag-cs-composer=\"on\"] .surface-composer-card [data-testid=\"send-button\"][data-ag-cs-icon-injected]{& svg.ag-anim-icon{display:block!important}&::after{display:none!important}}\n&[data-ag-cs-motion=\"off\"]{\n--ag-ease-spring:linear;--ag-spring-sidebar:linear;--_sa:none;\n& .ag-cs-smooth-caret[data-ag-cs-caret-visible=\"1\"]{opacity:1!important;animation:none!important}\n& [data-testid=\"status-loading-spinner\"] [data-agent-state-dot]:first-child{opacity:.92!important;transform:none!important}\n& :is(.ag-cs-liftoff-veil,.ag-cs-sidebar-glide-pill),& :is([data-ag-cs-caustic=\"1\"],[data-ag-cs-fiber-camp],[data-ag-cs-sonar=\"1\"],[data-ag-cs-thought-streaming=\"1\"])::after{display:none!important}\n& .ag-prism-thought-chunk{opacity:1!important;filter:none!important}\n& [data-ag-sub-running=\"1\"]::before,& :is([data-ag-overview-running=\"1\"],[data-ag-sp-running=\"1\"])::after,& :is([data-testid=\"queued-messages-card\"],[data-testid=\"interaction-takeover-card\"],.agy-takeover-frame,[data-ag-cs-top-card=\"1\"],[data-testid=\"queued-messages-card\"] [data-ag-queued-act=\"1\"],[data-testid=\"overview-panel\"] [data-ag-ov-sec-anim],[data-ag-cs-overview-shell=\"1\"],.agy-overlay){animation:none!important;transition:none!important}\n}\n&[data-ag-cs-motion=\"subtle\"]{\n--ag-ease-spring:ease-out;--ag-spring-sidebar:ease-out;--ag-ease-out:ease-out;\n& :is(.ag-cs-liftoff-veil,.ag-cs-sidebar-glide-pill),& :is([data-ag-cs-caustic=\"1\"],[data-ag-cs-fiber-camp],[data-ag-cs-sonar=\"1\"],[data-ag-cs-thought-streaming=\"1\"])::after{display:none!important;animation:none!important}\n& :is(.ag-cs-thinking-spark,.ag-cs-home-chart-col,:is([data-testid=\"conversation-row-sidebar\"],.agy-sidebar-row)[data-ag-cs-row-running=\"1\"],[data-ag-cs-sonar=\"1\"],[data-ag-cs-liftoff-bubble=\"1\"],.ag-cs-stream-chunk,.ag-cs-code-scan,.ag-cs-thought-chunk,[data-testid=\"status-loading-spinner\"] [data-agent-state-dot]:first-child),& :is([data-testid=\"conversation-row-sidebar\"][data-ag-cs-row-running=\"1\"],.agy-sidebar-row[data-ag-cs-row-running=\"1\"],[data-ag-sub-running=\"1\"],[data-testid=\"input-cancel-button\"],[data-testid=\"status-loading-spinner\"])::before,& :is([data-ag-overview-running=\"1\"],[data-ag-sp-running=\"1\"])::after{animation:none!important;filter:none!important}\n& .ag-prism-thought-chunk{animation:ag-cs-subtle-in .18s ease-out both;filter:none!important}\n& :is(button,[role=\"button\"]:not(.ag-v2-mascot-actor):not([data-no-press-spring=\"1\"]),[role=\"menuitem\"],[role=\"option\"],.agy-overlay-item,.surface-composer-card,.ag-cs-thinking-spark,[data-testid=\"conversation-row-sidebar\"],[data-testid^=\"overview-panel-row-\"],[data-testid=\"sidebar-split\"]>div:first-child,.ag-cs-smooth-caret){transition-property:color,background-color,border-color,opacity!important;transition-duration:.12s!important;transition-timing-function:ease-out!important}\n& :is(button:not(.agy-scroll-bottom),[role=\"button\"]:not(.ag-v2-mascot-actor):not([data-no-press-spring=\"1\"])):is(:hover,:active){transform:none!important}\n& :is(.agy-overlay:not([data-hover-card-popup]),div[role=\"dialog\"]){animation:ag-cs-subtle-in .12s ease-out backwards}& :is([data-testid=\"queued-messages-card\"],[data-testid=\"interaction-takeover-card\"],.agy-takeover-frame,[data-ag-cs-top-card=\"1\"]){animation:ag-cs-subtle-in .15s ease-out both!important}\n}\n&:is([data-ag-cs-motion=\"standard\"],[data-ag-cs-motion=\"ultra\"],:not([data-ag-cs-motion])){\n--ag-ease-spring:cubic-bezier(.34,1.4,.64,1);\n& .ag-cs-sidebar-glide-pill{position:absolute;z-index:2;box-sizing:border-box;border-radius:var(--ag-cs-r-md);background-color:var(--_ss);box-shadow:var(--_sy);pointer-events:none;will-change:transform,opacity;animation:ag-cs-glide-fade .25s cubic-bezier(.22,1,.36,1) forwards}\n& .ag-cs-sidebar-glide-pill[data-ag-cs-glide-running=\"1\"]{background-image:var(--ag-cs-run-wash)}\n&[data-ag-cs-sidebar=\"off\"] .ag-cs-sidebar-glide-pill{display:none!important}\n& .ag-cs-sidebar-glide-pill::after{content:\"\";position:absolute;inset:6px auto 6px 4px;width:2.5px;border-radius:999px;background:var(--_sb);box-shadow:var(--_sg)}\n& .ag-cs-sidebar-glide-pill[data-ag-cs-glide-running=\"1\"]::after{background:var(--_rb);box-shadow:0 0 6px rgba(49,134,255,.35)}\n& .ag-cs-sidebar-glide-pill[data-ag-cs-glide-from-running=\"1\"]::before{content:\"\";position:absolute;inset:7px auto 7px 4px;width:2px;border-radius:999px;background:var(--_rb);box-shadow:0 0 6px #3186FF59;z-index:1;pointer-events:none;animation:ag-cs-glide-run-out .18s ease-out forwards}\n& .agy-overlay:not([data-hover-card-popup]){transform-origin:var(--ag-origin-x,50%) var(--ag-origin-y,0%);animation:ag-cs-lens-in .17s var(--ag-ease-out) backwards}\n& div[role=\"dialog\"]:not(.agy-overlay){animation:ag-cs-subtle-in .12s var(--ag-ease-out) backwards}\n& [data-ag-row-stagger=\"1\"]{animation:ag-cs-row-stagger .18s var(--ag-ease-out) clamp(0s,calc(var(--ag-row-i,0) * 16ms),.16s) backwards}\n& .ag-cs-stream-chunk{animation:ag-cs-stream-chunk .3s cubic-bezier(.22,1,.36,1) both}\n& .ag-cs-code-scan{filter:none!important;animation:ag-cs-code-scan .18s cubic-bezier(.2,.9,.3,1) both}\n& .ag-cs-thought-chunk{animation:ag-cs-stream-chunk .28s cubic-bezier(.22,1,.36,1) both}\n& .ag-prism-thought-chunk{animation:ag-prism-thought-chunk-in .32s cubic-bezier(.22,1,.36,1) both}\n& :is([data-testid=\"thinking-collapsible-trigger\"][aria-expanded=\"true\"]+div[data-ag-cs-thought-streaming=\"1\"],[data-ag-cs-thought-streaming=\"1\"]){position:relative!important;&::after{content:\"\"!important;position:absolute!important;left:-1.5px!important;bottom:2px!important;width:4px!important;height:10px!important;border-radius:999px!important;background:var(--_cb)!important;box-shadow:var(--_cs)!important;pointer-events:none!important;animation:ag-cs-comet-tip 1.1s ease-in-out infinite}}\n& [data-testid=\"thinking-collapsible-trigger\"][aria-expanded=\"false\"]+div[data-ag-cs-thought-streaming=\"1\"]::after{display:none!important}\n}\n&:is([data-ag-cs-motion=\"ultra\"],:not([data-ag-cs-motion])){\n& .ag-cs-liftoff-veil{position:fixed;inset:0;z-index:45;pointer-events:none;overflow:hidden}\n& .ag-cs-liftoff-ring,& .ag-cs-liftoff-veil:empty::before{--_m:radial-gradient(closest-side,#0000 60%,#000000F2 78%,#00000061 90%,#0000);content:\"\";position:absolute;left:var(--ag-lift-x,50%);top:var(--ag-lift-y,62%);width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;pointer-events:none;background:conic-gradient(from 180deg,#4285F4AD,#9B72CB9E,#EA43358F,#FBBC0499,#5CC6FCB3,#4285F4AD);mask-image:var(--_m);will-change:transform,opacity;animation:ag-cs-liftoff-ring .52s var(--ag-ease-out) forwards}\n& .ag-cs-liftoff-ring::after{content:\"\";position:absolute;inset:14%;border-radius:50%;border:1.25px solid #8CE0FF94;box-shadow:0 0 24px #4285F457}\n& [data-ag-cs-liftoff-bubble=\"1\"]{animation:ag-cs-liftoff-bubble .42s cubic-bezier(.18,1,.32,1) both}\n& :is([data-ag-cs-caustic=\"1\"],[data-ag-cs-fiber-camp]){position:relative}\n& [data-ag-cs-caustic=\"1\"]::after{content:\"\";position:absolute;inset:0 auto 0 0;width:38%;border-radius:inherit;pointer-events:none;z-index:6;opacity:0;background:linear-gradient(90deg,#0000,#8CE0FFCC 38%,#FFFFFFF5 50%,#FBBC04B3 62%,#0000) 0 0/100% 1px no-repeat,linear-gradient(115deg,#0000 8%,#4285F42E 28%,#9B72CB33 40%,#FFFFFF3D 50%,#EA433529 62%,#FBBC042E 74%,#0000 92%) 0 0/100% no-repeat;animation:ag-c-sw .88s cubic-bezier(.22,1,.36,1) forwards}\n& [data-ag-cs-fiber-camp]::after{content:\"\";position:absolute;inset:-1px;padding:1.5px;border-radius:inherit;pointer-events:none;z-index:8;contain:paint;opacity:0;transform:translateZ(0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:ag-f-ob .45s cubic-bezier(.24,.82,.32,1) forwards}\n& [data-ag-cs-fiber-camp=\"antigravity\"]::after{background:conic-gradient(from 225deg,#4285F452,#4285F4 68deg,#9B72CB 138deg,#EA4335 208deg,#FBBC04 274deg,#FFF 326deg,#4285F452)}\n& [data-ag-cs-fiber-camp=\"gemini\"]::after{background:conic-gradient(from 225deg,#4285F438,#4285F4 96deg,#5CC6FC 204deg,#E8F8FF 304deg,#4285F438)}\n& [data-ag-cs-fiber-camp=\"claude\"]::after{background:conic-gradient(from 225deg,#E07D5B38,#E07D5B 96deg,#F6BD60 204deg,#FFF6E5 304deg,#E07D5B38)}\n& [data-ag-cs-fiber-camp=\"openai\"]::after{background:conic-gradient(from 225deg,#94A3B83D,#94A3B8 96deg,#E2E8F0 204deg,#FFF 304deg,#94A3B83D)}\n&[data-ag-cs-theme=\"light\"]{\n& .ag-cs-liftoff-ring,& .ag-cs-liftoff-veil:empty::before{background:conic-gradient(from 180deg,#2563EBDB,#7C3AEDD1,#DC2626C7,#D97706D1,#2563EBDB)}\n& .ag-cs-liftoff-ring::after{border:1.5px solid #2563EBA3;box-shadow:0 0 22px #7C3AED47}\n& [data-ag-cs-caustic=\"1\"]::after{background:linear-gradient(90deg,#0000,#2563EBE0 32%,#7C3AEDEB 46%,#EA4335E0 60%,#D97706E0 72%,#0000) 0 0/100% 1.5px no-repeat,linear-gradient(115deg,#0000 8%,#2563EB38 28%,#7C3AED3D 44%,#EA433533 60%,#D9770638 74%,#0000 92%) 0 0/100% no-repeat}\n& [data-ag-cs-fiber-camp=\"antigravity\"]::after{background:conic-gradient(from 225deg,#2563EB57,#2563EB 72deg,#7C3AED 152deg,#DC2626 232deg,#D97706 308deg,#2563EB57)}\n& [data-ag-cs-fiber-camp=\"gemini\"]::after{background:conic-gradient(from 225deg,#2563EB42,#2563EB 104deg,#7C3AED 216deg,#0284C7 308deg,#2563EB42)}\n& [data-ag-cs-fiber-camp=\"claude\"]::after{background:conic-gradient(from 225deg,#D9770640,#DC2626 104deg,#D97706 216deg,#B45309 308deg,#D9770640)}\n& [data-ag-cs-fiber-camp=\"openai\"]::after{background:conic-gradient(from 225deg,#4755693D,#475569 104deg,#1E293B 216deg,#2563EB 308deg,#4755693D)}\n& [data-ag-cs-sonar=\"1\"]::after{box-shadow:0 0 0 1.5px var(--_s1),0 4px 18px var(--_s2);animation-name:ag-cs-sonar-pulse-light}\n}\n&[data-ag-cs-accent=\"mono\"]{& .ag-cs-liftoff-ring,& .ag-cs-liftoff-veil:empty::before{background:conic-gradient(from 180deg,#CBD5E199,#94A3B885,#F1F5F9B8,#CBD5E199)!important}& .ag-cs-liftoff-ring::after{border-color:#E2E8F080!important;box-shadow:0 0 18px #CBD5E13D!important}& [data-ag-cs-caustic=\"1\"]::after{background:linear-gradient(90deg,#0000,#CBD5E1BF 42%,#F8FAFCEB 50%,#0000) 0 0/100% 1px no-repeat!important}& [data-ag-cs-fiber-camp]::after{background:conic-gradient(from 225deg,#94A3B83D,#E2E8F0 180deg,#94A3B83D)!important}}\n& [data-ag-cs-sonar=\"1\"]{position:relative;border-radius:var(--ag-cs-r-md)!important;&::after{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;opacity:0;box-shadow:0 0 0 1.25px var(--_s1),0 0 22px -4px var(--_s2);background:var(--_s3);animation:ag-cs-sonar-pulse .7s ease-out forwards}}\n&:is([data-ag-cs-palette=\"warm\"],[data-ag-cs-palette=\"host\"],[data-ag-cs-light-preset=\"alabaster\"],[data-ag-cs-accent=\"cobalt\"],[data-ag-cs-accent=\"iris\"],[data-ag-cs-accent=\"amber\"],[data-ag-cs-accent=\"mono\"]) [data-ag-cs-sonar=\"1\"]::after{animation-name:ag-sp-t}\n}}\nhtml[data-ag-cs-style] [data-ag-cs-rz=\"1\"]{transition:none !important;}\nhtml.ag-th-sw:not(#_):not(#_) :is(div,span,p,a,button,svg,section,article,main,aside,header,footer,nav,ul,ol,li,pre,code,input,textarea,canvas){transition:none!important;view-transition-name:none!important}\nhtml[data-ag-cs-style]:not(#_) :is(.no-transitions,.no-transitions :is(div,span,p,a,button,svg,path,circle,section,article,aside,header,footer,main,nav,ul,ol,li,pre,code,input,textarea,select,label,img,canvas,table,tr,td,th,kbd)){transition:none!important;animation:none!important}\n:root::highlight(ag-stream-f0){color:var(--ag-stream-f0)}:root::highlight(ag-stream-f1){color:var(--ag-stream-f1)}:root::highlight(ag-stream-f2){color:var(--ag-stream-f2)}:root::highlight(ag-stream-f3){color:var(--ag-stream-f3)}:root::highlight(ag-stream-f4){color:var(--ag-stream-f4)}\n@keyframes ag-cs-subtle-in{0%{opacity:0}to{opacity:1}}@keyframes ag-f-in{0%{opacity:0;transform:translate3d(0,-4px,0)}to{opacity:1;transform:none}}@keyframes ag-cs-lens-in{0%{opacity:0;transform:translate3d(0,4px,0) scale(.985)}to{opacity:1;transform:none}}@keyframes ag-cs-row-stagger{0%{opacity:0;transform:translate3d(0,4px,0)}to{opacity:1;transform:none}}@keyframes ag-cs-liftoff-ring{0%{opacity:0;transform:translate3d(0,4px,0) scale(.28)}22%{opacity:.94}to{opacity:0;transform:translate3d(0,-14px,0) scale(2.35)}}\n@keyframes ag-cs-liftoff-bubble{0%{opacity:0;transform:translate3d(0,18px,0) scale(.985)}to{opacity:1;transform:none}}@keyframes ag-c-sw{0%{opacity:0;transform:translate3d(162%,0,0)}14%{opacity:1}82%{opacity:.92}to{opacity:0;transform:none}}@keyframes ag-f-ob{0%{opacity:0;transform:scale(.988)}18%{opacity:1;transform:scale(1.004)}78%{opacity:.92;transform:scale(1)}to{opacity:0;transform:scale(1.008)}}\n@keyframes ag-sp-t{0%{opacity:0;transform:scale(.992)}24%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.008)}}\n@keyframes ag-cs-sonar-pulse{0%{opacity:0;transform:scale(.992)}24%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.008)}}\n@keyframes ag-cs-sonar-pulse-light{0%{opacity:0;transform:scale(.992)}24%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.008)}}\n@keyframes ag-cs-stream-chunk{0%{opacity:0;transform:translate3d(0,2.5px,0)}to{opacity:1;transform:translate3d(0,0,0)}}@keyframes ag-cs-code-scan{0%{opacity:0;transform:translate3d(-3px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}@keyframes ag-prism-thought-chunk-in{0%{opacity:.08}68%{opacity:.94}100%{opacity:1}}@keyframes ag-cs-comet-tip{0%,to{opacity:.78;transform:scaleY(.92)}50%{opacity:1;transform:scaleY(1.12)}}@keyframes ag-cs-diff-unfold{0%{opacity:0;transform:translate3d(0,-5px,0) scaleY(.97)}to{opacity:1;transform:translate3d(0,0,0) scaleY(1)}}@keyframes ag-cs-diff-fold{0%{opacity:1;transform:translate3d(0,0,0) scaleY(1)}to{opacity:0;transform:translate3d(0,-4px,0) scaleY(.97)}}\n@keyframes ag-cs-queued-in{0%{opacity:0;transform:translate3d(0,12px,0) scale(.96,.88)}62%{opacity:1;transform:translate3d(0,-2px,0) scale(1.01,1.02)}to{opacity:1;transform:translate3d(0,0,0) scale(1,1)}}@keyframes ag-q-o{0%{opacity:1;transform:translate3d(0,0,0) scale(1,1)}35%{opacity:.9;transform:translate3d(0,-2px,0) scale(1.01,.98)}to{opacity:0;transform:translate3d(0,8px,0) scale(.96,.88)}}@keyframes ag-cs-glide-fade{0%{opacity:.96}72%{opacity:.92}to{opacity:0}}@keyframes ag-cs-glide-run-out{0%{opacity:1}to{opacity:0}}\n#ag-prism-overlay-portal{position:fixed;inset:0;pointer-events:none;z-index:9990;contain:layout style}\n:is(.ag-cs-ctx-menu,.ag-cs-ctx-toast){position:fixed;box-sizing:border-box;border-radius:var(--ag-cs-r-lg);background:var(--ag-cs-popover-bg,var(--card)) var(--_sh);border:1px solid var(--ag-cs-border-2);box-shadow:inset 0 1px 0 var(--ag-cs-specular),var(--_cx);color:var(--foreground);font:12.5px/1.35 var(--font-sans,system-ui,sans-serif)}\n.ag-cs-ctx-menu{\n--_sc:color-mix(in srgb,var(--primary,#669DF6) 11%,#0000);z-index:9990;min-width:228px;max-width:296px;padding:6px;backdrop-filter:blur(16px) saturate(140%);user-select:none;outline:0;pointer-events:auto;contain:layout style;animation:ag-cs-lens-in .13s var(--ag-ease-spring) both;\n& :is(p,span,footer){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n&>p{margin:0 2px 5px;padding:5px 8px;border-radius:var(--ag-cs-r-md);background:var(--ag-cs-hover-wash);border-left:2px solid var(--primary);color:var(--secondary-foreground);font-size:11.5px}\n&>:is(hr,[role=\"separator\"]){height:1px;border:0;margin:4px 6px;background:linear-gradient(90deg,#0000,var(--_kd) 12%,var(--_kd) 88%,#0000)}\n&>button{appearance:none;width:100%;height:30px;padding:0 8px;border:0;border-radius:var(--ag-cs-r-md);background:0 0;color:inherit;font:inherit;font-weight:500;text-align:left;display:flex;align-items:center;gap:8px;cursor:pointer;outline:0;transition:var(--_t1);&:is(:hover,[data-active=\"1\"],:focus-visible){background:var(--ag-cs-hover-wash)}&.is-primary{background:var(--_sc);box-shadow:inset 0 0 0 1px var(--_s2);&:is(:hover,[data-active=\"1\"],:focus-visible){background:var(--_s2);box-shadow:inset 0 0 0 1px var(--_s1)}& kbd{color:var(--primary);background:var(--_sc);border-color:var(--_s2)}}&:is(.is-primary,:hover,[data-active=\"1\"]) svg{color:var(--primary)}}\n& svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;color:var(--muted-foreground);transition:color .11s}\n& span{flex:1;min-width:0}\n& kbd{flex:none;height:18px;padding:0 6px;border-radius:999px;display:inline-flex;align-items:center;font:500 10.5px/1 var(--ag-cs-mono-stack);color:var(--secondary-foreground);background:var(--ag-cs-pill-bg);border:1px solid var(--ag-cs-border-1)}\n&>footer{margin-top:4px;padding:4px 8px 2px;border-top:1px solid var(--ag-cs-border-1);color:var(--muted-foreground);font-size:10.5px;opacity:.78}\n}\n.ag-cs-ctx-toast{left:50%;bottom:24px;transform:translateX(-50%);z-index:9995;max-width:min(420px,calc(100vw - 32px));padding:8px 14px;font-weight:500;pointer-events:none;animation:ag-cs-subtle-in .15s var(--ag-ease-out) both;&[data-tone=\"warn\"]{border-color:var(--warning,#F2B84B)}&[data-tone=\"ok\"]{border-color:var(--success,#50A37B)}}\nhtml[data-ag-cs-style][data-ag-cs-motion=\"off\"] :is(.ag-cs-ctx-menu,.ag-cs-ctx-toast,.ag-cs-ctx-menu :is(button,svg)){animation:none!important;transition:none!important;backdrop-filter:none!important}\n@media (prefers-reduced-motion:reduce){:root:not([data-ag-cs-ignore-rm=\"1\"]){&[data-ag-cs-style]{--_sa:none}&[data-ag-cs-style][data-ag-cs-composer=\"on\"] :is([data-ag-cs-prism-box=\"1\"]:not([data-ag-cs-prism-reflect=\"bottom\"],[data-ag-cs-prism-reflect=\"top\"]),[data-ag-cs-prism-box=\"1\"] .surface-composer-card)::before{background:linear-gradient(135deg,#4285F46B,#9B72CB52,#EA433538,#0000 68%)}& .ag-cs-orch-track::after{background:linear-gradient(120deg,#FFFFFF61,#4285F440 45%,#0000 80%)}& :is(.ag-cs-thinking-spark,.ag-cs-home-chart-col,.ag-cs-settings-fold-body,[data-testid=\"status-loading-spinner\"] [data-agent-state-dot]:first-child,:is([data-testid=\"conversation-row-sidebar\"],.agy-sidebar-row)[data-ag-cs-row-running=\"1\"]),& :is([data-testid=\"input-cancel-button\"],[data-testid=\"status-loading-spinner\"],[data-testid=\"conversation-row-sidebar\"][data-ag-cs-row-running=\"1\"],.agy-sidebar-row[data-ag-cs-row-running=\"1\"],[data-ag-sub-running=\"1\"])::before,& :is([data-ag-overview-running=\"1\"],[data-ag-sp-running=\"1\"])::after{animation:none!important}& :is(.ag-cs-ctx-menu,.ag-cs-ctx-toast){animation:none!important;transition:none!important}&:not([data-ag-cs-motion=\"ultra\"],[data-ag-cs-motion=\"standard\"]){& :is(.ag-cs-liftoff-ring,.ag-cs-sidebar-glide-pill,[data-ag-cs-liftoff-bubble=\"1\"],[data-ag-cs-sonar=\"1\"],.ag-cs-stream-chunk,.ag-cs-code-scan,.ag-cs-thought-chunk,.ag-prism-thought-chunk,.agy-overlay,[data-ag-cs-overview-shell=\"1\"],div[role=\"dialog\"],[data-ag-row-stagger=\"1\"],[data-testid=\"queued-messages-card\"],[data-testid=\"interaction-takeover-card\"],[data-ag-cs-top-card=\"1\"],[data-ag-queued-act=\"1\"],[data-ag-ov-sec-anim]),& :is(.ag-cs-liftoff-veil:empty,.ag-cs-sidebar-glide-pill[data-ag-cs-glide-from-running=\"1\"])::before,& :is([data-ag-cs-caustic=\"1\"],[data-ag-cs-fiber-camp],[data-ag-cs-sonar=\"1\"],[data-ag-cs-thought-streaming=\"1\"])::after{animation:none!important;filter:none!important}}}}\nhtml[data-ag-cs-style]{\n& :is(.agy-fastpick,[data-testid=\"fastpick\"],[data-testid=\"slash-command-menu\"],.quick-input-widget){border-radius:var(--nux-radius-lg,var(--ag-cs-r-lg))!important;background-color:var(--ag-cs-tonal-4)!important;background-image:var(--_sh)!important;backdrop-filter:blur(16px) saturate(140%)!important;border:1px solid var(--ag-cs-border-2)!important;box-shadow:var(--_sp),var(--_gs)!important;overflow:hidden}\n& :is(.agy-fastpick,[data-testid=\"slash-command-menu\"],.quick-input-widget) :is(input[type=\"text\"],input[type=\"search\"],input:not([type])){border-radius:var(--ag-cs-r-md)!important;background:var(--ag-cs-tonal-0)!important;border:1px solid var(--ag-cs-border-1)!important;box-shadow:inset 0 1px 2px #00000038!important;color:var(--foreground)!important;padding-inline:10px!important;outline:0!important;transition:box-shadow .14s ease,border-color .14s ease!important;&:is(:focus,:focus-within){border-color:color-mix(in srgb,var(--primary) 52%,#0000)!important;box-shadow:var(--_fh2)!important}}\n& :is(kbd,.agy-shortcut-keycap){display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--ag-cs-border-1)!important;border-radius:var(--ag-cs-r-sm)!important;background:var(--onyx-key,var(--ag-cs-tonal-3))!important;color:var(--secondary-foreground)!important;font-family:var(--ag-cs-mono-stack);font-weight:500;font-variant-numeric:tabular-nums;box-shadow:var(--_sp)!important}\n& kbd{min-width:19px;height:19px;padding:0 5px;font-size:10.5px;line-height:1}\n& .surface-opaque{background-color:var(--ag-cs-tonal-3)!important;background-image:var(--_sh)!important;border:1px solid var(--ag-cs-border-1)!important;box-shadow:var(--_bs)!important;color:var(--foreground);transition:var(--_t2)!important}\n& :is(button.surface-opaque:hover,.reactTooltipComponentarrow){background:var(--ag-cs-tonal-4)!important;border-color:var(--ag-cs-border-2)!important}\n& :is(.agy-overlay-item,[role=\"menuitem\"],[role=\"menuitemcheckbox\"],[role=\"menuitemradio\"],[data-testid=\"slash-command-menu\"] [role=\"option\"],.agy-fastpick [role=\"option\"]):not(.ag-cs-ctx-item):not(.ag-cs-diff-ctx-item):not([data-ces-orch-row=\"1\"]):not([data-testid=\"orchestrator-picker-row\"]){position:relative;border-radius:8px!important;transition:var(--_t1),box-shadow .12s ease,var(--_ts)!important;&:is(:hover,[data-highlighted]){background:#DAE4FF0F!important;box-shadow:inset 0 0 0 1px #E2ECFF11,inset 0 1px 0 #FFFFFF0E!important;color:var(--foreground)!important}&:not([role=\"menuitemcheckbox\"]):is([data-selected=\"true\"],[data-selected=\"\"],.selected,[aria-selected=\"true\"],[aria-checked=\"true\"]){background:#9CC0FF18!important;color:var(--foreground)!important;font-weight:500;box-shadow:inset 0 0 0 1px #C4DAFF17,inset 0 1px 0 #EEF5FF14!important;&::before{content:\"\";position:absolute;left:3px;top:6px;bottom:6px;width:2px;border-radius:999px;background:var(--_sb);pointer-events:none}}&:active:not(.ces-knob){transform:scale(.99)!important}}\n& .agy-overlay .agy-overlay-item{min-height:30px!important;padding:4px 9px!important;border-radius:8px!important;gap:8px!important}\n& .agy-overlay [role=\"menuitemcheckbox\"]:not(.ag-cs-ctx-item):not(.ag-cs-diff-ctx-item):not([data-ces-orch-row=\"1\"]):not([data-testid=\"orchestrator-picker-row\"]){background:0 0!important;box-shadow:none!important;color:var(--muted-foreground)!important;&::before{display:none!important}&:is([aria-checked=\"true\"],[data-checked]){color:var(--foreground)!important;font-weight:500;& svg{opacity:.92!important}}}\n& :is(.agy-overlay,[role=\"menu\"]:not(.ag-cs-ctx-menu):not(.ag-cs-diff-ctx-menu)) [role=\"separator\"]{height:1px!important;margin:4px 8px!important;border:0!important;background:linear-gradient(90deg,#0000,#DCE8FF18 14%,#DCE8FF18 86%,#0000)!important}\n& .bg-diffEditor-insertedLineBackground,& :is(.monaco-diff-editor,[data-testid=\"changed-files-card\"]) :is(.line-insert,.diff-line-add,[data-diff=\"add\"]){background:var(--_al)!important;box-shadow:inset 1.5px 0 0 #34A853!important}\n& .bg-diffEditor-insertedTextBackground,& :is(.monaco-diff-editor,[data-testid=\"changed-files-card\"]) :is(.char-insert,.diff-word-add){background:var(--_aw2)!important;border-radius:2px}\n& .bg-diffEditor-removedLineBackground,& :is(.monaco-diff-editor,[data-testid=\"changed-files-card\"]) :is(.line-delete,.diff-line-del,[data-diff=\"del\"]){background:var(--_dl)!important;box-shadow:inset 1.5px 0 0 #EA4335!important}\n& .bg-diffEditor-removedTextBackground,& :is(.monaco-diff-editor,[data-testid=\"changed-files-card\"]) :is(.char-delete,.diff-word-del){background:var(--_dw2)!important;border-radius:2px}\n& :is(.monaco-diff-editor,[data-testid=\"changed-files-card\"]){& button:is([data-diff-action=\"accept\"],[aria-label*=\"Accept\" i]:not(.ces-knob),[data-diff-action=\"reject\"],[aria-label*=\"Reject\" i]:not(.ces-knob)){height:24px!important;min-height:24px!important;padding:0 9px!important;border-radius:var(--ag-cs-r-sm)!important;font-size:11.5px!important;font-weight:500!important;box-shadow:var(--_sp)!important;transition:background-color .12s ease,var(--_ts)!important;&:active{transform:scale(.97)!important}}& button:is([data-diff-action=\"accept\"],[aria-label*=\"Accept\" i]:not(.ces-knob)){background:#34A85321!important;border:1px solid #34A85352!important;color:#46B969!important;&:hover{background:#34A85338!important}}& button:is([data-diff-action=\"reject\"],[aria-label*=\"Reject\" i]:not(.ces-knob)){background:#EA43351C!important;border:1px solid #EA43354D!important;color:#EF6B60!important;&:hover{background:#EA433533!important}}}\n& [data-testid=\"permissions-menu\"]{padding:5px!important;min-width:240px!important;& :is([data-testid=\"permissions-project-options\"],[data-testid^=\"permissions-preset-option-\"]){border:0!important;box-shadow:none!important}& [data-testid=\"permissions-project-options\"]{background:0 0!important;padding:0!important;display:flex;flex-direction:column;gap:2px;&>div:first-child{padding:4px 9px 5px!important;font-size:11px!important;letter-spacing:.02em;color:var(--secondary-foreground)!important;opacity:.72}}& [data-testid^=\"permissions-preset-option-\"]{position:relative;border-radius:8px!important;padding:8px 10px!important;transition:var(--_t4)!important;&::before{display:none!important}&:is(:hover,[data-highlighted]){background:#DAE4FF0D!important}&[data-ag-perm-selected=\"1\"]{background:#9CC0FF16!important;box-shadow:inset 0 0 0 1px #C4DAFF16!important}}& [data-testid=\"permissions-default-tag\"]>:is(span,button){background:#FFFFFF0B!important;border:1px solid #DAE4FF14!important;border-radius:999px!important;padding:0 6px!important;height:17px!important;color:var(--muted-foreground)!important;font-size:10px!important}& [data-testid=\"permissions-sandbox-hint\"],& [data-ag-perm-sandbox-sep=\"1\"]{display:none!important}}\n& [data-testid=\"title-menu-bar-item\"]{border-radius:var(--ag-cs-r-sm)!important;border:1px solid #0000!important;color:var(--secondary-foreground)!important;transition:var(--_t2),box-shadow .12s ease,transform .11s var(--ag-ease-spring)!important;&:is(:hover,[data-popup-open]){background:var(--ag-cs-hover-wash)!important;border-color:var(--_kb)!important;box-shadow:var(--_sp)!important;color:var(--foreground)!important}&:active{transform:scale(.97)!important}}\n& [data-testid=\"breadcrumb-segment\"]{padding:2px 6px;border-radius:var(--ag-cs-r-sm);color:var(--muted-foreground);transition:var(--_t1);&:last-of-type{color:var(--foreground);font-weight:500}&:hover{background:var(--ag-cs-hover-wash);color:var(--foreground)}}\n& .ag-cs-sb-more-wrap{display:flex;flex-direction:column;gap:2px;margin-top:1px}\n& .ag-cs-sb-more-btn{appearance:none;width:100%;height:30px;min-height:30px;padding:0 8px;border:0;border-radius:var(--ag-cs-r-md);background:0 0;color:var(--muted-foreground);font-family:var(--font-sans);font-size:12.5px;font-weight:450;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;transition:var(--_t1);&:hover{background:var(--_sv);color:var(--foreground)}& .ag-cs-sb-more-lead{display:inline-flex;align-items:center;gap:8px;min-width:0}& svg{width:14px;height:14px;flex-shrink:0;opacity:.76}& .ag-cs-sb-more-chev{display:inline-flex;transition:transform .18s var(--ag-ease-out),opacity .14s ease;opacity:.62}&[aria-expanded=\"true\"] .ag-cs-sb-more-chev{transform:rotate(180deg);opacity:.95}}\n& [data-ag-sb-more-item=\"1\"]{position:relative;margin-left:6px;animation:ag-cs-subtle-in .15s var(--ag-ease-out);&::before{content:\"\";position:absolute;left:2px;top:4px;bottom:4px;width:1px;background:linear-gradient(#0000,var(--ag-cs-border-2) 25%,var(--ag-cs-border-2) 75%,#0000);pointer-events:none}}\n& [data-testid=\"conversation-row-history\"]{position:relative;border-radius:var(--ag-cs-r-md)!important;border:0!important;border-bottom:1px solid color-mix(in srgb,var(--foreground) 5%,#0000)!important;padding:10px 10px 10px 14px!important;transition:var(--_t1)!important;&:last-child{border-bottom-color:#0000!important}&::before{content:\"\";position:absolute;left:3px;top:9px;bottom:9px;width:1.5px;border-radius:999px;background:0 0;opacity:0;transition:opacity .14s ease,background-color .14s ease;pointer-events:none}&:hover{background:var(--ag-cs-tonal-2)!important;color:var(--foreground)!important;--row-bg:var(--ag-cs-tonal-2);&::before{opacity:.58;background:linear-gradient(#0000,var(--primary) 30%,var(--primary) 70%,#0000)}}&[data-selected=\"true\"]{background:var(--ag-cs-tonal-3)!important;color:var(--foreground)!important;box-shadow:var(--_sp)!important;--row-bg:var(--ag-cs-tonal-3);&::before{opacity:1;width:2px;background:var(--_sb);box-shadow:var(--_sg)}}& .agy-row-actions{background:linear-gradient(90deg,#0000,var(--row-bg,var(--background)) 30%,var(--row-bg,var(--background)))!important}}\n& .agy-status-overflow{border-radius:var(--ag-cs-r-sm)!important;border:1px solid var(--ag-cs-border-1)!important;background:var(--ag-cs-tonal-2)!important;color:var(--muted-foreground)!important;font-family:var(--ag-cs-mono-stack);font-size:11px;font-variant-numeric:tabular-nums}\n& :is(.agy-card,.agy-callout,.agy-tip-card,.comment-card,.agy-sidebar-raised){border-radius:var(--ag-cs-r-md)!important;background:var(--ag-cs-tonal-2)!important;border:1px solid var(--ag-cs-border-1)!important;box-shadow:var(--_bs)!important}\n& div[role=\"dialog\"] :is(.agy-card,.rounded-xl.bg-card),& #ag-cs-settings-sec .divide-y{border-radius:12px!important;background:var(--_k0)!important;border:1px solid var(--_kb)!important;box-shadow:inset 0 1px 0 #FFFFFF0D!important;--border:var(--_kd);--card-border:var(--_kb);&.divide-y{&>:not([hidden]){transition:background-color .12s ease;&:hover{background:#FFFFFF04}}&>:not([hidden])~:not([hidden]){border-top:0!important;position:relative;&::before{content:\"\";position:absolute;left:14px;right:14px;top:0;height:1px;background:linear-gradient(90deg,#0000,var(--_kd) 6%,var(--_kd) 94%,#0000);pointer-events:none}}}}\n& :is(.agy-callout,.agy-tip-card){position:relative;padding-left:13px!important;&::before{content:\"\";position:absolute;left:0;top:5px;bottom:5px;width:2px;border-radius:999px;background:var(--_sb);pointer-events:none}}\n& [data-testid=\"ask-question-writein\"]{background:0 0!important;border:0!important;box-shadow:none!important;color:var(--foreground)!important;outline:0!important}\n& :is([data-testid=\"permission-target-editor\"],.agy-field,.agy-textarea),& [data-ag-cs-settings-dlg=\"1\"] :is(input:not([type=\"checkbox\"],[type=\"radio\"],[type=\"range\"]),select,textarea):not(:where(#ag-cs-settings-sec :is(input,select,textarea))){border-radius:var(--ag-cs-r-md)!important;background:var(--ag-cs-tonal-0)!important;border:1px solid var(--ag-cs-border-1)!important;color:var(--foreground)!important;outline:0!important;transition:border-color .12s ease,box-shadow .12s ease!important;&:is(:focus,:focus-within){border-color:color-mix(in srgb,var(--primary) 54%,var(--ag-cs-border-2))!important;box-shadow:var(--_fh2)!important}}\n& .agy-select-trigger,& :is(.agy-dialog,div[role=\"dialog\"]) :is(.agy-select-trigger,input.agy-field){border-radius:8px!important;background:var(--_k1)!important;border:1px solid #FFFFFF0D!important;color:var(--foreground)!important;box-shadow:var(--_kw)!important;transition:var(--_t2),box-shadow .12s ease!important;&:is(:hover,:focus){background:#18191F!important;border-color:#FFFFFF1C!important}&:focus-visible{box-shadow:var(--_fh2)!important}}\n& [data-slot=\"toggle-group\"],& #ag-cs-settings-sec [role=\"group\"]:not([data-ui-kind=\"switch\"]){padding:2.5px!important;border-radius:8px!important;background:var(--_k1)!important;border:1px solid #FFFFFF0C!important;box-shadow:var(--_kw)!important;&>button{position:relative;border-radius:6px!important;padding:0 10px!important;color:var(--secondary-foreground);transition:var(--_t3),box-shadow .14s ease!important;&:hover:not([data-pressed]){background:#FFFFFF0B!important;color:var(--foreground)}}&>button:not([data-pressed])+button:not([data-pressed])::before{content:\"\";position:absolute;left:-1px;top:6px;bottom:6px;width:1px;background:#FFFFFF12;pointer-events:none}&>button[data-pressed]{background:var(--_k2)!important;color:var(--foreground)!important;box-shadow:var(--_ks2)!important;font-weight:500}}\n& :is([data-testid=\"running-row\"],[data-testid=\"background-task-row\"]){border-radius:var(--ag-cs-r-sm)!important;font-variant-numeric:tabular-nums;transition:background-color .12s ease;&:hover{background:var(--ag-cs-hover-wash)!important}}\n& :is([data-testid=\"subagent-stop\"],[data-testid=\"revert-button\"]){border-radius:var(--ag-cs-r-sm)!important;border:1px solid #0000!important;color:var(--muted-foreground)!important;transition:var(--_t2)!important;&:hover{color:#F28B82!important}}\n& [data-testid=\"subagent-stop\"]:hover{background:#EA43351F!important;border-color:#EA433547!important}\n& .code-block{border-radius:var(--ag-cs-r-sm)}\n& .code-line.selected{background:var(--_tw)!important}\n& .code-line.active-commenting{background:color-mix(in srgb,var(--primary) 12%,#0000)!important;box-shadow:inset 2px 0 0 var(--primary)!important}\n& .xterm{background:var(--ag-cs-tonal-0)!important}&[data-ag-prism-wallpaper=\"on\"] .xterm{background:#0B0B0ED9!important;color:#F2F2F5!important}\n& .xterm-scrollable-element>.scrollbar{background:0 0!important;&>.slider{background:var(--_s8)!important;border-radius:999px!important;transition:background-color .12s ease!important;&:hover{background:var(--_s9)!important}}}\n& .proceed-button{background-color:var(--_k2)!important;border:1px solid #FFFFFF18!important;border-radius:8px!important;color:var(--foreground)!important;box-shadow:inset 0 1px 0 #FFFFFF17,0 1px 2px #00000047!important;height:27px!important;padding-inline:10px!important;font-size:12.5px!important;font-weight:500!important;transition:var(--_t4),box-shadow .14s ease,var(--_ts)!important;&:hover{background-color:#2A2C35!important;border-color:#FFFFFF26!important;box-shadow:inset 0 1px 0 #FFFFFF21,inset 0 -1px 0 color-mix(in srgb,var(--primary) 42%,#FFFFFF2E),0 3px 10px -3px color-mix(in srgb,var(--primary) 26%,#0000006B)!important}&:active{transform:scale(.97)!important}}\n& .agy-aux-tab{position:relative;color:var(--muted-foreground)!important;transition:var(--_t1)!important;&:is([aria-selected=\"true\"],[data-active=\"true\"],[data-state=\"active\"]){color:var(--foreground)!important;font-weight:500;&::after{content:\"\";position:absolute;inset:auto 8px 1px;height:2px;border-radius:999px;background:var(--_sb);box-shadow:var(--_sg);pointer-events:none}}}\n& [data-testid=\"empty-file-open-button\"]{border-radius:var(--ag-cs-r-md)!important;background:var(--ag-cs-tonal-2)!important;border:1px solid var(--ag-cs-border-1)!important;color:var(--secondary-foreground)!important;box-shadow:var(--_bs)!important;transition:var(--_t2)!important;&:hover{background:var(--_tw)!important;border-color:var(--ag-prism-b38)!important;color:var(--foreground)!important}}\n& :is(.agy-inset-shell,[data-tiling-pane],[data-side-panel-strip]):not([data-has-browser-hole=\"true\"]){border-color:var(--ag-cs-border-1)!important;--sash-line:var(--ag-cs-border-1)!important}\n& :is([data-peek-surface]:not([data-has-browser-hole=\"true\"]),.floating-comment-card){border-radius:var(--ag-cs-r-lg)!important;background-color:var(--ag-cs-popover-bg,var(--card))!important;background-image:var(--_sh)!important;backdrop-filter:blur(16px) saturate(135%)!important;border:1px solid var(--ag-cs-border-2)!important;box-shadow:var(--ag-cs-surface-sh)!important}\n& [data-testid=\"tiling-splitter\"]{position:relative!important;background:transparent!important;box-shadow:none!important;&::before{content:\"\";position:absolute;inset-block:0;left:50%;width:1px;transform:translateX(-50%);pointer-events:none;background-color:var(--ag-cs-border-1);opacity:.72;transition:background-color .14s ease,box-shadow .14s ease,opacity .14s ease,width .14s ease,height .14s ease}&:is([data-orientation=\"horizontal\"],[aria-orientation=\"horizontal\"],.cursor-row-resize)::before{top:50%;bottom:auto;inset-inline:0;width:auto;height:1px;transform:translateY(-50%)}&:is(:hover,:active,[data-dragging]:not([data-dragging=\"false\"])){background:0 0!important;box-shadow:none!important;&::before{width:2px;opacity:1;background-color:var(--sash-glow,var(--ag-prism-g42));box-shadow:0 0 8px var(--sash-glow,color-mix(in srgb,var(--primary) 36%,#0000))}}&:is([data-orientation=\"horizontal\"],[aria-orientation=\"horizontal\"],.cursor-row-resize):is(:hover,:active,[data-dragging]:not([data-dragging=\"false\"]))::before{width:auto;height:2px}}\n& [data-sash-handle]{background:0 0!important;box-shadow:none!important;& .bg-border{width:1px!important;opacity:0!important;background:var(--sash-glow,var(--ag-prism-g42))!important;transition:opacity .14s ease,box-shadow .14s ease!important}&:is(:hover,:active) .bg-border{width:1.5px!important;opacity:.72!important;box-shadow:0 0 8px var(--sash-glow,color-mix(in srgb,var(--primary) 36%,#0000))!important}}\n& .pdf-toolbar{background:var(--sdk-toolbar-bg,var(--ag-cs-tonal-2))!important;background-image:var(--_sh)!important;border-bottom:1px solid var(--sdk-border,var(--ag-cs-border-1))!important;color:var(--foreground)!important}\n& .pdf-sidebar{background:var(--sdk-sidebar-bg,var(--sidebar))!important;border-color:var(--sdk-border,var(--ag-cs-border-1))!important}\n& .floating-comment-card{border-radius:var(--ag-cs-r-md)!important;color:var(--foreground)!important}\n& .agy-user-bubble-header{padding:4px 10px;border-bottom:1px solid var(--ag-cs-border-1);background:color-mix(in srgb,var(--foreground) 3%,#0000);color:var(--secondary-foreground);font-size:11.5px;font-weight:500}\n& [data-testid=\"user-message-actions\"]{gap:4px;transition:opacity .14s}\n& [data-testid=\"revert-button\"]:hover{background:#EA43351A!important;border-color:#EA43353D!important}\n& [data-testid=\"cascade-system-message-toolbar\"]{gap:2px;& button{border-radius:var(--ag-cs-r-sm)!important;color:var(--muted-foreground)!important;transition:var(--_t1)!important}}& :is(.agy-aux-tab,[data-testid=\"cascade-system-message-toolbar\"] button):hover{background:var(--ag-cs-hover-wash)!important;color:var(--foreground)!important}\n& .agy-scroll-bottom{contain:layout style paint;z-index:24!important;border-radius:9px!important;background-color:var(--ag-cs-popover-bg,#14161CEB)!important;background-image:var(--_sh)!important;backdrop-filter:blur(16px) saturate(140%)!important;border:0!important;color:var(--secondary-foreground)!important;box-shadow:var(--_sp),inset 0 0 0 1px var(--ag-cs-border-2),var(--_gs)!important;transition:opacity .3s var(--ease-expo-out),transform .3s var(--ease-expo-out),translate .16s var(--ag-ease-spring),scale .12s var(--ag-ease-spring),var(--_t3)!important;&::before{inset:0!important}&::after{content:\"\";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;opacity:0;background:linear-gradient(135deg,#7CB4FF8C,#9B72CB61,#FFFFFF29);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);transition:opacity .18s ease}&[data-ag-cs-prism-cv=\"1\"]::after{display:none!important}& svg{transition:transform .18s var(--ag-ease-spring)}&:hover{translate:0 -1.5px!important;color:var(--foreground)!important;&::after{opacity:.52}& svg{transform:translateY(1.5px)}}&:active{translate:0 0!important;scale:.95!important}&[data-ag-scrolling=\"1\"]{color:var(--foreground)!important;&::after{opacity:.78}& svg{transform:translateY(2.5px)}}}& .agy-scroll-bottom>.ag-cs-prism-rim-cv{inset:0!important;width:100%!important;height:100%!important}\n& .agy-selection-pill{border-radius:var(--ag-cs-r-md)!important;background-color:var(--ag-cs-popover-bg,var(--ag-cs-tonal-4))!important;background-image:var(--_sh)!important;backdrop-filter:blur(16px) saturate(140%)!important;border:1px solid var(--ag-cs-border-2)!important;color:var(--foreground)!important;box-shadow:var(--_sp),var(--_cp)!important;transition:var(--_t3)!important;&:hover{border-color:var(--ag-prism-b42)!important}}\n& :is(.compact-tooltip,.reactTooltipComponenttooltip){border-radius:var(--ag-cs-r-md)!important;background:var(--ag-cs-tonal-4) var(--_sh)!important;border:1px solid var(--ag-cs-border-2)!important;color:var(--foreground)!important;font-size:11.5px!important;line-height:1.4!important;box-shadow:var(--_sp),var(--_cp)!important}\n& :is([data-testid=\"best-of-n-inline\"],[data-testid=\"best-of-n-forks\"],[data-testid=\"live-docked\"],.agy-live-dock-slot,[data-testid=\"autonomous-mode-inline\"],[data-testid=\"load-older-messages-button\"]){border-radius:var(--ag-cs-r-md)!important;background:var(--ag-cs-pill-bg)!important;border:1px solid var(--ag-cs-border-1)!important;color:var(--secondary-foreground)!important;box-shadow:var(--_sp)!important;transition:var(--_t2)!important;&:hover{background:var(--ag-cs-hover-wash)!important;border-color:color-mix(in srgb,var(--primary) 36%,var(--ag-cs-border-2))!important;color:var(--foreground)!important}}\n& .agy-sheet [role=\"switch\"]{border-radius:999px!important;transition:background-color .14s,box-shadow .14s!important;&:focus-visible{box-shadow:var(--_fh2)!important}}\n& :is(.agy-toast,.toast-root){padding-left:14px!important;border-radius:var(--nux-radius-lg,var(--ag-cs-r-lg))!important;background:var(--ag-cs-tonal-4)!important;border:1px solid var(--ag-cs-border-2)!important;box-shadow:var(--_sp),var(--_gs)!important;&::before{content:\"\";position:absolute;inset:12px auto 12px 0;width:3px;border-radius:0 3px 3px 0;background:#4285F4;pointer-events:none}}\n& :is([data-testid^=\"ask-\"][data-testid$=\"-entry-readonly\"],.agy-sheet .rounded-xl.bg-card:not([data-ag-cs-overview-shell=\"1\"],.animate-overview-panel)){border:1px solid var(--_kb)!important;border-radius:12px!important;background:var(--_k0)!important;box-shadow:var(--_sp)!important}& [data-testid=\"step-plan-chip\"]{border:1px solid var(--_kb)!important;&:is(:hover,[aria-expanded=\"true\"],[data-state=\"open\"]){background:var(--ag-cs-tonal-3)!important;border-color:var(--ag-cs-border-2)!important;box-shadow:var(--_sp)!important}}& :is([data-testid=\"overview-decorator-row\"],[data-testid=\"overview-panel-row-review-detail\"]){border-radius:8px!important;transition:var(--_t4)!important;&:hover{background:#BAD2FF11!important}}& [data-testid=\"load-older-messages-button\"]{border-radius:999px!important}& [data-testid=\"system-message-row\"]{border:1px solid var(--_kb)!important;border-radius:var(--ag-cs-r-md)!important;background:#DAE4FF0A!important;color:var(--muted-foreground)!important}\n}\nhtml[data-ag-cs-style][data-ag-cs-theme=\"light\"]{\n& :is([data-testid=\"conversation-navigator-turn\"],[data-testid=\"conversation-navigator-group\"])>span{opacity:.68}\n& .surface-composer-card>[data-testid=\"holiday-frost-overlay\"]{opacity:1!important;filter:contrast(1.12) saturate(1.1)}\n& .ag-cs-dual-stage .ag-v2-mascot-actor::after{background:radial-gradient(50% 50% at 50% 50%,#0F172A33,#0F172A12 58%,#0000)}\n& .ag-cs-thinking-spark{&:is([data-brand=\"gemini\"],[data-brand=\"antigravity\"],[data-brand=\"deepseek\"],[data-brand=\"zcode\"]){color:#2563EB}&[data-brand=\"claude\"]{color:#C25934}&[data-brand=\"openai\"]{color:#0D9488}}\n& :is([data-ag-cs-pane-camp=\"gemini\"],[data-ag-cs-pane-camp=\"antigravity\"],[data-ag-cs-pane-camp=\"deepseek\"]) .ag-cs-thinking-spark:not([data-state=\"error\"]){color:#2563EB}\n& [data-ag-cs-pane-camp=\"claude\"] .ag-cs-thinking-spark:not([data-state=\"error\"]){color:#C25934}\n& [data-ag-cs-pane-camp=\"openai\"] .ag-cs-thinking-spark:not([data-state=\"error\"]){color:#0D9488}\n& [data-testid=\"model-selector-panel\"] :is(.agy-overlay-item,[role=\"menuitem\"]) .rounded-full:not(:empty):not([role=\"switch\"]):not([role=\"switch\"] .rounded-full){background:color-mix(in srgb,var(--primary,#2563EB) 9%,#FFF)!important;border-color:color-mix(in srgb,var(--primary,#2563EB) 22%,#0000)!important;color:var(--primary,#2563EB)!important}\n& [data-testid=\"model-selector-panel\"] :is([role=\"menuitem\"],[data-ces-orch-row=\"1\"])[data-ces-model-selected=\"true\"]{background:color-mix(in srgb,var(--primary,#2563EB) 10%,#FFF)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary,#2563EB) 20%,#0000)!important}\n& [data-testid=\"model-selector-panel\"] [data-testid=\"orchestrator-effort-bar\"]{background:linear-gradient(112deg,#F4F7FC,#EBF1FA 55%,#F6F8FC)!important;box-shadow:inset 0 1px 0 #FFFFFFF2,inset 0 0 0 1px #1E3A8A24!important}\n& :is(.ag-cs-orch-value,.ces-ag-effort-row[data-ag-orch-p] .ces-ag-effort-value){background:linear-gradient(90deg,#1E3A8A,#2563EB 52%,#6D28D9);background-clip:text}\n& .ag-cs-orch-track{background:linear-gradient(#E2E9F5,#D3DDEC);box-shadow:inset 0 1px 2px #0F172A29,inset 0 0 0 1px #1E3A8A38,0 1px 3px #0F172A14}\n& .ces-ag-effort-row[data-ag-orch-p]{background:0 0!important;box-shadow:none!important;& .ces-tick{background:#F1F5FFD1!important;box-shadow:0 0 0 .5px #0F172A5C!important}& .ces-tick.is-on{background:#1E293B61!important;box-shadow:0 0 0 .5px #FFFFFFB8!important}& .ces-knob{background:linear-gradient(#52617A,#3B4860)!important;box-shadow:0 2px 6px #0F172A4D,0 0 0 1px #0F172A47,inset 0 1px 0 #FFFFFF4D!important;&::after{background:radial-gradient(32px circle at var(--knob-px,-9999px) var(--knob-py,-9999px),#FFF,var(--ag-prism-cobalt) 26%,var(--ag-prism-iris) 52%,var(--ag-prism-coral) 76%,var(--ag-prism-amber) 94%,#0000),linear-gradient(#FFFFFFAD,#94A3B84D)}}}\n& :is(.agy-fastpick,[data-testid=\"slash-command-menu\"],.quick-input-widget,.agy-toast,.toast-root,.agy-scroll-bottom,.agy-selection-pill,.compact-tooltip,.reactTooltipComponenttooltip,[data-peek-surface],.floating-comment-card){box-shadow:0 1px 3px #0F172A14,0 14px 32px -10px #0F172A24,0 0 0 1px #0F172A14!important}\n& :is(kbd,.agy-shortcut-keycap){background:#FFF!important;border-color:#0F172A24!important;box-shadow:inset 0 -1px 0 #0F172A1F,0 1px 2px #0F172A0A!important}\n&:not([data-ag-cs-palette=\"host\"]) :is(.agy-overlay[data-hover-card-popup],.agy-overlay:not([data-hover-card-popup]):not([data-testid=\"model-selector-panel\"]),.surface-glass,[role=\"menu\"]:not([data-testid=\"model-selector-panel\"]):not(.ag-cs-ctx-menu):not(.ag-cs-diff-ctx-menu),[data-testid=\"permissions-menu\"],[data-testid=\"context-menu-popup\"],[data-testid=\"context-menu-submenu-popup\"],[data-ag-cs-overview-shell=\"1\"],.animate-overview-panel,.aux-drawer-popup,.agy-toast,.toast-root,[data-testid=\"side-question-panel\"]){background:var(--ag-cs-menu-bg-l,rgba(252,253,255,.95))!important;border-color:#0F172A1A!important;box-shadow:var(--_fs2)!important}\n&:not([data-ag-cs-palette=\"host\"]) :is([data-ag-cs-overview-shell=\"1\"],.animate-overview-panel){background:0 0!important;&::before{background-color:var(--ag-cs-menu-bg-l,rgba(252,253,255,.95))!important;background-image:none!important}}&:not([data-ag-cs-palette=\"host\"]) :is(.agy-overlay:not([data-hover-card-popup]):not([data-testid=\"model-selector-panel\"]),[data-testid=\"permissions-menu\"],[data-testid=\"context-menu-popup\"],[data-testid=\"context-menu-submenu-popup\"]){background:0 0!important;border:0!important;&::before{background-color:var(--ag-cs-menu-bg-l,rgba(252,253,255,.95))!important;background-image:none!important}}&:not([data-ag-cs-palette=\"host\"]) .agy-overlay [role=\"menu\"]:not(.agy-overlay):not(.ag-cs-ctx-menu):not(.ag-cs-diff-ctx-menu){background:0 0!important;border:0!important;box-shadow:none!important;&::before{display:none!important}}\n&[data-ag-cs-palette=\"host\"] :is([data-testid=\"permissions-menu\"],[data-testid=\"side-question-panel\"]){background:var(--ag-cs-popover-bg,#FCFDFFF5)!important;border-color:#0F172A1A!important;box-shadow:var(--_fs2)!important}\n& :is(.agy-overlay,[role=\"menu\"]:not(.ag-cs-ctx-menu):not(.ag-cs-diff-ctx-menu)) [role=\"separator\"]{background:linear-gradient(90deg,#0000,#0F172A17 14%,#0F172A17 86%,#0000)!important}\n& :is(.agy-overlay-item,[role=\"menuitem\"],[role=\"menuitemcheckbox\"],[role=\"menuitemradio\"]):not(.ag-cs-ctx-item):not(.ag-cs-diff-ctx-item):not([data-ces-orch-row=\"1\"]):not([data-testid=\"orchestrator-picker-row\"]):is(:hover,[data-highlighted]){background:#0F172A0C!important;box-shadow:inset 0 0 0 1px #0F172A11!important}\n& .ag-cs-home-panel{background-color:var(--ag-cs-menu-bg-l,var(--ag-cs-panel-bg,#FCFDFFF2));background-image:radial-gradient(108% 52px at 50% 0,#3B82F60B,#0000 74%),var(--_fl);border-color:#0F172A1A;box-shadow:var(--_fs2)}\n& .ag-cs-home-stat:hover{box-shadow:inset 0 1px 0 #FFFFFFF5,0 2px 6px -2px #0F172A14}\n& .ag-cs-quota-pace{&[data-pace=\"tight\"]{color:#D97706}&[data-pace=\"low\"]{color:#DC2626}}\n& :is(.agy-dialog,div[role=\"dialog\"]:not(.agy-overlay):not(.ces-set)){background:var(--ag-cs-panel-bg,#FFFFFFF9)!important;box-shadow:0 2px 6px #0F172A0F,0 24px 56px -14px #0F172A33!important}\n&:not([data-ag-cs-palette=\"host\"]) div[role=\"dialog\"][data-ag-cs-settings-dlg=\"1\"]{background:var(--ag-cs-dlg-bg,#F6F7FA)!important;border-color:#0F172A1A!important;& [data-ag-cs-settings-nav=\"1\"]{background:var(--ag-cs-dlg-nav-bg,#ECEFF5)!important;border-right-color:#0F172A14!important;& :is(button,[role=\"tab\"],a):hover:not([data-ag-cs-nav-active=\"1\"]){background:var(--ag-cs-dlg-nav-hov,#0F172A0B)!important}& [data-ag-cs-nav-active=\"1\"]{background:var(--ag-cs-dlg-nav-act,#FFF)!important;box-shadow:0 1px 3px #0F172A14,0 0 0 1px #0F172A0D!important}}}\n& div[role=\"dialog\"] :is(.agy-card,.rounded-xl.bg-card),& #ag-cs-settings-sec .divide-y{box-shadow:0 1px 2px #0F172A0A!important;&.divide-y>:not([hidden]):hover{background:#0F172A05}}\n& .agy-select-trigger,& :is(.agy-dialog,div[role=\"dialog\"]) :is(.agy-select-trigger,input.agy-field){border-color:var(--_kb)!important;&:is(:hover,:focus){background:#FFF!important;border-color:#0F172A2E!important}}\n& [data-slot=\"toggle-group\"],& #ag-cs-settings-sec [role=\"group\"]:not([data-ui-kind=\"switch\"]){border-color:var(--_kb)!important;&>button:hover:not([data-pressed]){background:#0F172A0D!important}&>button:not([data-pressed])+button:not([data-pressed])::before{background:#0F172A17}}\n& #ag-cs-settings-sec{& .ag-cs-settings-fold-head{background-image:none;box-shadow:0 1px 3px #0F172A0F}& [role=\"group\"][data-ui-kind=\"switch\"]{border-color:#0F172A1F;&[data-switch-on=\"1\"]{background:color-mix(in srgb,var(--primary,#2563EB) 84%,#FFF);border-color:color-mix(in srgb,var(--primary,#2563EB) 88%,#0F172A1F)}& .ag-cs-switch-thumb{background:#FFF;box-shadow:0 1px 3px #0F172A47}}}\n& :is([data-testid=\"user-message-bubble\"],.agy-user-bubble){background-image:linear-gradient(180deg,#FFFFFF52,#0F172A07)!important;background-color:color-mix(in srgb,var(--ag-cs-bubble,#EAF1FB) 72%,#FFF)!important;border-color:color-mix(in srgb,var(--primary,#2563EB) 16%,var(--_kb))!important;box-shadow:inset 0 1px 0 #FFF,0 2px 6px -2px #0F172A12,0 8px 20px -12px #0F172A1C!important}\n& :is([data-testid=\"planner-response-text\"],[data-testid=\"agent-response\"],[data-testid=\"artifact-view\"]) :not(pre)>code{background:color-mix(in srgb,var(--foreground) 6.5%,#0000)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 11%,#0000)!important;border-radius:5px!important;color:var(--foreground)!important}\n& :is([data-testid=\"planner-response-text\"],[data-testid=\"agent-response\"],[data-testid=\"artifact-view\"]) :is(pre:not([data-ag-cs-rich-pre=\"1\"]),pre>div:is(.border,.bg-muted)){border-color:color-mix(in srgb,var(--foreground) 13%,#0000)!important;box-shadow:inset 0 1px 0 #FFFFFFD9,0 1px 3px #0F172A0B!important}\n& .ag-prism-thought-raw-toggle{background:#FFFFFFD6;border-color:color-mix(in srgb,var(--foreground) 15%,#0000);box-shadow:0 1px 2px #0F172A0A}\n& [data-testid=\"side-question-panel\"] .agy-card{background:color-mix(in srgb,var(--foreground) 3%,#FFF)!important;border-color:color-mix(in srgb,var(--foreground) 11%,#0000)!important}\n& .agy-composer-footer>div:nth-child(1)>button[aria-haspopup=\"menu\"]{background:#FFFFFFD9!important;border-color:color-mix(in srgb,var(--foreground) 14%,#0000)!important;box-shadow:0 1px 2px #0F172A0A,inset 0 1px 0 #FFF!important}\n& [data-testid=\"user-message-media-scroll\"]>:is(div,button,a){box-shadow:0 6px 16px -8px #0F172A2E!important}\n& [data-testid=\"changed-files-card-review\"]:hover{background:#0F172A0E!important;border-color:#0F172A1A!important}\n& [data-testid=\"step-plan\"]{background-color:var(--ag-cs-menu-bg-l,var(--ag-cs-panel-bg,#FCFDFFF2))!important;background-image:radial-gradient(108% 52px at 50% 0,#3B82F608,#0000 74%),var(--_fl)!important;border-color:#0F172A17!important;--ag-prism-sps:0 1px 2px #0F172A0D,0 4px 10px -6px #0F172A17;box-shadow:var(--_sp),var(--ag-prism-sps)!important}\n& :is([data-testid=\"queued-messages-card\"],[data-testid=\"interaction-takeover-card\"],.agy-takeover-frame,[data-ag-cs-top-card=\"1\"]){background-image:none!important;border-color:rgba(15,23,42,.11)!important;box-shadow:var(--_sp),0 1px 3px rgba(15,23,42,.06),0 8px 20px -10px #0F172A1F!important}\n& [data-testid=\"queued-messages-card\"] :is(span.rounded-full,button:hover){background:#0F172A0F!important;border-color:#0F172A1A!important;box-shadow:none!important}\n& :is([data-testid=\"entity-pill\"],.inline-pill){background:#0F172A0B!important;border-color:#0F172A17!important;box-shadow:none!important;&:hover{background:#0F172A13!important;border-color:#0F172A26!important}}\n& :is([data-testid=\"artifact-card\"],[data-testid=\"bubble-artifact-card\"],.artifact-card):hover{border-color:#0F172A24!important}\n& :is([data-testid=\"artifact-card\"],[data-testid=\"bubble-artifact-card\"]) button:not(.proceed-button):hover{background:#0F172A0E!important}\n& .proceed-button{background:#FFF!important;border-color:#0F172A1F!important;box-shadow:inset 0 1px 0 #FFF,0 1px 2px #0F172A14!important;&:hover{background:#F8FAFC!important;border-color:#0F172A2E!important;box-shadow:inset 0 1px 0 #FFF,inset 0 -1px 0 color-mix(in srgb,var(--primary) 38%,#0F172A1F),0 3px 10px -3px color-mix(in srgb,var(--primary) 20%,#0F172A29)!important}}\n& :is([data-ag-cs-overview-shell=\"1\"][data-ag-overview-running=\"1\"],[data-testid=\"step-plan\"][data-ag-sp-running=\"1\"]){border-color:#2563EB2E!important;box-shadow:inset 0 1px 0 #93C5FD85,var(--ag-prism-sps,var(--_fs2))!important}\n& [data-ag-cs-overview-shell=\"1\"][data-ag-overview-running=\"1\"]::before,& [data-testid=\"step-plan\"][data-ag-sp-running=\"1\"]{background-image:radial-gradient(114% 76px at 50% 0,#2563EB11,#7C3AED09 48%,#0000 80%),var(--_fl)!important}\n& [data-ag-cs-overview-shell=\"1\"][data-ag-overview-running=\"1\"]::after,& [data-testid=\"step-plan\"][data-ag-sp-running=\"1\"]::after{background:radial-gradient(96% 64px at 50% 0,#2563EB0E,#7C3AED07 50%,#0000 82%)}\n& :is([data-testid=\"planner-response-text\"],[data-testid=\"agent-response\"],[data-testid=\"artifact-view\"]) :is(blockquote,.markdown-alert){background:0 0!important;border:0!important;box-shadow:none!important;background-image:linear-gradient(90deg,color-mix(in srgb,var(--primary,#2563EB) 4%,#0F172A07) 0%,#0F172A05 76%,#0000 98%)!important;& code{background:#0F172A0B!important;border-color:#0F172A14!important}}\n& :is([data-testid=\"planner-response-text\"],[data-testid=\"agent-response\"],[data-testid=\"artifact-view\"]) .markdown-alert{--_ma:#1D4ED8;&.markdown-alert-tip{--_ma:#15803D}&.markdown-alert-important{--_ma:#6D28D9}&.markdown-alert-warning{--_ma:#B45309}&.markdown-alert-caution{--_ma:#B91C1C}}\n& [data-testid=\"permissions-selector-trigger\"]:not(:disabled,[aria-disabled=\"true\"],[data-disabled=\"\"],[data-disabled=\"true\"]):is(:hover,[aria-expanded=\"true\"]){background:#0F172A0D!important;border-color:#0F172A17!important;box-shadow:none!important}\n& :is([data-testid=\"ask-question-option\"],label[for$=\"-__write_in__\"]){--_q0:var(--primary,#2563EB);--_q5:color-mix(in srgb,var(--_q0) 13%,#FFF)}\n& [data-testid=\"permissions-menu\"] [data-testid^=\"permissions-preset-option-\"][data-ag-perm-selected=\"1\"]{background:#0F172A0E!important;box-shadow:none!important}\n& :is([data-testid=\"revert-button\"],[data-testid=\"subagent-stop\"]):hover{color:#B91C1C!important;background:#EA43351A!important}\n& :is(.monaco-diff-editor,[data-testid=\"changed-files-card\"]) :is(button[data-diff-action=\"accept\"],button[aria-label*=\"Accept\" i]:not(.ces-knob)){color:#15803D!important;background:#34A85324!important}\n& :is(.monaco-diff-editor,[data-testid=\"changed-files-card\"]) :is(button[data-diff-action=\"reject\"],button[aria-label*=\"Reject\" i]:not(.ces-knob)){color:#B91C1C!important;background:#EA43351F!important}\n& :is([data-testid=\"conversation-row-sidebar\"],.agy-sidebar-row)[data-selected=\"true\"]{background-image:radial-gradient(54% 130% at 0% 50%,color-mix(in srgb,var(--ag-cs-accent) 8%,#0000),#0000 66%)!important;&[data-ag-cs-row-running=\"1\"]{background-image:radial-gradient(54% 130% at 0% 50%,color-mix(in srgb,var(--ag-cs-accent) 9%,#0000),#0000 66%),var(--ag-cs-run-wash)!important;box-shadow:inset 0 1px 0 #FFF,inset 0 0 0 1px #0F172A21,0 3px 10px -4px #0F172A24!important}}\n& :is([data-testid^=\"ask-\"][data-testid$=\"-entry-readonly\"],.agy-sheet .rounded-xl.bg-card:not([data-ag-cs-overview-shell=\"1\"]):not(.animate-overview-panel)){box-shadow:0 1px 2px #0F172A0A!important}& :is([data-testid=\"overview-decorator-row\"],[data-testid=\"overview-panel-row-review-detail\"]):hover{background:#0F172A0C!important}& :is([data-testid=\"step-plan-chip\"]:is(:hover,[aria-expanded=\"true\"],[data-state=\"open\"]),[data-testid=\"load-older-messages-button\"]:hover){border-color:#0F172A24!important}& [data-testid=\"system-message-row\"]{background:#0F172A08!important}\n}\n#ag-cs-settings-sec{& [data-ag-cs-hi-warn=\"1\"]{color:#D97706!important;font-weight:500!important}& [data-ag-cs-hi-warn=\"ext\"]{display:inline-block;margin-top:4px;padding:3px 8px;border-radius:6px;color:#B45309!important;background:#F59E0B1F;border:1px solid #F59E0B57;font-weight:500!important}}\nhtml[data-ag-cs-theme=\"dark\"] #ag-cs-settings-sec{& [data-ag-cs-hi-warn=\"1\"]{color:#FBBF24!important}& [data-ag-cs-hi-warn=\"ext\"]{color:#FCD34D!important;background:#F59E0B24;border-color:#FBBF2452}}\n::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}::view-transition-new(root){z-index:2147483646}\n[data-testid=\"pane-titlebar-toolbar\"]{gap:4px!important}\n#ag-prism-theme-toggle{appearance:none;display:inline-grid;place-items:center;width:28px;height:28px;padding:0;margin:0;border:0;border-radius:6px!important;background:0 0!important;color:var(--secondary-foreground,var(--muted-foreground));cursor:pointer;flex:none;outline:0;-webkit-app-region:no-drag;app-region:no-drag;transition:var(--_t1),transform .12s;&:hover{background:#FFFFFF1A!important;color:var(--foreground)}&:active{transform:scale(.94)}&:focus-visible{outline:2px solid var(--primary,#669DF6);outline-offset:1px}& svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}& .ag-th-sun{display:none}}\nhtml[data-ag-cs-theme=\"light\"] #ag-prism-theme-toggle{&:hover{background:#0F172A14!important}& .ag-th-sun{display:inline}& .ag-th-moon{display:none}}";
+
   function buildOpticalCss() {
     return [
       '/* DreamSkin Prism — Authentic Obsidian Prism Optical & Mascot CSS (GPL-3.0-only) */',
@@ -13900,7 +17175,19 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       '  --ag-cs-mono-stack: "Google Sans Code","JetBrains Mono","Cascadia Code",Consolas,ui-monospace,monospace;',
       '  --ag-cs-fvl: none; --ag-cs-ffs: "calt" 0, "liga" 0;',
       '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-palette="obsidian"][data-ag-cs-theme="dark"] {',
+      '  --background: #0B0B0E; --content: #0E0E11; --sidebar: #09090B; --card: #141418;',
+      '  --card-border: rgba(218, 228, 255, 0.08); --border: rgba(218, 228, 255, 0.06);',
+      '  --ag-cs-bubble-bg: #131418; --ag-cs-bubble-bd: rgba(255, 255, 255, 0.075);',
+      '  --ag-cs-scroll-thumb: rgba(242, 242, 245, 0.16); --ag-cs-scroll-thumb-hi: rgba(242, 242, 245, 0.30);',
+      '  --ag-cs-thought-rule: rgba(92, 198, 252, 0.28);',
+      '  --ag-cs-ripple-ink: #92949C; --ag-cs-ripple-wave: #D6DAE4;',
+      '}',
       'html[data-ag-cs-style="1"][data-ag-cs-palette="obsidian"][data-ag-cs-theme="light"] {',
+      '  --background: #F4F7FB; --content: #F4F7FB; --sidebar: #E8EEF6; --card: #FFFFFF;',
+      '  --ag-cs-bubble-bg: #FFFFFF; --ag-cs-bubble-bd: rgba(15, 23, 42, 0.10);',
+      '  --ag-cs-scroll-thumb: rgba(15, 23, 42, 0.18); --ag-cs-scroll-thumb-hi: rgba(15, 23, 42, 0.32);',
+      '  --ag-cs-thought-rule: rgba(37, 99, 235, 0.36);',
       '  --ag-cs-specular: rgba(255,255,255,.94);',
       '  --ag-cs-accent: #2563EB;',
       '  --ag-cs-ripple-ink: #556682;',
@@ -13911,6 +17198,10 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       '  --ag-cs-composer-shadow: 0 1px 3px rgba(15,23,42,.06), 0 10px 28px -6px rgba(30,58,138,.10), 0 0 0 1px rgba(15,23,42,.08);',
       '}',
       'html[data-ag-cs-style="1"][data-ag-cs-palette="warm"][data-ag-cs-theme="dark"] {',
+      '  --background: #141413; --content: #141413; --sidebar: #10100F; --card: #1B1A18;',
+      '  --ag-cs-bubble-bg: #1F1D1A; --ag-cs-bubble-bd: rgba(245, 235, 218, 0.105);',
+      '  --ag-cs-scroll-thumb: rgba(242, 239, 233, 0.16); --ag-cs-scroll-thumb-hi: rgba(242, 239, 233, 0.30);',
+      '  --ag-cs-thought-rule: rgba(229, 147, 119, 0.36);',
       '  --ag-cs-accent: #D97757;',
       '  --ag-cs-ripple-ink: #B4AEA2;',
       '  --ag-cs-ripple-wave: #D97757;',
@@ -13919,7 +17210,11 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       '  --ag-cs-composer-sheen: linear-gradient(172deg, rgba(255,248,236,.042) 0%, rgba(217,119,87,.014) 38%, rgba(16,15,13,.2) 100%);',
       '  --ag-cs-composer-shadow: 0 1px 2px rgba(0,0,0,.44), 0 10px 28px -6px rgba(0,0,0,.50);',
       '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-palette="warm"][data-ag-cs-theme="light"] {',
+      'html[data-ag-cs-style="1"][data-ag-cs-light-preset="alabaster"][data-ag-cs-theme="light"], html[data-ag-cs-style="1"][data-ag-cs-palette="warm"][data-ag-cs-theme="light"] {',
+      '  --background: #F6F4EE; --content: #F6F4EE; --sidebar: #EBE6DC; --card: #FFFFFF;',
+      '  --ag-cs-bubble-bg: #FFFDF9; --ag-cs-bubble-bd: rgba(62, 48, 32, 0.13);',
+      '  --ag-cs-scroll-thumb: rgba(42, 32, 20, 0.19); --ag-cs-scroll-thumb-hi: rgba(42, 32, 20, 0.34);',
+      '  --ag-cs-thought-rule: rgba(194, 89, 52, 0.42);',
       '  --ag-cs-specular: rgba(255,255,255,.94);',
       '  --ag-cs-accent: #C25934;',
       '  --ag-cs-ripple-ink: #665C4E;',
@@ -13983,6 +17278,13 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       '}',
       '[data-dreamskin-ripple-parent="1"] > :not(.ag-cs-ripple-host):not([role="dialog"]):not([role="menu"]):not([data-radix-popper-content-wrapper]):not(.agy-overlay):not([data-dreamskin-control-panel]):not([data-sidebar-right-panel]):not([data-sidebar-drawer]):not([data-conversation-composer-overlay]):not([data-plugin-detail]):not([data-slot="shell.overlay"]) {',
       '  position: relative; z-index: 1;',
+      '}',
+      'html[data-ag-cs-style="1"]:not([data-agy-prism-wallpaper="on"]) [data-dreamskin-ripple-parent="1"]:not([data-has-browser-hole="true"]) > :is(div.flex-1, main, [data-testid="conversation-view"], [data-main-content-body], [data-ui="chat.view"], [data-testid="chat-view"]) {',
+      '  background-color: transparent !important;',
+      '  background-image: none !important;',
+      '}',
+      'html[data-ag-cs-style="1"]:not([data-agy-prism-wallpaper="on"]) [data-dreamskin-ripple-parent="1"]:not([data-has-browser-hole="true"]) [data-testid="conversation-view"] {',
+      '  background-color: transparent !important;',
       '}',
       '',
       '/* 300Hz GPU Canvas Prism Rim Light Layer */',
@@ -14136,45 +17438,31 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       '}',
       'html[data-ag-cs-style="1"] [data-ag-cs-row-running="1"]::after { display: none !important; }',
       'html[data-ag-cs-style="1"] [data-ag-cs-sonar="1"] { animation: ag-cs-sonar-pulse 720ms ease-out forwards !important; }',
-      '/* Original Rotating Prism Cancel / Stop Orb Button (60–144Hz silky linear spin, full client coverage) */',
-      'html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + ' {',
+      '/* Original Rotating Prism Cancel / Stop Orb Button */',
+      'html[data-ag-cs-style="1"] :is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"]) {',
       '  position: relative !important; overflow: hidden !important;',
       '  background-color: var(--ag-cs-cancel-bg) !important; background-image: none !important;',
       '  box-shadow: 0 0 12px -2px rgba(66,133,244,.44), 0 2px 6px rgba(0,0,0,.4) !important;',
       '}',
-      'html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + '::before {',
+      'html[data-ag-cs-style="1"] :is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"])::before {',
       '  content: ""; position: absolute; inset: -38%; background: var(--ag-cs-cancel-ring);',
-      '  will-change: transform; pointer-events: none;',
+      '  will-change: transform; animation: ag-cs-orbit-spin 1.9s steps(38) infinite; pointer-events: none;',
       '}',
-      'html[data-ag-cs-style="1"]:not([data-ag-cs-motion="off"]) ' + STOP_ORB_SEL + '::before {',
-      '  animation: ag-cs-orbit-spin 1.8s linear infinite;',
-      '}',
-      '@media (prefers-reduced-motion: reduce) {',
-      '  html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + '::before { animation: none !important; }',
-      '}',
-      'html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + '::after {',
+      'html[data-ag-cs-style="1"] :is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"])::after {',
       '  content: ""; position: absolute; inset: 2px; border-radius: 999px;',
       '  background: var(--ag-cs-cancel-core); z-index: 1; pointer-events: none;',
       '}',
-      'html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + ' > :is(div, span, svg) {',
+      'html[data-ag-cs-style="1"] :is([data-testid="input-cancel-button"], .comp-send[data-streaming="1"]) > :is(div, span) {',
       '  position: relative !important; z-index: 2 !important; display: block !important;',
       '  width: 8.5px !important; height: 8.5px !important; border-radius: 2.2px !important;',
       '  background-color: var(--ag-cs-cancel-sq) !important;',
       '  box-shadow: 0 0 6px rgba(255,255,255,.32) !important;',
-      '  color: transparent !important; fill: transparent !important; stroke: transparent !important;',
-      '}',
-      'html[data-ag-cs-style="1"] ' + STOP_ORB_SEL + ' > svg * { opacity: 0 !important; }',
-      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"] ' + STOP_ORB_SEL + ' {',
-      '  box-shadow: 0 0 12px -2px rgba(37,99,235,.32), 0 2px 6px rgba(15,23,42,.12) !important;',
-      '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"] ' + STOP_ORB_SEL + ' > :is(div, span, svg) {',
-      '  box-shadow: 0 0 4px rgba(15,23,42,.15) !important;',
       '}',
       '/* Streaming Composer Top Prism Shimmer + Thought Comet Tip + Stream Chunk */',
       'html[data-ag-cs-style="1"][data-ag-cs-streaming="1"] :is([data-composer-card], .surface-composer-card, [data-testid="agent-input-box"]) {',
       '  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 46%, transparent), 0 10px 34px -8px color-mix(in srgb, var(--ag-cs-accent, #669DF6) 32%, transparent) !important;',
       '}',
-      'html[data-ag-cs-style="1"][data-ag-cs-streaming="1"]:not([data-ag-cs-motion="off"]) :is([data-composer-card], .surface-composer-card, [data-testid="agent-input-box"])::before {',
+      'html[data-ag-cs-style="1"][data-ag-cs-streaming="1"][data-ag-cs-motion!="off"] :is([data-composer-card], .surface-composer-card, [data-testid="agent-input-box"])::before {',
       '  content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 2px; border-radius: 999px; pointer-events: none; z-index: 26;',
       '  background: linear-gradient(90deg, transparent 0%, #64D2FF 22%, #6EA8FF 48%, #A78BFA 74%, transparent 100%);',
       '  background-size: 220% 100%; animation: ag-stream-shimmer 2.1s linear infinite;',
@@ -14208,7 +17496,7 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       'html[data-ag-cs-style="1"] :is([data-row-key^="session:"], [data-testid="conversation-row-sidebar"], [data-app-action-sidebar-thread-row], [data-testid="agent-session-row"], [data-purpose-section-list], [data-thread-item], [data-sidebar-row], .monaco-list-row) {',
       '  transition: background-color 180ms cubic-bezier(.22,1,.36,1), color 150ms ease, transform 160ms cubic-bezier(.22,1,.36,1), box-shadow 180ms ease;',
       '}',
-      'html[data-ag-cs-style="1"]:not([data-ag-cs-motion="off"]) :is([data-row-key^="session:"], [data-testid="conversation-row-sidebar"], [data-app-action-sidebar-thread-row], [data-testid="agent-session-row"], [data-thread-item]):active {',
+      'html[data-ag-cs-style="1"][data-ag-cs-motion!="off"] :is([data-row-key^="session:"], [data-testid="conversation-row-sidebar"], [data-app-action-sidebar-thread-row], [data-testid="agent-session-row"], [data-thread-item]):active {',
       '  transform: scale(0.985);',
       '}',
       '@keyframes ag-sb-bar-in { from { transform: scaleY(0.25); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }',
@@ -14223,6 +17511,24 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       'html[data-ag-cs-style="1"][data-ag-cs-sidebar-compact="on"] :is([data-row-key^="session:"], [data-testid="conversation-row-sidebar"]) {',
       '  padding-top: 5px !important; padding-bottom: 5px !important;',
       '}',
+      '/* 2.40.1+ ~ 2.41.1+ Hovered Sidebar Automation Overlay Badge Mask, Model Selector Ellipsis & Mascot Menu Yield */',
+      'html[data-ag-cs-style="1"] .group\\/headerbtn:hover [data-testid="sidecar-workspace-overlay"] {',
+      '  background-color: var(--ag-cs-surface-2, #1A1B22) !important;',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"] .group\\/headerbtn:hover [data-testid="sidecar-workspace-overlay"] {',
+      '  background-color: var(--ag-cs-surface-2, #F1F5F9) !important;',
+      '}',
+      'html[data-ag-cs-style="1"] [data-testid="model-selector-trigger"] > span:not([data-testid="model-selector-icon"]):not(.ag-pp-mini-keycap) {',
+      '  overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-model-menu="1"] .ag-cs-crab, html[data-ag-cs-style="1"] .ag-cs-crab[data-peek="1"] {',
+      '  user-select: none !important; -webkit-user-select: none !important; pointer-events: none !important;',
+      '}',
+      'html[data-ag-cs-style="1"] .is-stacked > :is(.dock-badge, .micro-badge) {',
+      '  max-width: 100% !important; height: auto !important; min-height: 20px !important; padding-top: 2px !important; padding-bottom: 2px !important;',
+      '  line-height: 1.3 !important; white-space: normal !important; overflow-wrap: anywhere !important; word-break: break-word !important;',
+      '}',
+      'html[data-ag-cs-style="1"] .ag-cs-ext-star svg { pointer-events: none !important; }',
       '/* Restrained Original Obsidian Prism Effort Slider & Luminous Quota Bars Beautification */',
       '@keyframes ag-cs-star-drift { from { background-position: 0 0, 12px 6px; } to { background-position: -42px 0, -30px 6px; } }',
       '@keyframes ag-cs-bar-gleam { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }',
@@ -14271,9 +17577,82 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       'html[data-ag-cs-style="1"] [data-testid="permissions-menu"] :is([data-testid="permissions-sandbox-hint"], [data-ag-perm-sandbox-sep="1"]) {',
       '  display: none !important;',
       '}',
+      '/* Authentic Obsidian Prism Smoked Faceted Bubbles, Collapsible Thoughts, Artifact Cards, Ultra-Thin Scrollbars & Mascot Clearance */',
+      'html[data-ag-cs-style="1"][data-ag-cs-has-crab="1"] [data-testid="conversation-view"] [data-testid="autoscroll-viewport"] > div.mx-auto.w-full {',
+      '  padding-bottom: 76px !important;',
+      '}',
+      'html[data-ag-cs-style="1"]:not([data-ag-cs-palette="host"]) :is([data-testid="user-message-bubble"], .agy-user-bubble) {',
+      '  border-radius: 16px !important;',
+      '  background-color: var(--ag-cs-bubble-bg, #131418) !important;',
+      '  background-image: linear-gradient(rgba(255,255,255,.028), transparent 55%) !important;',
+      '  border: 1px solid var(--ag-cs-bubble-bd, rgba(255,255,255,.075)) !important;',
+      '  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 6px 20px -10px rgba(0,0,0,.44) !important;',
+      '}',
+      'html[data-ag-cs-style="1"][data-ag-cs-theme="light"]:not([data-ag-cs-palette="host"]) :is([data-testid="user-message-bubble"], .agy-user-bubble) {',
+      '  background-image: linear-gradient(rgba(255,255,255,.94), rgba(244,248,255,.42) 60%) !important;',
+      '  box-shadow: inset 0 1px 0 #FFFFFF, 0 4px 14px -6px rgba(15,23,42,.12) !important;',
+      '}',
+      'html[data-ag-cs-style="1"] :is([data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"], [data-testid="tool-group-collapsible"]) {',
+      '  border-radius: var(--ag-cs-r-sm, 4px) !important;',
+      '  font-variant-numeric: tabular-nums;',
+      '  transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ag-ease-spring) !important;',
+      '}',
+      'html[data-ag-cs-style="1"] :is([data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"], [data-testid="tool-group-collapsible"]):active {',
+      '  transform: scale(0.97);',
+      '}',
+      'html[data-ag-cs-style="1"] [data-testid="thinking-collapsible-trigger"][aria-expanded="true"] + div {',
+      '  border-left: 1px solid var(--ag-cs-thought-rule, rgba(92,198,252,.28)) !important;',
+      '  padding: 2px 0 2px 11px !important;',
+      '  margin: 2px 0 6px 8px !important;',
+      '}',
+      'html[data-ag-cs-style="1"] :is([data-testid="artifact-card"], [data-testid="bubble-artifact-card"], .artifact-card) {',
+      '  border-radius: var(--ag-cs-r-lg, 12px) !important;',
+      '  border: 1px solid var(--ag-cs-bubble-bd, rgba(255,255,255,.08)) !important;',
+      '  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 4px 14px -6px rgba(0,0,0,.38) !important;',
+      '  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease !important;',
+      '}',
+      'html[data-ag-cs-style="1"] [data-testid="changed-files-card-header"] + div > div {',
+      '  border-radius: 10px !important;',
+      '  border: 1px solid var(--ag-cs-bubble-bd, rgba(255,255,255,.08)) !important;',
+      '}',
+      'html[data-ag-cs-style="1"] :is([data-testid="entity-pill"], .inline-pill) {',
+      '  border-radius: 6px !important;',
+      '  border: 1px solid var(--ag-cs-bubble-bd, rgba(255,255,255,.08)) !important;',
+      '  box-shadow: inset 0 1px 0 rgba(255,255,255,.05) !important;',
+      '  transition: background-color 120ms ease, border-color 120ms ease !important;',
+      '}',
+      'html[data-ag-cs-style="1"] :is([data-testid="planner-response-text"], [data-testid="agent-response"], .markdown-body) blockquote {',
+      '  position: relative;',
+      '  border-left: 2px solid color-mix(in srgb, var(--ag-cs-accent, #669DF6) 62%, transparent) !important;',
+      '  padding: 6px 14px !important;',
+      '  border-radius: 2px 6px 6px 2px !important;',
+      '}',
+      'html[data-ag-cs-style="1"] .surface-composer-card:focus-within {',
+      '  border-color: color-mix(in srgb, var(--ag-cs-accent, #669DF6) 38%, rgba(218,228,255,.16)) !important;',
+      '}',
+      'html[data-ag-cs-style="1"] :is(pre, aside, [role="dialog"], .md-table-scroll)::-webkit-scrollbar {',
+      '  width: 6px; height: 6px;',
+      '}',
+      'html[data-ag-cs-style="1"] :is(pre, aside, [role="dialog"], .md-table-scroll)::-webkit-scrollbar-track {',
+      '  background: transparent;',
+      '}',
+      'html[data-ag-cs-style="1"] :is(pre, aside, [role="dialog"], .md-table-scroll)::-webkit-scrollbar-thumb {',
+      '  background: var(--ag-cs-scroll-thumb, rgba(242,242,245,.16)); border-radius: 999px;',
+      '}',
+      'html[data-ag-cs-style="1"] :is(pre, aside, [role="dialog"], .md-table-scroll)::-webkit-scrollbar-thumb:hover {',
+      '  background: var(--ag-cs-scroll-thumb-hi, rgba(242,242,245,.30));',
+      '}',
+      'html[data-ag-cs-style="1"] :is([data-testid="overlay-scrollbar-thumb"], [data-testid="vertical-scrollbar-thumb"], [data-testid="horizontal-scrollbar-thumb"]) {',
+      '  background: var(--ag-cs-scroll-thumb, rgba(242,242,245,.18)) !important; border-radius: 999px !important;',
+      '  transition: background-color 140ms ease, width 140ms ease, opacity 140ms ease !important;',
+      '}',
+      'html[data-ag-cs-style="1"] :is([data-testid="overlay-scrollbar"]:hover [data-testid="overlay-scrollbar-thumb"], [data-testid="vertical-scrollbar-thumb"]:hover, [data-testid="horizontal-scrollbar-thumb"]:hover) {',
+      '  background: var(--ag-cs-scroll-thumb-hi, rgba(242,242,245,.34)) !important;',
+      '}',
       'html[data-ag-cs-style="1"][data-ag-cs-motion="off"] * {',
       '  transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;',
       '}',
+      UPSTREAM_REFINED_CSS,
     ].join('\n');
   }
 
@@ -14303,6 +17682,8 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
   function createOpticalSuiteController() {
     var destroyed = false;
     var active = false;
+    var obsidianStyleMounted = false;
+    var currentSkinMode = 'wallpaper';
     var lastPayload = null;
     var isDark = true;
     var motionTier = 'ultra';
@@ -14322,20 +17703,18 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
     var onScrollBusy = function () { lastBusyAt = Date.now(); };
     function isPerfBusy() { return isStreaming || (Date.now() - lastBusyAt) < 420; }
 
-    // Generic stop / cancel buttons are scoped inside the composer ancestor (mirrors STOP_ORB_SEL)
-    // so sidebar / settings / terminal / modal text buttons are never mistaken for a streaming state.
     var STREAM_DETECT_SEL = [
       'button[data-streaming="1"]',
       'button[data-testid="input-cancel-button"]',
+      'button[data-testid*="stop" i]',
+      'button[aria-label*="停止"]',
+      'button[aria-label*="中止"]',
+      'button[aria-label*="Stop generating" i]',
+      'button[aria-label*="Stop response" i]',
+      'button[aria-label*="Cancel generation" i]',
       '[data-testid="agent-loading"]',
       '[data-chat-streaming="1"]',
       '[data-streaming="true"]',
-      buildComposerScope() + ' button[data-testid*="stop" i]',
-      buildComposerScope() + ' button[aria-label*="停止"]',
-      buildComposerScope() + ' button[aria-label*="中止"]',
-      buildComposerScope() + ' button[aria-label*="Stop generating" i]',
-      buildComposerScope() + ' button[aria-label*="Stop response" i]',
-      buildComposerScope() + ' button[aria-label*="Cancel generation" i]',
     ].join(', ');
 
     function detectHostStreaming() {
@@ -14427,6 +17806,14 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
           });
         } catch (_) {}
       }
+      if (inputPetCtl && typeof inputPetCtl.setState === 'function') {
+        try {
+          inputPetCtl.setState(next ? 'running' : o.hasError ? 'failed' : (prev && !next && !o.silent ? 'completed' : 'idle'), { streaming: next });
+        } catch (_) {}
+      }
+      if (snowCtl && typeof snowCtl.syncPowerState === 'function') {
+        try { snowCtl.syncPowerState(); } catch (_) {}
+      }
       if (prev && !next && !o.hasError && !o.silent) {
         notifyMascotSafe('complete', {});
       }
@@ -14481,12 +17868,21 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
     var mascotRig = null;
     var mascotStageEl = null;
     var mascotHostEl = null;
+    var mascotStyledHostEl = null;
+    var mascotOrigStyle = null;
     var mascotSig = '';
     var inputCleanup = null;
+    var inputPetCtl = null;
+    var snowCtl = null;
 
     var motionBinding = null;
     var caretCtl = null;
     var caretBoundCleanups = [];
+    var iconCtl = null;
+    var modelGlyphCtl = null;
+    var pulseVialBridgeCtl = null;
+    var iconRescanTimer = 0;
+    var svgCloneCache = Object.create(null);
 
     var rippleHostEl = null;
     var rippleParentEl = null;
@@ -14498,6 +17894,7 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
     var rippleRaf = 0;
     var rippleRo = null;
     var rippleCleanups = [];
+    var rippleEnsureAnim = null;
     var rippleState = {
       width: 0,
       height: 0,
@@ -14554,6 +17951,15 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
           tagged[k].removeAttribute('data-ag-cs-prism-box');
           tagged[k].removeAttribute('data-ag-cs-prism-mirror');
           tagged[k].removeAttribute('data-dreamskin-prism-tagged');
+          if (tagged[k].getAttribute('data-dreamskin-added-composer-cls') === '1') {
+            if (tagged[k].classList) tagged[k].classList.remove('surface-composer-card');
+            tagged[k].removeAttribute('data-dreamskin-added-composer-cls');
+          }
+        }
+        var addedCls = D.querySelectorAll('[data-dreamskin-added-composer-cls="1"]');
+        for (var a = 0; a < addedCls.length; a += 1) {
+          if (addedCls[a].classList) addedCls[a].classList.remove('surface-composer-card');
+          addedCls[a].removeAttribute('data-dreamskin-added-composer-cls');
         }
         return null;
       }
@@ -14615,8 +18021,8 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
           canMountRealCanvas: function (el) { return Boolean(el && el.isConnected !== false); },
           setAttrIfChanged: setAttrIfChanged,
           runGuardedMut: function (fn) { try { fn(); } catch (_) {} },
-          getActiveCrystalTrack: function () { return null; },
-          setCrystalPointerClient: null,
+          getActiveCrystalTrack: function () { return modelGlyphCtl && typeof modelGlyphCtl.getActiveCrystalTrack === 'function' ? modelGlyphCtl.getActiveCrystalTrack() : null; },
+          setCrystalPointerClient: function (x, y) { if (modelGlyphCtl && typeof modelGlyphCtl.setCrystalPointerClient === 'function') modelGlyphCtl.setCrystalPointerClient(x, y); },
           onPointerActivity: function () {
             var now = Date.now();
             if (now - lastMascotActAt >= 2400) {
@@ -14679,15 +18085,50 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       };
     }
 
+    function restoreMascotHostStyle() {
+      var host = mascotStyledHostEl;
+      var orig = mascotOrigStyle;
+      mascotStyledHostEl = null;
+      mascotOrigStyle = null;
+      if (!host) return;
+      try {
+        if (host.style) {
+          if (orig && orig.changedPos) {
+            if (orig.position) host.style.position = orig.position;
+            else if (typeof host.style.removeProperty === 'function') host.style.removeProperty('position');
+            else host.style.position = '';
+          }
+          if (orig) {
+            if (orig.overflow) host.style.overflow = orig.overflow;
+            else if (typeof host.style.removeProperty === 'function') host.style.removeProperty('overflow');
+            else host.style.overflow = '';
+          }
+        }
+        if (typeof host.removeAttribute === 'function') {
+          host.removeAttribute('data-ds-orig-position');
+          host.removeAttribute('data-ds-orig-overflow');
+        }
+      } catch (_) {}
+    }
+
     function teardownMascot() {
       unbindComposerInput();
       if (mascotRig) {
         try { mascotRig.dispose(); } catch (_) {}
         mascotRig = null;
       }
+      if (inputPetCtl) {
+        try { inputPetCtl.dispose(); } catch (_) {}
+        inputPetCtl = null;
+      }
+      if (snowCtl) {
+        try { snowCtl.dispose(); } catch (_) {}
+        snowCtl = null;
+      }
       if (mascotStageEl && mascotStageEl.parentNode) {
         mascotStageEl.parentNode.removeChild(mascotStageEl);
       }
+      restoreMascotHostStyle();
       var fallback = D.getElementById(FALLBACK_ANCHOR_ID);
       if (fallback && fallback.parentNode) fallback.parentNode.removeChild(fallback);
       mascotStageEl = null;
@@ -14710,9 +18151,63 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
     }
 
     function syncMascot(enable, cfg, appId) {
+      var companions = (cfg && cfg.companions && typeof cfg.companions === 'object') ? cfg.companions : {};
+      var compMode = String(companions.mode || cfg?.companionMode || 'dual-theater').toLowerCase();
+      var seasonalOn = companions.seasonalDecor !== false && cfg?.seasonalDecor !== false;
+
+      if (!enable || compMode === 'off') {
+        teardownMascot();
+        return;
+      }
+
+      if (compMode === 'input-pet') {
+        if (mascotRig) {
+          unbindComposerInput();
+          try { mascotRig.dispose(); } catch (_) {}
+          mascotRig = null;
+          if (mascotStageEl && mascotStageEl.parentNode) mascotStageEl.parentNode.removeChild(mascotStageEl);
+          restoreMascotHostStyle();
+          mascotStageEl = null;
+          mascotHostEl = null;
+          mascotSig = '';
+        }
+        var ipMod = G.__dreamSkinInputPet;
+        var ipAnchor = resolveMascotAnchor();
+        if (!ipMod || !ipAnchor || !ipAnchor.host) {
+          teardownMascot();
+          return;
+        }
+        if (!inputPetCtl) {
+          inputPetCtl = ipMod.createInputPetRuntime({
+            doc: D,
+            config: {
+              inputPetKind: companions.inputPetKind || cfg?.inputPetKind || 'sprite',
+              inputPetSize: companions.inputPetSize || cfg?.inputPetSize || 64,
+              inputPetImages: companions.inputPetImages || cfg?.inputPetImages || {},
+              language: cfg?.language || 'zh-CN',
+            },
+          });
+        } else {
+          inputPetCtl.updateConfig({
+            inputPetKind: companions.inputPetKind || cfg?.inputPetKind || 'sprite',
+            inputPetSize: companions.inputPetSize || cfg?.inputPetSize || 64,
+            inputPetImages: companions.inputPetImages || cfg?.inputPetImages || {},
+            language: cfg?.language || 'zh-CN',
+          });
+        }
+        inputPetCtl.mount(ipAnchor.host);
+        setAttrIfChanged(D.documentElement, 'data-ag-cs-has-crab', '1');
+        return;
+      }
+
+      if (inputPetCtl) {
+        try { inputPetCtl.dispose(); } catch (_) {}
+        inputPetCtl = null;
+      }
+
       var rigMod = G.__agDualMascotRig;
       var mCfg = resolveMascotConfig(cfg, appId);
-      if (!enable || mCfg.mascot === 'off' || !rigMod || typeof rigMod.mountDualMascotStage !== 'function') {
+      if (mCfg.mascot === 'off' || !rigMod || typeof rigMod.mountDualMascotStage !== 'function') {
         teardownMascot();
         return;
       }
@@ -14720,7 +18215,7 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       if (!anchor || !anchor.host) return;
       var targetHost = anchor.host;
       var chromaOn = Boolean(cfg && cfg.prismaticCoat);
-      var nextSig = mCfg.mascot + '|' + mCfg.camp + '|' + (mCfg.miniPileEnabled ? '1' : '0') + '|ch:' + (chromaOn ? '1' : '0');
+      var nextSig = mCfg.mascot + '|' + mCfg.camp + '|' + (mCfg.miniPileEnabled ? '1' : '0') + '|ch:' + (chromaOn ? '1' : '0') + '|w:' + (seasonalOn ? '1' : '0');
 
       // Sync rainbow chroma coat easter-egg state via in-memory storage before mount
       if (chromaOn) memoryStorage.setItem('__op_chroma_v1', '1');
@@ -14730,6 +18225,9 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
         if (mascotSig !== nextSig) {
           teardownMascot();
         } else {
+          if (typeof mascotRig.setState === 'function') {
+            try { mascotRig.setState({ winter: seasonalOn }); } catch (_) {}
+          }
           if (cfg && cfg.habitatMode && typeof mascotRig.setHabitatPreview === 'function') {
             try { mascotRig.setHabitatPreview(cfg.habitatMode); } catch (_) {}
           }
@@ -14741,9 +18239,19 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       }
 
       if (!anchor.isFallback && targetHost.style) {
+        var origPos = targetHost.style.position || '';
+        var origOv = targetHost.style.overflow || '';
+        var changedPos = false;
         var cs = typeof G.getComputedStyle === 'function' ? G.getComputedStyle(targetHost) : null;
-        if (cs && cs.position === 'static') targetHost.style.position = 'relative';
+        if (cs && cs.position === 'static') {
+          targetHost.style.position = 'relative';
+          changedPos = true;
+        }
         targetHost.style.overflow = 'visible';
+        mascotStyledHostEl = targetHost;
+        mascotOrigStyle = { changedPos: changedPos, position: origPos, overflow: origOv };
+        setAttrIfChanged(targetHost, 'data-ds-orig-position', origPos);
+        setAttrIfChanged(targetHost, 'data-ds-orig-overflow', origOv);
       }
 
       // CRITICAL: appendChild (EXACT match to Obsidian Prism ui-runtime.js line 605) so mascots' feet
@@ -14771,6 +18279,7 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
           popoverRightWidth: 0,
           miniPileEnabled: mCfg.miniPileEnabled,
           orchestrator: false,
+          winter: seasonalOn,
           storage: memoryStorage,
           reducedMotion: motionTier === 'off',
           keepAliveWhileVisible: true,
@@ -14778,6 +18287,16 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
           dozeAfterNightMs: 120000,
           firstTheaterDelayMs: 2200,
         });
+        if (seasonalOn && G.__agPrismHolidaySnow && typeof G.__agPrismHolidaySnow.mountHolidaySnowEnhancer === 'function' && !snowCtl) {
+          snowCtl = G.__agPrismHolidaySnow.mountHolidaySnowEnhancer({
+            doc: D,
+            getMotionTier: function () { return motionTier; },
+            isStreaming: function () { return isStreaming; },
+          });
+        } else if (!seasonalOn && snowCtl) {
+          try { snowCtl.dispose(); } catch (_) {}
+          snowCtl = null;
+        }
         bindComposerInput(targetHost);
         if (cfg && cfg.habitatMode && typeof mascotRig.setHabitatPreview === 'function') {
           try { mascotRig.setHabitatPreview(cfg.habitatMode); } catch (_) {}
@@ -14825,6 +18344,7 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       rippleWaves = null;
       rippleCanvas = null;
       rippleGlowCanvas = null;
+      rippleEnsureAnim = null;
       rippleState.width = 0;
       rippleState.height = 0;
     }
@@ -14850,6 +18370,7 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
         rippleHostEl.style.opacity = String(rippleState.opacity);
         if (rippleField && rippleField.invalidate) rippleField.invalidate();
         if (rippleGlow && rippleGlow.invalidate) rippleGlow.invalidate();
+        if (typeof rippleEnsureAnim === 'function') rippleEnsureAnim();
         return;
       }
 
@@ -14920,15 +18441,6 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       }
 
       function readPaletteTokens() {
-        // Re-evaluate light/dark every frame so a live host theme toggle immediately re-colors the
-        // horizon ripple instead of leaving it stuck on the palette captured at mount time.
-        var html = D.documentElement;
-        if (html) {
-          var hostTheme = html.getAttribute('data-prism-theme') || html.getAttribute('data-ag-cs-theme') || html.getAttribute('data-theme');
-          if (hostTheme) isDark = hostTheme !== 'light';
-          else if (html.classList.contains('light')) isDark = false;
-          else if (html.classList.contains('dark')) isDark = true;
-        }
         var cs = typeof G.getComputedStyle === 'function' ? G.getComputedStyle(rippleCanvas) : null;
         var sp = resolveSpectrumName();
         var defWave = isDark
@@ -14941,10 +18453,60 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       }
 
       var lastDrawAt = 0;
+      function drawRippleFrame(now) {
+        var dt = rippleState.prevMs ? Math.min(0.05, Math.max(0, (now - rippleState.prevMs) / 1000)) : 0.016;
+        rippleState.prevMs = now;
+        var still = motionTier === 'off';
+        if (rippleWaves) rippleWaves.advance(still ? 0 : dt);
+        var tok = readPaletteTokens();
+        var auraOn = rippleState.aura.active && !still && (now - rippleState.lastMoveAt < 1800);
+        if (rippleGlow && rippleGlow.draw) {
+          var isMono = tok.spectrum === 'mono';
+          var vPrism = vividness === 'soft' ? 0.22 : vividness === 'vivid' ? 0.78 : 0.44;
+          var vReach = vividness === 'soft' ? 0.44 : vividness === 'vivid' ? 0.58 : 0.48;
+          var vSpeed = vividness === 'soft' ? 0.9 : vividness === 'vivid' ? 1.25 : 1.05;
+          var breathSurge = still || isMono || vividness !== 'vivid'
+            ? 0
+            : 0.08 + 0.08 * Math.sin(now * 0.0005);
+          var horizonPrism = isMono ? 0.18 : vPrism;
+          rippleGlow.draw(now, {
+            dark: isDark,
+            still: still,
+            strength: 1,
+            reach: vReach,
+            prism: horizonPrism,
+            surge: breathSurge,
+            speed: vSpeed,
+            ambientIntensity: ambientScale,
+            spectrum: tok.spectrum,
+          });
+        }
+        if (rippleField && rippleField.draw) {
+          var pGain = vividness === 'soft' ? 0.78 : vividness === 'vivid' ? 1.2 : 1.0;
+          rippleField.draw(now, {
+            ink: tok.ink,
+            wave: tok.wave,
+            dark: isDark,
+            fontFamily: 'ui-monospace, Consolas, monospace',
+            conv: false,
+            alphaScale: vividness === 'soft' ? 0.85 : 1.0,
+            nebulaLiftScale: vividness === 'vivid' ? 1.16 : 1.0,
+            auraLiftScale: vividness === 'vivid' ? 1.14 : 1.0,
+            prismStrength: Math.min(1.25, ambientScale * (tok.spectrum === 'mono' ? 0.45 : pGain)),
+            ambientIntensity: ambientScale,
+            spectrum: tok.spectrum,
+            aura: auraOn
+              ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 230, strength: ambientScale, active: true }
+              : { x: 0, y: 0, radius: 230, strength: 0, active: false },
+            auraPhase: now * 0.0006,
+          }, still);
+        }
+      }
+
       function tick(now) {
         rippleRaf = 0;
         if (destroyed || !active || !rippleHostEl || !rippleHostEl.isConnected) return;
-        if (D.hidden) return;
+        if (D.hidden || motionTier === 'off') return;
         // Streaming / scroll / glass adaptive frame pacing: silky 30fps on pointer interaction,
         // 12fps calm breathing when idle, and immediate yield during rapid scroll or AI token streaming bursts!
         var pointerActive = (now - rippleState.lastMoveAt) < 1600;
@@ -14955,58 +18517,39 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
             : (pointerActive ? 32 : 84);
         if (now - lastDrawAt >= minGap) {
           lastDrawAt = now;
-          var dt = rippleState.prevMs ? Math.min(0.05, Math.max(0, (now - rippleState.prevMs) / 1000)) : 0.016;
-          rippleState.prevMs = now;
-          var still = motionTier === 'off';
-          if (rippleWaves) rippleWaves.advance(still ? 0 : dt);
-          var tok = readPaletteTokens();
-          var auraOn = rippleState.aura.active && !still && (now - rippleState.lastMoveAt < 1800);
-          if (rippleGlow && rippleGlow.draw) {
-            var isMono = tok.spectrum === 'mono';
-            var vPrism = vividness === 'soft' ? 0.22 : vividness === 'vivid' ? 0.78 : 0.44;
-            var vReach = vividness === 'soft' ? 0.44 : vividness === 'vivid' ? 0.58 : 0.48;
-            var vSpeed = vividness === 'soft' ? 0.9 : vividness === 'vivid' ? 1.25 : 1.05;
-            var breathSurge = still || isMono || vividness !== 'vivid'
-              ? 0
-              : 0.08 + 0.08 * Math.sin(now * 0.0005);
-            var horizonPrism = isMono ? 0.18 : vPrism;
-            rippleGlow.draw(now, {
-              dark: isDark,
-              still: still,
-              strength: 1,
-              reach: vReach,
-              prism: horizonPrism,
-              surge: breathSurge,
-              speed: vSpeed,
-              ambientIntensity: ambientScale,
-              spectrum: tok.spectrum,
-            });
-          }
-          if (rippleField && rippleField.draw) {
-            var pGain = vividness === 'soft' ? 0.78 : vividness === 'vivid' ? 1.2 : 1.0;
-            rippleField.draw(now, {
-              ink: tok.ink,
-              wave: tok.wave,
-              dark: isDark,
-              fontFamily: 'ui-monospace, Consolas, monospace',
-              conv: false,
-              alphaScale: vividness === 'soft' ? 0.85 : 1.0,
-              nebulaLiftScale: vividness === 'vivid' ? 1.16 : 1.0,
-              auraLiftScale: vividness === 'vivid' ? 1.14 : 1.0,
-              prismStrength: Math.min(1.25, ambientScale * (tok.spectrum === 'mono' ? 0.45 : pGain)),
-              ambientIntensity: ambientScale,
-              spectrum: tok.spectrum,
-              aura: auraOn
-                ? { x: rippleState.aura.x, y: rippleState.aura.y, radius: 230, strength: ambientScale, active: true }
-                : { x: 0, y: 0, radius: 230, strength: 0, active: false },
-              auraPhase: now * 0.0006,
-            }, still);
-          }
+          drawRippleFrame(now);
         }
-        if (typeof G.requestAnimationFrame === 'function') {
+        if (motionTier !== 'off' && !D.hidden && typeof G.requestAnimationFrame === 'function') {
           rippleRaf = G.requestAnimationFrame(tick);
         }
       }
+
+      function syncRippleAnim() {
+        if (destroyed || !active || !rippleHostEl || !rippleHostEl.isConnected) return;
+        if (motionTier === 'off') {
+          if (rippleRaf && typeof G.cancelAnimationFrame === 'function') {
+            G.cancelAnimationFrame(rippleRaf);
+            rippleRaf = 0;
+          }
+          if (!D.hidden) {
+            var nowOff = (G.performance && typeof G.performance.now === 'function') ? G.performance.now() : Date.now();
+            drawRippleFrame(nowOff);
+          }
+          return;
+        }
+        if (D.hidden) {
+          if (rippleRaf && typeof G.cancelAnimationFrame === 'function') {
+            G.cancelAnimationFrame(rippleRaf);
+            rippleRaf = 0;
+          }
+          return;
+        }
+        if (!rippleRaf && typeof G.requestAnimationFrame === 'function') {
+          rippleState.prevMs = (G.performance && typeof G.performance.now === 'function') ? G.performance.now() : Date.now();
+          rippleRaf = G.requestAnimationFrame(tick);
+        }
+      }
+      rippleEnsureAnim = syncRippleAnim;
 
       var onMove = function (ev) {
         if (!rippleCanvas || motionTier === 'off') return;
@@ -15057,29 +18600,17 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
         }
       };
 
+      var onVisibilityChange = function () {
+        syncRippleAnim();
+      };
       parent.addEventListener('pointermove', onMove, { passive: true });
       parent.addEventListener('pointerdown', onPress, { passive: true });
+      D.addEventListener('visibilitychange', onVisibilityChange);
       rippleCleanups.push(function () {
         parent.removeEventListener('pointermove', onMove);
         parent.removeEventListener('pointerdown', onPress);
+        D.removeEventListener('visibilitychange', onVisibilityChange);
       });
-
-      // Revive the ripple + horizon glow after the tab is backgrounded / minimized: tick() bails out
-      // while D.hidden and never reschedules its RAF, so without this the animation freezes forever
-      // once the user switches away and comes back. Reset the delta clock and restart the loop.
-      var onVisibilityChange = function () {
-        if (D.hidden || destroyed || !active || rippleRaf) return;
-        rippleState.prevMs = 0;
-        if (typeof G.requestAnimationFrame === 'function') {
-          rippleRaf = G.requestAnimationFrame(tick);
-        }
-      };
-      if (typeof D.addEventListener === 'function') {
-        D.addEventListener('visibilitychange', onVisibilityChange, { passive: true });
-        rippleCleanups.push(function () {
-          D.removeEventListener('visibilitychange', onVisibilityChange);
-        });
-      }
 
       if (typeof G.ResizeObserver === 'function') {
         rippleRo = new G.ResizeObserver(function () {
@@ -15101,13 +18632,41 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
           );
         } catch (_) {}
       }
-      if (typeof G.requestAnimationFrame === 'function') {
-        rippleRaf = G.requestAnimationFrame(tick);
+      syncRippleAnim();
+    }
+
+    // ── 4. 4-Tier Spring Motion Engine, Animated Lucide Icons & Smooth Caret ──
+    function cloneCachedSvgElement(cacheKey, svgMarkup) {
+      if (!svgMarkup || !D || typeof D.createElement !== 'function') return null;
+      var tpl = svgCloneCache[cacheKey];
+      if (!tpl) {
+        try {
+          var box = D.createElement('div');
+          box.innerHTML = svgMarkup;
+          var firstSvg = box.querySelector ? box.querySelector('svg') : box.firstChild;
+          if (!firstSvg) return null;
+          tpl = firstSvg;
+          svgCloneCache[cacheKey] = tpl;
+        } catch (_) {
+          return null;
+        }
+      }
+      try {
+        return typeof tpl.cloneNode === 'function' ? tpl.cloneNode(true) : null;
+      } catch (_) {
+        return null;
       }
     }
 
-    // ── 4. 4-Tier Spring Motion Engine & Smooth Caret ───────────────────────
     function teardownMotionAndCaret() {
+      if (iconRescanTimer) {
+        clearTimeout(iconRescanTimer);
+        iconRescanTimer = 0;
+      }
+      if (iconCtl && typeof iconCtl.restoreAll === 'function') {
+        try { iconCtl.restoreAll(); } catch (_) {}
+      }
+      iconCtl = null;
       if (motionBinding && motionBinding.unbind) {
         try { motionBinding.unbind(); } catch (_) {}
       }
@@ -15130,6 +18689,20 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       var me = G.__agMotionEngine;
       if (me && typeof me.bindMicroInteractions === 'function' && !motionBinding) {
         motionBinding = me.bindMicroInteractions(D, { motionTier: motionTier });
+      }
+      var ai = G.__agAnimatedIcons;
+      if (ai && typeof ai.createHostIconController === 'function') {
+        if (!iconCtl) {
+          iconCtl = ai.createHostIconController({
+            doc: D,
+            win: G,
+            isMotionStandardOrUltra: function () {
+              return active && !destroyed && (motionTier === 'standard' || motionTier === 'ultra');
+            },
+            cloneCachedSvgElement: cloneCachedSvgElement,
+          });
+        }
+        try { iconCtl.sync(); } catch (_) {}
       }
       var sc = G.__agPrismSmoothCaret;
       if (sc && typeof sc.createSmoothCaretController === 'function' && !caretCtl) {
@@ -15154,6 +18727,91 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       }
     }
 
+
+    function teardownModelGlyph() {
+      if (modelGlyphCtl && typeof modelGlyphCtl.teardownCrystalMount === 'function') {
+        try { modelGlyphCtl.teardownCrystalMount(); } catch (_) {}
+      }
+      modelGlyphCtl = null;
+    }
+
+    function syncModelGlyph(enable, cfg) {
+      var mod = G.__agPrismModelGlyphCrystal || G.__dsModelGlyphCrystal;
+      if (!enable || !mod || typeof mod.createModelGlyphCrystalController !== 'function') {
+        teardownModelGlyph();
+        return;
+      }
+      if (!modelGlyphCtl) {
+        modelGlyphCtl = mod.createModelGlyphCrystalController({
+          animatedIcons: G.__agAnimatedIcons || null,
+          getCrystalPrismCore: function () { return G.__agCrystalPrismCore || G.__dsCrystalPrismCore || null; },
+          isComposerRestyleEnabled: function () { return active && !destroyed; },
+          isZh: function () { return String((cfg && cfg.language) || 'zh-CN').toLowerCase().indexOf('zh') === 0; },
+          setAttrIfChanged: setAttrIfChanged,
+          getLastPointerPos: function () { return rimCtl && typeof rimCtl.getLastPointerPos === 'function' ? rimCtl.getLastPointerPos() : { x: -9999, y: -9999 }; },
+          getCfg: function () { return cfg || {}; },
+        });
+      }
+      try {
+        var btn = D.querySelector('[data-testid="model-selector-trigger"]');
+        var info = btn && typeof modelGlyphCtl.syncModelGlyphOnButton === 'function' ? modelGlyphCtl.syncModelGlyphOnButton(btn) : null;
+        if (typeof modelGlyphCtl.syncModelSelectorPanel === 'function') modelGlyphCtl.syncModelSelectorPanel(info);
+      } catch (_) {}
+    }
+
+    function teardownPulseVialBridge() {
+      if (pulseVialBridgeCtl && typeof pulseVialBridgeCtl.destroy === 'function') {
+        try { pulseVialBridgeCtl.destroy(); } catch (_) {}
+      }
+      pulseVialBridgeCtl = null;
+      if (G.__agPrismSetting && G.__agPrismSetting.__dsFallback) {
+        try { delete G.__agPrismSetting; } catch (_) {}
+      }
+    }
+
+    function resolveVialModeAttr(cfg) {
+      var direct = cfg && (cfg.telemetryVialMode || (cfg.telemetry && cfg.telemetry.vialMode));
+      if (direct === 'bar' || direct === 'vial') return direct;
+      var saved = memoryStorage.getItem('agCs.pulseVialMode.v1');
+      if (saved === 'bar' || saved === 'vial') return saved;
+      if (cfg && cfg.telemetry && cfg.telemetry.vialPhysics === false) return 'bar';
+      return '';
+    }
+
+    function syncPulseVialBridge(enable, cfg) {
+      var mod = G.__agCsPulseVialBridge;
+      if (!enable || !mod || typeof mod.mountPulseVialBridge !== 'function') {
+        teardownPulseVialBridge();
+        return;
+      }
+      var vmAttr = resolveVialModeAttr(cfg);
+      if (vmAttr && D.documentElement) {
+        setAttrIfChanged(D.documentElement, 'data-ag-cs-telemetry-vial-mode', vmAttr);
+      }
+      if (typeof G.__agPrismSetting !== 'function') {
+        var fbSetting = function (rawJson) {
+          try {
+            var p = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+            if (p && p.key === 'telemetryVialMode' && (p.value === 'vial' || p.value === 'bar')) {
+              memoryStorage.setItem('agCs.pulseVialMode.v1', p.value);
+              if (D.documentElement) setAttrIfChanged(D.documentElement, 'data-ag-cs-telemetry-vial-mode', p.value);
+            }
+          } catch (_) {}
+        };
+        fbSetting.__dsFallback = true;
+        G.__agPrismSetting = fbSetting;
+      }
+      if (!pulseVialBridgeCtl) {
+        try {
+          pulseVialBridgeCtl = mod.mountPulseVialBridge({ win: G, doc: D, storage: memoryStorage }) || null;
+        } catch (_) {
+          pulseVialBridgeCtl = null;
+        }
+      } else if (typeof pulseVialBridgeCtl.sync === 'function') {
+        try { pulseVialBridgeCtl.sync(); } catch (_) {}
+      }
+    }
+
     function clearRootAttrs() {
       var html = D.documentElement;
       if (!html) return;
@@ -15161,6 +18819,8 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
         'data-ag-cs-style',
         'data-ag-cs-theme',
         'data-ag-cs-palette',
+        'data-ag-cs-light-preset',
+        'data-ag-cs-dark-aura-style',
         'data-ag-cs-accent',
         'data-ag-cs-motion',
         'data-ag-cs-ambient',
@@ -15172,8 +18832,65 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
         'data-ag-cs-ligatures',
         'data-ag-cs-sidebar-compact',
         'data-ag-cs-has-crab',
+        'data-ag-cs-streaming',
+        'data-ag-cs-model-menu',
+        'data-ag-cs-orch-active',
+        'data-ag-cs-telemetry-vial-mode',
       ];
       for (var i = 0; i < keys.length; i += 1) html.removeAttribute(keys[i]);
+      if (html.attributes && html.attributes.length) {
+        var extra = [];
+        for (var j = 0; j < html.attributes.length; j += 1) {
+          var attr = html.attributes[j];
+          if (attr && attr.name && attr.name.indexOf('data-ag-cs-') === 0) extra.push(attr.name);
+        }
+        for (var k = 0; k < extra.length; k += 1) html.removeAttribute(extra[k]);
+      }
+    }
+
+    function teardownObsidianGlobalLayer() {
+      obsidianStyleMounted = false;
+      if (domRescanTimer) { clearTimeout(domRescanTimer); domRescanTimer = 0; }
+      if (spaRescanTimer) { clearTimeout(spaRescanTimer); spaRescanTimer = 0; }
+      if (streamPollTimer) { clearInterval(streamPollTimer); streamPollTimer = 0; }
+      isStreaming = false;
+      manualStreamingOverride = null;
+      syncSidebarRunningRow(false, false);
+      if (spaMo) { try { spaMo.disconnect(); } catch (_) {} spaMo = null; }
+      if (scrollThrottleBound) {
+        try { G.removeEventListener('wheel', onScrollBusy, true); } catch (_) {}
+        try { D.removeEventListener('scroll', onScrollBusy, true); } catch (_) {}
+        scrollThrottleBound = false;
+      }
+      teardownRim();
+      teardownMascot();
+      teardownRipple();
+      teardownModelGlyph();
+      teardownPulseVialBridge();
+      removeOpticalStyle();
+      clearRootAttrs();
+    }
+
+    function syncEffortSlider(enable, cfg, appId) {
+      try {
+        var isAntigravityHost = appId === 'antigravity' || Boolean(D.querySelector('[data-testid="model-selector-trigger"], [data-testid="model-selector-panel"], [data-testid="agent-input-box"]'));
+        if (enable && isAntigravityHost && G.__agPrismEffortSlider && typeof G.__agPrismEffortSlider.sync === 'function') {
+          G.__agPrismEffortSlider.sync({
+            effortSliderModule: cfg.effortSliderModule === 'off' ? 'off' : 'auto',
+            effortMemory: cfg.effortMemory === 'off' ? 'off' : 'on',
+          });
+        } else if (G.__agPrismEffortSlider && typeof G.__agPrismEffortSlider.destroy === 'function') {
+          G.__agPrismEffortSlider.destroy();
+        }
+      } catch (_) {}
+    }
+
+    function shouldMountObsidianGlobalStyle(skinMode, eff) {
+      if (skinMode === 'optical') return true;
+      if (skinMode === 'hybrid') {
+        return Boolean(eff.opticalFacet || eff.rippleField || eff.pixelCompanion);
+      }
+      return false;
     }
 
     function detectTheme(cfg) {
@@ -15199,14 +18916,42 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       var eff = (comp.effectiveModules && typeof comp.effectiveModules === 'object') ? comp.effectiveModules : {};
       var skinMode = comp.skinMode || cfg.skinMode || 'wallpaper';
       var appId = (p.adapterProfile && p.adapterProfile.appId) || cfg.appId || '';
+      currentSkinMode = skinMode;
 
-      var needOpticalCss = Boolean(eff.opticalPalette || eff.opticalFacet || eff.microMotion || eff.pixelCompanion || eff.rippleField || eff.contextVial);
-      if (!needOpticalCss) {
-        teardownAll();
+      var allowObsidianGlobal = shouldMountObsidianGlobalStyle(skinMode, eff);
+      if (!allowObsidianGlobal) {
+        teardownObsidianGlobalLayer();
+        var wantLightMotion = Boolean(eff.microMotion) && String(cfg.motionTier || 'ultra') !== 'off';
+        var wantLightEffort = eff.effortAndPicker !== false && cfg.effortSliderModule !== 'off';
+        motionTier = wantLightMotion ? String(cfg.motionTier || 'ultra') : 'off';
+        if (wantLightMotion) {
+          active = true;
+          var me = G.__agMotionEngine;
+          if (me && typeof me.bindMicroInteractions === 'function' && !motionBinding) {
+            motionBinding = me.bindMicroInteractions(D, { motionTier: motionTier });
+          }
+          if (iconCtl && typeof iconCtl.restoreAll === 'function') {
+            try { iconCtl.restoreAll(); } catch (_) {}
+            iconCtl = null;
+          }
+          if (caretCtl && typeof caretCtl.teardown === 'function') {
+            try { caretCtl.teardown(); } catch (_) {}
+            caretCtl = null;
+          }
+          for (var ci = 0; ci < caretBoundCleanups.length; ci += 1) {
+            try { caretBoundCleanups[ci](); } catch (_) {}
+          }
+          caretBoundCleanups = [];
+        } else {
+          teardownMotionAndCaret();
+          active = false;
+        }
+        syncEffortSlider(wantLightEffort, cfg, appId);
         return;
       }
 
       active = true;
+      obsidianStyleMounted = true;
       var theme = detectTheme(cfg);
       isDark = theme !== 'light';
       paletteKey = resolvePaletteAttr(cfg.colorScheme || 'prism-default');
@@ -15219,6 +18964,8 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       setAttrIfChanged(html, 'data-ag-cs-style', '1');
       setAttrIfChanged(html, 'data-ag-cs-theme', theme);
       setAttrIfChanged(html, 'data-ag-cs-palette', paletteKey);
+      setAttrIfChanged(html, 'data-ag-cs-light-preset', resolveLightPresetAttr(cfg));
+      setAttrIfChanged(html, 'data-ag-cs-dark-aura-style', String(cfg.darkAuraStyle || 'prism'));
       setAttrIfChanged(html, 'data-ag-cs-accent', accentTone);
       setAttrIfChanged(html, 'data-ag-cs-motion', motionTier);
       setAttrIfChanged(html, 'data-ag-cs-ambient', String(ambientScale));
@@ -15252,38 +18999,38 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
       // 4. 4-Tier Spring Motion Engine + Smooth Caret
       syncMotionAndCaret(Boolean(eff.microMotion));
 
-      // 4a. Cross-platform dynamic context vial (context-vial.js) — auto-yields to host-native vials
-      // Independent `eff.contextVial` switch; start()/update() reuse the existing DOM so repeated
-      // apply() calls never tear down and rebuild the vial (no flicker).
-      try {
-        var vial = G.__dreamSkinContextVial;
-        if (vial && typeof vial.start === 'function') {
-          var wantVial = (eff.contextVial !== undefined ? Boolean(eff.contextVial) : Boolean(eff.opticalFacet || eff.microMotion)) && !comp.yielded;
-          if (wantVial) {
-            if (typeof vial.isRunning === 'function' && vial.isRunning()) vial.update({});
-            else vial.start({});
-          } else if (typeof vial.stop === 'function') vial.stop();
-        }
-      } catch (_) {}
+      // 4a. Authentic Model Glyph Crystal & Pulse Vial Bridge
+      syncModelGlyph(Boolean(eff.opticalFacet), cfg);
+      syncPulseVialBridge(Boolean(eff.opticalFacet && cfg.pulseVialBridge !== false && skinMode !== 'codex-minimal'), cfg);
 
       // 4b. Native Antigravity Starfield Reasoning Effort Slider (auto-yields if standalone obsidian-prism / effort-slider exists)
-      try {
-        var isAntigravityHost = appId === 'antigravity' || Boolean(D.querySelector('[data-testid="model-selector-trigger"], [data-testid="model-selector-panel"], [data-testid="agent-input-box"]'));
-        if (isAntigravityHost && G.__agPrismEffortSlider && typeof G.__agPrismEffortSlider.sync === 'function') {
-          G.__agPrismEffortSlider.sync({
-            effortSliderModule: cfg.effortSliderModule === 'off' ? 'off' : 'auto',
-            effortMemory: cfg.effortMemory === 'off' ? 'off' : 'on',
-          });
-        } else if (G.__agPrismEffortSlider && typeof G.__agPrismEffortSlider.destroy === 'function') {
-          G.__agPrismEffortSlider.destroy();
-        }
-      } catch (_) {}
+      syncEffortSlider(eff.effortAndPicker !== false && cfg.effortSliderModule !== 'off', cfg, appId);
 
       // 5. Streaming-safe SPA remount observer (zero layout thrash during AI token streaming!)
       if (typeof G.MutationObserver === 'function' && D.body && !spaMo) {
-        spaMo = new G.MutationObserver(function () {
+        spaMo = new G.MutationObserver(function (records) {
           if (!active || destroyed) return;
+          if (records && records.length) {
+            var hasForeignMut = false;
+            var seenTargets = typeof Set === 'function' ? new Set() : null;
+            for (var mi = 0; mi < records.length; mi += 1) {
+              var mt = records[mi] && records[mi].target;
+              if (!mt || (seenTargets && seenTargets.has(mt))) continue;
+              if (seenTargets) seenTargets.add(mt);
+              if (mt.getAttribute && (mt.getAttribute('data-ag-owned') === '1' || mt.id === 'ag-prism-overlay-portal' || (typeof mt.className === 'string' && mt.className.indexOf('ds-rhine-click-reticle') >= 0))) continue;
+              hasForeignMut = true;
+              break;
+            }
+            if (!hasForeignMut) return;
+          }
           lastBusyAt = Date.now();
+          if (iconCtl && (motionTier === 'standard' || motionTier === 'ultra') && !iconRescanTimer) {
+            iconRescanTimer = setTimeout(function () {
+              iconRescanTimer = 0;
+              if (!active || destroyed || !iconCtl || isPerfBusy()) return;
+              try { iconCtl.sync(); } catch (_) {}
+            }, 720);
+          }
           if (spaRescanTimer) return;
           var needMascotRe = Boolean(eff.pixelCompanion) && (!mascotHostEl || !mascotHostEl.isConnected || !mascotStageEl || !mascotStageEl.isConnected || mascotHostEl.id === FALLBACK_ANCHOR_ID);
           var needRippleRe = wantRipple && (!rippleParentEl || !rippleParentEl.isConnected || !rippleHostEl || !rippleHostEl.isConnected);
@@ -15324,37 +19071,13 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
 
     function teardownAll() {
       active = false;
-      if (domRescanTimer) { clearTimeout(domRescanTimer); domRescanTimer = 0; }
-      if (spaRescanTimer) { clearTimeout(spaRescanTimer); spaRescanTimer = 0; }
-      if (streamPollTimer) { clearInterval(streamPollTimer); streamPollTimer = 0; }
-      isStreaming = false;
-      manualStreamingOverride = null;
-      syncSidebarRunningRow(false, false);
-      if (D.documentElement && D.documentElement.hasAttribute('data-ag-cs-streaming')) {
-        D.documentElement.removeAttribute('data-ag-cs-streaming');
-      }
-      if (spaMo) { try { spaMo.disconnect(); } catch (_) {} spaMo = null; }
-      if (scrollThrottleBound) {
-        try { G.removeEventListener('wheel', onScrollBusy, true); } catch (_) {}
-        try { D.removeEventListener('scroll', onScrollBusy, true); } catch (_) {}
-        scrollThrottleBound = false;
-      }
-      teardownRim();
-      teardownMascot();
-      teardownRipple();
+      teardownObsidianGlobalLayer();
       teardownMotionAndCaret();
-      try {
-        if (G.__dreamSkinContextVial && typeof G.__dreamSkinContextVial.stop === 'function') {
-          G.__dreamSkinContextVial.stop();
-        }
-      } catch (_) {}
       try {
         if (G.__agPrismEffortSlider && typeof G.__agPrismEffortSlider.destroy === 'function') {
           G.__agPrismEffortSlider.destroy();
         }
       } catch (_) {}
-      removeOpticalStyle();
-      clearRootAttrs();
     }
 
     function destroy() {
@@ -15365,18 +19088,25 @@ return {mountCodexEffortSlider,installMenuObserver,installAntigravityObserver,in
     function status() {
       return {
         active: active,
+        skinMode: currentSkinMode,
+        obsidianStyleMounted: obsidianStyleMounted,
         palette: paletteKey,
         theme: isDark ? 'dark' : 'light',
         accentTone: accentTone,
         motionTier: motionTier,
         rimMounted: Boolean(rimCtl),
-        mascotMounted: Boolean(mascotRig),
+        mascotMounted: Boolean(mascotRig || inputPetCtl),
+        inputPetMounted: Boolean(inputPetCtl),
+        snowMounted: Boolean(snowCtl),
         mascotSpec: mascotSig,
         streaming: isStreaming,
         rippleMounted: Boolean(rippleField),
         rippleMode: rippleField ? rippleField.mode : 'none',
         glowMode: rippleGlow ? rippleGlow.mode : 'none',
         motionMounted: Boolean(motionBinding),
+        iconsMounted: Boolean(iconCtl),
+        modelGlyphMounted: Boolean(modelGlyphCtl),
+        pulseVialMounted: Boolean(pulseVialBridgeCtl),
       };
     }
 

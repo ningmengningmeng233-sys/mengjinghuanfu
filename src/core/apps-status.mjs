@@ -1,17 +1,26 @@
-// 全应用状态聚合（U-1，方案 §4.6）：总控台应用列表与状态点的数据来源。
-// 一次把全部已注册适配器的状态收齐（装没装 / 在没在跑 / 皮肤生效没 / 是否兼容模式），
-// 单应用口径与 status 命令一致（各通道 status 内部已处理会话文件等口径）。
+// 全应用状态聚合（U-1，方案 §4.6 / v5.0 非阻塞异步版）：总控台应用列表与状态点的数据来源。
 // 状态点五态（§4.6）：not-installed 未安装 / not-running 未运行 / running 运行中 /
-// skin-active 皮肤生效 / compat 兼容模式。判定是纯函数 appStateOf；
-// 总控台 C# 侧 AppStatusLogic 是同一张判定表的镜像，两边各自有自检/单测守住。
+// skin-active 皮肤生效 / compat 兼容模式。
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { listRuntimeProfiles } from './app-runtime.mjs';
 import { adapterErrors } from './adapters.mjs';
 import { channelFor } from '../channels/index.mjs';
 import { profileToChannelAdapter } from '../channels/exe.mjs';
+import {
+  allUninstallEntriesAsync,
+  debugPortOf,
+  findExeAsync,
+  listProcessesAsync,
+  portAlive,
+  processSnapshotAsync,
+} from './app-process.mjs';
+import { fetchCdpJson } from './cdp-core.mjs';
 import { dataDir, rootDir } from './env.mjs';
 import { readCompat } from '../store/compat.mjs';
+import { detectInstalledPluginConflicts } from './conflicts.mjs';
+
+const yieldEventLoop = () => new Promise((r) => setImmediate(r));
 
 // 五态判定，优先级从上到下：未装 > 兼容模式（须皮肤生效或运行中，体检记录才作数）
 // > 皮肤生效 > 运行中 > 未运行。
@@ -38,11 +47,41 @@ export function sortAppsForList(apps) {
   return [...apps.filter((a) => a.installed), ...apps.filter((a) => !a.installed)];
 }
 
-async function defaultStatusOf(profile) {
-  const channel = channelFor(profile);
+async function defaultStatusOfAsync(profile) {
   const adapter = profileToChannelAdapter(profile, {
     skinActive: () => existsSync(join(dataDir(profile.id), 'active-skin.css')),
   });
+  if (profile.channel === 'exe' || profile.channel === 'webview2') {
+    const running = await listProcessesAsync(adapter);
+    let debugPort = 0;
+    for (const p of running) {
+      const dp = debugPortOf(p);
+      if (dp && await portAlive(dp)) {
+        debugPort = dp;
+        break;
+      }
+    }
+    const exe = (await findExeAsync(adapter, running)) || '';
+    let version = '';
+    if (debugPort && adapter.uaToken) {
+      try {
+        const v = await fetchCdpJson(debugPort, '/json/version', 1500);
+        const ua = String((v && (v['User-Agent'] || v.UserAgent)) || '');
+        const token = String(adapter.uaToken).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const m = new RegExp(token + '/([\\d.]+)').exec(ua);
+        version = m ? m[1] : '';
+      } catch {}
+    }
+    return {
+      installed: !!exe,
+      running: running.length > 0,
+      debugPort,
+      skinActive: typeof adapter.skinActive === 'function' ? !!adapter.skinActive() : false,
+      exe,
+      version,
+    };
+  }
+  const channel = channelFor(profile);
   return channel.status(adapter);
 }
 
@@ -50,13 +89,17 @@ function defaultCheckedVersion(id) {
   try { return JSON.parse(readFileSync(join(dataDir(id), 'checked-version.json'), 'utf8')).version || ''; } catch { return ''; }
 }
 
-// 收齐全部适配器状态。deps 可注入（单测用假实现）：profiles / statusOf / compatOf /
-// checkedVersionOf / skinFileExists / errors。单个应用查状态失败不拖垮整表：
-// 该行带 error 字段与 state='error'，其余应用照常。
-export async function collectAppsStatus(deps = {}) {
+// 异步非阻塞收齐全部适配器状态（供守护进程与 CLI 共用，绝不阻塞事件循环）。
+export async function collectAppsStatusAsync(deps = {}) {
+  if (!deps.statusOf) {
+    await Promise.all([
+      processSnapshotAsync().catch(() => []),
+      allUninstallEntriesAsync().catch(() => []),
+    ]);
+  }
   const d = {
     profiles: deps.profiles || listRuntimeProfiles(),
-    statusOf: deps.statusOf || defaultStatusOf,
+    statusOf: deps.statusOf || defaultStatusOfAsync,
     compatOf: deps.compatOf || ((id) => readCompat(rootDir())[id] || null),
     checkedVersionOf: deps.checkedVersionOf || defaultCheckedVersion,
     skinFileExists: deps.skinFileExists || ((id) => existsSync(join(dataDir(id), 'active-skin.css'))),
@@ -71,8 +114,12 @@ export async function collectAppsStatus(deps = {}) {
       const installed = !!s.installed;
       const running = !!s.running;
       const skinActive = effectiveSkinActive({ running, debugPort: s.debugPort || 0, channel: p.channel, skinActive: typeof s.skinActive === 'boolean' ? s.skinActive : d.skinFileExists(p.id) });
+      const pluginConflicts = detectInstalledPluginConflicts({ app: p });
+      const coexistYield = pluginConflicts.length > 0;
       rows.push({
         ...base, installed, running, debugPort: s.debugPort || 0, exe: s.exe || '', skinActive,
+        coexistYield,
+        effectiveMode: coexistYield ? 'coexist-yield' : 'active',
         mode: compat ? compat.mode || 'full' : 'full',
         appVersion: s.version || (compat && compat.appVersion) || d.checkedVersionOf(p.id) || '',
         state: appStateOf({ installed, running, skinActive, compatMode: !!(compat && compat.mode === 'compat') }),
@@ -83,6 +130,11 @@ export async function collectAppsStatus(deps = {}) {
         mode: 'full', appVersion: '', state: 'error', error: String((e && e.message) || e),
       });
     }
+    await yieldEventLoop();
   }
   return { apps: sortAppsForList(rows), errors: d.errors() };
+}
+
+export async function collectAppsStatus(deps = {}) {
+  return collectAppsStatusAsync(deps);
 }

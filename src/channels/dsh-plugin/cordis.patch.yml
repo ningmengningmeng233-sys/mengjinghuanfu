@@ -1,4 +1,4 @@
-# dsh-plugin-dreamskin bundle patch: 注册梦境换肤原生双半体插件到 DSH NEXT 配置树
+# dsh-plugin-dreamskin v5.0 bundle patch: 注册梦境换肤原生双半体插件到 DSH NEXT 配置树
 - insert:
     - id: dsh-plugin-dreamskin
       name: "dsh-plugin-dreamskin"

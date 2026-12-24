@@ -22,10 +22,82 @@ function base16() {
   return base16Cache;
 }
 
+// v5.0 Codex 原厂与清透白昼预设（独占维护，不修改 cherry-skin-css.mjs）
+export const V5_CODEX_PORCELAIN_PRESETS = Object.freeze({
+  codex: {
+    name: 'Codex 原厂浅色',
+    dark: false,
+    bg: '#ffffff',
+    panel: '#f9f9f9',
+    bubble: '#efefef',
+    accent: '#2b7fff',
+    accentText: '#ffffff',
+    text: '#0d0d0d',
+    muted: '#676767',
+  },
+  'codex-pure-white': {
+    name: 'Codex 纯白极简',
+    dark: false,
+    bg: '#ffffff',
+    panel: '#f9f9f9',
+    bubble: '#efefef',
+    accent: '#2b7fff',
+    accentText: '#ffffff',
+    text: '#0d0d0d',
+    muted: '#676767',
+  },
+  'codex-light': {
+    name: 'Codex 晨光',
+    dark: false,
+    bg: '#ffffff',
+    panel: '#f9f9f9',
+    bubble: '#efefef',
+    accent: '#2b7fff',
+    accentText: '#ffffff',
+    text: '#0d0d0d',
+    muted: '#676767',
+  },
+  'codex-dark': {
+    name: 'Codex 炭灰暗夜',
+    dark: true,
+    bg: '#181818',
+    panel: '#232323',
+    bubble: '#353535',
+    accent: '#2c67c5',
+    accentText: '#ffffff',
+    text: '#ffffff',
+    muted: '#959595',
+  },
+  'daylight-crystal': {
+    name: 'Daylight Crystal 白昼水晶',
+    dark: false,
+    bg: '#eef4fb',
+    panel: '#f8fbff',
+    bubble: '#ffffff',
+    accent: '#0284c7',
+    accentText: '#ffffff',
+    text: '#0f172a',
+    muted: '#475569',
+  },
+  'warm-alabaster': {
+    name: 'Warm Alabaster 暖雪花石膏',
+    dark: false,
+    bg: '#f7f3ec',
+    panel: '#fdfbf7',
+    bubble: '#fffdf9',
+    accent: '#b45309',
+    accentText: '#ffffff',
+    text: '#29221a',
+    muted: '#786b5c',
+  },
+});
+
 function builtin() {
   // T0-4：原「二次元自带壁纸」分组已删除——预设里没有任何一套带 wallpaper 字段、包里也没有自带壁纸资源，
   // 该分组永远为空，是死代码。自带壁纸只剩主题库下载的主题（见 bundledImage）。
-  return Object.entries(CHERRY_PRESETS).map(([key, p]) => ({ key, group: 'builtin', ...p }));
+  const base = Object.entries(CHERRY_PRESETS).map(([key, p]) => ({ key, group: 'builtin', ...p }));
+  const v5 = Object.entries(V5_CODEX_PORCELAIN_PRESETS).map(([key, p]) => ({ key, group: 'builtin', ...p }));
+  return [...base, ...v5];
 }
 
 export function savedWallpaperPalettes() {

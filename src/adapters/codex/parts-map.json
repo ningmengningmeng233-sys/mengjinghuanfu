@@ -13,18 +13,34 @@
   "app.sidebar.item": {
     "selector": "[data-app-action-sidebar-thread-row], [data-app-action-sidebar-project-row]"
   },
+  "app.sidebar.item.active": {
+    "selector": "[data-app-action-sidebar-thread-row][aria-selected=\"true\"], [data-app-action-sidebar-thread-row][data-active=\"true\"], [data-app-action-sidebar-thread-row][data-selected=\"true\"]"
+  },
   "app.topbar": {
-    "selector": "header:has([data-test-id=\"header-shell-slot\"]), [data-app-shell-tab-row], header"
+    "selector": "[data-app-shell-tab-row], .app-shell-header, header[class*=\"app-shell\"], header",
+    "bar": "[data-app-shell-tab-row], .app-shell-header",
+    "foot": "[data-composer-surface-variant] footer, [data-app-shell-focus-area=\"main\"] footer"
   },
   "app.content": {
-    "selector": "[data-app-shell-focus-area=\"main\"], main[class*=\"_MainContentSurface_\"], main",
+    "selector": "[data-app-shell-focus-area=\"main\"], main",
     "required": true
   },
   "chat.messages": {
-    "selector": "[data-app-shell-focus-area=\"main\"] [role=\"log\"], main[class*=\"_MainContentSurface_\"] [role=\"log\"], main [data-scroll-container], [data-conversation-id]"
+    "selector": "[data-app-shell-focus-area=\"main\"] [role=\"log\"], main [data-scroll-container], [data-conversation-id]",
+    "list": "[data-app-shell-focus-area=\"main\"] [role=\"log\"], [data-conversation-id]",
+    "shell": "[data-app-shell-focus-area=\"main\"]",
+    "timeline": "[data-app-shell-focus-area=\"main\"] [role=\"log\"], [data-conversation-id]"
+  },
+  "chat.bubble.user": {
+    "selector": "[data-message-author-role=\"user\"], [data-testid=\"user-message\"], [data-turn-role=\"user\"]"
+  },
+  "chat.bubble.assistant": {
+    "selector": "[data-message-author-role=\"assistant\"], [data-testid=\"assistant-message\"], [data-turn-role=\"assistant\"]"
   },
   "chat.composer": {
-    "selector": "[data-composer-surface-variant], [data-composer-layout], [class*=\"_ComposerLayoutRoot_\"]",
+    "selector": "[data-composer-surface-variant], [data-composer-layout], form:has([data-composer-input])",
+    "dock": "[data-composer-layout], [data-composer-surface-variant]",
+    "radius": "[data-composer-surface-variant]",
     "required": true
   },
   "chat.composer.input": {

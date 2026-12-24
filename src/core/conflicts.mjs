@@ -12,7 +12,7 @@
 // 我们自己的 style id 是 dream-skin-2-<适配器 id>（core/app-runtime.mjs 推导），与对方不同（§3）。
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 export const FOREIGN_SKIN_TOOLS = {
   'codex-dream-skin': {
@@ -71,57 +71,158 @@ export function foreignStyleMessage(appName, hit) {
     + `梦境换肤这次没有注入任何样式：请先在 ${hit.name} 里还原或退出，再用梦境换肤；或者继续用 ${hit.name}，二选一。`;
 }
 
+export function resolveAntigravityConfigDirs({
+  pluginsDir,
+  configPath,
+  configDirs,
+  platform = process.platform,
+  env = process.env,
+  home = homedir(),
+} = {}) {
+  const e = env || {};
+  const h = home || homedir();
+  if (Array.isArray(configDirs) && configDirs.length > 0) {
+    return [...new Set(configDirs.filter(Boolean).map((d) => String(d)))].map((cfgDir) => ({
+      configDir: cfgDir,
+      pluginsDir: join(cfgDir, 'plugins'),
+      configPath: join(cfgDir, 'config.json'),
+    }));
+  }
+  if (pluginsDir || configPath) {
+    const resolvedPluginsDir = pluginsDir ? resolve(String(pluginsDir)) : '';
+    const resolvedConfigPath = configPath ? resolve(String(configPath)) : '';
+    const derivedRoot = resolvedPluginsDir
+      ? dirname(resolvedPluginsDir)
+      : (resolvedConfigPath ? dirname(resolvedConfigPath) : (e.ANTIGRAVITY_CONFIG_DIR || join(h, '.gemini', 'config')));
+    return [{
+      configDir: derivedRoot,
+      pluginsDir: resolvedPluginsDir || join(derivedRoot, 'plugins'),
+      configPath: resolvedConfigPath || join(derivedRoot, 'config.json'),
+    }];
+  }
+  if (e.ANTIGRAVITY_CONFIG_DIR) {
+    const envRoot = e.ANTIGRAVITY_CONFIG_DIR;
+    return [{
+      configDir: envRoot,
+      pluginsDir: join(envRoot, 'plugins'),
+      configPath: join(envRoot, 'config.json'),
+    }];
+  }
+  const roots = [join(h, '.gemini', 'config')];
+  if (platform === 'win32') {
+    const appData = e.APPDATA || join(h, 'AppData', 'Roaming');
+    roots.push(join(appData, 'AGY Lab', 'gemini', 'config'));
+  } else if (platform === 'darwin') {
+    roots.push(join(h, 'Library', 'Application Support', 'AGY Lab', 'gemini', 'config'));
+  }
+  return [...new Set(roots)].map((cfgDir) => ({
+    configDir: cfgDir,
+    pluginsDir: join(cfgDir, 'plugins'),
+    configPath: join(cfgDir, 'config.json'),
+  }));
+}
+
 // 只读检测本机已安装且启用中的冲突插件（如 Antigravity 的 obsidian-prism / 旧版 wallpaper-engine）。
-// 绝不修改 ~/.gemini/config/config.json 或任何插件目录。
-export function detectInstalledPluginConflicts({ app, pluginsDir, configPath } = {}) {
+// 绝不修改 ~/.gemini/config/config.json、AGY Lab/gemini/config/config.json 或任何插件目录。
+export function detectInstalledPluginConflicts({ app, pluginsDir, configPath, configDirs } = {}) {
   const tools = conflictToolsOf(app);
   if (!tools.length) return [];
-  const geminiCfgDir = process.env.ANTIGRAVITY_CONFIG_DIR || join(homedir(), '.gemini', 'config');
-  const pDir = pluginsDir || join(geminiCfgDir, 'plugins');
-  const cPath = configPath || join(geminiCfgDir, 'config.json');
 
-  let hostCfg = null;
-  try {
-    if (existsSync(cPath)) {
-      hostCfg = JSON.parse(readFileSync(cPath, 'utf8').replace(/^\uFEFF/, ''));
-    }
-  } catch {
-    hostCfg = null;
-  }
-
+  const targets = resolveAntigravityConfigDirs({ pluginsDir, configPath, configDirs });
   const hits = [];
-  for (const t of tools) {
-    const def = FOREIGN_SKIN_TOOLS[t.id];
-    if (!def || !def.pluginDir) continue;
-    const dir = join(pDir, def.pluginDir);
-    if (!existsSync(dir)) continue;
+  const seenTools = new Set();
 
-    // Check manifest disabled flag
-    let manifestDisabled = false;
+  for (const target of targets) {
+    let hostCfg = null;
     try {
-      const mf = join(dir, 'plugin.json');
-      if (existsSync(mf)) {
-        const parsed = JSON.parse(readFileSync(mf, 'utf8').replace(/^\uFEFF/, ''));
-        manifestDisabled = parsed?.disabled === true;
+      if (existsSync(target.configPath)) {
+        hostCfg = JSON.parse(readFileSync(target.configPath, 'utf8').replace(/^\uFEFF/, ''));
       }
     } catch {
-      // treat unreadable manifest as not explicitly disabled
+      hostCfg = null;
     }
 
-    // Check host config.json override (read-only)
-    const cfgEntry = hostCfg?.plugins?.[def.pluginDir];
-    let enabled = !manifestDisabled;
-    if (cfgEntry && typeof cfgEntry.enabled === 'boolean') {
-      enabled = cfgEntry.enabled;
-    }
-    if (!enabled) continue;
+    for (const t of tools) {
+      if (seenTools.has(t.id)) continue;
+      const def = FOREIGN_SKIN_TOOLS[t.id];
+      if (!def || !def.pluginDir) continue;
+      const dir = join(target.pluginsDir, def.pluginDir);
+      if (!existsSync(dir)) continue;
 
-    hits.push({
-      tool: t.id,
-      name: def.name,
-      pluginDir: def.pluginDir,
-      message: `检测到你已经开启了「${def.name}」，它和梦境换肤同时开启可能会让界面样式互相打架。建议先在插件管理里关掉其中一个，再用另一个。`,
-    });
+      let manifestDisabled = false;
+      try {
+        const mf = join(dir, 'plugin.json');
+        if (existsSync(mf)) {
+          const parsed = JSON.parse(readFileSync(mf, 'utf8').replace(/^\uFEFF/, ''));
+          manifestDisabled = parsed?.disabled === true;
+        }
+      } catch {
+        // treat unreadable manifest as not explicitly disabled
+      }
+
+      const cfgEntry = hostCfg?.plugins?.[def.pluginDir];
+      let enabled = !manifestDisabled;
+      if (cfgEntry && typeof cfgEntry.enabled === 'boolean') {
+        enabled = cfgEntry.enabled;
+      }
+      if (!enabled) continue;
+
+      seenTools.add(t.id);
+      hits.push({
+        tool: t.id,
+        name: def.name,
+        pluginDir: def.pluginDir,
+        configDir: target.configDir,
+        configPath: target.configPath,
+        message: `检测到你已经开启了「${def.name}」，它和梦境换肤同时开启可能会让界面样式互相打架。建议先在插件管理里关掉其中一个，再用另一个。`,
+      });
+    }
   }
   return hits;
+}
+
+export function detectObsidianPrismActive({ pluginsDir, configPath, configDirs } = {}) {
+  const hits = detectInstalledPluginConflicts({
+    app: { conflicts: ['obsidian-prism'] },
+    pluginsDir,
+    configPath,
+    configDirs,
+  });
+  return {
+    active: hits.length > 0,
+    hit: hits[0] || null,
+  };
+}
+
+export function isDshLiquidGlassConflict(cfg = {}) {
+  const mods = cfg?.modules && typeof cfg.modules === 'object' ? cfg.modules : {};
+  const lg = cfg?.appearance?.liquidGlass && typeof cfg.appearance.liquidGlass === 'object'
+    ? cfg.appearance.liquidGlass
+    : {};
+  const glassMaterial = String(lg.glassMaterial || 'liquid-glass');
+  const refraction = String(lg.refraction || 'auto');
+  return Boolean(mods.glassLayer) && glassMaterial !== 'classic-frost' && refraction !== 'off';
+}
+
+export function buildObsidianTakeoverGuidance({ pluginsDir, configPath, configDirs } = {}) {
+  const hasExplicit = Boolean(pluginsDir || configPath || (Array.isArray(configDirs) && configDirs.length > 0));
+  const status = hasExplicit
+    ? detectObsidianPrismActive({ pluginsDir, configPath, configDirs })
+    : detectObsidianPrismActive();
+  const fallbackDir = process.env.ANTIGRAVITY_CONFIG_DIR || join(homedir(), '.gemini', 'config');
+  const cPath = configPath
+    || status.hit?.configPath
+    || (status.hit?.configDir ? join(status.hit.configDir, 'config.json') : join(fallbackDir, 'config.json'));
+  return {
+    ok: true,
+    executed: false,
+    obsidianPrismActive: status.active,
+    effectiveMode: status.active ? 'coexist-yield' : 'standalone',
+    configPath: cPath,
+    steps: [
+      '1. 当前检测到 Obsidian Prism 正在运行，DreamSkin 已自动进入 coexist-yield 零注入避让模式（不会修改 Obsidian Prism 任何文件）。',
+      '2. 如需改用 DreamSkin Prism 接管 Antigravity，请在 Antigravity 插件管理中停用 obsidian-prism，或确认执行接管后再启用 Antigravity 换肤开关。',
+      '3. 在避让期间，DreamSkin Studio 的 182 天 / 14 天 SQLite 用量分析大屏与其余 12 端（DSH NEXT / Codex / Cherry 等）均可正常使用。',
+    ],
+  };
 }

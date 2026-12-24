@@ -4,10 +4,11 @@
 // Produces zero-external-URL, zero-localStorage, single-file browser bundles at:
 //   - src/prism/optical/optical-bundle.js
 //   - src/channels/dsh-plugin/lib/optical-bundle.js
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { buildRhineBrowserRuntimeIife } from '../src/prism/rhine/rhine-theme-engine.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEV_ROOT = resolve(__dirname, '..');
@@ -26,6 +27,26 @@ const UPSTREAM_FILES = [
   'smooth-caret.js',
   'effort-slider.js',
   'slider-coexist.js',
+];
+
+const BUNDLE_MODULES = [
+  'motion-engine.js',
+  'animated-icons.js',
+  'prism-rim-canvas.js',
+  'ripple-core.js',
+  'mascot-bond-and-season.js',
+  'dual-mascot-rig.js',
+  'input-pet.js',
+  'smooth-caret.js',
+  'motion-themes-9.js',
+  'crystal-prism-core.js',
+  'model-glyph-crystal.js',
+  'vial-core.js',
+  'pulse-vial-bridge.js',
+  'model-picker-enhanced.js',
+  'effort-slider.js',
+  'slider-coexist.js',
+  'optical-suite.js',
 ];
 
 function sanitizeForPrivacy(name, source) {
@@ -73,6 +94,9 @@ function sanitizeForPrivacy(name, source) {
     out = out.replace(/\bsessionStorage\b/g, '__agMemSessionDisabled');
     out = 'try { (typeof globalThis !== "undefined" ? globalThis : window).__agCodexEffortSliderDisableAutoBoot = true; } catch (_) {}\n' + out;
   }
+  if (name === 'pulse-vial-bridge.js') {
+    out = out.replace(/sG=\(\)\s*=>\s*o\.storage\|\|W\.localStorage/g, 'sG=()=>o.storage||null');
+  }
   // Strip any stray http(s):// comment links so privacy guardrail tests stay 100% green
   out = out.replace(/https?:\/\/(?!127\.0\.0\.1|localhost)[^\s"'`)]+/gi, '[upstream-ref]');
   return out;
@@ -84,6 +108,10 @@ export function syncUpstreamFromObsidian() {
   for (const file of UPSTREAM_FILES) {
     const src = join(OBSIDIAN_REF_DIR, file);
     const dst = join(OPTICAL_DIR, file);
+    // Hard-lock 73db54d: never overwrite existing dual-mascot-rig.js during upstream sync
+    if (file === 'dual-mascot-rig.js' && existsSync(dst)) {
+      continue;
+    }
     if (existsSync(src)) {
       const raw = readFileSync(src, 'utf8');
       writeFileSync(dst, sanitizeForPrivacy(file, raw), 'utf8');
@@ -99,7 +127,7 @@ export function syncUpstreamFromObsidian() {
   return synced;
 }
 
-export function buildOpticalBundle({ syncUpstream = false, dryRun = false } = {}) {
+export function buildOpticalBundle({ syncUpstream = false } = {}) {
   if (syncUpstream) syncUpstreamFromObsidian();
   mkdirSync(OPTICAL_DIR, { recursive: true });
   mkdirSync(DSH_PLUGIN_LIB_DIR, { recursive: true });
@@ -113,12 +141,13 @@ export function buildOpticalBundle({ syncUpstream = false, dryRun = false } = {}
     ' *   - 0DNANCY / agy-claude-style (MIT, optical foundation & mascot base)',
     ' *   - LLYSH-HANNARI / antigravity-Codex-Claude-effort-slider (MIT, Antigravity reasoning effort slider)',
     ' *   - wp3171216237 / dsh-TUI (MIT, Deepy whale pixel mascot reference)',
+    ' *   - Lumidarin / agy-capsule (MIT, polymorphic input pet architecture; zero third-party art assets)',
     ' * Privacy Contract: zero external URLs, zero cookies, zero host storage access.',
     ' */',
     '',
   ].join('\n');
 
-  const orderedFiles = [...UPSTREAM_FILES, 'context-vial.js', 'optical-suite.js'];
+  const orderedFiles = [...BUNDLE_MODULES];
   const chunks = [header];
   for (const file of orderedFiles) {
     const full = join(OPTICAL_DIR, file);
@@ -139,23 +168,70 @@ export function buildOpticalBundle({ syncUpstream = false, dryRun = false } = {}
   if (/document\.cookie|localStorage|sessionStorage|\.credentials\.yaml/i.test(bundle)) {
     throw new Error('optical-bundle.js failed privacy audit: references forbidden storage/cookie API');
   }
+  if (/ZipZipPipe|OHHHHHHHO/i.test(bundle)) {
+    throw new Error('optical-bundle.js failed copyright audit: references forbidden third-party pet assets');
+  }
 
   const outOptical = join(OPTICAL_DIR, 'optical-bundle.js');
   const outDsh = join(DSH_PLUGIN_LIB_DIR, 'optical-bundle.js');
-  if (!dryRun) {
-    const writeAtomic = (target, content) => {
-      const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
-      writeFileSync(tmp, content, 'utf8');
-      renameSync(tmp, target);
-    };
-    writeAtomic(outOptical, bundle);
-    writeAtomic(outDsh, bundle);
+  const outDshRhine = join(DSH_PLUGIN_LIB_DIR, 'rhine-runtime.js');
+  const outDshAutopilot = join(DSH_PLUGIN_LIB_DIR, 'ch27-context-autopilot.js');
+  const dshRhineBundle = buildRhineBrowserRuntimeIife({ embedCss: true });
+  new vm.Script(dshRhineBundle, { filename: 'dsh-rhine-runtime.js' });
+  if (/https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(dshRhineBundle)) {
+    throw new Error('dsh rhine-runtime.js failed privacy audit: contains external URL');
   }
-  return { bytes: Buffer.byteLength(bundle, 'utf8'), bundle, outOptical, outDsh };
+  if (/document\.cookie|localStorage|sessionStorage|\.credentials\.yaml/i.test(dshRhineBundle)) {
+    throw new Error('dsh rhine-runtime.js failed privacy audit: references forbidden storage/cookie API');
+  }
+  const ch27SourcePath = join(DEV_ROOT, 'src', 'prism', 'host', 'channels', 'ch27-context-autopilot.js');
+  const dshAutopilotBundle = readFileSync(ch27SourcePath, 'utf8');
+  new vm.Script(dshAutopilotBundle, { filename: 'dsh-ch27-context-autopilot.js' });
+  if (/https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(dshAutopilotBundle)) {
+    throw new Error('dsh ch27-context-autopilot.js failed privacy audit: contains external URL');
+  }
+  if (/document\.cookie|localStorage|sessionStorage|\.credentials\.yaml/i.test(dshAutopilotBundle)) {
+    throw new Error('dsh ch27-context-autopilot.js failed privacy audit: references forbidden storage/cookie API');
+  }
+  const outDshHakimi = join(DSH_PLUGIN_LIB_DIR, 'ch28-hakimi-suite.js');
+  const outDshHakimiSplash = join(DSH_PLUGIN_LIB_DIR, 'hakimi-splash.js');
+  const ch28SourcePath = join(DEV_ROOT, 'src', 'prism', 'host', 'channels', 'ch28-hakimi-suite.js');
+  const hakimiSplashPath = join(DEV_ROOT, 'src', 'prism', 'hakimi', 'splash-choreography.js');
+  const dshHakimiBundle = readFileSync(ch28SourcePath, 'utf8');
+  const dshHakimiSplashBundle = readFileSync(hakimiSplashPath, 'utf8');
+  new vm.Script(dshHakimiBundle, { filename: 'dsh-ch28-hakimi-suite.js' });
+  new vm.Script(dshHakimiSplashBundle, { filename: 'dsh-hakimi-splash.js' });
+  for (const [label, srcText] of [['dsh ch28-hakimi-suite.js', dshHakimiBundle], ['dsh hakimi-splash.js', dshHakimiSplashBundle]]) {
+    if (/https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(srcText)) {
+      throw new Error(`${label} failed privacy audit: contains external URL`);
+    }
+    if (/document\.cookie|localStorage|sessionStorage|\.credentials\.yaml/i.test(srcText)) {
+      throw new Error(`${label} failed privacy audit: references forbidden storage/cookie API`);
+    }
+  }
+  writeFileSync(outOptical, bundle, 'utf8');
+  writeFileSync(outDsh, bundle, 'utf8');
+  writeFileSync(outDshRhine, dshRhineBundle, 'utf8');
+  writeFileSync(outDshAutopilot, dshAutopilotBundle, 'utf8');
+  writeFileSync(outDshHakimi, dshHakimiBundle, 'utf8');
+  writeFileSync(outDshHakimiSplash, dshHakimiSplashBundle, 'utf8');
+  return {
+    bytes: Buffer.byteLength(bundle, 'utf8'),
+    rhineBytes: Buffer.byteLength(dshRhineBundle, 'utf8'),
+    autopilotBytes: Buffer.byteLength(dshAutopilotBundle, 'utf8'),
+    hakimiBytes: Buffer.byteLength(dshHakimiBundle, 'utf8'),
+    hakimiSplashBytes: Buffer.byteLength(dshHakimiSplashBundle, 'utf8'),
+    outOptical,
+    outDsh,
+    outDshRhine,
+    outDshAutopilot,
+    outDshHakimi,
+    outDshHakimiSplash,
+  };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const syncUpstream = process.argv.includes('--sync') || !existsSync(join(OPTICAL_DIR, 'dual-mascot-rig.js'));
   const res = buildOpticalBundle({ syncUpstream });
-  console.log(JSON.stringify({ ok: true, syncUpstream, bytes: res.bytes, outOptical: res.outOptical, outDsh: res.outDsh }, null, 2));
+  console.log(JSON.stringify({ ok: true, syncUpstream, ...res }, null, 2));
 }

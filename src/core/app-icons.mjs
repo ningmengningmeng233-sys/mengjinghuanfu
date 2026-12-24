@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { inflateSync } from 'node:zlib';
 
 const execFileAsync = promisify(execFile);
 
@@ -38,12 +39,6 @@ const FALLBACK_SVGS = {
     <defs><linearGradient id="m1" x1="12" y1="14" x2="52" y2="50" gradientUnits="userSpaceOnUse"><stop stop-color="#FB923C"/><stop offset="1" stop-color="#EC4899"/></linearGradient></defs>
     <rect x="4" y="4" width="56" height="56" rx="15" fill="#1C131C" stroke="url(#m1)" stroke-width="2.2"/>
     <path d="M16 42V22L27 34L37 22V42M43 25L49 32L43 39" stroke="url(#m1)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>`,
-  'minimax-design': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-    <defs><linearGradient id="m2" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse"><stop stop-color="#F472B6"/><stop offset="1" stop-color="#A855F7"/></linearGradient></defs>
-    <rect x="4" y="4" width="56" height="56" rx="15" fill="#1A1224" stroke="url(#m2)" stroke-width="2.2"/>
-    <circle cx="28" cy="30" r="11" fill="url(#m2)" fill-opacity=".85"/>
-    <circle cx="38" cy="36" r="10" fill="#60A5FA" fill-opacity=".68"/>
   </svg>`,
   zcode: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
     <defs><linearGradient id="zc" x1="14" y1="12" x2="50" y2="52" gradientUnits="userSpaceOnUse"><stop stop-color="#A78BFA"/><stop offset="1" stop-color="#38BDF8"/></linearGradient></defs>
@@ -210,6 +205,190 @@ exit 1
   }
 }
 
+export function detectPngMonochromeTone(pngBuf) {
+  try {
+    if (!pngBuf || (!Buffer.isBuffer(pngBuf) && !(pngBuf instanceof Uint8Array))) return 'color';
+    const buf = Buffer.isBuffer(pngBuf) ? pngBuf : Buffer.from(pngBuf);
+    if (buf.length < 33) return 'color';
+    // Verify 8-byte PNG signature
+    if (
+      buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47 ||
+      buf[4] !== 0x0d || buf[5] !== 0x0a || buf[6] !== 0x1a || buf[7] !== 0x0a
+    ) {
+      return 'color';
+    }
+
+    let width = 0;
+    let height = 0;
+    let bitDepth = 0;
+    let colorType = -1;
+    let compression = -1;
+    let filterMethod = -1;
+    let interlace = -1;
+    let hasIhdr = false;
+    const idatChunks = [];
+
+    let offset = 8;
+    while (offset + 12 <= buf.length) {
+      const len = buf.readUInt32BE(offset);
+      const type = buf.toString('ascii', offset + 4, offset + 8);
+      const dataStart = offset + 8;
+      const dataEnd = dataStart + len;
+      if (dataEnd + 4 > buf.length) break;
+
+      if (type === 'IHDR') {
+        if (len < 13) return 'color';
+        width = buf.readUInt32BE(dataStart);
+        height = buf.readUInt32BE(dataStart + 4);
+        bitDepth = buf[dataStart + 8];
+        colorType = buf[dataStart + 9];
+        compression = buf[dataStart + 10];
+        filterMethod = buf[dataStart + 11];
+        interlace = buf[dataStart + 12];
+        hasIhdr = true;
+      } else if (type === 'IDAT') {
+        idatChunks.push(buf.subarray(dataStart, dataEnd));
+      } else if (type === 'IEND') {
+        break;
+      }
+      offset = dataEnd + 4;
+    }
+
+    if (!hasIhdr || width <= 0 || height <= 0 || width > 4096 || height > 4096 || width * height > 4096 * 4096) {
+      return 'color';
+    }
+    if (bitDepth !== 8 || (colorType !== 6 && colorType !== 4) || compression !== 0 || filterMethod !== 0 || interlace !== 0) {
+      return 'color';
+    }
+    if (idatChunks.length === 0) return 'color';
+
+    const raw = inflateSync(Buffer.concat(idatChunks));
+    const bpp = colorType === 6 ? 4 : 2;
+    const stride = width * bpp;
+    if (raw.length < height * (1 + stride)) return 'color';
+
+    let prevRow = new Uint8Array(stride);
+    let curRow = new Uint8Array(stride);
+    const transMask = new Uint8Array(width * height);
+
+    let transparentPixels = 0;
+    let solidPixels = 0;
+    let lightPixels = 0;
+    let darkPixels = 0;
+    let hasTransparentCorner = false;
+    let minX = width;
+    let maxX = -1;
+    let minY = height;
+    let maxY = -1;
+
+    for (let y = 0; y < height; y++) {
+      const rowStart = y * (1 + stride);
+      const filterType = raw[rowStart];
+      if (filterType > 4) return 'color';
+
+      for (let i = 0; i < stride; i++) {
+        const xVal = raw[rowStart + 1 + i];
+        const a = i >= bpp ? curRow[i - bpp] : 0;
+        const b = prevRow[i];
+        const c = i >= bpp ? prevRow[i - bpp] : 0;
+        let recon;
+        if (filterType === 0) {
+          recon = xVal;
+        } else if (filterType === 1) {
+          recon = (xVal + a) & 0xff;
+        } else if (filterType === 2) {
+          recon = (xVal + b) & 0xff;
+        } else if (filterType === 3) {
+          recon = (xVal + ((a + b) >> 1)) & 0xff;
+        } else {
+          const p = a + b - c;
+          const pa = Math.abs(p - a);
+          const pb = Math.abs(p - b);
+          const pc = Math.abs(p - c);
+          const pr = pa <= pb && pa <= pc ? a : (pb <= pc ? b : c);
+          recon = (xVal + pr) & 0xff;
+        }
+        curRow[i] = recon;
+      }
+
+      const isEdgeRow = y === 0 || y === height - 1;
+      const rowOffset = y * width;
+      for (let x = 0; x < width; x++) {
+        let r, g, b, a;
+        if (colorType === 6) {
+          const idx = x * 4;
+          r = curRow[idx];
+          g = curRow[idx + 1];
+          b = curRow[idx + 2];
+          a = curRow[idx + 3];
+        } else {
+          const idx = x * 2;
+          const v = curRow[idx];
+          r = v;
+          g = v;
+          b = v;
+          a = curRow[idx + 1];
+        }
+
+        if (a < 32) {
+          transparentPixels++;
+          transMask[rowOffset + x] = 1;
+          if (isEdgeRow && (x === 0 || x === width - 1)) {
+            hasTransparentCorner = true;
+          }
+        } else if (a >= 160) {
+          solidPixels++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          const maxC = Math.max(r, g, b);
+          const minC = Math.min(r, g, b);
+          if (maxC - minC <= 36) {
+            const lum = (r + g + b) / 3;
+            if (lum >= 205) lightPixels++;
+            else if (lum <= 55) darkPixels++;
+          }
+        }
+      }
+
+      const tmp = prevRow;
+      prevRow = curRow;
+      curRow = tmp;
+    }
+
+    const totalPixels = width * height;
+    if (
+      !hasTransparentCorner ||
+      solidPixels <= 0 ||
+      transparentPixels / totalPixels < 0.24 ||
+      solidPixels / totalPixels > 0.65 ||
+      maxX < minX ||
+      maxY < minY
+    ) {
+      return 'color';
+    }
+
+    const bboxTotal = (maxX - minX + 1) * (maxY - minY + 1);
+    let bboxTransparent = 0;
+    for (let y = minY; y <= maxY; y++) {
+      const rowOffset = y * width;
+      for (let x = minX; x <= maxX; x++) {
+        bboxTransparent += transMask[rowOffset + x];
+      }
+    }
+    if (bboxTotal <= 0 || bboxTransparent / bboxTotal < 0.14) {
+      return 'color';
+    }
+
+    if (lightPixels / solidPixels >= 0.85) return 'mono-light';
+    if (darkPixels / solidPixels >= 0.85) return 'mono-dark';
+    return 'color';
+  } catch {
+    return 'color';
+  }
+}
+
 export async function resolveAppIcon({ app, dataDir, legacyRoot } = {}) {
   const appId = String(app?.id || 'unknown');
   const iconCacheDir = join(dataDir, 'app-icons');
@@ -217,7 +396,8 @@ export async function resolveAppIcon({ app, dataDir, legacyRoot } = {}) {
   const pngPath = join(iconCacheDir, `${appId}.png`);
 
   if (existsSync(pngPath) && statSync(pngPath).size > 100) {
-    return { contentType: 'image/png', body: readFileSync(pngPath), source: 'native-png' };
+    const body = readFileSync(pngPath);
+    return { contentType: 'image/png', body, source: 'native-png', tone: detectPngMonochromeTone(body) };
   }
 
   // Deduplicate concurrent extractions for the same appId
@@ -234,12 +414,14 @@ export async function resolveAppIcon({ app, dataDir, legacyRoot } = {}) {
   }
   const ok = await inflight.get(key);
   if (ok && existsSync(pngPath) && statSync(pngPath).size > 100) {
-    return { contentType: 'image/png', body: readFileSync(pngPath), source: 'native-png' };
+    const body = readFileSync(pngPath);
+    return { contentType: 'image/png', body, source: 'native-png', tone: detectPngMonochromeTone(body) };
   }
 
   return {
     contentType: 'image/svg+xml; charset=utf-8',
     body: Buffer.from(getFallbackAppIconSvg(appId), 'utf8'),
     source: 'fallback-svg',
+    tone: 'color',
   };
 }

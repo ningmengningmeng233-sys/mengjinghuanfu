@@ -127,6 +127,11 @@
 
   var SCHEMES = [
     { id: 'prism-default', zh: '黑曜', en: 'Obsidian', c1: '#09090B', c2: '#141418', acc: '#669DF6' },
+    { id: 'codex', zh: 'Codex 浅', en: 'Codex', c1: '#F7F7F8', c2: '#FFFFFF', acc: '#10A37F' },
+    { id: 'codex-pure-white', zh: '纯白极简', en: 'Pure White', c1: '#FFFFFF', c2: '#FAFAFA', acc: '#0F172A' },
+    { id: 'codex-dark', zh: 'Codex 暗', en: 'Codex Dark', c1: '#101216', c2: '#161920', acc: '#38BDF8' },
+    { id: 'daylight-crystal', zh: '白昼水晶', en: 'Daylight Crystal', c1: '#EEF4FB', c2: '#FFFFFF', acc: '#0284C7' },
+    { id: 'warm-alabaster', zh: '暖雪花石膏', en: 'Warm Alabaster', c1: '#F7F3EC', c2: '#FDFBF7', acc: '#B45309' },
     { id: 'warm-carbon', zh: '暖炭', en: 'Warm', c1: '#10100F', c2: '#1B1A18', acc: '#D97757' },
     { id: 'catppuccin', zh: '猫布', en: 'Mocha', c1: '#181825', c2: '#313244', acc: '#CBA6F7' },
     { id: 'nord', zh: '极地', en: 'Nord', c1: '#242933', c2: '#3B4252', acc: '#88C0D0' },
@@ -471,7 +476,7 @@
     '#R .pp-deck-row{display:flex;align-items:center;gap:6px;}',
     '#R .pp-micro{font-family:var(--pp-mono);font-size:9.5px;font-weight:600;letter-spacing:.06em;color:var(--pp-muted);width:44px;flex-shrink:0;}',
     '#R .pp-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex:1;}',
-    '#R .pp-preset{height:25px;padding:0 6px;border-radius:6px;border:1px solid var(--pp-border);background:transparent;color:var(--pp-fg2);font-size:11.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .14s ease;}',
+    '#R .pp-preset{height:25px;padding:0 6px;border-radius:6px;border:1px solid var(--pp-border);background:transparent;color:var(--pp-fg2);font-size:11.5px;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color .14s ease,border-color .14s ease,color .14s ease;}',
     '#R .pp-preset:hover{background:var(--pp-hover);color:var(--pp-fg);}',
     '#R .pp-preset[aria-pressed="true"]{border-color:color-mix(in srgb,var(--pp-accent) 65%,transparent);background:color-mix(in srgb,var(--pp-accent) 15%,transparent);color:var(--pp-accent);font-weight:600;}',
     '#R .pp-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;padding:2px;border-radius:8px;border:1px solid var(--pp-border);background:var(--pp-fill);flex:1;}',

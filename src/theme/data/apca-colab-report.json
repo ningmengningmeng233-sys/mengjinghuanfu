@@ -1,0 +1,89 @@
+{
+  "schema": "dreamskin-prism-v5/colab-apca-report",
+  "generatedAt": "2026-12-19T12:43:39Z",
+  "runtime": {
+    "provider": "Google Colab (colab-monitor MCP)",
+    "requestedAccelerator": "L4",
+    "actualAccelerator": "Tesla T4",
+    "cudaDeviceCount": 1,
+    "torchVersion": "2.14.1+cu130",
+    "lifecycle": "auto-created, auto-stopped (0 active runtimes, 0.00/hr burn rate)"
+  },
+  "benchmark": {
+    "primaryRun": {
+      "label": "run2_t4_1967k",
+      "totalSamples": 1967188,
+      "elapsedSeconds": 0.757
+    },
+    "initialRun": {
+      "label": "run1_t4_896k",
+      "session": "t4-a9fef",
+      "totalSamples": 896973,
+      "elapsedSeconds": 0.754
+    }
+  },
+  "targets": {
+    "minCodeLcTarget": 75,
+    "minAnsiLcTarget": 65,
+    "minCommentLcTarget": 58,
+    "minCvdDeltaEOkTarget": 0.14
+  },
+  "surfacesEvaluated": {
+    "dark": [
+      "#15161a",
+      "#151418",
+      "#0E1018",
+      "#121713",
+      "#10182a"
+    ],
+    "light": [
+      "#FAF7F0",
+      "#eef4fb",
+      "#FCF7EC",
+      "#F8FBFC"
+    ]
+  },
+  "roleMinLcSummary": {
+    "keyword": { "darkMinLc": 85.36, "lightMinLc": 90.6 },
+    "string": { "darkMinLc": 92.51, "lightMinLc": 86.52 },
+    "number": { "darkMinLc": 86.33, "lightMinLc": 85.88 },
+    "func": { "darkMinLc": 87.55, "lightMinLc": 87.49 },
+    "type": { "darkMinLc": 91.42, "lightMinLc": 86.24 },
+    "variable": { "darkMinLc": 85.24, "lightMinLc": 88.36 },
+    "operator": { "darkMinLc": 92.1, "lightMinLc": 87.2 },
+    "comment": { "darkMinLc": 73.9, "lightMinLc": 79.73 },
+    "diffAdded": { "darkMinLc": 85.82, "lightMinLc": 75.01 },
+    "diffRemoved": { "darkMinLc": 77.67, "lightMinLc": 88.42 },
+    "ansiCyan": { "darkMinLc": 86.15, "lightMinLc": 85.05 },
+    "ansiYellow": { "darkMinLc": 84.89, "lightMinLc": 84.18 }
+  },
+  "cvdAccessibility": {
+    "model": "Machado-2009 (severity=1.0, linear sRGB -> OKLab deltaE_ok)",
+    "lightDiffOptimization": {
+      "pairEvaluated": 900235,
+      "added": { "hue": 208.0, "chroma": 0.0611, "lightness": 0.4756, "minLc": 75.01 },
+      "removed": { "hue": 46.0, "chroma": 0.08, "lightness": 0.3, "minLc": 93.2 },
+      "deltaE_ok": {
+        "normal": 0.2242,
+        "protanopia": 0.2455,
+        "deuteranopia": 0.1901,
+        "tritanopia": 0.2475,
+        "worstCaseMin": 0.1901
+      }
+    },
+    "darkDiffInitialSearch": {
+      "pairEvaluated": 127965,
+      "added": { "hue": 185.0, "chroma": 0.155, "lightness": 0.88, "minLc": 85.97 },
+      "removed": { "hue": 48.3, "chroma": 0.18, "lightness": 0.68, "minLc": 43.7 },
+      "deltaE_ok": {
+        "normal": 0.3702,
+        "protanopia": 0.3528,
+        "deuteranopia": 0.2462,
+        "tritanopia": 0.4259,
+        "worstCaseMin": 0.2462
+      }
+    },
+    "minObservedWorstCaseDeltaEOk": 0.1901,
+    "meetsMin014Threshold": true
+  }
+}

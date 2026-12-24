@@ -1,15 +1,16 @@
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) {
-    module.exports = api;
-  } else {
+  const api = factory(root);
+  if (root && typeof root === 'object') {
     root.__agDualMascotRig = api;
     root.__agPrismMascotArt = api.mascotArt;
     if (typeof window !== 'undefined' && window && window !== root) {
       window.__agPrismMascotArt = api.mascotArt;
     }
   }
-})(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (G) {
   'use strict';
 
   /**
@@ -949,7 +950,21 @@
       if (opts.crystal && !CRYSTAL_HIDE_POSES.has(poseKey) && !(extraSym && !CRYSTAL_OK_SYMS.has(extraSym))) {
         crystal = opts.crystalBob ? PROPS.iceCrystalHi : PROPS.iceCrystal;
       }
-      return [backProp, shadow, legs, body, mouth, eyes, clawL, clawR, prop1, prop2, crystal, extraSym].filter(Boolean);
+      const wDec = opts.winter
+        ? G?.__agPrismMascotWinterDecor?.buildWinterLayers?.({
+            kind,
+            poseKey,
+            bodyKey: s.body,
+            body,
+            clawLKey: s.clawL,
+            clawRKey: s.clawR,
+            tickIdx,
+            reduced: !!opts.reduced,
+            crystal: !!crystal,
+            hasTopProp: !!(prop1 || prop2),
+          })
+        : null;
+      return [backProp, shadow, legs, body, mouth, eyes, clawL, clawR, ...(wDec || []), prop1, prop2, crystal, extraSym].filter(Boolean);
     }
 
     let ears = resolvePart(p.ears, s.ears);
@@ -1342,6 +1357,7 @@
     if (!hostEl) return null;
     const doc = hostEl.ownerDocument;
     const win = (doc?.defaultView) || (typeof window !== 'undefined' ? window : null);
+    const getHopApi = () => win?.__agPrismMascotHop || G?.__agPrismMascotHop || null;
     let hostSleep = false;
     let inspectState = null;
     let wb = false;
@@ -1572,6 +1588,7 @@
     let popoverRightWidth = Number(options.popoverRightWidth || 0);
     let miniPileEnabled = !!roster.minis;
     let orchestrator = !!options.orchestrator;
+    let winter = !!options.winter;
     let prismaticCoat = readChromaSaved();
     const sharedSessionGates =
       !options.storage && hostEl && typeof hostEl === 'object'
@@ -1598,9 +1615,25 @@
       pairCooldowns.set(key, now + cdMs);
       return true;
     };
+    let bnd = null;
+    const gB = () => {
+      if (disposed || bnd) return disposed ? null : bnd;
+      const m = win?.__agPrismMascotBond || G?.__agPrismMascotBond || null;
+      return (bnd = m?.mountRigBond?.(win, {
+        storage: options.storage || null,
+        nowFn: nowMs,
+        mains: activeMainActors,
+        workers: workingActors,
+        tower: getTowerMembers,
+        ent: getEnt,
+        isMini: isMiniEnt,
+      }) || null);
+    };
+    const rb = (...a) => gB()?.rb(...a);
     let lastInteraction = { type: null, pair: null, at: 0, tick: -1 };
     const recordInteraction = (type, pair, now = nowMs()) => {
       lastInteraction = { type, pair, at: now, tick: tickIdx };
+      gB()?.ri(type, pair, now);
     };
     let pauseTimer = 0;
     let theaterTimer = 0;
@@ -2935,6 +2968,7 @@
           crystalBob: !reducedMotion && floor(tickIdx / 6) % 2 === 1,
           eyeScan: inspectState ? 0 : a.eyeScan || fx.glance,
           noShadow: a.dragging || a.y < -2 || !!a.stackedOn,
+          winter: a.kind === 'clawd' && winter,
           dir: a.faceDir || (a.vx < 0 || a.patrolDir < 0 ? 'left' : 'right'),
         });
 
@@ -2959,7 +2993,7 @@
           bLv = round(rim.s * max(0, 1 - abs(dx) / 240) * max(0, 1 - abs(fy) / 48) * 12);
           if (bLv > 0) bDir = clamp(round(-dx / 55), -2, 2);
         }
-        const tintState = `${a.kind}:${crystalActive ? 1 : 0}:${rulerOn ? 1 : 0}:${isChromaCat ? `p${phaseBucket}_${earSparkPhase}` : '0'}${bLv ? `:r${bLv}_${bDir}_${rim.t}_${rim.d ? 1 : 0}` : ''}`;
+        const tintState = `${a.kind}:${crystalActive ? 1 : 0}:${winter && a.kind === 'clawd' ? 1 : 0}:${rulerOn ? 1 : 0}:${isChromaCat ? `p${phaseBucket}_${earSparkPhase}` : '0'}${bLv ? `:r${bLv}_${bDir}_${rim.t}_${rim.d ? 1 : 0}` : ''}`;
         const snappedTy = round(Number(nodOffset || 0) / PX) * PX;
         const frameIdx = computeLayersFrameIdx(layers);
         const rc = a.lastRender;
@@ -5423,7 +5457,7 @@
 
     return {
       setState(next = {}) {
-        const prev = [popoverRightWidth, camp, streaming, streamTier, hasError, yieldMode, leapOffsetY, miniPileEnabled, quadEnabled, orchestrator, reducedMotion, mascotSpec];
+        const prev = [popoverRightWidth, camp, streaming, streamTier, hasError, yieldMode, leapOffsetY, miniPileEnabled, quadEnabled, orchestrator, reducedMotion, mascotSpec, winter];
         if (next.camp !== undefined) camp = normalizeCamp(next.camp);
         if (next.streaming !== undefined) streaming = !!next.streaming;
         if (next.streamTier !== undefined) streamTier = Number(next.streamTier || 2);
@@ -5432,6 +5466,7 @@
         if (next.leapOffsetY !== undefined) leapOffsetY = Number(next.leapOffsetY || 0);
         if (next.popoverRightWidth !== undefined) popoverRightWidth = Number(next.popoverRightWidth || 0);
         if (next.orchestrator !== undefined) orchestrator = !!next.orchestrator;
+        if (next.winter !== undefined) winter = !!next.winter;
         if (next.reducedMotion !== undefined) {
           reducedMotion = !!next.reducedMotion;
           if (reducedMotion && !prev[10]) freezeMotion();
@@ -5476,7 +5511,7 @@
         quadEnabled = nextQuad;
         miniPileEnabled = nextMinis;
 
-        const cur = [popoverRightWidth, camp, streaming, streamTier, hasError, yieldMode, leapOffsetY, miniPileEnabled, quadEnabled, orchestrator, reducedMotion, mascotSpec];
+        const cur = [popoverRightWidth, camp, streaming, streamTier, hasError, yieldMode, leapOffsetY, miniPileEnabled, quadEnabled, orchestrator, reducedMotion, mascotSpec, winter];
         if (cur.every((v, i) => v === prev[i])) return;
 
         if (mascotSpec !== prev[11] || quadEnabled !== prev[8]) {
@@ -5703,8 +5738,10 @@
           recordInteraction('egg:cheer', mains[0]?.id || 'cat', now);
         } else if (/[?？]$/.test(trimmed)) {
           for (const w of workers) startClip(w, 'tilt', 750, { rot: -9, sym: 'q' });
+          rb('typing_punct', 1, now);
         } else if (/[!！]$/.test(trimmed)) {
           for (const w of workers) startClip(w, 'wow', 700, { sym: 'bang' });
+          rb('typing_punct', 1, now);
         } else {
           for (const w of workers) {
             w.nodY = PX; // 打字点头：整格下沉 1 格
@@ -5839,8 +5876,14 @@
         if (!isVramSleepState() && !isWindowBlurred() && !isPpOpen()) renderAllFrames();
       },
       syncPowerState: syncPwr,
+      getHopBridge: getHopApi,
+      getBondState() { return gB()?.state() || null; },
+      flushBond() { return gB()?.flush() || false; },
       dispose() {
         disposed = true;
+        bnd?.dispose();
+        bnd = null;
+        try { getHopApi()?.cancelForStage?.(hostEl); } catch {}
         rim.on = false;
         rim.s = 0;
         rimSig = '0';

@@ -188,6 +188,21 @@ export function resolveDefaultPrismDataDir(explicitDir = '') {
   return join(base, 'DreamSkin', 'v4');
 }
 
+export function resolveDefaultV5DataDir(explicitDir = '') {
+  if (explicitDir && String(explicitDir).trim()) return resolve(String(explicitDir).trim());
+  if (process.env.DREAMSKIN_V5_DATA_DIR && process.env.DREAMSKIN_V5_DATA_DIR.trim()) {
+    return resolve(process.env.DREAMSKIN_V5_DATA_DIR.trim());
+  }
+  if (process.env.DREAMSKIN_DATA_DIR && process.env.DREAMSKIN_DATA_DIR.trim()) {
+    return join(resolve(process.env.DREAMSKIN_DATA_DIR.trim()), 'v5');
+  }
+  if (process.platform === 'darwin') {
+    return join(homedir(), 'Library', 'Application Support', 'DreamSkin', 'v5');
+  }
+  const base = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local');
+  return join(base, 'DreamSkin', 'v5');
+}
+
 /**
  * Non-destructively migrate user config, presets, shortcut backups & uploads from legacy
  * `~/.agy-wallpaper-prism` into `ANTIGRAVITY_EXECUTABLE_DATA_DIR` on first v2.0 boot.
@@ -380,13 +395,14 @@ export async function createPrismStore(opts = {}) {
   mkdirSync(presetsDir, { recursive: true });
 
   let config = sanitizeConfig({}, DEFAULT_CONFIG);
+  let lastPersistedConfig = { ...config };
   let writeQueue = Promise.resolve();
   let uploadSeq = 0;
   let cachedUserPresets = null;
   let configDirty = false;
   let microtaskScheduled = false;
   let debounceTimer = null;
-  let pendingFlushResolvers = [];
+  let pendingFlushWaiters = [];
 
   function enqueueWrite(fn) {
     const next = writeQueue.then(fn, fn);
@@ -401,18 +417,29 @@ export async function createPrismStore(opts = {}) {
     }
     microtaskScheduled = false;
     if (!configDirty) {
-      const waiters = pendingFlushResolvers.splice(0);
-      for (const r of waiters) r();
+      const waiters = pendingFlushWaiters.splice(0);
+      for (const w of waiters) w.resolve();
       return writeQueue;
     }
     configDirty = false;
     const snapshot = { ...config };
-    const waiters = pendingFlushResolvers.splice(0);
-    return enqueueWrite(async () => {
+    const waiters = pendingFlushWaiters.splice(0);
+    const writePromise = enqueueWrite(async () => {
       await writeAtomicJsonAsync(configPath, snapshot);
-    }).finally(() => {
-      for (const r of waiters) r();
+      lastPersistedConfig = snapshot;
     });
+    writePromise.then(
+      () => {
+        for (const w of waiters) w.resolve();
+      },
+      (err) => {
+        if (!configDirty && pendingFlushWaiters.length === 0) {
+          config = { ...lastPersistedConfig };
+        }
+        for (const w of waiters) w.reject(err);
+      },
+    );
+    return writePromise;
   }
 
   function scheduleConfigPersist({ debounceMs = 0 } = {}) {
@@ -421,7 +448,7 @@ export async function createPrismStore(opts = {}) {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
         debounceTimer = null;
-        flushConfigNow();
+        flushConfigNow().catch(() => {});
       }, debounceMs);
       if (typeof debounceTimer.unref === 'function') debounceTimer.unref();
       return Promise.resolve();
@@ -432,12 +459,12 @@ export async function createPrismStore(opts = {}) {
       debounceTimer = null;
     }
 
-    return new Promise((resolveFlush) => {
-      pendingFlushResolvers.push(resolveFlush);
+    return new Promise((resolveFlush, rejectFlush) => {
+      pendingFlushWaiters.push({ resolve: resolveFlush, reject: rejectFlush });
       if (!microtaskScheduled) {
         microtaskScheduled = true;
         queueMicrotask(() => {
-          flushConfigNow();
+          flushConfigNow().catch(() => {});
         });
       }
     });
@@ -465,12 +492,14 @@ export async function createPrismStore(opts = {}) {
     if (!existsSync(configPath)) {
       config = sanitizeConfig({}, DEFAULT_CONFIG);
       writeAtomicJsonSync(configPath, config);
+      lastPersistedConfig = { ...config };
       return config;
     }
     try {
       const rawText = readFileSync(configPath, 'utf8').replace(/^\uFEFF/, '');
       const parsed = JSON.parse(rawText);
       config = sanitizeConfig(parsed, DEFAULT_CONFIG);
+      lastPersistedConfig = { ...config };
     } catch {
       // Back up corrupt config before re-initializing cleanly
       try {
@@ -478,6 +507,7 @@ export async function createPrismStore(opts = {}) {
       } catch { /* ignore */ }
       config = sanitizeConfig({}, DEFAULT_CONFIG);
       writeAtomicJsonSync(configPath, config);
+      lastPersistedConfig = { ...config };
     }
     return config;
   }
@@ -690,8 +720,10 @@ export async function createPrismStore(opts = {}) {
     await enqueueWrite(async () => {
       await writeAtomicJsonAsync(join(presetsDir, `${id}.json`), record);
       cachedUserPresets = null;
-      config = sanitizeConfig({ activeProfilePresetId: id }, config);
-      await writeAtomicJsonAsync(configPath, config);
+      const nextConfig = sanitizeConfig({ activeProfilePresetId: id }, config);
+      await writeAtomicJsonAsync(configPath, nextConfig);
+      config = nextConfig;
+      lastPersistedConfig = { ...nextConfig };
     });
 
     return { preset: record, presets: listPresets(), config: getConfig() };
@@ -703,20 +735,27 @@ export async function createPrismStore(opts = {}) {
 
     await enqueueWrite(async () => {
       const userFile = join(presetsDir, `${basename(id)}.json`);
+      let nextConfig = config;
+      let needsConfigWrite = false;
       if (existsSync(userFile)) {
         try { unlinkSync(userFile); } catch { /* ignore */ }
         cachedUserPresets = null;
       } else if (FACTORY_PRESETS.some((p) => p.id === id)) {
-        const deleted = new Set(config.deletedFactoryPresets || []);
+        const deleted = new Set(nextConfig.deletedFactoryPresets || []);
         deleted.add(id);
-        config = sanitizeConfig({ deletedFactoryPresets: [...deleted] }, config);
-        await writeAtomicJsonAsync(configPath, config);
+        nextConfig = sanitizeConfig({ deletedFactoryPresets: [...deleted] }, nextConfig);
+        needsConfigWrite = true;
       } else {
         throw makeError(`Preset not found: ${id}`, 404);
       }
-      if (config.activeProfilePresetId === id) {
-        config = sanitizeConfig({ activeProfilePresetId: '' }, config);
-        await writeAtomicJsonAsync(configPath, config);
+      if (nextConfig.activeProfilePresetId === id) {
+        nextConfig = sanitizeConfig({ activeProfilePresetId: '' }, nextConfig);
+        needsConfigWrite = true;
+      }
+      if (needsConfigWrite) {
+        await writeAtomicJsonAsync(configPath, nextConfig);
+        config = nextConfig;
+        lastPersistedConfig = { ...nextConfig };
       }
     });
 
@@ -749,7 +788,9 @@ export async function createPrismStore(opts = {}) {
       ? raw.patch
       : raw.config && typeof raw.config === 'object'
         ? raw.config
-        : raw;
+        : payload.config && typeof payload.config === 'object'
+          ? payload.config
+          : raw;
 
     const patch = extractPresetPatch(rawPatch);
     if (Object.keys(patch).length === 0) {
@@ -757,7 +798,7 @@ export async function createPrismStore(opts = {}) {
     }
 
     const existingNames = new Set(listPresets().map((p) => p.name.toLowerCase()));
-    const baseName = String(raw.name || raw.title || 'Imported Preset').trim().slice(0, 72) || 'Imported Preset';
+    const baseName = String(raw.name || raw.title || payload.meta?.name || 'Imported Preset').trim().slice(0, 72) || 'Imported Preset';
     let finalName = baseName;
     let suffix = 2;
     while (existingNames.has(finalName.toLowerCase())) {
@@ -811,8 +852,10 @@ export async function createPrismStore(opts = {}) {
       } else {
         delete nextUserProps[id];
       }
-      config = sanitizeConfig({ userProps: nextUserProps }, config);
-      writeAtomicJsonSync(configPath, config);
+      const nextConfig = sanitizeConfig({ userProps: nextUserProps }, config);
+      writeAtomicJsonSync(configPath, nextConfig);
+      config = nextConfig;
+      lastPersistedConfig = { ...nextConfig };
       return { config: getConfig(), props: nextUserProps[id] || {} };
     });
   }
@@ -832,8 +875,10 @@ export async function createPrismStore(opts = {}) {
         }
         map[id] = filtered;
       }
-      config = sanitizeConfig({ perWallpaperOverrides: map }, config);
-      writeAtomicJsonSync(configPath, config);
+      const nextConfig = sanitizeConfig({ perWallpaperOverrides: map }, config);
+      writeAtomicJsonSync(configPath, nextConfig);
+      config = nextConfig;
+      lastPersistedConfig = { ...nextConfig };
       return getConfig();
     });
   }
@@ -1020,8 +1065,10 @@ export async function createPrismStore(opts = {}) {
         nextPatch.activeWallpaperId = '';
         nextPatch.wallpaperId = '';
       }
-      config = sanitizeConfig(nextPatch, config);
-      writeAtomicJsonSync(configPath, config);
+      const nextConfig = sanitizeConfig(nextPatch, config);
+      writeAtomicJsonSync(configPath, nextConfig);
+      config = nextConfig;
+      lastPersistedConfig = { ...nextConfig };
 
       return { ok: true, removedId: id, config: getConfig() };
     });

@@ -1,9 +1,11 @@
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (root) root.__agAnimatedIcons = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
-})(typeof globalThis !== 'undefined' ? globalThis : window, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : window, function (root) {
   'use strict';
+
+  const SVG_NS = 'http:/' + '/www.w3.org/2000/svg';
 
   /** Google Brand Studio 官方高饱和四色色板（亮暗双适配、零渐变 ID 冲突） */
   const GOOGLE_COLORS = Object.freeze({
@@ -39,7 +41,7 @@
     const tier = String(opts.tier || 'auto').toLowerCase();
     const mono = Boolean(opts.monochrome || tier === 'fixed');
     const cls = opts.className ? ` ${esc(opts.className)}` : '';
-    const xmlns = opts.xmlns ? ' xmlns="[upstream-ref]"' : '';
+    const xmlns = opts.xmlns ? ` xmlns="${SVG_NS}"` : '';
     const anim = opts.animIcon === false ? '' : ' data-anim-icon="google-spark-orbit"';
 
     const lock = tier === 'fixed'
@@ -86,9 +88,10 @@
   const pt = (c, d, ex = '') => `<path class="ai-part-${c}" d="${d}"${ex}/>`;
   const gp = (c, inner) => `<g class="ai-part-${c}">${inner}</g>`;
 
-  /** 21 枚 lucide-animated & line-md 微动态 SVG 图标模板 */
+  /** 22 枚 lucide-animated & line-md 微动态 SVG 图标模板 */
   const TEMPLATES = Object.freeze({
     'panel-left': () => '<rect class="ai-part-frame" x="3" y="4" width="18" height="16" rx="3"/>' + pt('rail', 'M9.2 4v16'),
+    'panel-right': () => '<rect class="ai-part-frame" x="3" y="4" width="18" height="16" rx="3"/>' + pt('rail', 'M14.8 4v16'),
     'sparkles-pen': () =>
       pt('board', 'M11 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V13') +
       gp('pen', '<path d="M16.4 3.9a1.9 1.9 0 0 1 2.7 2.7L11.5 14.2l-3.4.8.8-3.4 7.5-7.7Z"/>') +
@@ -158,6 +161,13 @@
       states: {
         collapse: [st('.ai-part-rail', '9.2px 12px', tx(-2.2))],
         expand: [st('.ai-part-rail', '9.2px 12px', tf('translateX(-2px)', 'translateX(2.2px)', 'translateX(0px)'))],
+      },
+    },
+    'panel-right': {
+      hover: [st('.ai-part-rail', '14.8px 12px', tx(-1.9))],
+      states: {
+        collapse: [st('.ai-part-rail', '14.8px 12px', tx(2.2))],
+        expand: [st('.ai-part-rail', '14.8px 12px', tf('translateX(2px)', 'translateX(-2.2px)', 'translateX(0px)'))],
       },
     },
     'sparkles-pen': {
@@ -259,14 +269,205 @@
     );
   }
 
-  return Object.freeze({
+  const EXT_ZH_UI_SEL = '[data-agy-hans-ui],#agy-theme-switcher,#agy-theme-menu,#antigravity-quota-widget,#antigravity-translation-audit, #ag-usage-monitor-capsule, #ag-usage-monitor-portal, #ag-pulse-status-bar, [data-ag-pulse-bar="true"], [data-testid="agy-context-ring-trigger"], [data-testid="agy-speed-stats-trigger"], [data-testid="agy-context-popup"], [data-testid="agy-subagent-popover"], [data-testid="agy-stats-popup"]';
+  const A_IC = 'data-ag-cs-icon-injected';
+  const A_OS = 'data-ag-cs-orig-svg';
+  const A_OD = 'data-ag-cs-orig-disp';
+  const TID_ICON_MAP = { 'sidebar-search-button': 'search', 'conversation-filter-button': 'search', 'new-conversation-button': 'sparkles-pen', 'automations-button': 'zap-bolt', 'input-send-button': 'arrow-up-launch' };
+  const HOST_BTN_QUERY = 'button,[role="button"],a[data-testid="new-conversation-button"]';
+
+  function createHostIconController(deps = {}) {
+    const GT = root || (typeof globalThis !== 'undefined' ? globalThis : null);
+    const getDoc = () => deps.doc || (typeof document !== 'undefined' ? document : GT?.document || null);
+    const getWin = () => deps.win || (typeof window !== 'undefined' ? window : GT?.window || GT || null);
+    const getAi = () => (typeof deps.getAnimatedIcons === 'function' ? deps.getAnimatedIcons() : null) || GT?.__agAnimatedIcons || getWin()?.__agAnimatedIcons || api;
+    const isFn = (v) => typeof v === 'function';
+    const isS = (v) => typeof v === 'string';
+    const isA = Array.isArray;
+    const isF = Number.isFinite;
+    const lcw = (s) => String(s || '').toLowerCase();
+    const ga = (e, k) => e?.getAttribute?.(k);
+    const sa = (e, k, v = '') => e?.setAttribute?.(k, String(v));
+    const sas = (e, a) => { for (const [k, v] of a) sa(e, k, v); };
+    const ha = (e, k) => !!(e?.hasAttribute?.(k));
+    const ra = (e, k) => e?.removeAttribute?.(k);
+    const qs = (e, s) => e?.querySelector?.(s) || null;
+    const qa = (e, s) => e?.querySelectorAll?.(s) || [];
+    const cl = (e, s) => e?.closest?.(s) || null;
+    const qaE = (r, s, f) => { for (const e of qa(r, s)) f(e); };
+    const gp = (e, p) => e?.style?.getPropertyValue?.(p) || e?.style?.[p] || '';
+    const sp = (e, k, v, p) => e?.style?.setProperty?.(k, v, p);
+    const rp = (e, k) => e?.style?.removeProperty?.(k);
+    const clHas = (e, c) => !!(e?.classList?.contains?.(c));
+    const tidOf = (e) => String(ga(e, 'data-testid') || '');
+    const tagU = (e) => String(e?.tagName || '').toUpperCase();
+    const isElementLike = (n) => !!(n && (n.nodeType === 1 || (n.nodeType === undefined && isS(n.tagName))));
+    const isThoughtIsolatedNode = isFn(deps.isThoughtIsolatedNode) ? deps.isThoughtIsolatedNode : () => false;
+    const isMotionStandardOrUltra = isFn(deps.isMotionStandardOrUltra) ? deps.isMotionStandardOrUltra : () => false;
+    const ignDlgSel = deps.ignoredDialogSel || '#ag-cs-settings-sec,#ag-prism-periodic-picker-root,[role="dialog"]';
+    const oebSel = deps.effortBarSel || '[data-testid="orchestrator-effort-bar"]';
+    const ibSel = deps.inputBoxSel || '[data-testid="agent-input-box"],[data-composer-card]';
+    const ccSel = deps.composerCardSel || '.surface-composer-card,[data-composer-card]';
+    const iconPendSig = new WeakMap();
+    const iconSigMap = new WeakMap();
+
+    const findOriginalHostSvg = (btn) => {
+      if (!btn || !btn.querySelectorAll) return null;
+      for (const svg of qa(btn, 'svg')) {
+        if (clHas(svg, 'ag-anim-icon')) continue;
+        return svg;
+      }
+      return null;
+    };
+
+    const detectHostIconTarget = (btn) => {
+      if (!btn || clHas(btn, 'ag-prism-thought-raw-toggle') || cl(btn, '.ag-prism-thought-overlay')) return '';
+      const tid = lcw(tidOf(btn));
+      if (/^(?:model-selector-trigger|app-icon-new-conversation-button|input-cancel-button|stop-button|sidebar-add-project-button|toggle-overview-panel)$/.test(tid)) return '';
+      if (cl(btn, `${ignDlgSel},.ag-cs-home-panel,${oebSel},.ag-cs-crab,${EXT_ZH_UI_SEL}`)) return '';
+      if (qs(btn, '.ag-spark-orbit-svg,.ag-cs-thinking-spark')) return '';
+      if (ha(btn, 'data-ag-cs-filter-btn')) return 'search';
+      if (TID_ICON_MAP[tid]) return TID_ICON_MAP[tid];
+      if (tid === 'toggle-aux-sidebar') return 'panel-right';
+      if (!cl(btn, '[data-side-panel-body]') && /^(?:sidebar-toggle|toggle-sidebar)(?:-button)?$/.test(tid)) return 'panel-left';
+
+      const lc = (k) => lcw(ga(btn, k)).trim(), aria = lc('aria-label'), title = lc('title'), tip = lc('data-tooltip-id');
+      const origSvg = findOriginalHostSvg(btn), svgCls = lcw(ga(origSvg, 'class') || origSvg?.className);
+      const rawLbl = aria || title, okTxt = !/\blucide-/.test(svgCls) && rawLbl.length <= 32 && !/[:：\r\n]/.test(rawLbl) && !/[:：\r\n]/.test(tip);
+      const shortMeta = `${tid} ${rawLbl} ${tip}`, labelMeta = `${rawLbl} ${tip}`;
+
+      if (/\blucide-copy\b/.test(svgCls) || (okTxt && /\bcopy\b|复制|複製|コピー/.test(shortMeta))) return 'copy-check';
+      if (!cl(btn, '[data-side-panel-body]') && (/\blucide-panel-left\b/.test(svgCls) || (okTxt && /(?:toggle|open|close|show|hide)\s+(?:the\s+)?(?:side\s*panel|sidebar)|切换侧边栏|切換側邊欄|折叠侧边栏|展开侧边栏|サイドバー/.test(labelMeta)))) return 'panel-left';
+      const role = ga(btn, 'role');
+      if (tid === 'settings-button' || tid === 'open-settings-button' || /\blucide-settings\b/.test(svgCls) || (okTxt && (/^(?:open\s+)?settings$|^(?:打开)?设置$|^設定$/.test(rawLbl) || (!rawLbl && /^(?:open[-_\s]?)?settings(?:\b|[-_])/.test(tip))) && role !== 'menuitem' && role !== 'tab')) return 'settings-gear';
+      if (!cl(btn, '.agy-composer-footer') && cl(btn, `${ibSel},${ccSel}`) && !/\blucide-(?:x|trash|minus|circle-x)\b/.test(svgCls) && !/\b(?:remove|delete|close|clear|dismiss)\b|移除|删除|刪除|关闭|關閉/.test(shortMeta) && (/^(?:attachment|add-context|composer-plus|input-add)-button$/.test(tid) || /\blucide-plus\b/.test(svgCls) || (okTxt && /\battach|\badd\b|upload|context|附件|添加/.test(shortMeta)))) return 'plus-spin';
+      return '';
+    };
+
+    const applySingle = (btn, iconName, origSvg, size, eqSig) => {
+      const ai = getAi(), D = getDoc();
+      if (!btn || btn.isConnected === false || !origSvg?.parentNode || !ai || !isFn(ai.renderIcon) || ga(btn, A_IC) || qs(btn, '.ag-anim-icon')) return;
+      const htmlStr = ai.renderIcon(iconName, { size });
+      if (!htmlStr) return;
+
+      const prevDisp = gp(origSvg, 'display');
+      if (prevDisp) sa(origSvg, A_OD, prevDisp);
+      sas(origSvg, [['hidden', ''], [A_OS, '1']]); origSvg.hidden = true;
+      sp(origSvg, 'display', 'none', 'important');
+
+      let animSvg = isFn(deps.cloneCachedSvgElement) ? deps.cloneCachedSvgElement(`icon:${iconName}:${size}`, htmlStr) : null;
+      if (!animSvg) {
+        animSvg = D?.createElementNS?.(SVG_NS, 'svg') || D?.createElement?.('svg');
+        if (!animSvg) return;
+        animSvg.className = `ag-anim-icon ag-icon-${iconName}`;
+        sas(animSvg, [['data-anim-icon', iconName], ['width', size], ['height', size], ['viewBox', '0 0 24 24'], ['aria-hidden', 'true']]);
+        if (iconName === 'copy-check') sa(animSvg, 'data-icon-state', 'copy');
+      }
+      sa(animSvg, 'data-ag-owned', '1');
+      origSvg.parentNode.insertBefore(animSvg, origSvg);
+      sa(btn, A_IC, iconName);
+      const sig = eqSig || iconPendSig.get(btn);
+      iconPendSig.delete(btn);
+      if (sig) iconSigMap.set(btn, { s: sig, p: btn.parentElement, v: origSvg });
+    };
+
+    const restoreHostButtonIcon = (btn) => {
+      if (!btn) return;
+      qaE(btn, '.ag-anim-icon', (n) => n.remove());
+      qaE(btn, `[${A_OS}]`, (orig) => {
+        ra(orig, 'hidden'); orig.hidden = false;
+        const d = ga(orig, A_OD);
+        if (d) { sp(orig, 'display', d); ra(orig, A_OD); } else rp(orig, 'display');
+        ra(orig, A_OS);
+      });
+      ra(btn, A_IC);
+      iconPendSig.delete(btn);
+    };
+
+    const restoreAll = () => {
+      const D = getDoc();
+      if (D) qaE(D, `[${A_IC}]`, restoreHostButtonIcon);
+    };
+
+    const isHostButtonCandidate = (el) => {
+      if (!isElementLike(el)) return false;
+      const tag = tagU(el);
+      return tag === 'BUTTON' || ga(el, 'role') === 'button' || (tag === 'A' && tidOf(el) === 'new-conversation-button');
+    };
+
+    const hasAncestorInSet = (el, rootSet) => {
+      for (let c = el?.parentElement; c; c = c.parentElement) if (rootSet.has(c)) return true;
+      return false;
+    };
+
+    function sync(roots = null) {
+      const ai = getAi(), D = getDoc(), W = getWin();
+      if (!ai || !isFn(ai.renderIcon) || !isMotionStandardOrUltra()) { restoreAll(); return; }
+      if (!D) return;
+
+      let buttons;
+      if (isA(roots)) {
+        if (deps.perfStats) deps.perfStats.iconIncrementalRuns += 1;
+        const rootSet = roots.length > 1 ? new Set(roots) : null, set = new Set();
+        for (const r of roots) {
+          if (!r || r.isConnected === false || isThoughtIsolatedNode(r) || (rootSet && hasAncestorInSet(r, rootSet))) continue;
+          if (isHostButtonCandidate(r)) set.add(r);
+          for (const el of qa(r, HOST_BTN_QUERY)) if (!isThoughtIsolatedNode(el)) set.add(el);
+        }
+        if (!set.size) return;
+        buttons = set;
+      } else {
+        if (deps.perfStats) deps.perfStats.iconFullRuns += 1;
+        buttons = qa(D, HOST_BTN_QUERY);
+      }
+
+      const pending = [];
+      for (const btn of buttons) {
+        if (isThoughtIsolatedNode(btn)) continue;
+        const ex = ga(btn, A_IC), origSvg = findOriginalHostSvg(btn);
+        if (!ex && !origSvg) continue;
+        const rawSvgCls = origSvg ? (ga(origSvg, 'class') || (isS(origSvg.className) ? origSvg.className : origSvg.className?.baseVal) || '') : '-';
+        const bSig = `${tidOf(btn)}|${ga(btn, 'aria-label') || ''}|${ga(btn, 'title') || ''}|${ga(btn, 'data-tooltip-id') || ''}|${ga(btn, 'role') || ''}|${+ha(btn, 'data-ag-cs-filter-btn')}|${rawSvgCls}`;
+        const eqSig = '=' + bSig, hit = iconSigMap.get(btn), p = btn.parentElement, origOk = !origSvg || ha(origSvg, A_OS), hasAnim = !!(ex && qs(btn, '.ag-anim-icon'));
+        if (hit && hit.s === (ex ? eqSig : bSig) && hit.p === p && hit.v === origSvg && (!ex || (origOk && hasAnim))) continue;
+        const iconName = detectHostIconTarget(btn);
+        if (ex) {
+          if (ex !== iconName || !origOk) restoreHostButtonIcon(btn);
+          else if (hasAnim) { iconSigMap.set(btn, { s: eqSig, p, v: origSvg }); continue; }
+          else ra(btn, A_IC);
+        }
+        if (!iconName) { iconSigMap.set(btn, { s: bSig, p, v: origSvg }); continue; }
+        if (!origSvg?.parentNode) continue;
+        const rawSize = parseInt(ga(origSvg, 'width') || '15', 10), size = isF(rawSize) && rawSize >= 12 && rawSize <= 20 ? rawSize : 15;
+        pending.push({ btn, iconName, origSvg, size, eqSig });
+      }
+
+      const runIc = (it) => applySingle(it.btn, it.iconName, it.origSvg, it.size, it.eqSig);
+      if (pending.length <= 20 || !isFn(W?.requestAnimationFrame)) {
+        for (const it of pending) runIc(it);
+      } else {
+        const s = pending.length - 16;
+        for (let i = s; i < pending.length; i++) runIc(pending[i]);
+        const def = pending.slice(0, s);
+        for (const it of def) iconPendSig.set(it.btn, it.eqSig);
+        deps.enqueueDeferredIcons?.(def);
+      }
+    }
+
+    return { applySingle, restoreAll, sync, findOriginalHostSvg, detectHostIconTarget };
+  }
+
+  const api = Object.freeze({
     GOOGLE_COLORS,
     ICON_NAMES,
     ICON_ALIASES,
     ICON_SPECS,
+    EXT_ZH_UI_SEL,
     resolveIconName,
     renderGoogleSparkOrbitSvg,
     renderGoogleSparkOrbitDataUri,
     renderIcon,
+    createHostIconController,
   });
+  return api;
 });

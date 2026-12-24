@@ -26,9 +26,12 @@
     if (win?.AntigravityCodexEffortSlider) return win.AntigravityCodexEffortSlider;
     if (globalRoot?.AntigravityCodexEffortSlider) return globalRoot.AntigravityCodexEffortSlider;
     if (typeof require === 'function') {
+      globalRoot.__agCodexEffortSliderDisableAutoBoot = true;
+      if (win) win.__agCodexEffortSliderDisableAutoBoot = true;
       try {
-        globalRoot.__agCodexEffortSliderDisableAutoBoot = true;
-        if (win) win.__agCodexEffortSliderDisableAutoBoot = true;
+        return require('./effort-slider.js');
+      } catch {}
+      try {
         return require('./upstream-client.js');
       } catch {}
     }
