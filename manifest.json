@@ -1,7 +1,7 @@
 {
   "schema": "dreamskin-prism-manifest/v5",
   "version": "5.0.0",
-  "generatedAt": "2026-12-24T07:28:22.159Z",
+  "generatedAt": "2026-12-25T20:37:04.139Z",
   "fileCount": 273,
   "files": [
     {
@@ -11,8 +11,8 @@
     },
     {
       "path": "package.json",
-      "size": 527,
-      "sha256": "1f902077e54cf6426db7fd9471f7754d0dfd04633d3711aa0388128e5c14f139"
+      "size": 938,
+      "sha256": "8e1c2d537bf98d045538b8c6a71c18c843e4f9a4b6d9ccf37d84e7aca1163770"
     },
     {
       "path": "LICENSE",
@@ -21,8 +21,8 @@
     },
     {
       "path": "README.md",
-      "size": 9571,
-      "sha256": "cc882556095578ce7424dfd5008f13b664664ddd054c749996a2119cbf4b5939"
+      "size": 12111,
+      "sha256": "166365bef9757d1317cc7b0c359e70c1dfdf82fa9c488504538ae393661ddce4"
     },
     {
       "path": "THIRD-PARTY-NOTICES.md",
@@ -1271,13 +1271,13 @@
     },
     {
       "path": "src/studio-ui/app.mjs",
-      "size": 456522,
-      "sha256": "f155338921eb0edfbafb186e939e74cc59e070bb9591f3bd06fb103873a9faba"
+      "size": 460618,
+      "sha256": "866d45857f3562eaa54e17a8c174f35dd44ce94dca84be8124d9861510c9720a"
     },
     {
       "path": "src/studio-ui/dist/index.html",
-      "size": 1382272,
-      "sha256": "ecb5cb7cb58f42443be0467bb7ba00340224c38be2f07c3558e1a8c7ac6ff780"
+      "size": 1388054,
+      "sha256": "ee6d2b18da867673fc8230078af3464e9a806d4faea0f7268e97a61fb4c06c7b"
     },
     {
       "path": "src/studio-ui/icon-128.png",
@@ -1286,8 +1286,8 @@
     },
     {
       "path": "src/studio-ui/styles.css",
-      "size": 172888,
-      "sha256": "4e288a4269d30d8f6c128969177b4f0fed4f04edba7a67097546fc1321c41cd6"
+      "size": 174574,
+      "sha256": "492e413c2ee8b5d7869dacd996347ad7af5a3f2558fc88999221ac7433fb282e"
     },
     {
       "path": "src/studio-ui/template.html",
