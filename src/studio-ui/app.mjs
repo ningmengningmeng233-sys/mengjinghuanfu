@@ -30,9 +30,9 @@
   }
 
   var SCENE_CARDS = [
-    { id: 'crystal', name: '水晶超清', desc: '超清透亮，壁纸锐利', patch: { preset: 'crystal', layoutMode: 'islands', glassOpacity: 0.30, scrimOpacity: 0.04, glassBlur: 0, mediaBlur: 0, glassSurfaces: true, paused: false } },
-    { id: 'islands', name: '日常平衡', desc: '壁纸清晰又护眼', patch: { preset: 'islands', layoutMode: 'islands', glassOpacity: 0.56, scrimOpacity: 0.14, glassBlur: 8, mediaBlur: 0, glassSurfaces: true, paused: false } },
-    { id: 'focus', name: '专注护眼', desc: '柔焦压暗，看字轻松', patch: { preset: 'focus', layoutMode: 'flush', glassOpacity: 0.76, scrimOpacity: 0.34, glassBlur: 18, mediaBlur: 4, glassSurfaces: true, paused: false } },
+    { id: 'crystal', name: '水晶超清', desc: '超清透亮，壁纸锐利（偏赏图）', patch: { preset: 'crystal', layoutMode: 'islands', glassOpacity: 0.30, scrimOpacity: 0.04, glassBlur: 0, mediaBlur: 0, glassSurfaces: true, paused: false } },
+    { id: 'islands', name: '日常平衡', desc: '推荐默认 · 壁纸清晰又不花眼', patch: { preset: 'islands', layoutMode: 'islands', glassOpacity: 0.56, scrimOpacity: 0.14, glassBlur: 8, mediaBlur: 0, glassSurfaces: true, paused: false } },
+    { id: 'focus', name: '专注护眼', desc: '文字超清 · 柔焦压暗久看不累', patch: { preset: 'focus', layoutMode: 'flush', glassOpacity: 0.76, scrimOpacity: 0.34, glassBlur: 18, mediaBlur: 4, glassSurfaces: true, paused: false } },
     { id: 'eco', name: '省电静音', desc: '暂停动画与玻璃效果', patch: { preset: 'eco', layoutMode: 'flush', glassOpacity: 0.88, scrimOpacity: 0.26, glassBlur: 0, mediaBlur: 0, glassSurfaces: false, paused: true } },
   ];
 
@@ -1560,9 +1560,53 @@
     };
   }
 
+  function computeStageReadabilityGuard(cfg, hasWallpaperLayer, isArtActive) {
+    var mode = (cfg && cfg.skinMode) || 'hybrid';
+    if (isArtActive || mode === 'art-canvas') {
+      var art = getEffectiveArtScene(cfg || {});
+      var bd = art.chatBackdrop || 'edge';
+      if (bd === 'frosted') {
+        return { tier: 'crisp', label: '文字超清', title: '全区护眼幕已开启，名画流动不花眼' };
+      }
+      if (bd === 'edge') {
+        return { tier: 'balanced', label: '边缘护眼', title: '边缘渐透模式；觉得画面偏花可点此切到全区护眼' };
+      }
+      return { tier: 'busy', label: '偏花 · 一键护眼', title: '当前画境透出较高可能影响看字，点此一键切到全区护眼幕（保留名画）' };
+    }
+    if (!hasWallpaperLayer || mode === 'optical' || mode === 'codex-minimal' || mode === 'rhine-lab') {
+      return { tier: 'crisp', label: '文字超清', title: '实色/轻底板高对比阅读体验，久看不累' };
+    }
+    var gOp = Number(cfg && cfg.glassOpacity != null ? cfg.glassOpacity : 0.56);
+    var sOp = Number(cfg && cfg.scrimOpacity != null ? cfg.scrimOpacity : 0.14);
+    var blurPx = (cfg && cfg.glassSurfaces === false) ? 0 : Number(cfg && cfg.glassBlur != null ? cfg.glassBlur : 8);
+    var score = gOp + sOp * 0.72 + (blurPx >= 8 ? 0.08 : 0);
+    if (score >= 0.74) {
+      return { tier: 'crisp', label: '文字超清', title: '壁纸美观且正文对比度充足，久看不花眼' };
+    }
+    if (score >= 0.56) {
+      return { tier: 'balanced', label: '清晰均衡', title: '壁纸与文字均衡；想要更极致的看字清晰度可点此一键护眼' };
+    }
+    return { tier: 'busy', label: '偏花 · 一键护眼', title: '当前壁纸透出较高可能影响看字，点此一键开启专注护眼（保留壁纸）' };
+  }
+
+  function syncReadabilityPillInPlace(cfg) {
+    var pill = document.getElementById('ds-readability-pill');
+    if (!pill || !cfg) return;
+    var mode = cfg.skinMode || 'hybrid';
+    var art = getEffectiveArtScene(cfg);
+    var isArt = mode === 'art-canvas' || Boolean(art && art.enabled);
+    var hasWall = mode === 'wallpaper' || mode === 'hybrid';
+    var guard = computeStageReadabilityGuard(cfg, hasWall, isArt);
+    pill.className = 'ds-readability-pill is-' + guard.tier;
+    pill.title = guard.title;
+    var spans = pill.querySelectorAll('span');
+    if (spans[1]) spans[1].textContent = guard.label;
+  }
+
   function syncStageExpertInPlace(opts) {
     opts = opts || {};
     var cfg = currentConfig();
+    syncReadabilityPillInPlace(cfg);
     var isLight = document.documentElement.getAttribute('data-prism-theme') === 'light';
     var snap = resolveStageExpertSnapshot(cfg, isLight, state.stageScene);
 
@@ -4823,6 +4867,8 @@
       composerInnerHtml: composerInnerHtml,
     };
     var activeNavIdx = expertSnap.scene === 'diff' ? 1 : expertSnap.scene === 'terminal' ? 2 : 0;
+    var readGuard = computeStageReadabilityGuard(cfg, hasWallpaperLayer, isArtActive);
+    var readabilityPillHtml = '<button type="button" class="ds-readability-pill is-' + readGuard.tier + '" id="ds-readability-pill" data-action="boost-readability" title="' + esc(readGuard.title) + '"><span class="ds-readability-dot" aria-hidden="true"></span><span>' + esc(readGuard.label) + '</span></button>';
     var scenePillHtml = '<div class="ds-seg-pill sm ds-stage-scene-pill" id="ds-stage-scene-pill" role="group" aria-label="舞台实景场景">' +
       '<button type="button" class="ds-seg-btn' + (expertSnap.scene === 'chat' ? ' active' : '') + '" data-stage-scene="chat" aria-pressed="' + (expertSnap.scene === 'chat' ? 'true' : 'false') + '">对话</button>' +
       '<button type="button" class="ds-seg-btn' + (expertSnap.scene === 'diff' ? ' active' : '') + '" data-stage-scene="diff" aria-pressed="' + (expertSnap.scene === 'diff' ? 'true' : 'false') + '">Diff</button>' +
@@ -4867,6 +4913,7 @@
             '<span class="ds-stage-wall-name" id="ds-stage-wall-name" title="' + esc(wallTitle) + '">' + esc(wallTitle) + '</span>' +
           '</div>' +
           '<div class="ds-stage-foot-right">' +
+            readabilityPillHtml +
             scenePillHtml +
             (hasWallpaperLayer
               ? ('<div class="ds-toolbar" id="ds-stage-foot-actions" style="gap:4px">' +
@@ -8166,6 +8213,23 @@
             showToast((err && err.message) || '操作失败');
             return loadState();
           });
+        } else if (act === 'boost-readability') {
+          var curCfg = currentConfig();
+          var artEnabledNow = curCfg.skinMode === 'art-canvas' || (curCfg.artScene && curCfg.artScene.enabled);
+          var hasWallNow = curCfg.skinMode === 'wallpaper' || curCfg.skinMode === 'hybrid';
+          var guardNow = computeStageReadabilityGuard(curCfg, hasWallNow, artEnabledNow);
+          if (guardNow.tier === 'crisp') {
+            showToast('当前已处于「文字超清护眼」状态，正文与代码对比度充足');
+            return;
+          }
+          if (artEnabledNow) {
+            patchCurrentAppConfig({ artScene: { chatBackdrop: 'frosted', veilOpacity: 0.84, cleanChat: true } }, true);
+            showToast('已开启全区护眼幕：名画继续流动，文字清晰不花眼');
+          } else {
+            patchCurrentAppConfig({ preset: 'focus', layoutMode: 'flush', glassOpacity: 0.78, scrimOpacity: 0.34, glassBlur: 14, glassSurfaces: true }, true);
+            showToast('已一键开启文字超清护眼：保留壁纸同时拉满阅读清晰度');
+          }
+          return;
         } else if (act === 'random-wall') {
           var pool = (state.items && state.items.length) ? state.items : [];
           if (!pool.length) { showToast('壁纸库为空，请先导入壁纸'); return; }
